@@ -50,7 +50,20 @@ test('Full shared plan is read-only, dates are explicit, schematic discloses its
   assert.match(text, /Europe\/Zurich/); assert.match(text, /nur gelesen/);
   assert.match(text, /Kein Google-Luftbild und keine amtliche Reviergrenze/);
   assert.equal(s.container.querySelectorAll('input,textarea,select,iframe,img').length, 0);
-  assert.equal(s.container.querySelectorAll('svg polygon').length, 1); assert.equal(s.calls.length, 0);
+  assert.equal(s.container.querySelectorAll('svg path[fill-rule="evenodd"]').length, 1); assert.equal(s.calls.length, 0);
+});
+
+test('Shared compound geometry draws every part and hole with visible official attribution', async t => {
+  const boundary = { type: 'MultiPolygon', coordinates: [
+    [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]], [[8.02,47.02],[8.04,47.02],[8.04,47.04],[8.02,47.04],[8.02,47.02]]],
+    [[[8.2,47],[8.3,47],[8.3,47.1],[8.2,47.1],[8.2,47]]],
+  ] };
+  const source = { sourceId: 'ch-lu-jagdrevx-20241003', featureId: '12', datasetDate: '2024-10-03', fetchedAt: '2026-11-28T12:00:00.000Z', changed: false };
+  const s = await fixture(t, { territory: territory({ country: 'CH', region: 'LU', boundary, boundarySource: source }) });
+  const path = s.container.querySelector('svg path[fill-rule="evenodd"]'); assert.ok(path);
+  assert.equal((path.getAttribute('d').match(/M/g) || []).length, 3);
+  assert.match(s.container.querySelector('[aria-label="Grenzquelle"]').textContent, /rawi Kanton Luzern/);
+  assert.match(s.container.textContent, /heute geltenden Grenze/); assert.equal(s.calls.length, 0);
 });
 
 test('Explicit JSON and calendar exports preserve all validated plan fields without sending invitations', async t => {

@@ -6,6 +6,7 @@ import { normalizeRevierPlan, serializeRevierPlan, exportRevierPlanCalendar, REV
 import { REVIER_TEAM_UUID_PATTERN } from "../lib/revier-team-core";
 import { downloadRevierFile } from "../lib/revier-client";
 import RevierWeather from "./RevierWeather";
+import RevierBoundaryNotice from "./RevierBoundaryNotice";
 import styles from "../styles/RevierPlanning.module.css";
 
 const alwaysCurrent = () => true;
@@ -66,9 +67,10 @@ export default function RevierTeamInfo({ territory, accountKey, scopeKey = "", i
     </nav>
     {preview && <figure style={{ marginInline: 0 }}>
       <svg viewBox={preview.viewBox} role="img" aria-label={`Schematische eigene Fläche von ${territory.name}`} style={{ width: "100%", maxWidth: 360, height: "auto", background: "#f7f2e6", borderRadius: 12 }}>
-        <polygon points={preview.points} fill="#d8e7d5" stroke="#2c5137" strokeWidth="2" />
+        <path d={preview.path} fillRule="evenodd" fill="#d8e7d5" stroke="#2c5137" strokeWidth="2" />
       </svg>
-      <figcaption className={styles.hint}>Schematische Vorschau der selbst erfassten Fläche. Kein Google-Luftbild und keine amtliche Reviergrenze.</figcaption>
+      <figcaption className={styles.hint}>{territory.boundarySource ? 'Schematische Grenzvorschau. Kein Google-Luftbild und keine Bestätigung der heute geltenden Grenze.' : 'Schematische Vorschau der selbst erfassten Fläche. Kein Google-Luftbild und keine amtliche Reviergrenze.'}</figcaption>
+      <RevierBoundaryNotice source={territory.boundarySource} />
     </figure>}
     <section aria-label={`Gemeinsame Einsatzpläne für ${territory.name}`}>
       <h4>Einsatzpläne</h4>

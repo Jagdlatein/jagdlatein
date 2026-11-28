@@ -104,8 +104,10 @@ test('superseded file read never replaces a newer boundary', async () => {
     const first = input.props.onChange({ target: { files: [{ name: 'alt.geojson', size: 100, text: () => pendingText }], value: 'alt' } });
     const geometry = { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]]] };
     await input.props.onChange({ target: { files: [{ name: 'neu.geojson', size: 100, text: async () => JSON.stringify(geometry) }], value: 'neu' } }); h.flush();
-    resolve('invalid'); await first; h.flush(); assert.equal(h.nodes('polygon').length, 0, 'Reading a file only prepares a preview'); assert.doesNotMatch(words(h.tree), /nicht gelesen/);
-    h.button('Import übernehmen · vorhandene Einträge behalten').props.onClick(); h.flush(); assert.equal(h.nodes('polygon').length, 1);
+    resolve('invalid'); await first; h.flush(); assert.equal(h.nodes('path', node => node.props.fillRule === 'evenodd').length, 0, 'Reading a file only prepares a preview'); assert.doesNotMatch(words(h.tree), /nicht gelesen/);
+    h.button('Import übernehmen · vorhandene Einträge behalten').props.onClick(); h.flush();
+    const boundary = h.nodes('path', node => node.props.fillRule === 'evenodd'); assert.equal(boundary.length, 1);
+    assert.equal(boundary[0].props.d, createLoader()('lib/revier-core.js').boundaryPreview(geometry).path);
   } finally { h.dispose(); }
 });
 

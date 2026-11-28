@@ -4,6 +4,8 @@ import { importRevierKml, exportRevierKml } from "../lib/revier-core";
 import { getExamProfileDetails } from "../lib/exam-profile";
 import { downloadRevierFile } from "../lib/revier-client";
 import RevierTeamInfo from "./RevierTeamInfo";
+import RevierBoundaryNotice from "./RevierBoundaryNotice";
+import { mergeRevierBoundary } from "../lib/revier-import";
 
 const fieldStyle = { display: "grid", gap: 6, marginBottom: 14 };
 const inputStyle = { width: "100%", boxSizing: "border-box", minHeight: 44, padding: "10px 12px", border: "1px solid #b8ae99", borderRadius: 10, background: "#fffdf7", color: "#243a2c", font: "inherit" };
@@ -251,12 +253,15 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
                 </form>}
                 <label style={fieldStyle}>KML-Datei prüfen<input style={inputStyle} type="file" accept=".kml,application/vnd.google-earth.kml+xml" disabled={busy} onChange={event => importSharedKml(event, territory.id)} /><small>Die Auswahl zeigt zuerst eine Vorschau. Eine Übernahme ersetzt nur Fläche, Einrichtungen und Sichtungen dieses Gruppenreviers.</small></label>
                 {importPreview?.territoryId === territory.id && importPreview.origin === origin && <div role="region" aria-label="KML-Importvorschau">
-                  <p><strong>Geprüfte Importvorschau</strong>: {importPreview.imported.boundary ? "eine selbst erfasste Fläche" : "keine Fläche"}, {importPreview.imported.facilities.length} Einrichtungen, {importPreview.imported.observations.length} Sichtungen.</p>
-                  <p>Bei Übernahme wird der bisherige Stand dieses Gruppenreviers ersetzt. Private Reviere und andere Gruppenreviere bleiben erhalten.</p>
+                  <p><strong>Geprüfte Importvorschau</strong>: {importPreview.imported.boundary ? "eine Grenzfläche" : "keine neue Fläche"}, {importPreview.imported.facilities.length} Einrichtungen, {importPreview.imported.observations.length} Sichtungen.</p>
+                  <RevierBoundaryNotice source={importPreview.imported.boundarySource} />
+                  <p>Bei Übernahme werden Einrichtungen und Sichtungen dieses Gruppenreviers ersetzt. Die Grenze wird nur ersetzt, wenn die Datei eine Fläche enthält. Private Reviere und andere Gruppenreviere bleiben erhalten.</p>
                   <div style={rowStyle}><button type="button" style={buttonStyle} disabled={busy} onClick={() => {
                     if (!current(origin) || busyRef.current || importPreview.origin !== origin || importPreview.ticket !== fileJob.current) return;
-                    const settings = { ...team.settings, territories: team.settings.territories.map(item => item.id === territory.id ? { ...item, ...importPreview.imported } : item) };
-                    act("save_settings", { settings });
+                    try {
+                      const settings = { ...team.settings, territories: team.settings.territories.map(item => item.id === territory.id ? { ...item, ...importPreview.imported, ...mergeRevierBoundary(item, importPreview.imported) } : item) };
+                      act("save_settings", { settings });
+                    } catch (failure) { if (current(origin)) setError(failure.message); }
                   }}>Import ausdrücklich übernehmen</button><button type="button" style={buttonStyle} disabled={busy} onClick={() => {
                     if (current(origin) && !busyRef.current && importPreview.origin === origin && importPreview.ticket === fileJob.current) { ++fileJob.current; setImportPreview(null); }
                   }}>Import verwerfen</button></div>

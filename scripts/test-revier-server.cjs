@@ -65,14 +65,16 @@ test('body reader keeps 2MiB wire limit, validates schema and never accepts malf
   await assert.rejects(api.readRevierBody(new Request('https://jagdlatein.de/', { method: 'PUT', body: '{' })), { code: 'INVALID_REVIER' });
   await assert.rejects(api.readRevierBody(new Request('https://jagdlatein.de/', { method: 'PUT', body: JSON.stringify({ ...body, channels: { email: 'yes', push: true } }) })), { code: 'INVALID_REVIER' });
 });
-test('delivery is inactive by default and requires fresh verified worker readiness', () => {
+test('delivery is inactive by default and requires fresh technical auth, monitor and worker readiness without claiming delivery', () => {
   const { api } = harness();
-  const env = { NODE_ENV: 'production', VERCEL_ENV: 'production', REVIER_NOTIFICATIONS_ENABLED: 'true', REVIER_NOTIFICATIONS_DELIVERY_VERIFIED: 'true' };
-  const at = Date.now(), row = { enabled: true, last_run_at: new Date(at).toISOString(), email_ready: true, push_ready: true };
+  const env = { NODE_ENV: 'production', VERCEL_ENV: 'production' };
+  const at = Date.now(), row = { enabled: true, last_run_at: new Date(at).toISOString(), provider_checked_at: new Date(at).toISOString(), last_monitor_at: new Date(at).toISOString(), email_ready: true, push_ready: true };
   assert.deepEqual([api.revierDeliveryStatus(row, {}, at).emailReady, api.revierDeliveryStatus(row, env, at).emailReady], [false, true]);
   assert.equal(api.revierDeliveryStatus(row, { ...env, JL_TEST_ENVIRONMENT: 'paypal-sandbox' }, at).pushReady, false);
   assert.equal(api.revierDeliveryStatus({ ...row, last_run_at: new Date(at - 31 * 60000).toISOString() }, env, at).emailReady, false);
-  assert.equal(api.revierDeliveryStatus(row, { ...env, REVIER_NOTIFICATIONS_DELIVERY_VERIFIED: 'false' }, at).emailReady, false);
+  assert.equal(api.revierDeliveryStatus({ ...row, provider_checked_at: null }, env, at).emailReady, false);
+  assert.equal(api.revierDeliveryStatus({ ...row, last_monitor_at: null }, env, at).emailReady, false);
+  assert.equal(api.revierDeliveryStatus(row, env, at).deliveryConfirmed, false);
 });
 test('review-password sessions cannot create notification subscriptions', async () => {
   const h = harness();

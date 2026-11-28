@@ -6,6 +6,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const{createLoader,local,root}=require('./helpers/project-module.cjs');
 const React=local('react'),swc=local('next/dist/build/swc');
+// The real deletion panel requires this existing overview/capability binding.
+// Synthetic identity only; successful replies must explicitly confirm its key.
+const deletionIdentity={accountKey:'11111111-1111-4111-8111-111111111111',accountEmail:'synthetic-cleanup@example.invalid'};
+const confirmedDeletion=()=>({deleted:true,accountKey:deletionIdentity.accountKey});
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};}
 const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 function text(node){if(node==null||typeof node==='boolean')return'';if(Array.isArray(node))return node.map(text).join('');return typeof node==='object'?text(node.props?.children):String(node);}
@@ -30,11 +34,11 @@ function homeFixture(t,{web=Promise.resolve(true),native=Promise.resolve(true),n
   return{calls,usage,goals,render,logout:()=>button.props.onClick(),location:window.location,unmount(){for(const cleanup of cleanups.splice(0))cleanup?.();}};
 }
 
-function deletionFixture(t,{reply={ok:true,body:{deleted:true}},web=Promise.resolve(true),native=Promise.resolve(true)}={}){
+function deletionFixture(t,{reply={ok:true,body:confirmedDeletion()},capability={enabled:true,requiresReauthentication:false,...deletionIdentity},web=Promise.resolve(true),native=Promise.resolve(true)}={}){
   const slots=[],effects=[],calls=[],cleanups=[],usage=[],goals=[];let cursor=0,tree,current=true;
   withGlobals(t,{window:{dispatchEvent:event=>calls.push(['event',event.type])},fetch:async(url,settings)=>{
-    const method=settings?.method||'GET';calls.push(['fetch',url,method]);
-    if(method==='GET')return{ok:true,json:async()=>({enabled:true,requiresReauthentication:false})};
+    const method=settings?.method||'GET';calls.push(['fetch',url,method,settings]);
+    if(method==='GET')return{ok:true,json:async()=>capability};
     if(reply.promise)return reply.promise;
     if(reply.error)throw reply.error;
     return{ok:reply.ok,json:async()=>reply.body};
@@ -57,10 +61,10 @@ function deletionFixture(t,{reply={ok:true,body:{deleted:true}},web=Promise.reso
     throw new Error('Unexpected private-page dependency '+id);
   },module,module.exports);
   const Component=module.exports.AccountDeletionForTest;
-  const render=()=>{cursor=0;tree=Component({onDeleted:()=>calls.push(['deleted']),isCurrent:()=>current});for(const callback of effects.splice(0))cleanups.push(callback());return tree;};
+  const render=()=>{cursor=0;tree=Component({...deletionIdentity,onDeleted:()=>calls.push(['deleted']),onReload:()=>calls.push(['reload']),isCurrent:()=>current});for(const callback of effects.splice(0))cleanups.push(callback());return tree;};
   render();
   t.after(()=>cleanups.forEach(cleanup=>cleanup?.()));
-  return{calls,usage,goals,render,text:()=>text(tree),setCurrent:value=>{current=value;},unmount(){for(const cleanup of cleanups.splice(0))cleanup?.();},async prepare(){await settle();render();find(tree,node=>node.type==='button'&&text(node)==='Kontolöschung vorbereiten').props.onClick();render();
+  return{calls,usage,goals,render,text:()=>text(tree),setCurrent:value=>{current=value;},unmount(){for(const cleanup of cleanups.splice(0))cleanup?.();},async prepare(){await settle();render();const prepare=find(tree,node=>node.type==='button'&&text(node)==='Kontolöschung vorbereiten');assert.ok(prepare,'The synthetic capability must confirm the overview account before preparing deletion');prepare.props.onClick();render();
       find(tree,node=>node.type==='input'&&node.props.type!=='checkbox').props.onChange({target:{value:'KONTO LÖSCHEN'}});
       find(tree,node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});render();},
     submit(){const form=find(tree,node=>node.type==='form');assert.ok(form);return form.props.onSubmit({preventDefault(){}});},
@@ -110,9 +114,11 @@ test(`An actual logout with ${title} preserves local learning, reports no comple
 test('Confirmed deletion performs only local cleanup after the successful delete response and waits before emitting the account-deleted event',async t=>{
   const deletion=deferred(),web=deferred(),native=deferred(),f=deletionFixture(t,{reply:deletion,web:web.promise,native:native.promise});await f.prepare();
   const done=f.submit();assert.deepEqual(f.calls.map(item=>item[0]),['fetch','fetch']);assert.equal(f.calls[1][2],'DELETE');
+  assert.equal(f.calls[1][3].headers['X-Jagdlatein-Delete-Account'],deletionIdentity.accountKey);
+  assert.deepEqual(JSON.parse(f.calls[1][3].body),{confirmation:'KONTO LÖSCHEN',acknowledgeSubscriptions:true});
   assert.deepEqual(f.usage,['stop'],'Optional measurement stops before the account-deletion request resolves.');
   assert.deepEqual(f.goals,[]);
-  deletion.resolve({ok:true,json:async()=>({deleted:true})});await settle();
+  deletion.resolve({ok:true,json:async()=>confirmedDeletion()});await settle();
   assert.deepEqual(f.calls.slice(2).map(item=>item[0]),['deleted','web','native']);
   for(const kind of ['web','native']){const options=f.calls.find(item=>item[0]===kind)[1];assert.equal(options.localOnly,true);assert.equal(typeof options.isCurrent,'function');assert.equal(options.isCurrent(),true);}
   web.resolve(true);await settle();assert.ok(!f.calls.some(item=>item[0]==='event'));
@@ -136,12 +142,12 @@ test('Only confirmed deletion may report a partial local push cleanup without re
 
 test('A delete response arriving after the account panel unmounts cannot disable a later page’s active push controls or erase its local learning',async t=>{
   const deletion=deferred(),f=deletionFixture(t,{reply:deletion});await f.prepare();const done=f.submit();f.unmount();
-  deletion.resolve({ok:true,json:async()=>({deleted:true})});await done;
+  deletion.resolve({ok:true,json:async()=>confirmedDeletion()});await done;
   assert.ok(!f.calls.some(item=>['web','native','deleted','review','offline','event'].includes(item[0])));
 });
 
 test('A changed account context blocks the former delete before effect cleanup, including a delayed JSON body',async t=>{
-  const body=deferred(),f=deletionFixture(t,{reply:{ok:true,body:body.promise}});await f.prepare();const done=f.submit();await settle();f.setCurrent(false);body.resolve({deleted:true});await done;
+  const body=deferred(),f=deletionFixture(t,{reply:{ok:true,body:body.promise}});await f.prepare();const done=f.submit();await settle();f.setCurrent(false);body.resolve(confirmedDeletion());await done;
   assert.ok(!f.calls.some(item=>['web','native','deleted','review','offline','event'].includes(item[0])));
 });
 
@@ -158,4 +164,25 @@ test('Browser/server rendering with no native bridge never initialises push, and
   const html=local('react-dom/server').renderToStaticMarkup(React.createElement(React.Fragment,null,React.createElement(Native,{account:{email:'synthetic@example.invalid'}}),React.createElement(Web,{account:{email:'synthetic@example.invalid'}})));
   assert.equal(html,'');assert.equal(await load('lib/native-push-preferences.js').cleanupNativePushForAccountChange(),true);
   assert.equal(await load('lib/firebase-web-push.js').cleanupWebPushForAccountChange(),true);
+});
+
+for(const[title,capability]of[
+  ['missing overview binding',{enabled:true,requiresReauthentication:false}],
+  ['another account key',{enabled:true,requiresReauthentication:false,...deletionIdentity,accountKey:'22222222-2222-4222-8222-222222222222'}],
+])test(`A deletion capability with ${title} cannot prepare a form, delete or clean up push`,async t=>{
+  const f=deletionFixture(t,{capability});await settle();f.render();
+  assert.match(f.text(),/Kontodaten erneut laden/);
+  await assert.rejects(f.prepare(),/synthetic capability must confirm/);
+  assert.equal(f.calls.filter(item=>item[0]==='fetch'&&item[2]==='DELETE').length,0);
+  assert.ok(!f.calls.some(item=>['web','native','deleted','review','offline','event'].includes(item[0])));
+  assert.deepEqual(f.goals,[]);
+});
+for(const[title,body]of[
+  ['missing account key',{deleted:true}],
+  ['a different account key',{deleted:true,accountKey:'22222222-2222-4222-8222-222222222222'}],
+])test(`A successful HTTP deletion response with ${title} cannot report deletion or erase local learning`,async t=>{
+  const f=deletionFixture(t,{reply:{ok:true,body}});await f.prepare();await f.submit();f.render();
+  assert.match(f.text(),/Kontodaten erneut laden/);
+  assert.ok(!f.calls.some(item=>['web','native','deleted','review','offline','event'].includes(item[0])));
+  assert.deepEqual(f.goals,[]);assert.doesNotMatch(f.text(),/Dein Konto ist gelöscht/);
 });

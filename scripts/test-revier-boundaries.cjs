@@ -24,16 +24,21 @@ test('duplicate identifiers and malformed names reject the entire catalogue inst
   const bad = feature(); bad.properties.reviername = 'bad\u0000name';
   assert.throws(() => a.parseOfficialBoundaries(collection([bad]), ''), { code: 'REVIER_BOUNDARIES_UNAVAILABLE' });
 });
-test('holes and multipart geometries remain unsupported; no flattening or partial boundary is returned', () => {
+test('valid holes and multipart geometries remain exact while outside holes are never partly returned', () => {
   const a = api(), hole = boundary(); hole.coordinates.push([[8.41,47.31],[8.42,47.31],[8.42,47.32],[8.41,47.31]]);
-  const result = a.parseOfficialBoundaries(collection([feature(1), feature(2, hole), feature(3, { type: 'MultiPolygon', coordinates: [boundary().coordinates] })]), '2026-11-28T12:00:00Z');
-  assert.equal(result.completeness.featureCount, 3); assert.equal(result.completeness.ready, 1); assert.equal(result.completeness.unsupported, 2);
-  assert.equal(result.entries.find(x => x.id === '2').boundary, null); assert.equal(result.entries.find(x => x.id === '3').boundary, null);
+  const multi = { type: 'MultiPolygon', coordinates: [boundary().coordinates] }, outside = boundary();
+  outside.coordinates.push([[9,48],[9.1,48],[9.1,48.1],[9,48]]);
+  const result = a.parseOfficialBoundaries(collection([feature(1), feature(2, hole), feature(3, multi), feature(4, outside)]), '2026-11-28T12:00:00Z');
+  assert.equal(result.completeness.featureCount, 4); assert.equal(result.completeness.ready, 3); assert.equal(result.completeness.unsupported, 1);
+  assert.deepEqual(result.entries.find(x => x.id === '2').boundary, hole); assert.deepEqual(result.entries.find(x => x.id === '3').boundary, multi);
+  assert.equal(result.entries.find(x => x.id === '4').boundary, null);
 });
-test('aggregate quadratic geometry work is bounded before expensive core validation', () => {
+test('budgeted sweep accepts large simple catalogues without assuming every edge intersects every other edge', () => {
   const ring = Array.from({ length: 999 }, (_, i) => [8.5 + Math.cos(i / 999 * Math.PI * 2) * .1, 47.4 + Math.sin(i / 999 * Math.PI * 2) * .1]); ring.push(ring[0]);
   const features = Array.from({ length: 51 }, (_, i) => feature(i + 1, { type: 'Polygon', coordinates: [ring] }));
-  assert.throws(() => api().parseOfficialBoundaries(collection(features), ''), { code: 'REVIER_BOUNDARIES_UNAVAILABLE' });
+  const result = api().parseOfficialBoundaries(collection(features), '');
+  assert.equal(result.completeness.ready, 51); assert.equal(result.completeness.unsupported, 0);
+  assert.deepEqual(result.entries[0].boundary.coordinates[0], ring);
 });
 test('HTTP requests use one fixed WFS URL, longitude/latitude CRS and redirect refusal', async () => {
   const a = api(); let seen;
@@ -126,10 +131,10 @@ function pickerHarness() {
   const nodes = (type, pred = () => true) => walk(tree, n => n.type === type && pred(n));
   const button = text => { const b = nodes('button', n => words(n).includes(text)); assert.equal(b.length, 1, text); return b[0]; };
   async function reply(request, data, status = 200) { request.resolve({ ok: status === 200, status, json: async () => data }); await new Promise(resolve => setImmediate(resolve)); flush(); }
-  const catalog = { available: true, accountKey: key, source, fetchedAt: '2026-11-28T12:00:00Z', entries: [{ id: '1', name: 'A', status: 'ready' }, { id: '2', name: 'B', status: 'ready' }], message: 'Datierter amtlicher Datensatz.' };
+  const catalog = { available: true, accountKey: key, source, fetchedAt: '2026-11-28T12:00:00.000Z', entries: [{ id: '1', name: 'A', status: 'ready', kind: 'territory' }, { id: '2', name: 'B', status: 'ready', kind: 'territory' }], message: 'Datierter amtlicher Datensatz.' };
   async function start() { flush(); const p = button('Verfügbare Reviere').props.onClick(); flush(); await reply(requests.at(-1), catalog); await p; flush(); }
   function select(id) { nodes('select')[0].props.onChange({ target: { value: id } }); flush(); }
-  async function preview(id = '1') { select(id); const p = button('Grenze zur Vorschau').props.onClick(); flush(); await reply(requests.at(-1), { ...catalog, entry: { id, name: id === '1' ? 'A' : 'B', boundary: boundary() } }); await p; flush(); }
+  async function preview(id = '1') { select(id); const p = button('Grenze zur Vorschau').props.onClick(); flush(); await reply(requests.at(-1), { ...catalog, boundarySource: { sourceId: source.id, featureId: id, datasetDate: source.datasetDate, fetchedAt: catalog.fetchedAt, changed: false }, entry: { id, kind: 'territory', name: id === '1' ? 'A' : 'B', boundary: boundary() } }); await p; flush(); }
   function dispose() { for (const slot of slots) slot?.cleanup?.(); disposed = true; Object.assign(global, previous); }
   return { requests, chosen, events, nodes, button, flush, start, select, preview, reply, dispose,
     setProps(next) { props = { ...props, ...next }; render(); }, source, catalog, get tree() { return tree; } };

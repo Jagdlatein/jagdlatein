@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { importRevierBoundary } from '../lib/revier-core';
+import { getRevierBoundarySource } from '../lib/revier-boundary-sources';
+import { normalizeRevierBoundarySource, getRevierBoundaryNotices } from '../lib/revier-provenance';
 import styles from '../styles/MeinRevier.module.css';
 
 const alwaysCurrent = () => true;
@@ -10,6 +12,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
   const mounted = useRef(false), signedOut = useRef(false), current = useRef(''), pending = useRef(null), ticket = useRef(0), busyRef = useRef(false);
   const selectedRef = useRef(''), previewRef = useRef(null), dataRef = useRef(null), disabledRef = useRef(disabled), onSelectRef = useRef(onSelect);
   const parentGuard = useRef(isCurrent); parentGuard.current = isCurrent;
+  const previousAccount = useRef(accountKey);
   disabledRef.current = disabled; onSelectRef.current = onSelect;
   const origin = JSON.stringify([territory.id, territory.country, territory.region, accountKey]); current.current = origin;
   function parentActive() {
@@ -23,14 +26,17 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     setBusy(false); setData(null); setSelected(''); setPreview(null); setError('');
   }
   useEffect(() => {
-    mounted.current = true;
+    mounted.current = true; signedOut.current = !accountKey;
     const logout = () => { signedOut.current = true; clear(); };
     window.addEventListener('jagdlatein-logout', logout);
     return () => { mounted.current = false; signedOut.current = true; ticket.current++; pending.current?.abort(); window.removeEventListener('jagdlatein-logout', logout); };
   }, []);
-  useEffect(() => { signedOut.current = !accountKey; clear(); }, [origin]);
+  useEffect(() => {
+    if (previousAccount.current !== accountKey) { signedOut.current = !accountKey; previousAccount.current = accountKey; }
+    clear();
+  }, [origin]);
   async function request(id = null) {
-    if (!live() || busyRef.current || !accountKey || id && (selectedRef.current !== id || !dataRef.current?.entries.some(entry => entry.id === id && entry.status === 'ready'))) return;
+    if (!live() || busyRef.current || !accountKey || id && (selectedRef.current !== id || !dataRef.current?.entries.some(entry => entry.id === id && entry.status === 'ready' && entry.kind === 'territory'))) return;
     busyRef.current = true; setBusy(true); setError(''); previewRef.current = null; setPreview(null);
     const job = ++ticket.current, controller = new AbortController(); pending.current = controller;
     let timer;
@@ -42,11 +48,17 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
         const result = await response.json();
         if (!live() || job !== ticket.current || controller.signal.aborted) return null;
         if (!response.ok) throw Object.assign(new Error(result.message || 'Die Reviergrenzen konnten nicht geladen werden.'), { status: response.status });
+        const source = getRevierBoundarySource(territory.country, territory.region);
+        const sourceMatches = source && result.source && ['id', 'title', 'url', 'license', 'licenseUrl', 'termsUrl', 'datasetDate', 'country', 'region'].every(field => result.source[field] === source[field]);
         if (result.accountKey !== accountKey || typeof result.available !== 'boolean' ||
-          (!id && (!Array.isArray(result.entries) || result.entries.length > 500 || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !['ready', 'unsupported'].includes(entry.status)))) ||
-          (id && (result.entry?.id !== id || !result.source || typeof result.source.title !== 'string' || typeof result.source.datasetDate !== 'string' ||
-            !/^https:\/\/geolion\.zh\.ch\//.test(result.source.url || '') || !/^https:\/\/data\.stadt-zuerich\.ch\//.test(result.source.licenseUrl || '')))) throw new Error('Deine Auswahl oder Anmeldung hat sich geändert.');
-        if (id) return { ...result, entry: { ...result.entry, boundary: importRevierBoundary(JSON.stringify(result.entry.boundary), 'geojson') } };
+          (result.available && !sourceMatches) ||
+          (!id && (!Array.isArray(result.entries) || result.entries.length > 500 || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !['territory', 'federal-ban', 'cantonal-ban'].includes(entry.kind)))) ||
+          (id && (!result.available || result.entry?.id !== id || result.entry.kind !== 'territory'))) throw new Error('Deine Auswahl oder Anmeldung hat sich geändert.');
+        if (id) {
+          const boundarySource = normalizeRevierBoundarySource(result.boundarySource, territory);
+          if (!boundarySource || boundarySource.sourceId !== source.id || boundarySource.featureId !== id || boundarySource.fetchedAt !== result.fetchedAt || boundarySource.changed) throw new Error('Der Herkunftsnachweis ist unvollständig. Bitte den Datensatz erneut abrufen.');
+          return { ...result, source, boundarySource, entry: { ...result.entry, boundary: importRevierBoundary(JSON.stringify(result.entry.boundary), 'geojson') } };
+        }
         return result;
       })();
       const result = await Promise.race([operation, new Promise((_, reject) => {
@@ -65,7 +77,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     }
   }
   function select(value) {
-    if (!live() || busyRef.current || value && !dataRef.current?.entries.some(entry => entry.id === value && entry.status === 'ready')) return;
+    if (!live() || busyRef.current || value && !dataRef.current?.entries.some(entry => entry.id === value && entry.status === 'ready' && entry.kind === 'territory')) return;
     ticket.current++; pending.current?.abort(); selectedRef.current = value; previewRef.current = null;
     setSelected(value); setPreview(null); setError('');
   }
@@ -74,16 +86,16 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     // Consume the exact preview before callbacks; retained buttons and double
     // clicks cannot submit a superseded territory or submit the same copy twice.
     previewRef.current = null; setPreview(null); ticket.current++;
-    onSelectRef.current?.(preview.entry.boundary, preview.entry.name);
+    onSelectRef.current?.(preview.entry.boundary, preview.entry.name, preview.boundarySource);
   }
   if (!parentActive()) return null;
   return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Amtliches Revier auswählen</h3>
     <p>Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.</p>
     <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : 'Verfügbare Reviere abrufen'}</button>
     {error && <p role="alert">{error}</p>}
-    {data && <><p>{data.message}</p>{data.completeness && <p>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} nicht übernommen.</p>}{data.entries.length > 0 && <label className={styles.field}>Revier aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">Revier wählen</option>{data.entries.map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</select></label>}
+    {data && <><p>{data.message}</p>{data.completeness && <p>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.territories} Revierobjekte · {data.completeness.protectedAreas} Banngebietsobjekte · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} nicht übernommen.</p>}{data.entries.length > 0 && <label className={styles.field}>Revier aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">Revier wählen</option><optgroup label="Reviere">{data.entries.filter(entry => entry.kind === 'territory').map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</optgroup>{data.entries.some(entry => entry.kind !== 'territory') && <optgroup label="Banngebietsobjekte · keine Revierübernahme">{data.entries.filter(entry => entry.kind !== 'territory').map(entry => <option key={entry.id} value={entry.id} disabled>{entry.name} · {entry.kind === 'federal-ban' ? 'eidgenössisch' : 'kantonal'}</option>)}</optgroup>}</select></label>}
       {selected && <button className={styles.button} type="button" disabled={busy || disabled} onClick={() => request(selected)}>Grenze zur Vorschau laden</button>}
     </>}
-    {preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. Angegebener Datenstand: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a></p></div>}
+    {preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. Angegebener Datenstand: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>{getRevierBoundaryNotices(preview.boundarySource)?.attribution}</p><p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen. Herkunft und Nutzungsbedingungen bleiben bei Weitergabe erhalten.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a> · <a href={preview.source.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p></div>}
   </section>;
 }

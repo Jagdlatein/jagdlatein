@@ -57,13 +57,15 @@ test('GeoJSON geometry, single Feature and single FeatureCollection import the s
   assert.deepEqual(importRevierBoundary(JSON.stringify(height), 'json'), height);
 });
 
-test('no multiple polygons, holes, other geometries, malformed JSON or unclosed rings are silently simplified', () => {
+test('ambiguous collections, invalid holes, other geometries and unclosed rings are never simplified', () => {
   for (const value of [{ type: 'FeatureCollection', features: [] }, { type: 'FeatureCollection', features: [polygon, polygon] },
-    { type: 'MultiPolygon', coordinates: [polygon.coordinates] }, { type: 'Point', coordinates: [8, 47] },
+    { type: 'Point', coordinates: [8, 47] },
     { type: 'Polygon', coordinates: [...polygon.coordinates, polygon.coordinates[0]] },
     { type: 'Polygon', coordinates: [polygon.coordinates[0].slice(0, -1)] }, { ...polygon, extra: 1 }]) {
     assert.throws(() => importRevierBoundary(JSON.stringify(value), 'geojson'));
   }
+  const multi = { type: 'MultiPolygon', coordinates: [polygon.coordinates] };
+  assert.deepEqual(importRevierBoundary(JSON.stringify(multi), 'geojson'), multi);
   assert.throws(() => importRevierBoundary('{', 'json'), /JSON/);
   assert.throws(() => importRevierBoundary('', 'kml'), /leere/);
   assert.throws(() => importRevierBoundary('x', 'kmz'), /KMZ/);
@@ -99,7 +101,9 @@ test('bounded imports reject large text, many vertices and antimeridian shapes e
   assert.throws(() => importRevierBoundary('ä'.repeat(140000), 'json'), /gross/);
   const ring = Array.from({ length: 1000 }, (_, i) => [8 + Math.cos(i * 2 * Math.PI / 1000), 47 + Math.sin(i * 2 * Math.PI / 1000)]);
   ring.push([...ring[0]]);
-  assert.throws(() => importRevierBoundary(JSON.stringify({ type: 'Polygon', coordinates: [ring] }), 'json'), /viele Eckpunkte/);
+  const larger = { type: 'Polygon', coordinates: [ring] };
+  assert.deepEqual(importRevierBoundary(JSON.stringify(larger), 'json'), larger);
+  assert.throws(() => importRevierBoundary(JSON.stringify({ type: 'Polygon', coordinates: [Array.from({ length: 8193 }, () => [8, 47])] }), 'json'), /viele Eckpunkte/);
   assert.throws(() => importRevierBoundary(kml('179,47 -179,47 -179,48 179,47'), 'kml'), /180/);
 });
 
@@ -124,10 +128,12 @@ test('unsafe XML, entities, network references and active or unsupported KML ele
     base.replace('<Placemark>', '<Placemark><script>alert(1)</script>'),
     base.replace('<Placemark>', '<Placemark onclick="alert(1)">'),
     base.replace('<Placemark>', '<Placemark><styleUrl>https://example.invalid/a</styleUrl>'),
-    base.replace('<Polygon>', '<MultiGeometry><Polygon>').replace('</Polygon>', '</Polygon></MultiGeometry>'),
+    base.replace('<Polygon>', '<MultiGeometry><MultiGeometry><Polygon>').replace('</Polygon>', '</Polygon></MultiGeometry></MultiGeometry>'),
     base.replace('<outerBoundaryIs>', '<innerBoundaryIs>').replace('</outerBoundaryIs>', '</innerBoundaryIs>'),
     base + base, base.replace('</kml>', ''),
   ]) assert.throws(() => importRevierBoundary(value, 'kml'));
+  const grouped = base.replace('<Polygon>', '<MultiGeometry><Polygon>').replace('</Polygon>', '</Polygon></MultiGeometry>');
+  assert.deepEqual(importRevierBoundary(grouped, 'kml'), { type: 'MultiPolygon', coordinates: [[[[8, 47], [9, 47], [9, 48], [8, 47]]]] });
 });
 
 test('multiple KML polygons and excessive nesting fail without selecting a convenient first polygon', () => {

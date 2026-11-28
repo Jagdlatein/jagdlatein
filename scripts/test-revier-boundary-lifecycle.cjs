@@ -21,8 +21,8 @@ async function fixture(t, initial = {}) {
   const source = load('lib/revier-boundaries-server.js').REVIER_BOUNDARY_SOURCE;
   const { createRoot } = local('react-dom/client'), root = createRoot(dom.window.document.getElementById('root'));
   let props = { territory: { id: 'forest', country: 'CH', region: 'ZH' }, accountKey, onSelect: (...args) => selected.push(args), isCurrent: () => true, ...initial }, disposed = false;
-  const catalog = { accountKey, available: true, source, fetchedAt: '2026-11-28T12:00:00Z', message: 'Datierte Quelle.', entries: [{ id: '1', name: 'Synthetische Testfläche', status: 'ready' }] };
-  const detail = { ...catalog, entry: { id: '1', name: 'Synthetische Testfläche', boundary: { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47]]] } } };
+  const catalog = { accountKey, available: true, source, fetchedAt: '2026-11-28T12:00:00.000Z', message: 'Datierte Quelle.', entries: [{ id: '1', name: 'Synthetische Testfläche', status: 'ready', kind: 'territory' }] };
+  const detail = { ...catalog, boundarySource: { sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: catalog.fetchedAt, changed: false }, entry: { id: '1', kind: 'territory', name: 'Synthetische Testfläche', boundary: { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47]]] } } };
   async function render(next) { props = { ...props, ...next }; await React.act(async () => { root.render(React.createElement(React.StrictMode, null, React.createElement(Component, props))); }); }
   function button(text) { const found = [...dom.window.document.querySelectorAll('button')].filter(node => node.textContent.includes(text)); assert.equal(found.length, 1, text); return found[0]; }
   async function call(handler, event) { await React.act(async () => { handler(event); await new Promise(done => setImmediate(done)); }); }
@@ -42,6 +42,38 @@ test('boundary picker StrictMode stays manual and consumes a valid current previ
   const h = await fixture(t); assert.equal(h.requests.length, 0); await h.preview();
   const apply = propsOf(h.button('Zur Importvorschau')).onClick;
   await h.call(() => { apply(); apply(); }); assert.equal(h.selected.length, 1); assert.deepEqual(h.selected[0][0], h.detail.entry.boundary);
+  assert.deepEqual(h.selected[0][2], h.detail.boundarySource);
+});
+
+test('Luzern ban objects are visible separately but cannot trigger a detail fetch or be adopted', async t => {
+  const h = await fixture(t, { territory: { id: 'lucerne', country: 'CH', region: 'LU' } });
+  const source = createLoader()('lib/revier-boundary-sources.js').getRevierBoundarySource('CH','LU');
+  h.catalog.source = source;
+  h.catalog.entries = [{id:'1',name:'Revier',status:'ready',kind:'territory'},{id:'2',name:'Banngebiet',status:'ready',kind:'federal-ban'}];
+  await h.catalogue();
+  const groups = [...h.dom.window.document.querySelectorAll('optgroup')];
+  assert.equal(groups.length,2); assert.match(groups[1].label,/Banngebietsobjekte/); assert.equal(groups[1].querySelector('option').disabled,true);
+  await h.call(propsOf(h.dom.window.document.querySelector('select')).onChange,{target:{value:'2'}});
+  assert.equal(h.requests.length,1); assert.equal(h.dom.window.document.querySelector('select').value,''); assert.equal(h.selected.length,0);
+});
+
+test('Forged source links or missing provenance never reach the boundary adoption callback', async t => {
+  const h = await fixture(t); await h.catalogue();
+  await h.call(propsOf(h.dom.window.document.querySelector('select')).onChange,{target:{value:'1'}});
+  await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);
+  await h.reply(h.requests[1],{...h.detail,source:{...h.detail.source,termsUrl:'https://evil.invalid'}});
+  assert.equal(h.dom.window.document.querySelector('h4'),null); assert.equal(h.selected.length,0); assert.ok(h.dom.window.document.querySelector('[role="alert"]'));
+  await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);
+  await h.reply(h.requests[2],{...h.detail,boundarySource:null});
+  assert.equal(h.dom.window.document.querySelector('h4'),null); assert.equal(h.selected.length,0);
+});
+
+test('Logout stays latched when the territory changes within the same old account generation', async t => {
+  const h = await fixture(t), retained = propsOf(h.button('Verfügbare Reviere')).onClick;
+  await h.call(()=>h.dom.window.dispatchEvent(new h.dom.window.Event('jagdlatein-logout')));
+  await h.render({territory:{id:'replacement',country:'CH',region:'LU'}});
+  await h.call(retained); await h.call(propsOf(h.button('Verfügbare Reviere')).onClick);
+  assert.equal(h.requests.length,0);
 });
 
 test('parent navigation blocks a retained catalogue request before React renders the replacement', async t => {
