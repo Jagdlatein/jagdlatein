@@ -1,0 +1,28 @@
+# Mein Revier – erster veröffentlichbarer Ausbau
+
+Stand der technischen Prüfung: 28. November 2026. Dieser Bericht ist keine vollständige fachliche oder rechtliche Zertifizierung.
+
+## Umfang
+
+Eigener Einstieg auf der Startseite und im Menü, geschützter Kontobereich mit Revierauswahl für die 51 Kantone/Bundesländer in CH/AT/DE. Private Flächen, Einrichtungen, Sichtungen und organisatorische Einsatzpläne werden erst nach ausdrücklichem Speichern im Konto hinterlegt. KML/GeoJSON wird begrenzt validiert; Vorschau und ausdrückliche Übernahme schützen bestehende Einträge. Eine Karte ist als schematische Vorschau gekennzeichnet.
+
+Google-Earth-KML exportiert die Grenzebene eingeschaltet, mit kräftiger goldener Linie, leichter Füllung und am Gelände anliegender Fläche. Das Earth-Projekt muss gespeichert und die Ebene dort eingeschaltet bleiben. Ein Export kann Googles Sichtbarkeitseinstellungen nicht dauerhaft erzwingen. Der Dateiaustausch ist kein automatischer Projektabgleich. Eigene Grenzdaten begründen keine Berechtigung oder amtliche Gültigkeit.
+
+Gruppen verwenden Besitzer-, Bearbeitungs- und Leserechte, konto- und revisionsgebundene Änderungen sowie einmalige zeitlich begrenzte Einladungen. Private Reviere werden nur ausdrücklich geteilt. Geteilte Einsatzpläne können gelesen und als JSON oder ICS heruntergeladen werden; kein Kalenderexport versendet Einladungen. Regionale Rechtsansichten, Wildjahr und weitere bestehende Lernbereiche sind verknüpft. Die vorgemerkte Tarifregel von 15 Prozent ab zwei zahlenden Mitgliedern ändert keine bestehenden Abos; Gruppenabrechnung ist nicht aktiviert.
+
+## Quellen und tatsächliche Abdeckung
+
+- Google Earth: [Datenimport](https://developers.google.com/maps/documentation/earth/import-data), [KML-Referenz](https://developers.google.com/kml/documentation/kmlreference), [Aufnahmezeit der Bilder](https://support.google.com/earth/answer/6327779). Keine Live-Satellitenbilder zugesagt, keine kostenpflichtige Maps-API aktiviert.
+- Sieben fest hinterlegte amtliche Einstiegsseiten für Zürich, Bern, Oberösterreich und Baden-Württemberg; fünf genau begrenzte PDF-Dokumente zusätzlich tatsächlich abgerufen. Der Vergleich erkennt Quellenänderungen, bestätigt keine Rechtsänderung und erfasst nicht sämtliche Meldungen oder verlinkten Anhänge. Andere Regionen zeigen die fehlende Abdeckung ausdrücklich.
+- Zürich: [Metadaten](https://geolion.zh.ch/geodatensatz/321), [CC0-Nachweis](https://data.stadt-zuerich.ch/dataset/ktzh_jagdreviergrenzen__ogd_/) und offizieller WFS `https://maps.zh.ch/wfs/OGDZHWFS`, Ebene `ms:ogd-0084_giszhpub_jagdreviere_f`. Tatsächlicher Abruf: 172 vollständige Objekte, darunter auch Schutzgebiete; 166 unterstützte Polygone, sechs ohne vereinfachte Ersatzfläche zurückgehalten. Metadatenstand 9. September 2024 bleibt sichtbar. Keine vollständige aktuelle DACH-Revierkarte oder Jagderlaubnis daraus abgeleitet.
+- Wetter: [MET-Nutzungsbedingungen](https://api.met.no/doc/TermsOfService), [FAQ](https://api.met.no/doc/FAQ) und [Änderung vom 5. November 2026](https://docs.api.met.no/2026/11/05/service-distruptions-revised-tos.html). Betreiberfreigabe für den benannten Anbieter und den gerundeten Mittelpunkt liegt vor. Ausschliesslich ausdrücklicher Nutzerabruf; Prognose mit Modellstand, keine Live-Messung. Nur der auf zwei Dezimalstellen gerundete Punkt geht über Jagdlateins Server an MET. Kein Reviername, Grenzpolygon, Konto oder Geräte-IP. Supabase-Cache respektiert mindestens drei Stunden und `Expires`, auch bei Fehlern; Quoten und Grenzen sind serverseitig geprüft. Es wurde noch keine echte Nutzerprognose im Browser geprüft.
+
+## Sicherheit und Prüfung
+
+Drei additive Migrationen wurden unabhängig gegen den tatsächlich gelesenen Produktionsstand und mit isoliertem PostgreSQL geprüft und am 28. November angewendet. Die anschliessende Metadatenprüfung bestätigt zehn Tabellen mit RLS, keine direkten Browser-/Service-Tabellenrechte, beschränkte RPC-Ausführung, sechs zusätzliche kaskadierende Abhängigkeiten und den exakt erhaltenen bisherigen Kontolöschungsprüfer mit diesen Ergänzungen. Es wurden keine echten Nutzer-Revierdaten gelesen oder Testkonten in Produktion angelegt.
+
+Persönliche Kanalzustimmung gilt auch für aktuell geteilte Gruppenregionen. Queue, Claim und die letzte Prüfung vor einem Versand kontrollieren Mitgliedschaft und Einwilligung erneut; Austritt oder Entfernung sperrt alte Aufträge. Mehrere passende Reviere erzeugen keinen doppelten Hinweis pro Kanal. Worker und automatische Zustellung bleiben ausgeschaltet. Keine Nachricht wurde versendet; Scheduler und echter Zustelltest sind noch offen.
+
+405 passende Revierprüfungen und 196 Integrationsprüfungen bestanden ohne übersprungene Fälle. Darunter echte ReactDOM-/StrictMode-Lebenszeiten, isolierte PostgreSQL-Ausführung, URL-/History-/Unmount-Grenzen, KML-Rundlauf, Dateivorschauen, Rollen-/Revisionskontrollen und begrenzte Provider-Doubles. Die Tests ersetzen keine visuelle Geräteprüfung; Windows-Browserzugriff war verweigert. Produktionsbuild und tatsächliche Auslieferung werden getrennt im Chat-Workspace protokolliert. Die fremde Afternoon-JSON-Datei und der ungetrackte Marketingordner gehören nicht zur Veröffentlichung.
+
+Supabase meldet für die bewusst RPC-geschützten Tabellen den informativen Hinweis «RLS Enabled No Policy». Vier bereits bestehende Funktionen ausserhalb dieses Pakets besitzen weiterhin veränderliche Suchpfade; dies ist keine pauschale Sicherheitsfreigabe für die gesamte Datenbank. [Hinweis zur Prüfung](https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable).

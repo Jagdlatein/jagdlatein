@@ -235,6 +235,7 @@ export default function LoginPage({ registration = false, allowRegistration = fa
         <p id="resend-help">{resendSeconds > 0 ? <><span aria-hidden="true">Neuer Code in {resendSeconds} {resendSeconds === 1 ? "Sekunde" : "Sekunden"}.</span><span className={authStyles.srOnly}>Bitte warte kurz, bevor du einen neuen Code anforderst.</span></> : "Kein Code angekommen? Prüfe zuerst den Spamordner und fordere dann einen neuen Code an."}</p>
       </div>}
       {!registration && !isTestMail && allowReviewLogin === true && <p><Link href={`/review-login?next=${encodeURIComponent(reviewNextUrl)}`} className={styles.secondary}>Mit Prüfkonto anmelden</Link></p>}
+      {registrationMode && step === "email" && <p className={authStyles.help}>Für deinen Revieralltag kannst du nach der Anmeldung freiwillig <Link href="/registrieren?next=%2Fmein-revier%3Feinrichten%3D1">Mein Revier einrichten</Link>. Dort wählst du dein Gebiet und entscheidest separat über Benachrichtigungen.</p>}
     </section>
   </LearningToolLayout>;
 }

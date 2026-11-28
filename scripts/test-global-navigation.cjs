@@ -130,7 +130,8 @@ test('Dock links use client navigation without preloading private destinations o
   const s = setup('/konto');
   const children = s.tree.props.children;
   const links = collectLinks(children);
-  assert.equal(links.length, 33, 'The floating chat shortcut replaces its former menu entry');
+  assert.equal(links.length, 34, 'The existing dock destinations plus the separate Mein Revier entry');
+  assert.equal(links.filter(link => link.props.href === '/mein-revier').length, 1);
   for (const link of links) {
     assert.notEqual(link.type, 'a');
     assert.equal(link.props.prefetch, false);
@@ -138,6 +139,16 @@ test('Dock links use client navigation without preloading private destinations o
   s.tree.props.children[0].props.onClick();
   assert.deepEqual(s.clientNavigations, ['/']);
   assert.deepEqual(s.documentNavigations, []);
+});
+
+test('Revier invitation fragments never enter dock history or Back destinations', () => {
+  const secret = 'A'.repeat(43), path = '/mein-revier?ansicht=gruppe';
+  const current = setup('/'); current.route(`${path}#gruppe-einladung=${secret}`);
+  assert.deepEqual(current.history, ['/', path]); assert.doesNotMatch(JSON.stringify(current.history), new RegExp(secret));
+  current.hash('#gruppe'); assert.deepEqual(current.history, ['/', path]);
+  const old = setup('/konto', [`${path}#gruppe-einladung=${secret}`]);
+  old.render().props.children[0].props.onClick(); assert.equal(old.destination, path);
+  assert.doesNotMatch(JSON.stringify(old.history), new RegExp(secret));
 });
 
 test('Back falls back after a genuine router failure and never overrides a cancelled transition', async () => {
@@ -181,7 +192,7 @@ test('Menu exposes one expandable category branch and highlights the specific cu
   const details = s.tree.props.children[3];
   const links = collectLinks(details.props.children[1]);
   const categories = load('lib/learning-categories.js').learningCategoryDetails;
-  assert.deepEqual(links.map(link => link.props.href), ['/', '/lernen', ...categories.map(c => `/lernen/${c.slug}`), '/lernen/pruefungsplan', '/wildkunde', '/fotohelfer', '/lernen/lernkarten', '/kurse', '/quiz-app', '/quiz-app/leaderboard', '/jagdpraxis', '/glossar', '/community', '/news', '/lernen/videos', '/konto', '/meine-kurse', '/auswertungen', '/hilfe']);
+  assert.deepEqual(links.map(link => link.props.href), ['/', '/mein-revier', '/lernen', ...categories.map(c => `/lernen/${c.slug}`), '/lernen/pruefungsplan', '/wildkunde', '/fotohelfer', '/lernen/lernkarten', '/kurse', '/quiz-app', '/quiz-app/leaderboard', '/jagdpraxis', '/glossar', '/community', '/news', '/lernen/videos', '/konto', '/meine-kurse', '/auswertungen', '/hilfe']);
   assert.equal(new Set(links.map(link => link.props.href)).size, links.length);
   assert.equal(links.filter(link => link.props['aria-current']).length, 1);
   assert.equal(links.find(link => link.props['aria-current']).props.href, '/lernen/lernkarten');

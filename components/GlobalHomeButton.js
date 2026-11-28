@@ -18,6 +18,7 @@ const HISTORY_KEY = "jl_page_history";
 const CHAT_PATH = "/lernen/jagdlatein-chat";
 export const mainMenuItems = [
   { href: "/", title: "Startseite", icon: "home" },
+  { href: "/mein-revier", title: "Mein Revier", icon: "compass" },
   { href: "/lernen", title: "Lernbereich", icon: "book" },
   { href: "/lernen/pruefungsplan", title: "Meine Prüfung", icon: "progress" },
   { href: "/wildkunde", title: "Wildarten", icon: "deer" },
@@ -41,6 +42,10 @@ function inSection(pathname, section) {
   return pathname === section || pathname.startsWith(`${section}/`);
 }
 
+function historyPath(path) {
+  return typeof path === "string" && path.split(/[?#]/)[0] === "/mein-revier" ? path.split("#")[0] : path;
+}
+
 function readHistory() {
   try {
     const history = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || "[]");
@@ -51,7 +56,7 @@ function readHistory() {
             path.startsWith("/") &&
             !path.startsWith("//") &&
             !/[\\\u0000-\u001f\u007f]/.test(path)
-        )
+        ).map(historyPath)
       : [];
   } catch {
     return [];
@@ -60,7 +65,7 @@ function readHistory() {
 
 function writeHistory(history) {
   try {
-    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(history.map(historyPath)));
   } catch {
     // Navigation still works when browser storage is blocked or full.
   }
@@ -73,6 +78,7 @@ function tracksLawSelection(path) {
   return /^\/jagdrecht\/(?:ch|de|at)$/.test(path.split(/[?#]/)[0]);
 }
 const toolSelectionFields = {
+  "/mein-revier": ["revier", "ansicht"],
   "/revierduell": ["duell", "ziel", "v", "thema"],
   "/kurse": ["kategorie", "format"],
   "/lernen/tierstimmen": ["stimme"],
@@ -104,6 +110,8 @@ function tracksToolSelection(path) {
 }
 
 function rememberCurrentPath(history, current) {
+  // An invitation is a temporary bearer secret, never a navigation-history item.
+  current = historyPath(current);
   const previous = history[history.length - 1];
   if (previous === current) return false;
   const previousBranch = previous ? new URL(previous, "https://jagdlatein.invalid").searchParams.get("bereich") : null;
@@ -195,7 +203,7 @@ export default function GlobalHomeButton() {
   useEffect(() => {
     if (!pathname) return;
     function rememberLocation() {
-      const current = window.location.pathname + window.location.search + (window.location.hash || "");
+      const current = historyPath(window.location.pathname + window.location.search + (window.location.hash || ""));
       const history = readHistory();
       const existing = tracksTopicFragments(current) || tracksLawSelection(current) || tracksToolSelection(current) ? history.lastIndexOf(current) : -1;
       if (existing >= 0) writeHistory(history.slice(0, existing + 1));
@@ -249,7 +257,7 @@ export default function GlobalHomeButton() {
   }
 
   function goBack() {
-    const current = window.location.pathname + window.location.search + (window.location.hash || "");
+    const current = historyPath(window.location.pathname + window.location.search + (window.location.hash || ""));
     const history = readHistory();
     rememberCurrentPath(history, current);
     history.pop();

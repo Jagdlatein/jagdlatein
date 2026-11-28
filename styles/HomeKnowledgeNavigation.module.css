@@ -5,6 +5,15 @@
 .searchField > svg { flex-shrink:0; }
 .search input { width:100%; min-width:0; min-height:54px; border:0; background:none; font:inherit; font-size:17px; color:#3e321b; }
 .search button { min-height:54px; border:1px solid #796021; background:#796021; color:#fffdf7; padding:12px 20px; border-radius:12px; font:inherit; font-weight:700; cursor:pointer; }
+.revierEntry { display:flex; align-items:center; gap:18px; min-height:132px; margin:0 0 20px; padding:24px; border:1px solid #41634c; border-radius:20px; background:linear-gradient(125deg,#173a2c,#294f3a); color:#fff9e9; text-decoration:none; box-shadow:0 10px 24px #173a2c16; }
+.revierEntry:hover { background:linear-gradient(125deg,#204735,#335c43); }
+.revierIcon { display:grid; place-items:center; flex-shrink:0; width:60px; height:60px; border:1px solid #b9ca9e66; border-radius:18px; background:#ffffff0b; --icon-accent:#e6c880; }
+.revierCopy { display:grid; gap:5px; min-width:0; }
+.revierCopy strong { font-size:clamp(25px,4vw,32px); line-height:1.15; letter-spacing:-.025em; }
+.revierCopy > span:last-child { font-size:15px; line-height:1.5; color:#e1e7d8; overflow-wrap:anywhere; }
+.revierEyebrow { color:#e6c880; font-size:12px; line-height:1.4; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.revierEntry > svg:last-child { margin-left:auto; flex-shrink:0; }
+@media (max-width:420px) { .revierEntry { padding:20px 16px; gap:12px; } .revierIcon { width:48px; height:48px; border-radius:14px; } .revierEntry > svg:last-child { width:18px; } .revierCopy > span:last-child { font-size:14px; } }
 .photoHelper { display:flex; align-items:center; gap:12px; min-height:64px; margin:0 0 24px; padding:14px 16px; border:1px solid #ded0ae; border-radius:12px; background:#fffdf7; color:#35492d; text-decoration:none; }
 .photoHelper > svg { flex-shrink:0; color:#796021; }
 .photoHelper > svg:last-child { margin-left:auto; }

@@ -1,0 +1,358 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
+import Link from 'next/link';
+import LearningToolLayout from './LearningToolLayout';
+import AppIcon from './AppIcon';
+import RevierPlanning from './RevierPlanning';
+import RevierWeather from './RevierWeather';
+import RevierBoundaryPicker from './RevierBoundaryPicker';
+import RevierTeam from './RevierTeam';
+import useSelectionPageStart from '../hooks/useSelectionPageStart';
+import { examCountries, getExamProfileDetails, examProfileLawHref } from '../lib/exam-profile';
+import { EMPTY_REVIER_SETTINGS, normalizeRevierSettings, importRevierBoundary, importRevierKml, exportRevierKml, boundaryPreview } from '../lib/revier-core';
+import { getRevierCoverage, getRevierSources } from '../lib/revier-sources';
+import { requestRevierSettings, requestRevierUpdates, downloadRevierFile } from '../lib/revier-client';
+import { getRevierProjection, revierPointToSvg, svgToRevierPoint } from '../lib/revier-map';
+import { summarizeRevierImport, mergeRevierImport } from '../lib/revier-import';
+import styles from '../styles/MeinRevier.module.css';
+
+export const REVIER_VIEWS = Object.freeze([
+  ['uebersicht', 'Übersicht', 'compass'], ['karte', 'Karte', 'leaf'],
+  ['einrichtungen', 'Einträge', 'eye'], ['planung', 'Planung', 'calendar'],
+  ['gruppe', 'Gruppe', 'community'], ['wissen', 'Wissen', 'book'], ['einrichten', 'Einstellungen', 'account'],
+]);
+export function readRevierSelection(router, settings) {
+  if (!router?.isReady) return { ready: false, territory: null, view: 'uebersicht' };
+  const view = router.query.ansicht === undefined ? 'uebersicht' : router.query.ansicht;
+  const id = router.query.revier === undefined ? settings.activeId : router.query.revier;
+  if (typeof view !== 'string' || !REVIER_VIEWS.some(item => item[0] === view) ||
+      (id !== null && (typeof id !== 'string' || !id || !settings.territories.some(item => item.id === id)))) {
+    return { ready: true, invalid: true, territory: null, view: 'uebersicht' };
+  }
+  return { ready: true, territory: settings.territories.find(item => item.id === id) || null, view };
+}
+const localDate = value => {
+  if (!value || !Number.isFinite(Date.parse(value))) return 'Nicht verfügbar';
+  return new Intl.DateTimeFormat('de-CH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Zurich' }).format(new Date(value));
+};
+const id = () => crypto.randomUUID();
+const facilityNames = { hochsitz: 'Hochsitz', huette: 'Hütte', wildkammer: 'Wildkammer', sonstiges: 'Einrichtung' };
+const freshPin = () => ({ name: '', species: '', type: 'hochsitz', count: '1', date: '', lat: '', lon: '', note: '' });
+
+export default function MeinRevier() {
+  const router = useRouter();
+  const [account, setAccount] = useState({ phase: 'loading', accountKey: null, revision: 0, delivery: null });
+  const [settings, setSettings] = useState(EMPTY_REVIER_SETTINGS);
+  const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false); dirtyRef.current = dirty;
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [feed, setFeed] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [newArea, setNewArea] = useState({ name: '', country: '', region: '' });
+  const [pin, setPin] = useState(freshPin);
+  const [pinKind, setPinKind] = useState('facility');
+  const [editingPin, setEditingPin] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const importPreviewRef = useRef(null);
+  const pinSession = useRef({});
+  const currentPinSession = pinSession.current;
+  const navigation = useRef(null);
+  const lifetime = useRef({ mounted: false, generation: 0, controller: null, feedController: null, importTicket: 0, busy: false });
+  const renderGeneration = lifetime.current.generation;
+  const accountRef = useRef(account); accountRef.current = account;
+  const settingsRef = useRef(settings); settingsRef.current = settings;
+  const pinRef = useRef(pin); pinRef.current = pin;
+  const areaRef = useRef(newArea); areaRef.current = newArea;
+  const origin = JSON.stringify([router.isReady, router.asPath, router.query, account.accountKey]);
+  const originRef = useRef(origin); originRef.current = origin;
+  const selection = readRevierSelection(router, settings);
+  const territory = selection.territory;
+  const territoryRef = useRef(territory); territoryRef.current = territory;
+  const selectedMapPoint = useRef(null);
+  const { focusSelection } = useSelectionPageStart(origin, selection.ready);
+  const heading = useRef(null);
+  const live = () => lifetime.current.mounted && lifetime.current.generation === renderGeneration && originRef.current === origin;
+  const canEdit = () => live() && accountRef.current.phase === 'ready' && !lifetime.current.busy;
+  const canEditPin = () => canEdit() && pinSession.current === currentPinSession;
+  function resetPin() { pinSession.current = {}; pinRef.current = freshPin(); setPin(pinRef.current); setEditingPin(null); }
+  function invalidateAccount(message = 'Bitte melde dich erneut an.') {
+    lifetime.current.generation++; lifetime.current.importTicket++;
+    lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); lifetime.current.busy = false;
+    pinSession.current = {}; navigation.current = null; selectedMapPoint.current = null;
+    accountRef.current = { phase: 'signed-out', accountKey: null, revision: 0, delivery: null };
+    settingsRef.current = EMPTY_REVIER_SETTINGS; dirtyRef.current = false;
+    pinRef.current = freshPin(); areaRef.current = { name: '', country: '', region: '' }; importPreviewRef.current = null;
+    setAccount(accountRef.current); setSettings(EMPTY_REVIER_SETTINGS); setDirty(false); setFeed(null); setChecking(false);
+    setPin(pinRef.current); setEditingPin(null); setNewArea(areaRef.current); setImportPreview(null);
+    setBusy(false); setNotice(''); setError(message);
+  }
+
+  async function load(initialEffect = false) {
+    if (!lifetime.current.mounted || lifetime.current.busy || (!initialEffect && !live())) return;
+    lifetime.current.controller?.abort();
+    lifetime.current.feedController?.abort();
+    const generation = ++lifetime.current.generation;
+    const controller = new AbortController(); lifetime.current.controller = controller;
+    setAccount({ phase: 'loading', accountKey: null, revision: 0, delivery: null });
+    setSettings(EMPTY_REVIER_SETTINGS); setDirty(false); setFeed(null); setError(''); setNotice('');
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const result = await requestRevierSettings({ signal: controller.signal });
+      if (!lifetime.current.mounted || generation !== lifetime.current.generation || controller.signal.aborted) return;
+      settingsRef.current = result.settings; setSettings(result.settings);
+      const confirmed = { phase: 'ready', accountKey: result.accountKey, revision: result.revision, delivery: result.delivery };
+      accountRef.current = confirmed; setAccount(confirmed);
+    } catch (problem) {
+      if (!lifetime.current.mounted || generation !== lifetime.current.generation) return;
+      setAccount({ phase: 'error', accountKey: null, revision: 0, delivery: null });
+      setError(problem.name === 'AbortError' ? 'Das Laden dauert zu lange. Bitte erneut versuchen.' : problem.message);
+    } finally { clearTimeout(timer); }
+  }
+  useEffect(() => {
+    lifetime.current.mounted = true; load(true);
+    const logout = () => {
+      invalidateAccount();
+    };
+    window.addEventListener('jagdlatein-logout', logout);
+    return () => { lifetime.current.mounted = false; lifetime.current.generation++; lifetime.current.importTicket++; lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); window.removeEventListener('jagdlatein-logout', logout); };
+  }, []);
+  useEffect(() => {
+    lifetime.current.importTicket++;
+    importPreviewRef.current = null; setImportPreview(null);
+    pinSession.current = {}; navigation.current = null;
+    const picked = selectedMapPoint.current;
+    if (picked && picked.territoryId === territory?.id && selection.view === 'einrichtungen') {
+      const next = { ...freshPin(), lon: String(picked.position[0]), lat: String(picked.position[1]) };
+      pinRef.current = next; setPin(next); selectedMapPoint.current = null;
+    } else { pinRef.current = freshPin(); setPin(pinRef.current); }
+    setEditingPin(null); setError(''); setFeed(null);
+    if (selection.ready) focusSelection(heading.current);
+  }, [origin]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function change(next) {
+    if (!canEdit()) return false;
+    const normalized = normalizeRevierSettings(typeof next === 'function' ? next(settingsRef.current) : next);
+    if (!normalized) { setError('Bitte prüfe die Angaben. Der Entwurf wurde nicht übernommen.'); return false; }
+    settingsRef.current = normalized; dirtyRef.current = true; setSettings(normalized); setDirty(true); setNotice(''); setError(''); return true;
+  }
+  function changeTerritory(transform) {
+    const chosen = territoryRef.current;
+    if (!chosen || chosen.id !== territory?.id) return false;
+    return change(current => ({ ...current, territories: current.territories.map(item => item.id === chosen.id ? transform(item) : item) }));
+  }
+  async function save() {
+    if (!canEdit() || !dirtyRef.current || accountRef.current.revision !== account.revision) return;
+    const generation = lifetime.current.generation, key = accountRef.current.accountKey;
+    const value = settingsRef.current, revision = accountRef.current.revision;
+    lifetime.current.busy = true; setBusy(true); setError(''); setNotice('');
+    const controller = new AbortController(); lifetime.current.controller = controller;
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const result = await requestRevierSettings({ signal: controller.signal, settings: value, accountKey: key, revision });
+      if (!lifetime.current.mounted || generation !== lifetime.current.generation || controller.signal.aborted) return;
+      settingsRef.current = result.settings; dirtyRef.current = false; setSettings(result.settings); setDirty(false);
+      const confirmed = { phase: 'ready', accountKey: result.accountKey, revision: result.revision, delivery: result.delivery };
+      accountRef.current = confirmed; setAccount(confirmed);
+      setNotice('Dein Revier ist im Konto gespeichert.');
+    } catch (problem) {
+      if (!lifetime.current.mounted || generation !== lifetime.current.generation) return;
+      if ([401, 403].includes(problem.status) || problem.code === 'REVIER_ACCOUNT_CHANGED') {
+        invalidateAccount('Deine Anmeldung hat sich geändert. Bitte erneut anmelden.');
+        return;
+      }
+      setError(problem.name === 'AbortError' ? 'Die Speicherung ist noch nicht bestätigt. Bitte neu laden, bevor du erneut speicherst.' : problem.message);
+    } finally { clearTimeout(timer); if (lifetime.current.mounted && generation === lifetime.current.generation) { lifetime.current.busy = false; setBusy(false); } }
+  }
+  async function checkSources() {
+    if (!live() || !territory || checking || accountRef.current.phase !== 'ready') return;
+    const controller = new AbortController(); lifetime.current.feedController?.abort(); lifetime.current.feedController = controller;
+    const generation = lifetime.current.generation;
+    setChecking(true);
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const result = await requestRevierUpdates(territory, { signal: controller.signal, accountKey: accountRef.current.accountKey });
+      if (live() && generation === lifetime.current.generation && !controller.signal.aborted) setFeed(result);
+    } catch (problem) {
+      if (live() && generation === lifetime.current.generation) {
+        if ([401, 403, 409].includes(problem.status)) {
+          invalidateAccount('Deine Anmeldung hat sich geändert. Bitte erneut anmelden.');
+        } else setFeed({ sources: [], error: problem.name === 'AbortError' ? 'Die Quellenprüfung dauert zu lange. Bitte später erneut versuchen.' : problem.message });
+      }
+    } finally { clearTimeout(timer); if (live() && generation === lifetime.current.generation) setChecking(false); }
+  }
+  useEffect(() => {
+    setChecking(false);
+    if (account.phase === 'ready' && territory) checkSources();
+    return () => lifetime.current.feedController?.abort();
+  }, [territory?.id, territory?.country, territory?.region, account.phase, account.accountKey]);
+
+  function destination(view, chosen = territory?.id) {
+    const query = { ...router.query }; delete query.ansicht; delete query.revier; delete query.einrichten;
+    if (view !== 'uebersicht') query.ansicht = view;
+    if (chosen) query.revier = chosen;
+    return { pathname: '/mein-revier', query };
+  }
+  async function navigate(view, chosen) {
+    if (!live() || lifetime.current.busy || navigation.current) return;
+    const ticket = {}; navigation.current = ticket;
+    try { if (await router.push(destination(view, chosen), undefined, { shallow: true, scroll: false }) === false && live()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); }
+    catch { if (live()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); }
+    finally { if (navigation.current === ticket) navigation.current = null; }
+  }
+  function addTerritory(event) {
+    event.preventDefault(); if (!canEdit()) return;
+    const draft = areaRef.current, key = id();
+    const next = { id: key, name: draft.name, country: draft.country, region: draft.region, boundary: null, facilities: [], observations: [] };
+    if (change(current => ({ ...current, activeId: key, territories: [...current.territories, next] }))) {
+      areaRef.current = { name: '', country: '', region: '' }; setNewArea(areaRef.current); navigate('einrichten', key);
+    }
+  }
+  async function importFile(event) {
+    const file = event.target.files?.[0]; event.target.value = '';
+    if (!canEdit() || !territory || !file) return;
+    const ticket = ++lifetime.current.importTicket, chosen = territory.id;
+    importPreviewRef.current = null; setImportPreview(null);
+    if (file.size > 1024 * 1024) { setError('Bitte eine KML- oder GeoJSON-Datei bis 1 MiB wählen.'); return; }
+    setError('');
+    try {
+      const text = await file.text();
+      if (!canEdit() || ticket !== lifetime.current.importTicket || territoryRef.current?.id !== chosen) return;
+      const imported = /\.kml$/i.test(file.name) ? importRevierKml(text) : { boundary: importRevierBoundary(text, 'geojson'), facilities: [], observations: [] };
+      const preview = { imported, ticket, territoryId: chosen, name: file.name.slice(0, 160) };
+      importPreviewRef.current = preview; setImportPreview(preview);
+    } catch (problem) { if (live() && ticket === lifetime.current.importTicket) setError(problem.message || 'Die Datei konnte nicht gelesen werden.'); }
+  }
+  function applyImport(replaceExisting = false) {
+    if (!canEdit() || !importPreview || importPreviewRef.current !== importPreview || importPreview.ticket !== lifetime.current.importTicket || importPreview.territoryId !== territory?.id) return;
+    if (changeTerritory(current => mergeRevierImport(current, importPreview.imported, replaceExisting))) {
+      importPreviewRef.current = null; setImportPreview(null); lifetime.current.importTicket++; resetPin();
+      setNotice('Import in den Entwurf übernommen. Bitte prüfen und im Konto speichern.');
+    }
+  }
+  function previewOfficialBoundary(boundary, name) {
+    if (!canEdit() || !territory) return;
+    const ticket = ++lifetime.current.importTicket;
+    const preview = { ticket, territoryId: territory.id, name: `Amtlicher Quelldatensatz · ${name}`,
+      imported: { boundary, facilities: [], observations: [] } };
+    importPreviewRef.current = preview; setImportPreview(preview);
+  }
+  function exportKml() {
+    if (!live() || !territory) return;
+    try { downloadRevierFile(exportRevierKml(territory), 'jagdlatein-mein-revier.kml'); }
+    catch (problem) { if (live()) setError(problem.message); }
+  }
+  function addPin(event) {
+    event.preventDefault(); if (!canEditPin() || !territory) return;
+    const value = pinRef.current;
+    const position = [Number(value.lon), Number(value.lat)];
+    if (!value.lat.trim() || !value.lon.trim()) { setError('Bitte beide Koordinaten des Ortes eingeben.'); return; }
+    let entry;
+    if (pinKind === 'facility') entry = { id: editingPin || id(), name: value.name, type: value.type, position, note: value.note };
+    else {
+    const date = new Date(value.date);
+      const parts = value.date.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+      if (!parts || !Number.isFinite(date.getTime()) || date.getFullYear() !== Number(parts[1]) || date.getMonth() + 1 !== Number(parts[2]) || date.getDate() !== Number(parts[3]) || date.getHours() !== Number(parts[4]) || date.getMinutes() !== Number(parts[5])) { setError('Bitte ein gültiges Datum mit Uhrzeit der Beobachtung angeben.'); return; }
+      entry = { id: editingPin || id(), species: value.species, count: Number(value.count), observedAt: date.toISOString(), position, note: value.note };
+    }
+    const field = pinKind === 'facility' ? 'facilities' : 'observations';
+    if (changeTerritory(current => ({ ...current, [field]: editingPin ? current[field].map(item => item.id === editingPin ? entry : item) : [...current[field], entry] }))) {
+      resetPin(); setNotice('Eintrag im Entwurf übernommen. Bitte im Konto speichern.');
+    }
+  }
+  function editPin(kind, entry) {
+    if (!canEdit()) return;
+    pinSession.current = {};
+    const date = entry.observedAt ? new Date(entry.observedAt) : null;
+    const dateInput = date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+    setPinKind(kind); setEditingPin(entry.id); setPin({ ...freshPin(), ...entry, count: String(entry.count || 1), date: dateInput, lat: String(entry.position[1]), lon: String(entry.position[0]) });
+    document.getElementById('revier-pin-title')?.focus({ preventScroll: true });
+  }
+  const details = territory ? getExamProfileDetails(territory) : null;
+  const coverage = territory ? getRevierCoverage(territory.country, territory.region) : null;
+  const sources = territory ? getRevierSources(territory.country, territory.region) : [];
+  const selectedCountry = examCountries.find(item => item.code === newArea.country);
+  const preview = territory?.boundary ? boundaryPreview(territory.boundary) : null;
+  const projection = territory?.boundary ? getRevierProjection(territory.boundary) : null;
+  function pickMap(event) {
+    if (!canEdit() || !projection || !territory) return;
+    const svg = event.currentTarget, matrix = svg.getScreenCTM?.();
+    if (!matrix || !svg.createSVGPoint) return;
+    const point = svg.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    const position = svgToRevierPoint(projection, [local.x, local.y]);
+    if (!position) return;
+    selectedMapPoint.current = { territoryId: territory.id, position };
+    navigate('einrichtungen', territory.id);
+  }
+  const locked = busy || account.phase !== 'ready';
+  function pinField(field, value) { if (canEditPin()) { const next = { ...pinRef.current, [field]: value }; pinRef.current = next; setPin(next); } }
+  const nav = <nav className={styles.tabs} aria-label="Mein Revier Bereiche">{REVIER_VIEWS.map(([view, label, icon]) => <Link key={view} href={destination(view)} shallow scroll={false} prefetch={false} aria-current={selection.view === view ? 'page' : undefined}><AppIcon name={icon} size={18} />{label}</Link>)}</nav>;
+  const sourceList = <><p className={styles.status}>{coverage?.description || 'Noch keine geprüften regionalen Meldungsquellen eingerichtet.'} Ein erreichbares Original bestätigt keine vollständige Prüfung aller örtlichen Regeln.</p>
+    {feed?.error && <p role="alert" className={`${styles.status} ${styles.error}`}>{feed.error}</p>}
+    <ul className={styles.list}>{sources.map(source => {
+      const check = feed?.sources?.find(item => item.id === source.id);
+      return <li className={styles.source} key={source.id}><AppIcon name={source.kind === 'karte' ? 'compass' : 'law'} size={23} /><div><a href={source.url} target="_blank" rel="noopener noreferrer"><strong>{source.title}</strong></a><p className={styles.muted}>{check ? `${check.status === 'ok' ? 'Quelle abgerufen' : 'Abruf nicht bestätigt'} · ${localDate(check.checkedAt)}` : 'Noch kein aktueller Abruf bestätigt'}</p><p>{check?.message || 'Originalquelle öffnen und den dort angegebenen Geltungsbereich und Zeitraum prüfen.'}</p>{check?.documentCoverage && <p className={styles.muted}>{check.documentCoverage.message}</p>}{check?.documents?.length > 0 && <ul>{check.documents.map(document => <li key={document.url}><a href={document.url} target="_blank" rel="noopener noreferrer">{document.title}</a> · {document.status === 'ok' ? 'Datei abgerufen' : 'Dateiabruf nicht bestätigt'}</li>)}</ul>}</div></li>;
+    })}</ul><div className={styles.actions}><button type="button" className={`${styles.button} ${styles.secondary}`} disabled={checking || locked || !sources.length} onClick={checkSources}>{checking ? 'Quellen werden geprüft …' : 'Quellen erneut prüfen'}</button></div></>;
+
+  return <LearningToolLayout title="Mein Revier" description="Dein persönlicher Revierbereich mit Karte, Einträgen, amtlichen Quellen und Wissen." icon="compass" headingOnly hideCommunity robots="noindex,nofollow" className={styles.page}>
+    <div ref={heading} tabIndex={-1}>
+      <section className={styles.hero} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
+        {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready} onChange={event => navigate(selection.view, event.target.value)}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        {territory && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
+      </section>
+    </div>
+    {nav}
+    {error && <p role="alert" className={`${styles.status} ${styles.error}`}>{error}</p>}
+    {notice && <p role="status" className={`${styles.status} ${styles.good}`}>{notice}</p>}
+    {dirty && <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>}
+    {account.phase === 'loading' ? <p role="status">Dein Revierbereich wird geladen …</p> : account.phase !== 'ready' ? <section className={styles.card}><h2>Dein Revierbereich</h2><p>Deine Revierdaten wurden noch nicht geladen. Eine leere Ansicht bestätigt keine Löschung und keine Speicherung.</p><div className={styles.actions}><button type="button" className={styles.button} onClick={() => load()}>Erneut laden</button>{account.phase === 'signed-out' && <Link className={`${styles.button} ${styles.secondary}`} href="/login?next=%2Fmein-revier">Anmelden</Link>}</div></section> : !selection.ready ? <p role="status">Die Ansicht wird vorbereitet …</p> : selection.invalid ? <section className={styles.card}><h2>Auswahl prüfen</h2><p>Diese Ansicht oder dieses Revier ist in deinem Konto nicht verfügbar.</p><Link className={styles.button} href="/mein-revier" shallow>Zur Übersicht</Link></section> : <>
+      {(!territory || selection.view === 'einrichten') && <section className={styles.card}><h2>{territory ? 'Weiteres Revier' : 'Revier einrichten'}</h2><p>Deine Revierregion ist unabhängig von deinem Prüfungsziel. Eigene Gebiete sind in allen Kantonen und Bundesländern auswählbar; geprüfte amtliche Daten stehen bislang nur teilweise bereit.</p><form className={styles.form} onSubmit={addTerritory}>
+        <label className={styles.field}>Reviername<input value={newArea.name} maxLength={80} required disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, name: event.target.value }; areaRef.current = next; setNewArea(next); } }} placeholder="Zum Beispiel Waldrevier" /></label>
+        <div className={styles.row}><label className={styles.field}>Land<select required value={newArea.country} disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, country: event.target.value, region: '' }; areaRef.current = next; setNewArea(next); } }}><option value="">Land wählen</option>{examCountries.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label><label className={styles.field}>{selectedCountry?.regionLabel || 'Kanton / Bundesland'}<select required value={newArea.region} disabled={locked || !selectedCountry} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, region: event.target.value }; areaRef.current = next; setNewArea(next); } }}><option value="">Region wählen</option>{selectedCountry?.regions.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label></div>
+        <button className={styles.button} disabled={locked || settings.territories.length >= 10} type="submit">Revier zum Entwurf hinzufügen</button>
+      </form></section>}
+      {territory && selection.view === 'uebersicht' && <><section className={styles.card}><h2>Amtliche Meldungsquellen</h2>{sourceList}</section><section className={styles.card}><h2>Dein nächster Schritt</h2><p>Reviergrenze aus Google Earth übernehmen, Einrichtungen und Sichtungen festhalten oder passendes Jagdwissen öffnen.</p><div className={styles.actions}><Link className={styles.button} href={destination('karte')} shallow scroll={false}>Revierkarte</Link><Link className={`${styles.button} ${styles.secondary}`} href={destination('wissen')} shallow scroll={false}>Passendes Wissen</Link></div></section></>}
+      {territory && selection.view === 'uebersicht' && <RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} />}
+      {territory && selection.view === 'planung' && <><RevierPlanning territory={territory} accountKey={account.accountKey} isCurrent={live} savedPlans={territory.plans || []} onSavePlan={plan => changeTerritory(current => ({ ...current, plans: [...(current.plans || []).filter(item => item.id !== plan.id), plan] }))} onRemovePlan={planId => changeTerritory(current => ({ ...current, plans: (current.plans || []).filter(item => item.id !== planId) }))} /><RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} /></>}
+      {selection.view === 'gruppe' && <section className={styles.card}><RevierTeam accountKey={account.accountKey} personalSettings={settings} isCurrent={live} /></section>}
+      {territory && selection.view === 'karte' && <><section className={styles.card}><h2>Revierkarte</h2><p>Die Grenzskizze antippen, um an dieser Stelle einen Eintrag vorzubereiten. Den Ort vor dem Speichern prüfen; Koordinaten können im Formular korrigiert werden.</p>{preview ? <div className={styles.map}><svg viewBox={preview.viewBox} role="img" onClick={pickMap} aria-label={`Eigene Grenzskizze von ${territory.name}`}><defs><pattern id="revier-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#ffffff60" strokeWidth=".5" /></pattern></defs><rect width="320" height="200" fill="url(#revier-grid)" /><polygon points={preview.points} fill="#25543a30" stroke="#245540" strokeWidth="2" strokeLinejoin="round" />{[...territory.facilities.map(item => ({ ...item, label: facilityNames[item.type], icon: '■' })), ...territory.observations.map(item => ({ ...item, label: item.species, icon: '●' }))].map(item => {
+          const [x, y] = revierPointToSvg(projection, item.position);
+          return x >= 0 && x <= 320 && y >= 0 && y <= 200 ? <g key={`${item.icon}-${item.id}`}><title>{item.name || item.label}: {item.note}</title><text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="13" fill={item.icon === '■' ? '#795314' : '#224f60'} stroke="#fffdf7" strokeWidth=".4">{item.icon}</text></g> : null;
+        })}</svg><div className={styles.mapNote}>Eigene Grenzskizze · ■ Einrichtung · ● Sichtung. Keine Satellitenaufnahme oder amtlich bestätigte Grenze. Punkte ausserhalb des Ausschnitts bleiben in der Eintragsliste und im Export erhalten.</div></div> : <div className={styles.empty}><AppIcon name="compass" size={42} /><p>Noch keine Reviergrenze hinterlegt. Übernimm eine eigene KML- oder GeoJSON-Datei.</p></div>}
+        <p className={styles.muted}>Einzeichnungen begründen keine Jagd- oder Zutrittsberechtigung. Amtliche Grenzen und örtliche Sonderregelungen separat prüfen.</p>
+        <RevierBoundaryPicker territory={territory} accountKey={account.accountKey} onSelect={previewOfficialBoundary} disabled={locked} />
+        <label className={styles.field}>KML / GeoJSON<input type="file" accept=".kml,.geojson,.json" disabled={locked} onChange={importFile} /></label><p className={styles.muted}>KML bis 1 MiB; reine Grenzdateien bis 256 KiB. Ein Polygon ohne Löcher. Eigene Jagdlatein-KML kann auch Einrichtungen und Sichtungen enthalten. KMZ bitte zuvor in Google Earth als KML exportieren.</p>
+        {importPreview && (() => { const summary = summarizeRevierImport(territory, importPreview.imported); return <section className={styles.status} aria-label="Importvorschau"><h3>Importvorschau</h3><p>{importPreview.name}</p><p>{summary.additions} neue Einträge · {summary.unchanged} unverändert · {summary.conflicts} abweichende vorhandene Einträge.</p><p>{importPreview.imported.boundary ? 'Die Grenze aus der Datei wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die bestehende Reviergrenze bleibt erhalten.'} Nicht in der Datei enthaltene Einträge bleiben erhalten.</p><div className={styles.actions}><button type="button" className={styles.button} disabled={locked} onClick={() => applyImport(false)}>Import übernehmen · vorhandene Einträge behalten</button>{summary.conflicts > 0 && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked} onClick={() => applyImport(true)}>Import übernehmen · geänderte Einträge ersetzen</button>}<button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEdit() && importPreviewRef.current === importPreview) { importPreviewRef.current = null; setImportPreview(null); lifetime.current.importTicket++; } }}>Verwerfen</button></div></section>; })()}
+        <div className={styles.actions}><button type="button" className={styles.button} onClick={exportKml} disabled={!territory.boundary && !territory.facilities.length && !territory.observations.length}><AppIcon name="download" size={18} />Für Google Earth exportieren</button><a className={`${styles.button} ${styles.secondary}`} href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer">Google Earth öffnen</a></div><p>In Google Earth die KML in ein gespeichertes Projekt importieren und die Revierebene eingeschaltet lassen. Die Grenzlinie ist im Export standardmässig sichtbar und kräftig hervorgehoben. Google Earth verwaltet seine eigenen Sichtbarkeitseinstellungen. Änderungen dort werden erst durch erneuten Import in Jagdlatein übernommen. Termine werden separat als Planungs- oder Kalenderdateien gesichert.</p>
+      </section><section className={styles.card}><h2>Amtliche Reviergrenzen</h2><p>{coverage?.boundary?.description || 'Für diese Region sind noch keine amtlichen Reviergrenzen in Jagdlatein eingebunden. Eigene Einzeichnungen bleiben als solche gekennzeichnet.'}</p><p>Eine flächendeckende amtliche DACH-Revierkarte ist noch nicht verfügbar.</p></section></>}
+      {territory && selection.view === 'einrichtungen' && <><section className={styles.card}><h2 id="revier-pin-title" tabIndex={-1}>{editingPin ? 'Eintrag bearbeiten' : 'Einzeichnen und dokumentieren'}</h2><p>Koordinaten in Dezimalgrad eingeben, beispielsweise aus deiner eigenen Google-Earth-Markierung. Symbole unterscheiden Einrichtungen und Sichtungen.</p><form className={styles.form} onSubmit={addPin}>
+        <label className={styles.field}>Eintrag<select value={pinKind} disabled={locked || Boolean(editingPin)} onChange={event => { if (canEditPin()) { setPinKind(event.target.value); resetPin(); } }}><option value="facility">Einrichtung</option><option value="observation">Sichtung</option></select></label>
+        {pinKind === 'facility' ? <div className={styles.row}><label className={styles.field}>Bezeichnung<input required maxLength={80} value={pin.name} disabled={locked} onChange={event => pinField('name', event.target.value)} /></label><label className={styles.field}>Symbol<select value={pin.type} disabled={locked} onChange={event => pinField('type', event.target.value)}>{Object.entries(facilityNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div> : <><div className={styles.row}><label className={styles.field}>Wildart / Beobachtung<input required maxLength={80} value={pin.species} disabled={locked} onChange={event => pinField('species', event.target.value)} /></label><label className={styles.field}>Beobachtete Anzahl<input required type="number" min="1" max="10000" step="1" value={pin.count} disabled={locked} onChange={event => pinField('count', event.target.value)} /></label></div><label className={styles.field}>Beobachtet am<input type="datetime-local" required value={pin.date} disabled={locked} onChange={event => pinField('date', event.target.value)} /></label></>}
+        <div className={styles.row}><label className={styles.field}>Breitengrad<input required type="number" min="-90" max="90" step="any" value={pin.lat} disabled={locked} onChange={event => pinField('lat', event.target.value)} /></label><label className={styles.field}>Längengrad<input required type="number" min="-180" max="180" step="any" value={pin.lon} disabled={locked} onChange={event => pinField('lon', event.target.value)} /></label></div><label className={styles.field}>Kommentar<textarea maxLength={280} value={pin.note} disabled={locked} onChange={event => pinField('note', event.target.value)} /></label><div className={styles.actions}><button type="submit" className={styles.button} disabled={locked}>{editingPin ? 'Änderung übernehmen' : 'Zum Entwurf hinzufügen'}</button>{editingPin && <button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEditPin()) resetPin(); }}>Abbrechen</button>}</div>
+      </form></section><section className={styles.card}><h2>Einrichtungen und Sichtungen</h2><ul className={styles.list}>{[['facility', territory.facilities], ['observation', territory.observations]].flatMap(([kind, entries]) => entries.map(entry => <li key={`${kind}-${entry.id}`}><div className={styles.itemTitle}><AppIcon name={kind === 'facility' ? 'home' : 'eye'} size={22} />{entry.name || `${entry.species} · ${entry.count}`}</div><p className={styles.muted}>{kind === 'facility' ? facilityNames[entry.type] : localDate(entry.observedAt)} · {entry.position[1]}, {entry.position[0]}</p>{entry.note && <p>{entry.note}</p>}<div className={styles.actions}><button className={`${styles.button} ${styles.secondary}`} type="button" disabled={locked} onClick={() => editPin(kind, entry)}>Bearbeiten</button><button className={`${styles.button} ${styles.danger}`} type="button" disabled={locked} onClick={() => {
+        const field = kind === 'facility' ? 'facilities' : 'observations'; if (changeTerritory(current => ({ ...current, [field]: current[field].filter(item => item.id !== entry.id) }))) resetPin();
+      }}>Aus Entwurf entfernen</button></div></li>))}</ul>{!territory.facilities.length && !territory.observations.length && <p>Noch keine eigenen Einträge vorhanden.</p>}<p className={styles.muted}>Sichtungen sind eigene Beobachtungen, keine gesicherte Bestandszählung. Ein Einrichtungseintrag bestätigt keinen sicheren baulichen Zustand.</p></section></>}
+      {territory && selection.view === 'wissen' && <section className={styles.card}><h2>Wissen für dein Revier</h2><p>Deine Revierregion führt zum passenden regionalen Recht. Gemeinsames Naturwissen bleibt länderübergreifend verknüpft.</p><div className={styles.learning}>{[
+        [examProfileLawHref(territory), 'Recht', `${details?.region.name} · regionale Originalquellen`, 'law'],
+        ['/lernen/wildjahr', 'Wildjahr', 'Arten und Jahresverlauf', 'calendar'], ['/wildkunde', 'Wildarten', 'Merkmale und Biologie', 'deer'],
+        ['/lernen/wissen-fuers-revier', 'Revierwissen', 'Forschung verständlich einordnen', 'tree'], ['/lernen/wildbret-fallwerkstatt', 'Wildbret', 'Hygiene und Fallübungen', 'health'],
+        ['/lernen/jagdhunde', 'Jagdhunde', 'Aufgaben und Ausbildung', 'paw'], ['/lernen/tierstimmen', 'Tierstimmen', 'Originalaufnahmen vergleichen', 'sound'],
+        ['/lernen/lebensraum-werkstatt', 'Lebensräume', 'Zusammenhänge im Revier', 'leaf'],
+      ].map(([href, title, text, icon]) => <Link href={href} prefetch={false} key={href}><AppIcon name={icon} size={27} /><span><strong>{title}</strong><span>{text}</span></span></Link>)}</div></section>}
+      {selection.view === 'einrichten' && <><section className={styles.card}><h2>Benachrichtigungen</h2><p>Freiwillige Auswahl für deine eigenen Revierregionen und die mit dir geteilten Gruppenreviere. Deine Zustimmung gilt für beide. Nach einem Gruppenaustritt enden Hinweise für Regionen, die nur zu dieser Gruppe gehören. Eigene Einrichtungen und Sichtungen werden nicht als öffentliche Meldungen verteilt.</p><div className={styles.form}>{[['email', 'E-Mail'], ['push', 'App-Benachrichtigungen']].map(([channel, label]) => <label key={channel} className={styles.check}><input type="checkbox" checked={settings.channels[channel]} disabled={locked} onChange={event => change(current => ({ ...current, channels: { ...current.channels, [channel]: event.target.checked } }))} /><span><strong>{label}</strong><br />Änderungshinweise zu den eingebundenen amtlichen Quellen.</span></label>)}</div><p className={styles.status}>{account.delivery?.message || 'Der automatische Versand ist noch nicht bestätigt. Eine Auswahl allein aktiviert keine Zustellung.'}</p><p><Link href="/konto">Geräteberechtigung für Push im Konto prüfen</Link></p></section>{territory && <section className={styles.card}><h2>Revier verwalten</h2><label className={styles.field}>Reviername<input maxLength={80} value={territory.name} disabled={locked} onChange={event => changeTerritory(current => ({ ...current, name: event.target.value }))} /></label><div className={styles.actions}><button className={`${styles.button} ${styles.secondary}`} disabled={locked} onClick={() => change(current => ({ ...current, activeId: territory.id }))} type="button">Als Startrevier vormerken</button><button className={`${styles.button} ${styles.danger}`} disabled={locked} type="button" onClick={() => {
+          if (change(current => ({ ...current, territories: current.territories.filter(item => item.id !== territory.id), activeId: current.activeId === territory.id ? null : current.activeId }))) navigate('einrichten', null);
+        }}>Revier aus Entwurf entfernen</button></div><p className={styles.muted}>Entfernen wird erst mit «Im Konto speichern» dauerhaft übernommen. Vorher bei Bedarf deine KML exportieren.</p></section>}</>}
+    </>}
+    <details className={`${styles.card} ${styles.details}`}><summary>Quellen und Grenzen</summary><p>Amtliche Meldungsquellen werden zunächst für ausgewählte Regionen eingebunden. Ein technischer Abruf ist keine vollständige rechtliche Inhaltsprüfung. Quellenänderungen sind keine automatisch bestätigten Rechtsänderungen. Eine allgemeine Jagdzeit bestätigt weder persönliche Berechtigung noch sämtliche örtlichen Bedingungen.</p><ul><li><a href="https://developers.google.com/maps/documentation/earth/import-data" target="_blank" rel="noopener noreferrer">Google Earth: eigene Geodaten importieren</a></li><li><a href="https://developers.google.com/kml/documentation/kmlreference" target="_blank" rel="noopener noreferrer">KML: Sichtbarkeit und Grenzdarstellung</a></li><li><a href="https://support.google.com/earth/answer/6327779" target="_blank" rel="noopener noreferrer">Google Earth: Aufnahmezeit der Bilder</a></li></ul><p>Google-Earth-Bilder sind keine Livebilder. Der Dateiaustausch ist kein automatischer Abgleich deiner Earth-Projekte. An Google Earth gibst du die Revierdaten durch deinen ausdrücklichen Export und Import weiter. Für Wetterprognosen wird nach deinem Abruf ein gerundeter Mittelpunkt über Jagdlateins Server an MET Norway übermittelt.</p></details>
+  </LearningToolLayout>;
+}

@@ -28,6 +28,11 @@ export default function HomeKnowledgeNavigation() {
   return <section className={styles.section} aria-labelledby="home-knowledge-heading">
     <h2 id="home-knowledge-heading">Was möchtest du wissen?</h2>
     <form action="/lernen#lernen-suche" className={styles.search} role="search" aria-label="Jagdwissen durchsuchen"><label className={styles.searchField}><AppIcon name="search" size={22} /><span className={styles.srOnly}>Jagdwissen suchen</span><input type="search" name="q" maxLength={160} placeholder="Zum Beispiel Gams, Zahnformel oder Weimaraner" enterKeyHint="search" /></label><button type="submit">Suchen</button></form>
+    <Link href="/mein-revier" prefetch={false} className={styles.revierEntry} aria-label="Mein Revier öffnen">
+      <span className={styles.revierIcon}><AppIcon name="compass" size={32} /></span>
+      <span className={styles.revierCopy}><span className={styles.revierEyebrow}>Für deinen Revieralltag</span><strong>Mein Revier</strong><span>Revier · Meldungen · Google Earth</span></span>
+      <AppIcon name="arrow-right" size={22} />
+    </Link>
     <Link href="/fotohelfer" prefetch={false} className={styles.photoHelper}><AppIcon name="camera" size={25} /><span><strong>Fotohelfer</strong><span>Bildvorschläge, passende Lernbereiche und Merkmalsvergleiche</span></span><AppIcon name="arrow-right" size={18} /></Link>
     <LearningCategoryMenu />
     <details className={styles.categories}><summary>Üben, nachschlagen und austauschen</summary>

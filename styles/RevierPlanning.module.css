@@ -1,0 +1,25 @@
+.panel { background:#fffdf6; border:1px solid #d8d8c5; border-radius:20px; padding:clamp(18px,3vw,28px); color:#243a2c; }
+.panel h2 { margin:0 0 10px; font-size:clamp(24px,4vw,32px); line-height:1.2; }
+.intro { margin:0 0 20px; line-height:1.65; color:#536050; }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.field { display:grid; gap:7px; font-weight:650; font-size:15px; }
+.wide { grid-column:1/-1; }
+.field input,.field textarea { width:100%; box-sizing:border-box; min-height:48px; border:1px solid #b7c3ad; border-radius:10px; padding:11px 12px; background:#fff; color:#233d2b; font:inherit; font-weight:400; line-height:1.5; }
+.field textarea { resize:vertical; min-height:108px; }
+.field input:focus-visible,.field textarea:focus-visible,.actions button:focus-visible,.upload:focus-within { outline:3px solid #9b7c31; outline-offset:3px; }
+.hint { color:#64705d; line-height:1.55; font-size:14px; }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.actions button,.upload { display:inline-flex; align-items:center; justify-content:center; min-height:46px; box-sizing:border-box; padding:10px 16px; border:1px solid #bec9b4; border-radius:10px; color:#284631; background:#eef1e5; font:inherit; font-size:15px; font-weight:650; cursor:pointer; }
+.actions .primary { border-color:#244c35; background:#244c35; color:#fffbed; }
+.upload input { max-width:210px; font:inherit; font-size:13px; margin-left:8px; }
+.preview { margin-top:20px; padding:18px; border:1px solid #b8c99c; border-radius:14px; background:#f1f5e6; }
+.preview h3 { margin:0 0 8px; }
+.preview p { line-height:1.6; overflow-wrap:anywhere; }
+.message { padding:12px 15px; border-left:3px solid #9b7c31; background:#f6edd6; line-height:1.6; }
+.weatherLink { display:inline-flex; align-items:center; min-height:46px; box-sizing:border-box; padding:10px 16px; border:1px solid #244c35; border-radius:10px; background:#244c35; color:#fffbed; font-size:15px; line-height:1.5; font-weight:650; text-decoration:none; }
+.weatherLink:focus-visible { outline:3px solid #9b7c31; outline-offset:3px; }
+.weatherGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:10px; margin:16px 0; }
+.weatherItem { display:grid; gap:8px; padding:14px 12px; border:1px solid #d7dec9; background:#f3f5e9; border-radius:12px; }
+.weatherItem > span { font-size:23px; font-weight:700; }
+.weatherItem small { color:#58684f; line-height:1.5; }
+@media(max-width:580px) { .grid { grid-template-columns:minmax(0,1fr); } .wide { grid-column:auto; } .actions { align-items:stretch; } .actions button,.upload { flex:1 1 auto; } .upload { flex-wrap:wrap; justify-content:flex-start; } .upload input { margin-left:0; max-width:100%; } }
