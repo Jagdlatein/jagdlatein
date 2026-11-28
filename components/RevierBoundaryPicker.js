@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { importRevierBoundary } from '../lib/revier-core';
 import styles from '../styles/MeinRevier.module.css';
 
-export default function RevierBoundaryPicker({ territory, accountKey, onSelect, disabled = false }) {
+const alwaysCurrent = () => true;
+
+export default function RevierBoundaryPicker({ territory, accountKey, onSelect, disabled = false, isCurrent = alwaysCurrent }) {
   const [data, setData] = useState(null), [selected, setSelected] = useState(''), [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mounted = useRef(false), signedOut = useRef(false), current = useRef(''), pending = useRef(null), ticket = useRef(0), busyRef = useRef(false);
   const selectedRef = useRef(''), previewRef = useRef(null), dataRef = useRef(null), disabledRef = useRef(disabled), onSelectRef = useRef(onSelect);
+  const parentGuard = useRef(isCurrent); parentGuard.current = isCurrent;
   disabledRef.current = disabled; onSelectRef.current = onSelect;
   const origin = JSON.stringify([territory.id, territory.country, territory.region, accountKey]); current.current = origin;
-  const live = () => mounted.current && !signedOut.current && current.current === origin && !disabledRef.current;
+  function parentActive() {
+    try { return typeof isCurrent === 'function' && isCurrent() === true && typeof parentGuard.current === 'function' && parentGuard.current() === true; }
+    catch { return false; }
+  }
+  const live = () => mounted.current && !signedOut.current && current.current === origin && !disabledRef.current && parentActive();
   function clear() {
     ticket.current++; pending.current?.abort(); busyRef.current = false;
     selectedRef.current = ''; previewRef.current = null; dataRef.current = null;
@@ -31,7 +38,9 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
       const query = new URLSearchParams({ country: territory.country, region: territory.region }); if (id) query.set('id', id);
       const operation = (async () => {
         const response = await fetch(`/api/revier/boundaries?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+        if (!live() || job !== ticket.current || controller.signal.aborted) return null;
         const result = await response.json();
+        if (!live() || job !== ticket.current || controller.signal.aborted) return null;
         if (!response.ok) throw Object.assign(new Error(result.message || 'Die Reviergrenzen konnten nicht geladen werden.'), { status: response.status });
         if (result.accountKey !== accountKey || typeof result.available !== 'boolean' ||
           (!id && (!Array.isArray(result.entries) || result.entries.length > 500 || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !['ready', 'unsupported'].includes(entry.status)))) ||
@@ -67,6 +76,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     previewRef.current = null; setPreview(null); ticket.current++;
     onSelectRef.current?.(preview.entry.boundary, preview.entry.name);
   }
+  if (!parentActive()) return null;
   return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Amtliches Revier auswählen</h3>
     <p>Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.</p>
     <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : 'Verfügbare Reviere abrufen'}</button>
