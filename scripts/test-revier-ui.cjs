@@ -37,8 +37,16 @@ function harness(query = {}, ready = true) {
   const field = text => { const label = nodes('label', node => words(node).startsWith(text))[0]; assert.ok(label, text); return walk(label.props.children, node => ['input', 'select', 'textarea'].includes(node.type))[0]; };
   async function reply(request, value, status = 200) { request.resolve({ ok: status >= 200 && status < 300, status, json: async () => value }); await new Promise(resolve => setImmediate(resolve)); flush(); }
   async function start(value) { flush(); await reply(requests[0], body(value)); return tree; }
+  function openBoundaryTools() {
+    // This isolated element-tree harness has no ReactDOM ref attachment. Model
+    // that attachment, then use the same visible map action as a real user.
+    const panel = nodes('details', node => node.props.className === 'boundaryTools')[0]; assert.ok(panel);
+    panel.props.ref.current = { open: false };
+    nodes(load('components/RevierMapCanvas.js').default)[0].props.onBoundary(); flush();
+    assert.equal(nodes('details', node => node.props.className === 'boundaryTools')[0].props.open, true);
+  }
   function dispose() { for (const slot of slots) slot?.cleanup?.(); disposed = true; Object.assign(global, previous); }
-  return { router, requests, pushes, events, product, MapCanvas: load('components/RevierMapCanvas.js').default, nodes, button, field, flush, start, reply, dispose, route,
+  return { router, requests, pushes, events, product, MapCanvas: load('components/RevierMapCanvas.js').default, nodes, button, field, flush, start, reply, dispose, route, openBoundaryTools,
     get tree() { return tree; }, get focus() { return focus; }, get downloads() { return downloads; } };
 }
 
@@ -101,7 +109,7 @@ test('logout clears private territory content and old actions cannot save or nav
 });
 
 test('superseded file read never replaces a newer boundary', async () => {
-  const h = harness({ ansicht: 'karte' }); try { await h.start(); const input = h.nodes('input', node => node.props.type === 'file')[0];
+  const h = harness({ ansicht: 'karte' }); try { await h.start(); h.openBoundaryTools(); const input = h.nodes('input', node => node.props.type === 'file')[0];
     let resolve; const pendingText = new Promise(done => { resolve = done; });
     const first = input.props.onChange({ target: { files: [{ name: 'alt.geojson', size: 100, text: () => pendingText }], value: 'alt' } });
     const geometry = { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]]] };
@@ -133,7 +141,7 @@ test('own KML reimport previews identical records and preserves them exactly onc
   const value = settings(); value.territories[0].boundary = { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]]] };
   value.territories[0].facilities = [{ id: 'a', name: 'Eigene Hütte', type: 'huette', position: [8.02,47.02], note: 'Bleibt erhalten' }];
   const { exportRevierKml } = createLoader()('lib/revier-core.js');
-  const h = harness({ ansicht: 'karte' }); try { await h.start(value); const file = h.nodes('input', node => node.props.type === 'file')[0];
+  const h = harness({ ansicht: 'karte' }); try { await h.start(value); h.openBoundaryTools(); const file = h.nodes('input', node => node.props.type === 'file')[0];
     await file.props.onChange({ target: { files: [{ name: 'mein-revier.kml', size: 2000, text: async () => exportRevierKml(value.territories[0]) }], value: 'x' } }); h.flush();
     assert.match(words(h.tree), /1 unverändert/); h.button('Import übernehmen · vorhandene Einträge behalten').props.onClick(); h.flush();
     const save = h.button('Im Konto speichern').props.onClick(); h.flush(); const request = h.requests.find(item => item.options.method === 'PUT');

@@ -194,34 +194,67 @@ async function prepareMapPoint(h) {
   const add = h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]'); assert.ok(add);
   await h.act(() => nativeProps(add).onClick()); assert.equal(h.navigations.length, 0, 'The plus button only starts placement');
   await h.act(() => nativeProps(h.button('Mittelpunkt wählen')).onClick());
-  const navigation = h.navigations.at(-1); assert.ok(navigation);
-  assert.equal(navigation.href.query.ansicht, 'einrichtungen'); assert.equal(navigation.href.query.revier, 'wald');
+  const panel = h.container.querySelector('[data-map-entry-panel]'); assert.ok(panel);
+  assert.equal(h.navigations.length, 0, 'Choosing the map point opens the local form on the same map');
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
   assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
-  return navigation;
+  return { submit: nativeProps(panel.querySelector('form')).onSubmit,
+    change: nativeProps(panel.querySelector('input[maxlength="80"]')).onChange,
+    close: nativeProps(panel.querySelector('button[aria-label="Karteneintrag schliessen"]')).onClick };
 }
 function mapCoordinateInputs(h) {
   const input = label => { const node = [...h.container.querySelectorAll('label')].find(node => node.textContent.trim().startsWith(label)); assert.ok(node, label); return node.querySelector('input'); };
   return [input('Breitengrad'), input('Längengrad')];
 }
-test('Map placement prepares coordinates only after the exact accepted entry commit, without saving', async t => {
+test('Map placement opens the shared inline form with coordinates on the same exact URL, without saving', async t => {
   const h = await fixture(t, { query: { revier: 'wald', q: 'eigener-kontext' } }); await h.ready(); await h.sources();
-  const navigation = await prepareMapPoint(h); assert.equal(navigation.href.query.q, 'eigener-kontext');
+  const original = h.dom.window.location.href; await prepareMapPoint(h);
+  assert.equal(h.dom.window.location.href, original); assert.equal(h.router.query.q, 'eigener-kontext');
   assert.ok(h.container.querySelector('[aria-label="Interaktive Revierkarte"]'));
-  await h.route(navigation.href.query); await h.act(() => navigation.resolve(true));
   for (const input of mapCoordinateInputs(h)) { assert.notEqual(input.value, ''); assert.ok(Number.isFinite(Number(input.value))); }
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
 });
 for (const [title, view, hash] of [
   ['an unrelated committed view', { ansicht: 'uebersicht', revier: 'wald' }, ''],
-  ['a changed entry-query context', { ansicht: 'einrichtungen', revier: 'wald', q: 'anderer-kontext' }, ''],
-  ['an unexpected entry fragment', { ansicht: 'einrichtungen', revier: 'wald' }, '#anderer-kontext'],
-]) test(`A map point superseded by ${title} never fills a later manually opened entry`, async t => {
+  ['a changed map-query context', { ansicht: 'karte', revier: 'wald', q: 'anderer-kontext' }, ''],
+  ['an unexpected map fragment', { ansicht: 'karte', revier: 'wald' }, '#anderer-kontext'],
+]) test(`A map form superseded by ${title} rejects retained actions and never fills a later manually opened entry`, async t => {
   const h = await fixture(t, { query: { revier: 'wald' } }); await h.ready(); await h.sources();
-  const navigation = await prepareMapPoint(h);
-  await h.route(view, undefined, hash);
-  await h.act(() => navigation.resolve(true));
+  const retained = await prepareMapPoint(h);
+  await h.route(view, () => { retained.change({ target: { value: 'Stale map draft' } }); retained.submit({ preventDefault() {} }); retained.close(); }, hash);
+  assert.equal(Boolean(h.container.querySelector('[data-map-entry-panel]')), false);
   await h.route({ ansicht: 'einrichtungen', revier: 'wald' });
   assert.deepEqual(mapCoordinateInputs(h).map(input => input.value), ['', '']);
+  assert.doesNotMatch(h.container.textContent, /Stale map draft/); assert.equal(h.navigations.length, 0);
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+});
+
+test('an inline map Add keeps a consented background with a normalized boundary, then saves the marker only with the existing account revision button', async t => {
+  const value = settings(); value.territories[0].boundary = { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]]] };
+  const h = await fixture(t, { query: { revier: 'wald' } }); await h.ready(value); await h.sources();
+  const load = h.container.querySelector('button[aria-label="Kartenhintergrund laden"]'); assert.ok(load);
+  await h.act(() => nativeProps(load).onClick());
+  // JSDOM has no image-resource loading: these are actual renderer elements,
+  // while the HTTP double still rejects any external/provider fetch.
+  const images = [...h.container.querySelectorAll('image[href]')], imageUrls = images.map(node => node.getAttribute('href'));
+  assert.ok(images.length > 0); assert.ok(imageUrls.every(url => url.startsWith('https://wmts.geo.admin.ch/')));
+  const original = h.dom.window.location.href, retained = await prepareMapPoint(h);
+  await h.act(() => retained.change({ target: { value: 'Eigene Kanzel' } }));
+  await h.act(() => nativeProps(h.container.querySelector('[data-map-entry-panel] form')).onSubmit({ preventDefault() {} }));
+  assert.equal(Boolean(h.container.querySelector('[data-map-entry-panel]')), false);
+  assert.ok(h.container.querySelector('button[aria-label="Eigene Kanzel anzeigen"]'));
+  assert.deepEqual([...h.container.querySelectorAll('image[href]')].map(node => node.getAttribute('href')), imageUrls);
+  assert.equal(h.container.querySelector('image[href]'), images[0], 'Draft normalization preserves the loaded map image owner');
+  assert.equal(h.dom.window.location.href, original); assert.equal(h.navigations.length, 0);
+  assert.match(h.container.textContent, /Ungespeicherter Entwurf/); assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
+  let task; await h.act(() => { task = nativeProps(h.button('Im Konto speichern')).onClick(); });
+  const request = h.calls.find(call => call.options.method === 'PUT'); assert.ok(request);
+  assert.equal(request.options.headers['X-Jagdlatein-Revier-Account'], A); assert.equal(request.options.headers['X-Jagdlatein-Revier-Revision'], '3');
+  const sent = JSON.parse(request.options.body); assert.ok(h.core.normalizeRevierSettings(sent));
+  assert.equal(sent.territories[0].facilities.length, 1); assert.equal(sent.territories[0].facilities[0].name, 'Eigene Kanzel');
+  assert.equal(sent.territories[1].facilities.length, 0);
+  await h.respond(request, dto(sent, A, 4)); await task;
+  assert.match(h.container.textContent, /im Konto gespeichert/); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+  assert.ok(h.container.querySelector('button[aria-label="Eigene Kanzel anzeigen"]')); assert.equal(h.dom.window.location.href, original);
+  assert.equal(h.container.querySelector('image[href]'), images[0], 'Confirmed settings normalization also preserves the consented map');
 });

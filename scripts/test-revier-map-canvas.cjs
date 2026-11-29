@@ -87,7 +87,7 @@ for(const[name,change]of[
   ['territory',old=>({territory:{...old.territory,id:'synthetic-other',name:'Anderes synthetisches Revier'}})],
   ['account',old=>({accountKey:OTHER})],
   ['raw URL/query/hash scope',old=>({scopeKey:'/mein-revier?ansicht=karte&revier=synthetic-forest#other'})],
-  ['boundary replacement',old=>({territory:{...old.territory,boundary:structuredClone(old.territory.boundary)}})],
+  ['boundary replacement',old=>({territory:{...old.territory,boundary:{type:'Polygon',coordinates:old.territory.boundary.coordinates.map(ring=>ring.map(([lon,lat])=>[lon+0.02,lat]))}}})],
 ])test(`A ${name} change immediately resets tile permission and retained handlers before passive cleanup`,async t=>{
   const h=await fixture(t),oldLoad=propsOf(h.button('Kartenhintergrund laden')).onClick,oldInfo=propsOf(h.button('Wind & Wetter')).onClick,oldBoundary=propsOf(h.button('Grenze')).onClick;
   await h.click('Kartenhintergrund laden');assert.ok(h.images().length);const oldZoom=propsOf(h.button('Karte vergrössern')).onClick;
@@ -96,6 +96,14 @@ for(const[name,change]of[
   await h.call(()=>{oldLoad();oldZoom();oldInfo();oldBoundary()});assert.equal(h.images().length,0);
   await h.click('Kartenhintergrund laden');assert.ok(h.images().length);
 });
+test('An equivalent normalized boundary copy preserves the accepted background while an actual changed ring resets it',async t=>{
+  const h=await fixture(t);await h.click('Kartenhintergrund laden');const images=h.images(),hrefs=h.hrefs();
+  await h.render({territory:{...h.props.territory,boundary:structuredClone(h.props.territory.boundary)}});
+  assert.deepEqual(h.images(),images);assert.deepEqual(h.hrefs(),hrefs);assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);
+  const boundary=structuredClone(h.props.territory.boundary);boundary.coordinates[0][1][0]+=0.001;
+  await h.render({territory:{...h.props.territory,boundary}});assert.equal(h.images().length,0);assert.ok(h.button('Kartenhintergrund laden'));assert.equal(h.requests.length,0);assert.equal(h.created.length,0);
+});
+
 test('Parent invalidation or disabled state synchronously blocks retained permission, info, boundary and create actions',async t=>{
   let current=true;const h=await fixture(t,{isCurrent:()=>current}),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,boundary=propsOf(h.button('Grenze')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
   current=false;await h.call(()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);

@@ -135,10 +135,10 @@ test('Hiding weather for a competing map tool does not steal focus or expose a s
   await h.render({hidden:true,open:false});assert.equal(h.container.innerHTML,'');assert.equal(h.window.document.activeElement,outside);await h.render({hidden:false,open:false});assert.equal(h.window.document.activeElement,outside,'Returning a previously hidden strip must not steal focus from the current tool');assert.equal(h.container.querySelector('aside'),null);assert.equal(h.events.length,0);
 });
 
-test('Declared compact420px CSS box budgets reserve footer128px and the Google64px provider strip',()=>{
+test('Declared compact420px CSS box budgets use a short footer and preserve the Google64px provider strip',()=>{
   const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapWeather.module.css'),'utf8'),strip=css.match(/\.strip\{([^}]+)\}/)[1],panel=css.match(/\.panel\{([^}]+)\}/)[1];
-  assert.match(strip,/box-sizing:border-box/);assert.match(strip,/top:112px/);assert.match(strip,/left:88px/);assert.match(strip,/right:112px/);assert.match(strip,/max-height:calc\(100% - var\(--map-attribution-height,112px\) - 176px\)/);assert.match(strip,/overflow:auto/);
-  const cardHeight=420-128-176,cardBottom=112+cardHeight,providerTop=420-128-64;assert.equal(cardHeight,116);assert.equal(cardBottom,providerTop);assert.ok(88+58<390-112,'The control still has positive width between reserved side tools');
-  assert.match(panel,/box-sizing:border-box/);assert.match(panel,/top:14px/);assert.match(panel,/max-height:calc\(100% - var\(--map-attribution-height,112px\) - 92px\)/);assert.match(panel,/overflow:auto/);assert.ok(14+(420-128-92)<=providerTop);assert.match(css,/\.time select\{[^}]*min-height:44px/);assert.match(css,/@media\(max-width:360px\)/);
+  assert.match(strip,/box-sizing:border-box/);assert.match(strip,/top:80px/);assert.match(strip,/left:12px/);assert.match(strip,/right:76px/);assert.match(strip,/max-height:calc\(100% - var\(--map-attribution-height,44px\) - 148px\)/);assert.match(strip,/overflow:auto/);
+  const cardHeight=420-44-148,cardBottom=80+cardHeight,providerTop=420-44-64;assert.equal(cardHeight,228);assert.ok(cardBottom<=providerTop);assert.ok(320-76-12>=232,'At320px the weather control has232px width rather than a tiny middle column');
+  assert.match(panel,/box-sizing:border-box/);assert.match(panel,/top:12px/);assert.match(panel,/max-height:calc\(100% - var\(--map-attribution-height,44px\) - 92px\)/);assert.match(panel,/overflow:auto/);assert.ok(12+(420-44-92)<=providerTop);assert.match(css,/\.time select\{[^}]*min-height:44px/);assert.match(css,/@media\(max-width:360px\)/);
   // These arithmetic/source checks do not claim a visually rendered phone test.
 });

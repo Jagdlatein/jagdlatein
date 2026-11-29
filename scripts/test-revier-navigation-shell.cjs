@@ -124,5 +124,6 @@ test('Other routes retain the original dock and map-shell styling reserves the r
   assert.match(css,/\.nav\.revierNav\s*\{[^}]*grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(css,/\.revierNav \.chatLauncher\s*\{[^}]*left:max\(16px,env\(safe-area-inset-left,0px\)\)[^}]*right:auto/);
   assert.match(css,/\.revierNav \.chatLauncher\s*\{[^}]*navigation-panel-bottom/);
-  assert.match(css,/\.revierNav\.mapNav \.chatLauncher\s*\{[^}]*top:145px;[^}]*bottom:auto/);
+  assert.match(css,/\.revierNav\.mapNav \.chatLauncher\s*\{[^}]*top:auto;[^}]*bottom:calc\(var\(--navigation-panel-bottom,90px\) \+ 58px\)[^}]*width:44px;[^}]*height:44px/);
+  assert.match(css,/:global\(body:has\(\[data-revier-map\]\[data-map-google="true"\]\)\)[^}]*navigation-panel-bottom,90px\) \+ 108px/,'Google keeps its native branding strip unobstructed');
 });

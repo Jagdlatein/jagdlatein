@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'react';
+import { readWebCoursePlatform } from '../lib/web-course-platform';
+
+const ACCOUNT = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const TIMEOUT = 12000, MAX_AGE = 30000, MAX_LATITUDE = 85.0511287798066;
+// Defensive display bound, not an accuracy promise or a browser guarantee.
+const MAX_ACCURACY = 1000000;
+const unavailable = 'Dein Standort ist gerade nicht verfügbar. Versuche es erneut oder wähle den Punkt auf der Karte.';
+const timedOut = 'Die Standortsuche hat zu lange gedauert. Versuche es erneut oder wähle den Punkt auf der Karte.';
+const denied = 'Standortzugriff wurde abgelehnt. Erlaube ihn bei Bedarf in den Browser- oder App-Einstellungen.';
+const unsupported = 'Dieser Browser kann den Standort hier nicht abrufen. Öffne Jagdlatein über eine sichere Verbindung oder wähle den Punkt auf der Karte.';
+const nativeUnsupported = 'Diese App-Version unterstützt den Standortabruf noch nicht. Nutze den Standort im Webbrowser oder wähle den Ort auf der Karte.';
+const invalidPosition = 'Der Standort konnte nicht zuverlässig angezeigt werden. Wähle den Punkt auf der Karte.';
+const login = 'Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.';
+const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
+const alwaysCurrent = () => true;
+const initial = origin => ({ origin, status: 'idle', error: '' });
+function browserLocationAllowed() {
+  try {
+    const bridge = window.Capacitor;
+    // The shipped iOS app is our custom WKWebView, not Capacitor. Its push
+    // handler and camera marker are injected at document start on our origins.
+    if (window.jagdlateinNativePush !== undefined || window.webkit?.messageHandlers?.jagdlateinNativePush !== undefined || window.jagdlateinPhotoCapture === true) return false;
+    // Existing native releases lack the platform location declarations. An
+    // unknown/broken bridge must not fall through to unsafe WebView access.
+    if (bridge !== undefined && bridge !== null && (typeof bridge.getPlatform !== 'function' || bridge.getPlatform() !== 'web' || typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() !== false)) return false;
+    // Retain the existing Android WebView, first-party UA, Cordova and iOS
+    // WKWebView fallbacks. Ordinary browsers and installed web apps remain web.
+    return readWebCoursePlatform({ browserWindow: window, browserNavigator: navigator, capacitor: bridge }) === 'browser';
+  } catch { return false; }
+}
+
+// One explicit browser request, never watchPosition, persistence or a network
+// call. Native one-shot requests cannot be cancelled; stale callbacks are inert.
+export default function useRevierMapLocation({ accountKey, scopeKey = null, routePath, disabled = false, isCurrent = alwaysCurrent, onPosition } = {}) {
+  const rawPath = pathNow(), expectedPath = routePath === undefined ? rawPath : routePath;
+  const signature = [accountKey, scopeKey, rawPath, expectedPath], identity = useRef(null);
+  if (!identity.current || signature.some((value, index) => !Object.is(value, identity.current.signature[index]))) identity.current = { signature, revision: 0 };
+  const origin = identity.current, mounted = useRef(null), operation = useRef(null), latest = useRef(null), invalid = useRef(false), previousAccount = useRef(accountKey);
+  if (previousAccount.current !== accountKey) { previousAccount.current = accountKey; invalid.current = false; }
+  latest.current = { origin, disabled, isCurrent, onPosition };
+  const [state, setState] = useState(() => initial(origin));
+  const renderRevision = origin.revision, capturedJob = operation.current;
+  function active() {
+    try { return typeof accountKey === 'string' && ACCOUNT.test(accountKey) && !invalid.current && mounted.current?.origin === origin && identity.current === origin && latest.current.origin === origin && pathNow() === rawPath && rawPath === expectedPath && typeof isCurrent === 'function' && isCurrent() === true && latest.current.isCurrent() === true; }
+    catch { return false; }
+  }
+  function discard(job) {
+    if (!job || operation.current !== job) return false;
+    clearTimeout(job.timer); operation.current = null; job.origin.revision++; return true;
+  }
+  useEffect(() => {
+    const owner = { origin }; mounted.current = owner;
+    const logout = () => {
+      if (mounted.current !== owner || identity.current !== origin) return;
+      invalid.current = true;
+      if (operation.current?.owner === owner) discard(operation.current);
+      setState({ origin, status: 'blocked', error: login });
+    };
+    window.addEventListener('jagdlatein-logout', logout);
+    window.addEventListener('jagdlatein-account-deleted', logout);
+    return () => {
+      if (mounted.current === owner) mounted.current = null;
+      if (operation.current?.owner === owner) discard(operation.current);
+      window.removeEventListener('jagdlatein-logout', logout);
+      window.removeEventListener('jagdlatein-account-deleted', logout);
+    };
+  }, [origin]);
+  useEffect(() => {
+    if (disabled && operation.current?.owner === mounted.current && operation.current?.owner.origin === origin) {
+      discard(operation.current); setState(initial(origin));
+    }
+  }, [origin, disabled]);
+
+  function request() {
+    if (!active() || latest.current.disabled || renderRevision !== origin.revision || operation.current) return false;
+    const owner = mounted.current, job = { owner, origin, startedAt: Date.now(), revision: ++origin.revision, timer: null };
+    operation.current = job;
+    const owns = () => active() && !latest.current.disabled && operation.current === job && mounted.current === owner && origin.revision === job.revision;
+    function fail(message) { if (!owns()) { discard(job); return; } if (discard(job)) setState({ origin, status: 'error', error: message }); }
+    function error(value) {
+      if (!owns()) { discard(job); return; }
+      let code; try { code = value?.code; } catch { /* Ignore native error details. */ }
+      fail(Date.now() >= job.startedAt + TIMEOUT || code === 3 ? timedOut : code === 1 ? denied : unavailable);
+    }
+    function success(position) {
+      if (!owns()) { discard(job); return; }
+      if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
+      let value;
+      try {
+        const { longitude, latitude, accuracy } = position.coords, timestamp = position.timestamp;
+        if (![longitude, latitude, accuracy, timestamp].every(number => typeof number === 'number' && Number.isFinite(number)) ||
+          Math.abs(longitude) > 180 || Math.abs(latitude) > MAX_LATITUDE || accuracy < 0 || accuracy > MAX_ACCURACY || timestamp < job.startedAt - MAX_AGE || timestamp > Date.now() + 5000) throw Error('position');
+        value = { point: [longitude, latitude], accuracy, measuredAt: new Date(timestamp).toISOString() };
+      } catch { fail(invalidPosition); return; }
+      if (!owns()) { discard(job); return; }
+      if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
+      if (!discard(job)) return;
+      setState({ origin, status: 'ready', error: '' });
+      if (active() && !latest.current.disabled) { try { latest.current.onPosition?.(value); } catch { if (active()) setState({ origin, status: 'error', error: unavailable }); } }
+    }
+    setState({ origin, status: 'locating', error: '' });
+    job.timer = setTimeout(() => fail(timedOut), TIMEOUT);
+    try {
+      if (!browserLocationAllowed()) { fail(nativeUnsupported); return false; }
+      const geolocation = typeof navigator === 'undefined' ? null : navigator.geolocation;
+      if (typeof geolocation?.getCurrentPosition !== 'function' || window.isSecureContext === false) { fail(unsupported); return false; }
+      geolocation.getCurrentPosition(success, error, { enableHighAccuracy: true, timeout: TIMEOUT, maximumAge: MAX_AGE });
+      return true;
+    } catch { fail(unavailable); return false; }
+  }
+  function cancel() {
+    if (!active() || latest.current.disabled || renderRevision !== origin.revision || !capturedJob || operation.current !== capturedJob || capturedJob.owner !== mounted.current) return false;
+    if (!discard(capturedJob)) return false;
+    setState(initial(origin)); return true;
+  }
+  const selected = state.origin === origin ? state : initial(origin);
+  const inactivePending = selected.status === 'locating' && (disabled || operation.current?.origin !== origin);
+  return { status: invalid.current ? 'blocked' : inactivePending ? 'idle' : selected.status, error: invalid.current ? login : inactivePending ? '' : selected.error, request, cancel };
+}

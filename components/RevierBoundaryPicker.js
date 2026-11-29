@@ -89,6 +89,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     onSelectRef.current?.(preview.entry.boundary, preview.entry.name, preview.boundarySource);
   }
   if (!parentActive()) return null;
+  if (!getRevierBoundarySource(territory.country, territory.region)) return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Reviergrenze zuweisen</h3><p>Für diese Region ist noch kein nutzbarer amtlicher Revierdatensatz in Jagdlatein eingebunden. Importiere unten deine eigene KML- oder GeoJSON-Grenze. Der Reviername allein legt keine Lage oder Grenze fest.</p></section>;
   return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Amtliches Revier auswählen</h3>
     <p>Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.</p>
     <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : 'Verfügbare Reviere abrufen'}</button>
