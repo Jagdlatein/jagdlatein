@@ -1,0 +1,44 @@
+# Revierkarte: Bildhintergründe und gemeinsame Grenzebenen
+
+Technische und quellenbezogene Prüfung am 29. November 2026. Keine neue fachliche Zertifizierung des Lernwissens, der Jagdzeiten oder einer Jagdberechtigung.
+
+## Ergebnis und sichtbare Grenzen
+
+Die aktive Reviergrenze bleibt über dem Kartenbild gelb hervorgehoben. Weitere vorhandene eigene Reviere werden mit weissen Linien angezeigt, ohne ihre Einrichtungen oder Sichtungstexte in die Nachbarprojektion zu übernehmen. Die bestehende Kontoauswahl bleibt verbindlich; eine Nachbargrenze lässt sich erst durch einen bestätigten URL-Wechsel öffnen. Kartenlesen, Hintergrundwechsel und Grenzebenen speichern nichts.
+
+Die bisher eingebundenen amtlichen Quellen für Zürich, Luzern und den Kreis Wesel können als vollständiger geprüfter Quellkatalog geladen werden. Alle unterstützten Polygonteile und Innenlöcher bleiben unverändert. Nicht unterstützte Originalgeometrien erhalten keine erfundene Ersatzform; ihre Anzahl bleibt sichtbar. Luzerner Banngebiete werden nach dem Original-STATUS getrennt dargestellt und nicht als Revierübernahme angeboten. Der ältere Zürcher Adapter liefert keine gleichwertige vollständige Schutzgebietsklassifikation; die Anzeige spricht deshalb allgemein von amtlichen Grenzobjekten. Nordrhein-Westfalen bleibt ausdrücklich eine Teilabdeckung für den Kreis Wesel. Österreichische Luftbilder bedeuten keine neu hinzugefügte österreichweite Reviergrenzensammlung.
+
+Es gibt weiterhin keine vollständige amtliche DACH-Grenzabdeckung. Datensatzstand, Herkunft, eigene Bearbeitung, unterstützte Geometrieanzahl und fehlende Abdeckung bleiben von Bildhintergrund und Jagdberechtigung getrennt. «Alle Grenzen anzeigen» passt nur die geladenen eingeblendeten Grenzen zusammen ein. Bildschirmferne Flächen werden beim Zeichnen ausgelassen, bleiben aber vollständig im geprüften Katalog; Flächen werden nicht vereinfacht oder abgeschnitten. Ein einmal je Kartenrahmen vorbereiteter Projektor vermeidet wiederholte Koordinatenvorbereitung pro Polygonpunkt und wird gegen den bisherigen Punkttransform geprüft.
+
+## Echte Bildhintergründe
+
+- Schweiz: SWISSIMAGE-Produktlayer von swisstopo, amtliche Luftbilder. Quellenangabe ©swisstopo. Aufnahmejahr regional verschieden; die Produktauflösung ist nicht die Ortsgenauigkeit eigener Einzeichnungen.
+- Österreich: amtliches Orthofoto von basemap.at/Stadt Wien, mit der vorgeschriebenen verlinkten Quellenangabe. Die einzeln betrachtete Wiener Probe trägt 2020 als Wasserzeichen; kein heutiges Flugjahr wird behauptet.
+- Nordrhein-Westfalen: offenes DOP von Geobasis NRW. Die WMTS-Matrix 00–16 entspricht XYZ-Zoom 5–21; die Matrixnummer ist deshalb z−5. Die reale Probe liefert JPEG, auch wenn die Capabilities PNG nennen. Das Bild wird unverändert als Browserbild gelesen.
+- DACH-Übersicht: BKG-Sen2Europe-RGB-Mosaik 2021 mit 10 m Bodenauflösung. Weitere Vergrösserung ergänzt keine Bilddetails. Die vorgeschriebene Copernicus-Quellenangabe verwendet das aktuelle Veröffentlichungsjahr 2026; das Aufnahme-/Mosaikjahr 2021 wird unabhängig davon ausdrücklich angezeigt.
+- Die bisherige OpenStreetMap-Strassenkarte bleibt als bewusst wählbare Alternative erhalten. Kein EOX-, Esri-, Google- oder kostenpflichtiger bundesweiter DOP20-Dienst wurde ohne entsprechende Rechte ergänzt.
+
+Alle URLs werden aus festen öffentlichen Anbietern und streng begrenzten numerischen Rasterzellen gebaut. Für Österreich gilt z/y/x, für die Schweiz z/x/y. Der Sentinel-WMS erhält nur das Rechteck einer öffentlichen EPSG:3857-Rasterzelle, kein privates Grenzpolygon. Es gibt keine frei eingebbare Anbieter-URL, kein Kartenarchiv, keine Vorladescans und höchstens 32 aktuelle Bildkacheln. Normale Browser-/Anbieter-Caches bleiben erhalten.
+
+Bilder werden erst nach dem ausdrücklichen Laden des benannten Hintergrunds angefordert; «Nur Grenzen anzeigen» löst keinen Bildabruf aus. IP-Adresse und betrachteter Kartenausschnitt können zum jeweiligen Anbieter gelangen. Kartenbilder werden mit crossOrigin=anonymous ohne Jagdlatein-Anmeldedaten angefordert. BKG kann technische Cookie-Header liefern; eine Zusicherung, dass Kartendienste keinerlei technische Daten verwenden, wird nicht gemacht. Alte Freigabe- oder Anbieteraktionen können eine geschlossene oder ersetzte Auswahl nicht wieder übernehmen. Die reguläre und die eigenständige Datenschutzerklärung beschreiben denselben Datenfluss.
+
+## Transport, Lebenszeit und Prüfung
+
+Der neue authentifizierte Modus mode=map erweitert die bestehende Grenz-API. Die bisherigen Listen ohne Geometrien und Einzelimporte bleiben erhalten. Eine Katalogabfrage liefert die vollständige bereits gezählte Quelle, ohne Einzeldownload pro Revier; der Luzerner Adapter erhält dabei seinen gesonderten Zähler- und ID-Nachweis. Grenzen: 500 Objekte, 250000 Positionen, gemeinsames Geometriebudget, höchstens 8 MiB decodiertes JSON und 3 MiB übertragener Anwendungskörper. Grosse Kartenantworten werden vollständig mit gzip übertragen. Konto-/Widerrufsprüfungen und private no-store-Header bleiben erhalten. Übergrösse oder unvollständige Daten führen zu einer Fehlermeldung, nicht zu einer stillen Teilantwort.
+
+Reale bereits vorhandene öffentliche Original-Snapshots wurden offline durch Parser, HTTP-Kompression, echten lokalen HTTP-Transport, native Fetch-Dekompression und Clientvalidator geprüft: Luzern 126 Objekte (122 Revierobjekte, vier Banngebiete), 7523885 Byte decodiert / 2963646 Byte gzip; Wesel 288 Einträge (286 unterstützte Geometrien, zwei zurückgehalten), 3741854 Byte decodiert / 1366640 Byte gzip. Koordinaten blieben exakt. Diese Prüfung ist keine neue rechtliche Aktualitätsbestätigung der Quellen.
+
+Echte ReactDOM-/StrictMode-Prüfungen verwenden isolierte Konten und HTTP-/Datei-/Speicherdoubles. Sie prüfen unter anderem Konto-/URL-/Logout-/Unmountgrenzen, native gzip-Dekompression, Bytegrenzen, Abbruch, erneuten Versuch, vollständige Ringe und Teile, Auswahl-Tickets, verworfene Freigaben, anonyme Bildattribute sowie ausgebliebene Speicher- und Übernahmeaktionen. Quellen-/Freigabe-/Auswahlflächen sind jeweils einzeln und in der verfügbaren Höhe scrollbar. Pflichtquellen erhalten eine gemessene Höhenreserve; verdeckte Kartenwerkzeuge und der Chatlauncher konkurrieren während eines offenen Auswahlpanels nicht mit dessen Inhalt.
+
+Genau vier manuelle öffentliche Bildproben wurden abgerufen und tatsächlich angesehen: Bern, Wien, Köln und Berlin. Alle waren echte 256×256-Bilder mit passenden CORS-Antworten. Es wurden keine privaten Revierkoordinaten verwendet. Keine Browsersteuerung, Geräte- oder authentifizierte Produktionsansicht wurde damit geprüft. Keine Datenbankmigration, automatische Meldungsaktivierung, E-Mail oder Push-Nachricht erfolgte. Vollständige Lauf-, Hash- und Freigabenachweise liegen ausserhalb des Repositorys unter work/revier-aerial-nov29 im Chat-Arbeitsordner.
+
+## Gelesene Originalquellen
+
+- swisstopo, Nutzungsbedingungen und Produkt: https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste und https://www.swisstopo.admin.ch/de/orthobilder-swissimage-10-cm ; BGDI-Betrieb: https://www.geo.admin.ch/en/general-terms-of-use-fsdi ; technische XYZ-/WMTS-Dokumentation: https://docs.geo.admin.ch/visualize-data/xyz.html und https://docs.geo.admin.ch/visualize-data/wmts.html .
+- basemap.at, kommerzielle Nutzung/Quellenangabe und konkrete Orthofoto-Eigenschaften: https://basemap.at/ und https://basemap.at/orthofoto/ ; dort verlinkte aktuelle WMTS-Capabilities wurden gelesen.
+- Geobasis NRW, konkretes Produkt und Bedingungen für Daten und Dienste: https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0 und https://www.bezreg-koeln.nrw.de/system/files/media/document/file/lizenzbedingungen_geobasis_nrw.pdf ; https://www.govdata.de/dl-de/zero-2-0 .
+- BKG, Sen2Europe und tatsächlich verwendeter WMS: https://gdz.bkg.bund.de/index.php/default/open-data/wms-europamosaik-aus-sentinel-2-daten-wms-sen2europe.html ; Dokumentation: https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/eng/sen2europe_eng.pdf ; Copernicus-Nutzungshinweis: https://sgx.geodatenzentrum.de/web_public/gdz/lizenz/deu/sentinel_data_legal_notice_deu.pdf .
+- OpenStreetMap Foundation, begrenzte sichtbare Bildabrufe: https://operations.osmfoundation.org/policies/tiles/ .
+- Vercel, Antwortgrössenlimit: https://vercel.com/docs/errors/function_response_payload_too_large . Die tatsächlich übertragenen komprimierten Körper werden gesondert gemessen; die Dokumentation allein beweist keinen authentifizierten Produktionsabruf.
+
+Die vorhandenen Quellen-/Versionsnachweise der drei Grenzdatensätze bleiben unverändert. Eine zusätzliche Krefeld-Quelle ist lediglich als späterer Kandidat dokumentiert und wurde nicht ohne weitere Adapter-/Vollständigkeitsprüfung integriert.

@@ -13,13 +13,13 @@ function territory(extra={}){return{id:'synthetic-forest',name:'Synthetischer Te
 ],observations:[{id:'three',species:'Reh',count:2,observedAt:'2026-11-29T07:00:00.000Z',position:[8.005,47.005],note:'Private Testbeobachtung'}],...extra}}
 async function fixture(t,initial={}){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://example.invalid/mein-revier?ansicht=karte',pretendToBeVisual:true});
-  const descriptors=new Map(),requests=[],created=[],information=[],boundaries=[],observers=[],storage=[],geolocation=[],errors=[];
+  const descriptors=new Map(),requests=[],apiRequests=[],created=[],information=[],boundaries=[],observers=[],storage=[],geolocation=[],errors=[];
   let rect={left:0,top:0,width:390,height:640},disposed=false,probe;
   dom.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains('canvas')?{...rect,right:rect.left+rect.width,bottom:rect.top+rect.height}:{left:0,top:0,width:0,height:0,right:0,bottom:0}};
   for(const name of ['localStorage','sessionStorage'])Object.defineProperty(dom.window,name,{configurable:true,get(){storage.push(name);throw Error('No map storage expected')}});
   Object.defineProperty(dom.window.navigator,'geolocation',{configurable:true,value:{getCurrentPosition(){geolocation.push(true);throw Error('No automatic geolocation')},watchPosition(){geolocation.push(true);throw Error('No automatic geolocation')}}});
   class ResizeObserverDouble{constructor(callback){this.callback=callback;this.disconnected=false;this.elements=[];observers.push(this)}observe(element){this.elements.push(element)}disconnect(){this.disconnected=true}}
-  for(const[name,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,SVGElement:dom.window.SVGElement,ResizeObserver:ResizeObserverDouble,IS_REACT_ACT_ENVIRONMENT:true,fetch:(...args)=>{requests.push(args);throw Error('No network in map tests')}})){
+  for(const[name,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,SVGElement:dom.window.SVGElement,ResizeObserver:ResizeObserverDouble,IS_REACT_ACT_ENVIRONMENT:true,fetch:(...args)=>{if(typeof args[0]==='string'&&args[0].startsWith('/api/revier/boundaries?')){const url=new URL(args[0],'https://example.invalid');assert.deepEqual([...url.searchParams.keys()],['country','region','mode']);assert.equal(url.searchParams.get('mode'),'map');assert.equal(args[1].credentials,'same-origin');apiRequests.push(args);return Promise.resolve(Response.json({message:'Synthetic unavailable catalogue'},{status:503}));}requests.push(args);throw Error('No external network in map tests')}})){
     descriptors.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});
   }
   const originalError=console.error;console.error=(...args)=>{errors.push(args.map(String).join(' '));originalError(...args)};
@@ -40,7 +40,7 @@ async function fixture(t,initial={}){
   async function unmount(){if(!disposed){await React.act(async()=>root.unmount());disposed=true}}
   async function resize(width,height){rect={...rect,width,height};await call(()=>{for(const observer of observers)if(!observer.disconnected)observer.callback()})}
   t.after(async()=>{try{await unmount();assert.equal(requests.length,0,'No network requests were made');assert.equal(storage.length,0);assert.equal(geolocation.length,0);assert.equal(errors.filter(message=>/unmounted component|not wrapped in act|Cannot update a component/i.test(message)).length,0)}finally{console.error=originalError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
-  await render();return{container,window:dom.window,requests,created,information,boundaries,observers,storage,geolocation,errors,render,button,click,call,images,hrefs,surface,canvas,boundaryPath,logout,unmount,resize,get props(){return properties}};
+  await render();return{container,window:dom.window,requests,apiRequests,created,information,boundaries,observers,storage,geolocation,errors,render,button,click,call,images,hrefs,surface,canvas,boundaryPath,logout,unmount,resize,get props(){return properties}};
 }
 
 test('StrictMode starts with a local boundary only and no provider, storage or geolocation access',async t=>{
@@ -48,12 +48,40 @@ test('StrictMode starts with a local boundary only and no provider, storage or g
   assert.equal(h.container.querySelectorAll('iframe,script[src],link[rel="preload"],link[rel="prefetch"]').length,0);
   assert.equal(h.observers.filter(x=>!x.disconnected).length,1);assert.ok(h.observers.some(x=>x.disconnected),'StrictMode cleaned up its first observer');
 });
-test('Explicit permission creates only bounded fixed XYZ hrefs with visible OSM attribution and no cache buster',async t=>{
+test('Explicit permission creates bounded Swiss aerial XYZ hrefs with visible credit and no cache buster',async t=>{
   const h=await fixture(t);await h.click('Kartenhintergrund laden');const images=h.images();assert.ok(images.length>0&&images.length<=32);
-  for(const image of images){const url=new URL(image.getAttribute('href'));assert.equal(url.origin,'https://tile.openstreetmap.org');assert.match(url.pathname,/^\/(?:[3-9]|1[0-8])\/\d+\/\d+\.png$/);assert.equal(url.search,'');assert.equal(url.hash,'');assert.equal(image.getAttribute('width'),'256');assert.equal(image.getAttribute('height'),'256');assert.doesNotMatch(url.href,/Testwald|Hütte|Kommentar|11111111|synthetic/i)}
-  const copyright=h.container.querySelector('a[href="https://www.openstreetmap.org/copyright"]');assert.ok(copyright);assert.match(copyright.textContent,/OpenStreetMap contributors/);assert.match(h.container.textContent,/Strassenkarte/);
+  for(const image of images){const url=new URL(image.getAttribute('href'));assert.equal(url.origin,'https://wmts.geo.admin.ch');assert.match(url.pathname,/^\/1\.0\.0\/ch\.swisstopo\.swissimage-product\/default\/current\/3857\/(?:[3-9]|1[0-8])\/\d+\/\d+\.jpeg$/);assert.equal(url.search,'');assert.equal(url.hash,'');assert.equal(image.getAttribute('width'),'256');assert.equal(image.getAttribute('height'),'256');assert.equal(image.getAttribute('crossorigin'),'anonymous');assert.doesNotMatch(url.href,/Testwald|Hütte|Kommentar|11111111|synthetic/i)}
+  const copyright=h.container.querySelector('a[href="https://www.swisstopo.admin.ch/de/orthobilder-swissimage-10-cm"]');assert.ok(copyright);assert.match(copyright.textContent,/swisstopo/);assert.match(h.container.textContent,/Luftbild Schweiz/);
   assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);assert.equal(h.requests.length,0);
   await h.click('Kartenebenen');await h.click('Kartenhintergrund ausschalten');assert.equal(h.images().length,0);assert.ok(h.button('Kartenhintergrund laden'));
+});
+
+test('Explicit background changes preserve every boundary ring and use only the newly selected credited provider',async t=>{
+  const h=await fixture(t),original=h.boundaryPath();
+  await h.click('Kartenebenen');await h.click('Strassenkarte laden');
+  assert.ok(h.hrefs().length);assert.ok(h.hrefs().every(value=>new URL(value).origin==='https://tile.openstreetmap.org'));
+  assert.match(h.container.querySelector('footer').textContent,/OpenStreetMap contributors/);assert.equal(h.boundaryPath(),original);
+  const obsolete=propsOf(h.images()[0]).onError;
+  await h.click('Kartenebenen');await h.click('Satellitenbild Europa · 2021 laden');
+  assert.ok(h.hrefs().length);for(const value of h.hrefs()){const url=new URL(value);assert.equal(url.origin,'https://sgx.geodatenzentrum.de');assert.equal(url.searchParams.get('TIME'),'2021-01-01');assert.equal(url.searchParams.get('CRS'),'EPSG:3857');assert.equal(url.searchParams.get('WIDTH'),'256');assert.doesNotMatch(value,/Testwald|Kommentar|11111111|synthetic/i)}
+  assert.equal(h.boundaryPath(),original);assert.match(h.container.querySelector('footer').textContent,/10 m.*Mosaik 2021/);
+  await h.call(obsolete);assert.doesNotMatch(h.container.textContent,/Kartenbilder teilweise nicht verfügbar/);
+  const oldViewError=propsOf(h.images()[0]).onError;await h.click('Karte vergrössern');await h.call(oldViewError);assert.doesNotMatch(h.container.textContent,/Kartenbilder teilweise nicht verfügbar/);
+});
+
+test('A previous consent card cannot start image requests after dismissal or after a background session was replaced',async t=>{
+  const h=await fixture(t),oldConsent=propsOf(h.button('Kartenhintergrund laden')).onClick;
+  await h.click('Nur Grenzen anzeigen');assert.equal(h.images().length,0);
+  await h.call(oldConsent);assert.equal(h.images().length,0);
+  await h.click('Kartenebenen');const firstChoice=propsOf(h.button('Luftbild Schweiz laden')).onClick;
+  await h.click('Kartenebenen schliessen');await h.click('Kartenebenen');
+  await h.call(firstChoice);assert.equal(h.images().length,0);
+  await h.click('Luftbild Schweiz laden');assert.ok(h.images().length);
+  const firstImage=h.images()[0],obsoleteError=propsOf(firstImage).onError;
+  await h.click('Kartenebenen');await h.click('Kartenhintergrund ausschalten');
+  await h.call(oldConsent);assert.equal(h.images().length,0);
+  await h.click('Kartenhintergrund laden');assert.ok(h.images().length);assert.notEqual(h.images()[0],firstImage);
+  await h.call(obsoleteError);assert.doesNotMatch(h.container.textContent,/Kartenbilder teilweise nicht verfügbar/);
 });
 for(const[name,change]of[
   ['territory',old=>({territory:{...old.territory,id:'synthetic-other',name:'Anderes synthetisches Revier'}})],
@@ -109,20 +137,20 @@ test('Zoom, keyboard pan, pointer drag and fit manipulate one coordinate plane w
 test('Nearby records cluster once and layer switches reveal current entries without duplicate labels',async t=>{
   const h=await fixture(t);assert.equal(h.container.querySelectorAll('button.marker').length,1);await h.click('3 Einträge an diesem Ort anzeigen');
   const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.equal(selected.querySelectorAll('article').length,3);assert.match(selected.textContent,/Synthetische Hütte/);assert.match(selected.textContent,/Synthetischer Sitz/);assert.match(selected.textContent,/Reh · 2/);assert.match(selected.textContent,/Private Testbeobachtung/);
-  await h.click('Kartenebenen');const inputs=[...h.container.querySelectorAll('[aria-label="Kartenebenen"] input')];assert.equal(inputs.length,2);await h.call(propsOf(inputs[0]).onChange,{target:{checked:false}});assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);assert.equal(h.container.querySelectorAll('button.marker').length,1);assert.ok(h.button('Reh anzeigen'));
-  await h.call(propsOf(h.container.querySelectorAll('[aria-label="Kartenebenen"] input')[1]).onChange,{target:{checked:false}});assert.equal(h.container.querySelectorAll('button.marker').length,0);
+  await h.click('Kartenebenen');const field=label=>[...h.container.querySelectorAll('[aria-label="Kartenebenen"] label')].find(node=>node.textContent.trim()===label).querySelector('input');assert.equal(h.container.querySelectorAll('[aria-label="Kartenebenen"] input').length,4);await h.call(propsOf(field('Einrichtungen')).onChange,{target:{checked:false}});assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);assert.equal(h.container.querySelectorAll('button.marker').length,1);assert.ok(h.button('Reh anzeigen'));
+  await h.call(propsOf(field('Sichtungen')).onChange,{target:{checked:false}});assert.equal(h.container.querySelectorAll('button.marker').length,0);
 });
 test('Compound boundaries retain all parts and holes on the same tile projection with source credit',async t=>{
   const boundary={type:'MultiPolygon',coordinates:[[[[8,47],[8.01,47],[8.01,47.01],[8,47.01],[8,47]],[[8.002,47.002],[8.004,47.002],[8.004,47.004],[8.002,47.004],[8.002,47.002]]],[[[8.02,47],[8.03,47],[8.03,47.01],[8.02,47.01],[8.02,47]]]]};
   const source={sourceId:'ch-lu-jagdrevx-20241003',featureId:'12',datasetDate:'2024-10-03',fetchedAt:'2026-11-28T12:00:00.000Z',changed:false};
   const h=await fixture(t,{territory:territory({country:'CH',region:'LU',boundary,boundarySource:source})});
   assert.equal((h.boundaryPath().match(/M/g)||[]).length,3);assert.equal((h.boundaryPath().match(/Z/g)||[]).length,3);assert.equal(h.container.querySelector('path.boundary').getAttribute('fill-rule'),'evenodd');
-  assert.match(h.container.querySelector('footer').textContent,/rawi Kanton Luzern/);await h.click('Kartenhintergrund laden');assert.match(h.container.querySelector('footer').textContent,/OpenStreetMap contributors.*rawi Kanton Luzern/);assert.equal((h.boundaryPath().match(/M/g)||[]).length,3);
+  assert.match(h.container.querySelector('footer').textContent,/rawi Kanton Luzern/);await h.click('Kartenhintergrund laden');assert.match(h.container.querySelector('footer').textContent,/swisstopo.*rawi Kanton Luzern/);assert.equal((h.boundaryPath().match(/M/g)||[]).length,3);
 });
 test('Without a boundary existing entries frame their real location while the UI still reports no territory line',async t=>{
   const h=await fixture(t,{territory:territory({boundary:null})});assert.equal(h.boundaryPath(),'');assert.match(h.container.textContent,/Noch keine Reviergrenze/);assert.equal(h.images().length,0);assert.ok(h.button('3 Einträge an diesem Ort anzeigen'));
-  await h.click('Kartenhintergrund laden');assert.ok(h.images().length);assert.ok(h.hrefs().every(url=>new URL(url).pathname.startsWith('/15/')));
-  await h.click('Karte vergrössern');assert.ok(h.hrefs().every(url=>new URL(url).pathname.startsWith('/16/')));await h.click('Ganzes Revier anzeigen');assert.ok(h.hrefs().every(url=>new URL(url).pathname.startsWith('/15/')));assert.equal(h.created.length,0);
+  await h.click('Kartenhintergrund laden');assert.ok(h.images().length);assert.ok(h.hrefs().every(url=>new URL(url).pathname.includes('/3857/15/')));
+  await h.click('Karte vergrössern');assert.ok(h.hrefs().every(url=>new URL(url).pathname.includes('/3857/16/')));await h.click('Ganzes Revier anzeigen');assert.ok(h.hrefs().every(url=>new URL(url).pathname.includes('/3857/15/')));assert.equal(h.created.length,0);
 });
 test('An obsolete tile error cannot contaminate a replacement scope or cause retry requests',async t=>{
   const h=await fixture(t);await h.click('Kartenhintergrund laden');const oldError=propsOf(h.images()[0]).onError;

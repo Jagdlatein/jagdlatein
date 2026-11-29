@@ -67,6 +67,9 @@ export default function MeinRevier() {
   const renderGeneration = lifetime.current.generation;
   const accountRef = useRef(account); accountRef.current = account;
   const settingsRef = useRef(settings); settingsRef.current = settings;
+  const mapTerritories = useRef({ source: null, value: [] });
+  if (mapTerritories.current.source !== settings.territories) mapTerritories.current = { source: settings.territories,
+    value: settings.territories.map(({ id, name, country, region, boundary, boundarySource }) => ({ id, name, country, region, boundary, boundarySource })) };
   const pinRef = useRef(pin); pinRef.current = pin;
   const areaRef = useRef(newArea); areaRef.current = newArea;
   const origin = JSON.stringify([router.isReady, router.asPath, router.query, account.accountKey]);
@@ -338,7 +341,7 @@ export default function MeinRevier() {
       {territory && selection.view === 'uebersicht' && <RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} />}
       {territory && selection.view === 'planung' && <><RevierPlanning territory={territory} accountKey={account.accountKey} isCurrent={live} savedPlans={territory.plans || []} onSavePlan={plan => changeTerritory(current => ({ ...current, plans: [...(current.plans || []).filter(item => item.id !== plan.id), plan] }))} onRemovePlan={planId => changeTerritory(current => ({ ...current, plans: (current.plans || []).filter(item => item.id !== planId) }))} /><RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} /></>}
       {selection.view === 'gruppe' && <section className={styles.card}><RevierTeam accountKey={account.accountKey} personalSettings={settings} isCurrent={live} /></section>}
-      {territory && selection.view === 'karte' && <><RevierMapCanvas territory={territory} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} isCurrent={live} onCreateAt={prepareMapEntry} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} /><details ref={boundaryTools} className={styles.boundaryTools}><summary>Reviergrenze und Import</summary><section className={styles.card}><h2>Reviergrenze verwalten</h2>
+      {territory && selection.view === 'karte' && <><RevierMapCanvas territory={territory} territories={mapTerritories.current.value} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} isCurrent={live} onCreateAt={prepareMapEntry} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} onSelectTerritory={chosen => navigate('karte', chosen)} onSessionInvalid={message => { if (live()) invalidateAccount(message); }} /><details ref={boundaryTools} className={styles.boundaryTools}><summary>Reviergrenze und Import</summary><section className={styles.card}><h2>Reviergrenze verwalten</h2>
         <RevierBoundaryNotice source={territory.boundarySource} /><p className={styles.muted}>Einzeichnungen begründen keine Jagd- oder Zutrittsberechtigung. Amtliche Grenzen und örtliche Sonderregelungen separat prüfen.</p>
         <RevierBoundaryPicker territory={territory} accountKey={account.accountKey} onSelect={previewOfficialBoundary} disabled={locked} isCurrent={live} />
         <label className={styles.field}>KML / GeoJSON<input type="file" accept=".kml,.geojson,.json" disabled={locked} onChange={importFile} /></label><p className={styles.muted}>KML bis 1 MiB; reine Grenzdateien bis 256 KiB. Polygone mit Innenlöchern und getrennten Teilflächen; begrenzte Dateigrösse und Komplexität. Eigene Jagdlatein-KML kann auch Einrichtungen und Sichtungen enthalten. KMZ bitte zuvor in Google Earth als KML exportieren.</p>

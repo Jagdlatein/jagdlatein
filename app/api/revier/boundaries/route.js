@@ -1,6 +1,6 @@
 import { requireAccountSession, requireCurrentAccount, getAccountDatabase } from '../../../../lib/course-progress-server';
-import { requireRevierIdentity, revierJson, revierErrorResponse } from '../../../../lib/revier-server';
-import { validateBoundarySelection, getOfficialBoundaryResponse } from '../../../../lib/revier-boundaries-server';
+import { requireRevierIdentity, revierErrorResponse } from '../../../../lib/revier-server';
+import { validateBoundarySelection, getOfficialBoundaryResponse, officialBoundaryHttpResponse } from '../../../../lib/revier-boundaries-server';
 import { assertPushRequestActive } from '../../../../lib/push-registration';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,6 @@ export async function GET(req) {
     await requireCurrentAccount(database, session); assertPushRequestActive(req);
     const data = await getOfficialBoundaryResponse(selection);
     await requireCurrentAccount(database, session); assertPushRequestActive(req);
-    return revierJson({ ...data, accountKey: session.accountGeneration });
+    return officialBoundaryHttpResponse({ ...data, accountKey: session.accountGeneration });
   } catch (error) { return revierErrorResponse(error); }
 }

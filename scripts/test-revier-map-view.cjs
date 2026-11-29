@@ -95,3 +95,34 @@ test('Point framing rejects missing, excessive or invalid records as a whole rat
   assert.equal(map.fitRevierMapPoints([[8,47]],viewport,-1),null);
   assert.equal(map.fitRevierMapPoints([[-179,-70],[179,70]],viewport),null);
 });
+
+test('A combined extent fits every loaded territory without changing the source envelopes',()=>{
+  const bounds=[{west:8,south:47,east:8.1,north:47.1},{west:8.3,south:47.2,east:8.6,north:47.4}],before=structuredClone(bounds);
+  const view=map.fitRevierMapBounds(bounds,viewport,48);assert.ok(view);
+  for(const box of bounds)for(const point of [[box.west,box.south],[box.east,box.north]]){
+    const pixel=map.revierPointToMapViewport(view,viewport,point);assert.ok(pixel[0]>=48-1e-7&&pixel[0]<=342+1e-7&&pixel[1]>=48-1e-7&&pixel[1]<=672+1e-7);
+  }
+  assert.deepEqual(bounds,before);
+});
+
+test('Viewport culling keeps enclosing and touching envelopes, and rejects genuinely distant areas',()=>{
+  const view={center:[8,47],zoom:15};
+  assert.equal(map.revierMapBoundsVisible({west:7,south:46,east:9,north:48},view,viewport),true);
+  assert.equal(map.revierMapBoundsVisible({west:8,south:47,east:8.001,north:47.001},view,viewport),true);
+  assert.equal(map.revierMapBoundsVisible({west:13,south:52,east:13.1,north:52.1},view,viewport),false);
+  assert.equal(map.revierMapBoundsVisible(null,view,viewport),false);
+});
+
+test('Invalid or unframeable combined envelopes do not produce a guessed partial view',()=>{
+  for(const bounds of [null,[],[{west:9,south:47,east:8,north:48}],[{west:8,south:NaN,east:9,north:48}],Array.from({length:511},()=>({west:8,south:47,east:9,north:48}))])assert.equal(map.fitRevierMapBounds(bounds,viewport),null);
+  assert.equal(map.fitRevierMapBounds([{west:-179,south:-70,east:179,north:70}],viewport),null);
+});
+
+test('A catalogue projector exactly matches the single-point transform at zoom and world edges',()=>{
+  for(const view of [{center:[8,47],zoom:18},{center:[0,0],zoom:3},{center:[179,80],zoom:7}]){
+    const project=map.createRevierMapProjector(view,viewport);assert.ok(project);
+    for(const point of [[8,47],[8.05,47.07],[0,0],[-180,-90],[180,90],[179,85]])assert.deepEqual(project(point),map.revierPointToMapViewport(view,viewport,point));
+    assert.equal(project([NaN,47]),null);
+  }
+  assert.equal(map.createRevierMapProjector(null,viewport),null);
+});

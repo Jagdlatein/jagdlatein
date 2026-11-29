@@ -39,6 +39,7 @@
 .revierNav .moreLinks .menuBack { width:100%; flex-direction:row; justify-content:flex-start; min-height:52px; gap:12px; padding:12px; font-size:18px; border-radius:10px; }
 .revierNav .chatLauncher { left:max(16px,env(safe-area-inset-left,0px)); right:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 12px); border-color:#fff; }
 .revierNav.mapNav .chatLauncher { top:145px; bottom:auto; }
+:global(body:has([data-revier-map][data-map-panel-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
 @media (max-width: 620px) {
   .chatLauncher { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-panel-bottom, 90px) + 4px); }
   .nav { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-bottom-inset, 0px) + max(8px, env(safe-area-inset-bottom, 0px))); max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 5px; border-radius: 16px; }
