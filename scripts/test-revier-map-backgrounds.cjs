@@ -5,6 +5,24 @@ const { getRevierMapBackgrounds, getRevierMapTileUrl } = createLoader()('lib/rev
 const ids = value => getRevierMapBackgrounds(value).map(source => source.id);
 const all = [...new Map(['CH', 'AT', 'DE'].flatMap(country => getRevierMapBackgrounds({ country, region: 'NW' })).map(source => [source.id, source])).values()];
 
+test('Google is offered only by the strict rollout gate, ahead of all preserved regional alternatives', () => {
+  for (const profile of [{country:'CH',region:'ZH'},{country:'AT',region:'T'},{country:'DE',region:'NW'},{country:'DE',region:'BY'}]) {
+    const standard = ids(profile);
+    for (const off of [undefined,false,'true',1,{}]) assert.deepEqual(getRevierMapBackgrounds(profile,off).map(item=>item.id),standard);
+    const enabled = getRevierMapBackgrounds(profile,true);
+    assert.deepEqual(enabled.map(item=>item.id),['google-hybrid',...standard]);
+    assert.ok(Object.isFrozen(enabled) && Object.isFrozen(enabled[0]));
+    assert.equal(enabled[0].kind,'google'); assert.match(enabled[0].dateHint,/kein Livebild/);
+  }
+});
+
+test('Google never passes through the public XYZ/WMS URL builder or leaks a key into another provider', () => {
+  assert.equal(getRevierMapTileUrl('google-hybrid',{z:12,x:1234,y:1567}),null);
+  assert.equal(getRevierMapTileUrl('google-hybrid',{z:12,x:1234,y:1567,key:'SYNTHETIC'}),null);
+  assert.equal(getRevierMapTileUrl('Google Maps',{z:12,x:1234,y:1567}),null);
+  assert.equal(new URL(getRevierMapTileUrl('osm',{z:12,x:1234,y:1567,key:'SYNTHETIC'})).search,'');
+});
+
 test('Only the selected DACH jurisdiction receives its verified local aerial provider', () => {
   assert.deepEqual(ids({ country: 'CH', region: 'NW' }), ['ch-swissimage', 'eu-sentinel2021', 'osm']);
   assert.deepEqual(ids({ country: 'AT' }), ['at-orthofoto', 'eu-sentinel2021', 'osm']);

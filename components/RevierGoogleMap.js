@@ -1,0 +1,135 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
+
+const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
+const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
+
+// Mounted only after explicit provider consent. No geolocation, persistence,
+// private data URL, Places service, tile endpoint or DrawingManager is used.
+export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boundaries, markers, placing = false, disabled = false, onViewChange, onBoundary, onMarker, onPlace }) {
+  const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
+  const identity = useRef(null);
+  if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
+  const origin = identity.current;
+  const cameraKey = JSON.stringify([view.center[0], view.center[1], view.zoom]);
+  latest.current = { isCurrent, view, cameraKey, boundaries, markers, placing, disabled, onViewChange, onBoundary, onMarker, onPlace };
+  const [phase, setPhase] = useState({ origin, status: 'loading' });
+  function alive(ticket) {
+    try { return !loggedOut.current && generation.current === ticket && identity.current === origin && pathNow() === origin.path && latest.current.isCurrent() === true; } catch { return false; }
+  }
+  const current = ticket => alive(ticket) && !latest.current.disabled;
+  function draw(ticket) {
+    if (!current(ticket) || !ticket.layer) return;
+    // Invalidate old Data click handlers before changing the catalogue.
+    ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.lookup = new Map();
+    const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers);
+    ticket.layer.addGeoJson(value.geojson); ticket.lookup = value.lookup;
+    ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers;
+  }
+  useEffect(() => {
+    const ticket = { map: null, layer: null, lookup: new Map(), listeners: [], dragging: false, started: false }; generation.current = ticket; job.current = ticket;
+    const logout = () => { if (generation.current !== ticket || identity.current !== origin) return; loggedOut.current = true; dispose(); setPhase({ origin, status: 'closed' }); };
+    function dispose() {
+      if (generation.current === ticket) generation.current = null;
+      for (const listener of ticket.listeners) listener?.remove?.(); ticket.listeners = [];
+      ticket.unwatch?.(); ticket.unwatch = null;
+      if (ticket.layer) { ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.layer.setMap(null); }
+      ticket.lookup.clear(); ticket.map = null; ticket.layer = null;
+      pointers.current.clear(); suppressPlace.current = true;
+      if (job.current === ticket) { job.current = null; host.current?.replaceChildren(); }
+    }
+    window.addEventListener('jagdlatein-logout', logout);
+    ticket.dispose = dispose;
+    ticket.start = () => {
+      if (!current(ticket) || ticket.started) return;
+      ticket.started = true;
+      setPhase({ origin, status: 'loading' });
+      const loading = loadRevierGoogleMaps(apiKey);
+      ticket.unwatch = watchRevierGoogleMapsFailure(() => {
+        if (alive(ticket)) { dispose(); setPhase({ origin, status: 'error' }); }
+      });
+      loading.then(maps => {
+        if (!current(ticket) || !host.current) { ticket.started = false; ticket.unwatch?.(); ticket.unwatch = null; return; }
+        const initial = latest.current.view;
+        const initialCamera = latest.current.cameraKey;
+        ticket.map = new maps.Map(host.current, {
+          center: { lng: initial.center[0], lat: initial.center[1] }, zoom: initial.zoom,
+          mapTypeId: 'hybrid', minZoom: 3, maxZoom: 18, heading: 0, tilt: 0,
+          gestureHandling: 'greedy', disableDefaultUI: true, clickableIcons: false,
+          keyboardShortcuts: true, isFractionalZoomEnabled: true,
+        });
+        ticket.appliedCamera = initialCamera;
+        if (!current(ticket)) { dispose(); return; }
+        ticket.layer = new maps.Data({ map: ticket.map });
+        ticket.layer.setStyle(feature => {
+          const role = feature.getProperty('role'), point = ['facility', 'observation', 'cluster'].includes(role);
+          return point ? { clickable: true, zIndex: 8, icon: { path: maps.SymbolPath.CIRCLE, scale: 11, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } }
+            : { clickable: role !== 'active', fillColor: colours[role], fillOpacity: role === 'protected' ? 0.15 : 0.04, strokeColor: colours[role], strokeWeight: role === 'active' ? 4 : 3, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 };
+        });
+        ticket.listeners.push(ticket.map.addListener('dragstart', () => { if (current(ticket)) { ticket.dragging = true; suppressPlace.current = true; } }));
+        ticket.listeners.push(ticket.map.addListener('idle', () => {
+          ticket.dragging = false;
+          if (!current(ticket) || ticket.settingCamera || ticket.appliedCamera !== latest.current.cameraKey) return;
+          const center = ticket.map.getCenter(), zoom = ticket.map.getZoom();
+          if (center && Number.isFinite(center.lng()) && Number.isFinite(center.lat()) && Number.isFinite(zoom)) latest.current.onViewChange?.({ center: [center.lng(), center.lat()], zoom });
+        }));
+        ticket.listeners.push(ticket.map.addListener('click', event => {
+          if (!current(ticket) || !latest.current.placing || ticket.dragging || suppressPlace.current || !event.latLng) return;
+          const point = [event.latLng.lng(), event.latLng.lat()];
+          if (point.every(Number.isFinite)) latest.current.onPlace?.(point);
+        }));
+        ticket.listeners.push(ticket.layer.addListener('click', event => {
+          if (!current(ticket) || ticket.dragging || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers) return;
+          // A retained old feature event is never resolved against a new ledger.
+          const id = event.feature.getId();
+          if (ticket.layer.getFeatureById(id) !== event.feature) return;
+          event.stop?.();
+          if (latest.current.placing) {
+            if (!suppressPlace.current && event.latLng) {
+              const point = [event.latLng.lng(), event.latLng.lat()];
+              if (point.every(Number.isFinite)) latest.current.onPlace?.(point);
+            }
+            return;
+          }
+          const item = ticket.lookup.get(id);
+          if (item?.kind === 'boundary') latest.current.onBoundary?.(item.key);
+          else if (item?.kind === 'marker') latest.current.onMarker?.(item.key);
+        }));
+        draw(ticket); setPhase({ origin, status: 'ready' });
+      }).catch(() => {
+        if (alive(ticket)) { dispose(); setPhase({ origin, status: 'error' }); }
+      });
+    };
+    ticket.start();
+    return () => { window.removeEventListener('jagdlatein-logout', logout); dispose(); };
+  }, [origin]);
+  useEffect(() => {
+    const ticket = job.current;
+    if (!ticket) return;
+    if (identity.current === origin && generation.current === ticket && !loggedOut.current) ticket.map?.setOptions({ gestureHandling: disabled ? 'none' : 'greedy', keyboardShortcuts: !disabled });
+    if (!current(ticket)) { ticket.dragging = false; pointers.current.clear(); suppressPlace.current = true; return; }
+    ticket.start();
+    if (!ticket.map) return;
+    try { draw(ticket); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
+  }, [origin, boundaries, markers, disabled]);
+  useEffect(() => {
+    const ticket = job.current;
+    if (!ticket || !current(ticket) || !ticket.map) return;
+    ticket.settingCamera = true;
+    try {
+      const center = ticket.map.getCenter(), zoom = ticket.map.getZoom();
+      if (!center || Math.abs(center.lng() - view.center[0]) > 1e-8 || Math.abs(center.lat() - view.center[1]) > 1e-8) ticket.map.setCenter({ lng: view.center[0], lat: view.center[1] });
+      if (!Number.isFinite(zoom) || Math.abs(zoom - view.zoom) > 1e-6) ticket.map.setZoom(view.zoom);
+      ticket.appliedCamera = cameraKey;
+    } finally { ticket.settingCamera = false; }
+  }, [origin, view.center[0], view.center[1], view.zoom, disabled]);
+  const status = phase.origin === origin ? phase.status : 'loading';
+  return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
+    onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !current(ticket) || event.button > 0) return; if (!pointers.current.size) suppressPlace.current = false; pointers.current.add(event.pointerId); if (pointers.current.size > 1) suppressPlace.current = true; }}
+    onPointerUpCapture={event => { const ticket = job.current; if (ticket && current(ticket)) pointers.current.delete(event.pointerId); }}
+    onPointerCancelCapture={event => { const ticket = job.current; if (ticket && current(ticket) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
+    onLostPointerCapture={event => { const ticket = job.current; if (ticket && current(ticket) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
+  />{status !== 'ready' && <p role={status === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', left: 20, right: 90, top: 115, padding: 14, background: '#fffefa', color: '#193e35', borderRadius: 12 }}>{status === 'error' ? 'Google Maps konnte nicht geladen werden. Wähle in den Ebenen einen anderen Hintergrund oder lade Google Maps erneut.' : status === 'closed' ? 'Kartenansicht geschlossen.' : 'Google Maps wird geladen …'}</p>}</>;
+}

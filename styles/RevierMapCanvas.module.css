@@ -1,6 +1,7 @@
 .workspace{position:relative;isolation:isolate;width:100%;max-width:1280px;margin-inline:auto;height:min(900px,calc(100svh - 96px - env(safe-area-inset-bottom,0px)));min-height:510px;background:#dae4d5;overflow:hidden;color:#193e35;--icon-accent:currentColor}
 .canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 25% 65%,#cedac4,#e5ecdf 55%,#c5d8c8);overflow:hidden;outline-offset:-4px!important}
 .surface{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.googleCanvas{position:absolute;inset:0 0 var(--map-attribution-height,112px);min-height:160px}
 .surface:active{cursor:grabbing}.placing .surface{cursor:crosshair}
 .boundaryHalo{fill:none;stroke:#163c2d;stroke-width:7;stroke-linejoin:round;opacity:.6}
 .boundary{fill:#275c3926;stroke:#f9dc75;stroke-width:3;stroke-linejoin:round}
@@ -22,7 +23,7 @@
 .mapPermission strong{font-size:18px}.mapPermission p{font-size:13px;line-height:1.55;margin:8px 0 14px;max-width:40ch}
 .mapPermission button,.placingHint button{border:0;border-radius:11px;background:#235b49;color:#fff;min-height:44px;padding:10px 16px;font-weight:750;cursor:pointer;font-size:14px}
 .permissionActions{display:flex;gap:8px;flex-wrap:wrap}.permissionActions>button{flex:1;min-width:0}.permissionActions>button+button{background:#e5eddf;color:#234b36}
-.panel{position:absolute;right:80px;top:140px;width:min(300px,calc(100% - 100px));padding:17px;background:#fffefa;border-radius:18px;box-shadow:0 10px 35px #1b3a3636;border:1px solid #e4e7dc;z-index:4}
+.panel{position:absolute;box-sizing:border-box;right:80px;top:140px;width:min(300px,calc(100% - 100px));padding:17px;background:#fffefa;border-radius:18px;box-shadow:0 10px 35px #1b3a3636;border:1px solid #e4e7dc;z-index:4}
 .panelTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.panelTitle>button{display:grid;place-items:center;min-width:36px;min-height:36px;border:0;border-radius:50%;background:#eff2e9;color:inherit;cursor:pointer}
 .panel label{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:15px}.panel input{width:20px;height:20px;accent-color:#245c4a}
 .textButton{min-height:44px;border:0;background:transparent;color:#245c4a;text-decoration:underline;font:inherit;text-align:left;cursor:pointer}
@@ -47,4 +48,13 @@
 @media(max-height:800px){.placingHint{max-height:calc(100% - var(--map-attribution-height,112px) - 136px)}}
 .workspace[data-map-panel-open=true] .tools{visibility:hidden;pointer-events:none}.panelTitle strong{min-width:0;overflow-wrap:anywhere}
 .workspace[data-map-permission-open=true] .tools{visibility:hidden;pointer-events:none}.mapPermission{left:88px;right:14px;width:min(355px,calc(100% - 110px))}
+.workspace[data-map-google=true] .add{bottom:calc(var(--map-attribution-height,112px) + 64px)}
+.workspace[data-map-google=true] .placingHint{bottom:calc(var(--map-attribution-height,112px) + 64px);max-height:calc(100% - var(--map-attribution-height,112px) - 150px)}
+.workspace[data-map-google=true] .selection{bottom:calc(var(--map-attribution-height,112px) + 64px);max-height:calc(100% - var(--map-attribution-height,112px) - 92px)}
+.workspace[data-map-google=true] .panel:not(.selection){top:14px;left:14px;right:14px;width:auto;max-height:calc(100% - var(--map-attribution-height,112px) - 92px)}
+.workspace[data-map-google=true][data-map-panel-open=true] .quickTools{visibility:hidden;pointer-events:none}
+.workspace[data-map-google=true][data-map-panel-open=true] .add{visibility:hidden;pointer-events:none}
+.panel select{width:100%;min-height:44px;max-width:100%;background:#fff;color:#193e35;border:1px solid #b9ccbc;border-radius:9px;padding:8px;font:inherit;font-size:13px}
+.panel label:has(select){display:block}.tools button,.north{box-sizing:border-box}
+@media(max-height:650px){.workspace[data-map-google=true] .tools{top:86px}}
 @media(max-height:800px){.workspace[data-map-permission-open=true] .tools{visibility:hidden;pointer-events:none}.mapPermission{left:88px;right:14px;width:auto}.panel:not(.selection){left:14px;right:14px;width:auto}.selection{left:14px;right:14px;width:auto;max-height:calc(100% - var(--map-attribution-height,112px) - 135px)}}
