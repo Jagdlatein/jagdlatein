@@ -3,6 +3,7 @@
 .surface{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .googleCanvas{position:absolute;inset:0 0 var(--map-attribution-height,112px);min-height:160px}
 .surface:active{cursor:grabbing}.placing .surface{cursor:crosshair}
+.weatherPoint{pointer-events:none}.weatherPoint text{font-size:13px;font-weight:800;fill:#fff;stroke:#173e35;stroke-width:3;paint-order:stroke fill;stroke-linejoin:round}
 .boundaryHalo{fill:none;stroke:#163c2d;stroke-width:7;stroke-linejoin:round;opacity:.6}
 .boundary{fill:#275c3926;stroke:#f9dc75;stroke-width:3;stroke-linejoin:round}
 .boundary,.boundaryHalo,.otherBoundary,.officialBoundary,.protectedBoundary{vector-effect:non-scaling-stroke}
@@ -54,6 +55,7 @@
 .workspace[data-map-google=true] .panel:not(.selection){top:14px;left:14px;right:14px;width:auto;max-height:calc(100% - var(--map-attribution-height,112px) - 92px)}
 .workspace[data-map-google=true][data-map-panel-open=true] .quickTools{visibility:hidden;pointer-events:none}
 .workspace[data-map-google=true][data-map-panel-open=true] .add{visibility:hidden;pointer-events:none}
+.workspace[data-map-weather-open=true] .quickTools,.workspace[data-map-weather-open=true] .add{visibility:hidden;pointer-events:none}
 .panel select{width:100%;min-height:44px;max-width:100%;background:#fff;color:#193e35;border:1px solid #b9ccbc;border-radius:9px;padding:8px;font:inherit;font-size:13px}
 .panel label:has(select){display:block}.tools button,.north{box-sizing:border-box}
 @media(max-height:650px){.workspace[data-map-google=true] .tools{top:86px}}

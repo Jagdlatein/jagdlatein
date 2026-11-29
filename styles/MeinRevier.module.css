@@ -67,6 +67,8 @@
 /* One active map panel: feedback returns as soon as the tool is closed. */
 .mapPage:has([data-map-tools-open="true"]) .mapNotices{visibility:hidden}
 .mapPage:has([data-map-google="true"][data-map-tools-open="true"]) .mapHeading{visibility:hidden;pointer-events:none}
+.mapPage:has([data-map-weather-open="true"]) .mapHeading{visibility:hidden;pointer-events:none}
+.mapPage:has(.mapNotices:not(:empty)):not(:has([data-map-weather-open="true"])) [data-revier-map-weather]{visibility:hidden;pointer-events:none}
 .boundaryTools{margin:20px 24px 14px;scroll-margin-top:14px}.boundaryTools>summary{padding:15px 18px;min-height:52px;background:#fffdf7;border:1px solid #d6dece;border-radius:14px;font-weight:750;cursor:pointer;color:#264d3c}.boundaryTools[open]>summary{margin-bottom:16px}
 .mapPage>div>.details{margin:20px 24px}
 @media(max-width:650px){.mapHeading{left:14px;top:18px}.mapHeading .hero{padding:10px}.boundaryTools{margin:16px 14px}.mapNotices{left:84px}.mapPage>div>.details{margin:16px 14px}}

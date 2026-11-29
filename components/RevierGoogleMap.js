@@ -2,19 +2,20 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
+import { REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
 
 const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
 const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 
 // Mounted only after explicit provider consent. No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boundaries, markers, placing = false, disabled = false, onViewChange, onBoundary, onMarker, onPlace }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boundaries, markers, weather = null, placing = false, disabled = false, onViewChange, onBoundary, onMarker, onPlace }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
   const origin = identity.current;
   const cameraKey = JSON.stringify([view.center[0], view.center[1], view.zoom]);
-  latest.current = { isCurrent, view, cameraKey, boundaries, markers, placing, disabled, onViewChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, cameraKey, boundaries, markers, weather, placing, disabled, onViewChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   function alive(ticket) {
     try { return !loggedOut.current && generation.current === ticket && identity.current === origin && pathNow() === origin.path && latest.current.isCurrent() === true; } catch { return false; }
@@ -24,9 +25,9 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
     if (!current(ticket) || !ticket.layer) return;
     // Invalidate old Data click handlers before changing the catalogue.
     ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.lookup = new Map();
-    const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers);
+    const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers, latest.current.weather);
     ticket.layer.addGeoJson(value.geojson); ticket.lookup = value.lookup;
-    ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers;
+    ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers; ticket.weather = latest.current.weather;
   }
   useEffect(() => {
     const ticket = { map: null, layer: null, lookup: new Map(), listeners: [], dragging: false, started: false }; generation.current = ticket; job.current = ticket;
@@ -57,6 +58,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
         ticket.map = new maps.Map(host.current, {
           center: { lng: initial.center[0], lat: initial.center[1] }, zoom: initial.zoom,
           mapTypeId: 'hybrid', minZoom: 3, maxZoom: 18, heading: 0, tilt: 0,
+          headingInteractionEnabled: false, tiltInteractionEnabled: false,
           gestureHandling: 'greedy', disableDefaultUI: true, clickableIcons: false,
           keyboardShortcuts: true, isFractionalZoomEnabled: true,
         });
@@ -65,6 +67,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
         ticket.layer = new maps.Data({ map: ticket.map });
         ticket.layer.setStyle(feature => {
           const role = feature.getProperty('role'), point = ['facility', 'observation', 'cluster'].includes(role);
+          if (role === 'weather') { const direction = feature.getProperty('flowBearing'); return { clickable: false, zIndex: 12, icon: { path: direction === null ? maps.SymbolPath.CIRCLE : REVIER_WIND_ARROW_PATH, rotation: direction ?? 0, scale: direction === null ? 6 : 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } }; }
           return point ? { clickable: true, zIndex: 8, icon: { path: maps.SymbolPath.CIRCLE, scale: 11, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } }
             : { clickable: role !== 'active', fillColor: colours[role], fillOpacity: role === 'protected' ? 0.15 : 0.04, strokeColor: colours[role], strokeWeight: role === 'active' ? 4 : 3, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 };
         });
@@ -81,7 +84,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
           if (point.every(Number.isFinite)) latest.current.onPlace?.(point);
         }));
         ticket.listeners.push(ticket.layer.addListener('click', event => {
-          if (!current(ticket) || ticket.dragging || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers) return;
+          if (!current(ticket) || ticket.dragging || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather) return;
           // A retained old feature event is never resolved against a new ledger.
           const id = event.feature.getId();
           if (ticket.layer.getFeatureById(id) !== event.feature) return;
@@ -109,11 +112,17 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
     const ticket = job.current;
     if (!ticket) return;
     if (identity.current === origin && generation.current === ticket && !loggedOut.current) ticket.map?.setOptions({ gestureHandling: disabled ? 'none' : 'greedy', keyboardShortcuts: !disabled });
+    // Expired/replaced weather is withdrawn even while a save temporarily
+    // locks interaction. Never leave an old wind arrow visible as current.
+    if (alive(ticket) && ticket.layer && ticket.weather !== weather) {
+      const oldWeather = ticket.layer.getFeatureById('weather');
+      if (oldWeather) ticket.layer.remove(oldWeather);
+    }
     if (!current(ticket)) { ticket.dragging = false; pointers.current.clear(); suppressPlace.current = true; return; }
     ticket.start();
     if (!ticket.map) return;
     try { draw(ticket); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
-  }, [origin, boundaries, markers, disabled]);
+  }, [origin, boundaries, markers, weather, disabled]);
   useEffect(() => {
     const ticket = job.current;
     if (!ticket || !current(ticket) || !ticket.map) return;
