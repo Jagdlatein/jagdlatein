@@ -81,8 +81,10 @@ async function fixture(t, { query = {}, strict = true } = {}) {
       await this.respond(call, status === 200 ? { accountKey, sources: [], checkedAt: '2026-11-28T12:00:00Z' } : { message: 'Deine Anmeldung hat sich geändert.' }, status);
     },
     async act(fn) { await React.act(async () => { fn(); }); },
-    async route(value, beforePassiveCleanup) {
-      route(value); layoutAction = beforePassiveCleanup; probe++;
+    async route(value, beforePassiveCleanup, hash = '') {
+      route(value);
+      if (hash) { router.asPath += hash; dom.window.history.replaceState({}, '', router.asPath); }
+      layoutAction = beforePassiveCleanup; probe++;
       await React.act(async () => root.render(tree())); layoutAction = null;
     },
   };
@@ -169,10 +171,16 @@ test('old planning callback cannot attach an old territory plan after switching 
   assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/); assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
 });
 test('root integration does not fetch weather, register push or contact external providers on mount', async t => {
-  const h = await fixture(t); await h.ready(); await h.sources();
+  const h = await fixture(t, { query: { ansicht: 'uebersicht' } }); await h.ready(); await h.sources();
   assert.ok(h.weather.length > 0, 'Weather child is mounted for the selected territory');
   assert.ok(h.calls.every(call => call.url === '/api/account/revier' || call.url.startsWith('/api/revier/updates?')));
   assert.equal(h.calls.some(call => /weather|push|met\.no|google/.test(call.url)), false);
+});
+test('bare entry opens the map without tiles, location permission or an automatic weather request', async t => {
+  const h = await fixture(t); await h.ready(); await h.sources();
+  assert.ok(h.container.querySelector('[aria-label="Interaktive Revierkarte"]'));
+  assert.equal(h.container.querySelectorAll('image[href]').length,0); assert.equal(h.weather.length,0);
+  assert.ok(h.calls.every(call => call.url === '/api/account/revier' || call.url.startsWith('/api/revier/updates?')));
 });
 test('late source response after genuine unmount cannot render private content or restart requests', async t => {
   const h = await fixture(t); await h.ready();
@@ -180,4 +188,40 @@ test('late source response after genuine unmount cannot render private content o
   await h.unmount(); assert.equal(call.options.signal.aborted, true);
   await h.respond(call, { accountKey: A, sources: [], checkedAt: '2026-11-28T12:00:00Z' });
   assert.equal(h.container.childNodes.length, 0); assert.equal(h.calls.length, count);
+});
+
+async function prepareMapPoint(h) {
+  const add = h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]'); assert.ok(add);
+  await h.act(() => nativeProps(add).onClick()); assert.equal(h.navigations.length, 0, 'The plus button only starts placement');
+  await h.act(() => nativeProps(h.button('Mittelpunkt wählen')).onClick());
+  const navigation = h.navigations.at(-1); assert.ok(navigation);
+  assert.equal(navigation.href.query.ansicht, 'einrichtungen'); assert.equal(navigation.href.query.revier, 'wald');
+  assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
+  assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+  return navigation;
+}
+function mapCoordinateInputs(h) {
+  const input = label => { const node = [...h.container.querySelectorAll('label')].find(node => node.textContent.trim().startsWith(label)); assert.ok(node, label); return node.querySelector('input'); };
+  return [input('Breitengrad'), input('Längengrad')];
+}
+test('Map placement prepares coordinates only after the exact accepted entry commit, without saving', async t => {
+  const h = await fixture(t, { query: { revier: 'wald', q: 'eigener-kontext' } }); await h.ready(); await h.sources();
+  const navigation = await prepareMapPoint(h); assert.equal(navigation.href.query.q, 'eigener-kontext');
+  assert.ok(h.container.querySelector('[aria-label="Interaktive Revierkarte"]'));
+  await h.route(navigation.href.query); await h.act(() => navigation.resolve(true));
+  for (const input of mapCoordinateInputs(h)) { assert.notEqual(input.value, ''); assert.ok(Number.isFinite(Number(input.value))); }
+  assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+});
+for (const [title, view, hash] of [
+  ['an unrelated committed view', { ansicht: 'uebersicht', revier: 'wald' }, ''],
+  ['a changed entry-query context', { ansicht: 'einrichtungen', revier: 'wald', q: 'anderer-kontext' }, ''],
+  ['an unexpected entry fragment', { ansicht: 'einrichtungen', revier: 'wald' }, '#anderer-kontext'],
+]) test(`A map point superseded by ${title} never fills a later manually opened entry`, async t => {
+  const h = await fixture(t, { query: { revier: 'wald' } }); await h.ready(); await h.sources();
+  const navigation = await prepareMapPoint(h);
+  await h.route(view, undefined, hash);
+  await h.act(() => navigation.resolve(true));
+  await h.route({ ansicht: 'einrichtungen', revier: 'wald' });
+  assert.deepEqual(mapCoordinateInputs(h).map(input => input.value), ['', '']);
+  assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
 });

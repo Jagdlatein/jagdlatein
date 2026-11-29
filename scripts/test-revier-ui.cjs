@@ -38,7 +38,7 @@ function harness(query = {}, ready = true) {
   async function reply(request, value, status = 200) { request.resolve({ ok: status >= 200 && status < 300, status, json: async () => value }); await new Promise(resolve => setImmediate(resolve)); flush(); }
   async function start(value) { flush(); await reply(requests[0], body(value)); return tree; }
   function dispose() { for (const slot of slots) slot?.cleanup?.(); disposed = true; Object.assign(global, previous); }
-  return { router, requests, pushes, events, product, nodes, button, field, flush, start, reply, dispose, route,
+  return { router, requests, pushes, events, product, MapCanvas: load('components/RevierMapCanvas.js').default, nodes, button, field, flush, start, reply, dispose, route,
     get tree() { return tree; }, get focus() { return focus; }, get downloads() { return downloads; } };
 }
 
@@ -50,6 +50,8 @@ test('unready, unknown, empty and repeated selection fields never show another t
     const selection = readRevierSelection({ isReady: true, query }, settings()); assert.equal(selection.invalid, true); assert.equal(selection.territory, null);
   }
   assert.equal(readRevierSelection({ isReady: true, query: {} }, settings()).territory.id, 'wald');
+  assert.equal(readRevierSelection({ isReady: true, query: {} }, settings()).view, 'karte');
+  assert.equal(readRevierSelection({ isReady: true, query: { ansicht: 'uebersicht' } }, settings()).view, 'uebersicht');
 });
 
 test('entry is account guarded and no anonymous middleware exception was added', () => {
@@ -104,10 +106,10 @@ test('superseded file read never replaces a newer boundary', async () => {
     const first = input.props.onChange({ target: { files: [{ name: 'alt.geojson', size: 100, text: () => pendingText }], value: 'alt' } });
     const geometry = { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47.1],[8,47]]] };
     await input.props.onChange({ target: { files: [{ name: 'neu.geojson', size: 100, text: async () => JSON.stringify(geometry) }], value: 'neu' } }); h.flush();
-    resolve('invalid'); await first; h.flush(); assert.equal(h.nodes('path', node => node.props.fillRule === 'evenodd').length, 0, 'Reading a file only prepares a preview'); assert.doesNotMatch(words(h.tree), /nicht gelesen/);
+    resolve('invalid'); await first; h.flush(); assert.equal(h.nodes(h.MapCanvas)[0].props.territory.boundary, null, 'Reading a file only prepares a preview'); assert.doesNotMatch(words(h.tree), /nicht gelesen/);
     h.button('Import übernehmen · vorhandene Einträge behalten').props.onClick(); h.flush();
-    const boundary = h.nodes('path', node => node.props.fillRule === 'evenodd'); assert.equal(boundary.length, 1);
-    assert.equal(boundary[0].props.d, createLoader()('lib/revier-core.js').boundaryPreview(geometry).path);
+    const boundary = h.nodes(h.MapCanvas); assert.equal(boundary.length, 1);
+    assert.deepEqual(boundary[0].props.territory.boundary, geometry, 'The committed complete geometry reaches the actual interactive renderer');
   } finally { h.dispose(); }
 });
 

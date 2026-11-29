@@ -16,6 +16,37 @@ import styles from "../styles/GlobalNavigation.module.css";
 
 const HISTORY_KEY = "jl_page_history";
 const CHAT_PATH = "/lernen/jagdlatein-chat";
+const REVIER_DOCK_ITEMS = Object.freeze([
+  ["karte", "Karte", "compass"], ["einrichtungen", "Einträge", "eye"],
+  ["planung", "Plan", "calendar"], ["gruppe", "Gruppe", "community"],
+]);
+const REVIER_VIEWS = new Set(["karte", "uebersicht", "einrichtungen", "planung", "gruppe", "wissen", "einrichten"]);
+
+// The dock reads the committed URL; it never chooses a private territory or
+// keeps a competing local selection. Full raw/hash identity also invalidates
+// retained handlers before the next render or passive effect cleanup.
+function revierDockContext(pathname, router) {
+  if (pathname !== "/mein-revier" || !router?.isReady || router.pathname !== pathname ||
+      typeof router.asPath !== "string" || typeof window === "undefined") return null;
+  const actual = window.location.pathname + window.location.search + (window.location.hash || "");
+  // The existing team component consumes an invitation via replaceState and
+  // replaces only its bearer fragment with #gruppe. Next's copied asPath can
+  // still contain that old fragment until another route commit.
+  const consumedInvitation = window.location.hash === "#gruppe" && /^#gruppe-einladung=[A-Za-z0-9_-]{43}$/.test(router.asPath.slice(router.asPath.indexOf("#"))) &&
+    router.asPath.split("#")[0] === window.location.pathname + window.location.search;
+  if ((router.asPath !== actual && !consumedInvitation) || window.location.pathname !== pathname || !router.query || typeof router.query !== "object" || Array.isArray(router.query)) return null;
+  const search = new URLSearchParams(window.location.search), keys = [...new Set(search.keys())].sort();
+  if (JSON.stringify(Object.keys(router.query).sort()) !== JSON.stringify(keys)) return null;
+  for (const key of keys) {
+    const actualValues = search.getAll(key), value = router.query[key];
+    if (actualValues.length === 1 ? typeof value !== "string" || value !== actualValues[0]
+      : !Array.isArray(value) || JSON.stringify(value) !== JSON.stringify(actualValues)) return null;
+  }
+  const chosen = router.query.ansicht === undefined ? "karte" : router.query.ansicht;
+  const validTerritory = router.query.revier === undefined || typeof router.query.revier === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(router.query.revier);
+  return { origin: JSON.stringify([actual, router.asPath, router.query]), query: router.query,
+    view: validTerritory && typeof chosen === "string" && REVIER_VIEWS.has(chosen) ? chosen : null };
+}
 export const mainMenuItems = [
   { href: "/", title: "Startseite", icon: "home" },
   { href: "/mein-revier", title: "Mein Revier", icon: "compass" },
@@ -136,12 +167,17 @@ function rememberCurrentPath(history, current) {
 export default function GlobalHomeButton() {
   const pathname = usePathname();
   const router = useRouter();
-  const [viewportSpace, setViewportSpace] = useState({ bottom: 0, menuHeight: null, panelBottom: 120, panelTop: 0 });
+  const [viewportSpace, setViewportSpace] = useState({ bottom: 0, menuHeight: null, panelBottom: 120, panelTop: 0, hydrated: false });
   const menuRef = useRef(null);
   const navigationRef = useRef(null);
   const menuRoute = useRef(pathname);
   const categoryLocation = useRef(undefined);
   const categoryScroll = useRef(null);
+  const dockMounted = useRef(false);
+  const revierOrigin = useRef("");
+  const revierPage = pathname === "/mein-revier";
+  const revierContext = viewportSpace.hydrated ? revierDockContext(pathname, router) : null;
+  revierOrigin.current = revierContext?.origin || "";
 
   useEffect(() => {
     const samePage = menuRoute.current === pathname;
@@ -215,6 +251,7 @@ export default function GlobalHomeButton() {
   }, [pathname, router?.asPath]);
 
   useEffect(() => {
+    dockMounted.current = true;
     const viewport = window.visualViewport;
     const syncViewport = () => {
       const height = viewport?.height;
@@ -238,14 +275,15 @@ export default function GlobalHomeButton() {
       const menuHeight = bottom ? Math.max(0, Math.floor(height - dockHeight - edgeGap - 14 - 8)) : null;
       const panelBottom = Math.max(0, Math.round(bottom + dockHeight + edgeGap + 8));
       const panelTop = valid && !scaled ? Math.round(offset) : 0;
-      setViewportSpace(previous => previous.bottom === bottom && previous.menuHeight === menuHeight && previous.panelBottom === panelBottom && previous.panelTop === panelTop
-        ? previous : { bottom, menuHeight, panelBottom, panelTop });
+      setViewportSpace(previous => previous.hydrated && previous.bottom === bottom && previous.menuHeight === menuHeight && previous.panelBottom === panelBottom && previous.panelTop === panelTop
+        ? previous : { bottom, menuHeight, panelBottom, panelTop, hydrated: true });
     };
     syncViewport();
     window.addEventListener("resize", syncViewport);
     viewport?.addEventListener("resize", syncViewport);
     viewport?.addEventListener("scroll", syncViewport);
     return () => {
+      dockMounted.current = false;
       window.removeEventListener("resize", syncViewport);
       viewport?.removeEventListener("resize", syncViewport);
       viewport?.removeEventListener("scroll", syncViewport);
@@ -295,28 +333,37 @@ export default function GlobalHomeButton() {
     if (!event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && (!event.button || event.button === 0) && menuRef.current) setSingleMenuOpen(menuRef.current, false);
   }
 
+  function currentRevier(event) {
+    const fresh = revierDockContext(pathname, router);
+    const valid = dockMounted.current && revierContext && fresh?.origin === revierContext.origin && revierOrigin.current === revierContext.origin;
+    if (!valid) event.preventDefault();
+    return valid;
+  }
+  const primaryItems = revierPage ? REVIER_DOCK_ITEMS.map(([view, label, icon]) => {
+    const contents = <><AppIcon name={icon} size={22} />{label}</>;
+    if (!revierContext) return <button key={view} type="button" className={styles.button} disabled>{contents}</button>;
+    const query = { ...revierContext.query }; delete query.ansicht; delete query.einrichten;
+    if (view !== "karte") query.ansicht = view;
+    return <Link key={view} href={{ pathname: "/mein-revier", query }} shallow scroll={false} prefetch={false}
+      className={styles.button} aria-current={revierContext.view === view ? "page" : undefined}
+      onClick={event => { if (currentRevier(event)) closeMenu(event); }}>{contents}</Link>;
+  }) : [
+    <button key="back" type="button" onClick={goBack} aria-label="Zurück zur vorherigen Seite" className={styles.button}><AppIcon name="arrow-left" size={18} /> Zurück</button>,
+    <Link key="learning" href="/lernen" prefetch={false} className={`${styles.button} ${styles.learning}`} aria-label="Zum Lernbereich" aria-current={learningCurrent ? "true" : undefined}><AppIcon name="book" size={18} /> Lernen</Link>,
+    <Link key="search" href="/lernen#lernen-suche" prefetch={false} className={styles.button} aria-label="Alle Lernangebote suchen"><AppIcon name="search" size={18} /> Suche</Link>,
+  ];
+
   return (
     <nav
       ref={navigationRef}
       aria-label="Seitennavigation"
-      className={styles.nav}
+      className={`${styles.nav}${revierPage ? ` ${styles.revierNav}` : ""}${revierContext?.view === "karte" ? ` ${styles.mapNav}` : ""}`}
+      data-revier-navigation={revierPage ? "" : undefined}
       style={{ "--navigation-bottom-inset": `${viewportSpace.bottom}px`,
         "--navigation-panel-bottom": `${viewportSpace.panelBottom}px`, "--navigation-panel-top": `${viewportSpace.panelTop}px`,
         ...(viewportSpace.menuHeight !== null ? { "--navigation-menu-height": `${viewportSpace.menuHeight}px` } : {}) }}
     >
-      <button
-        type="button"
-        onClick={goBack}
-        aria-label="Zurück zur vorherigen Seite"
-        className={styles.button}
-      >
-        <AppIcon name="arrow-left" size={18} /> Zurück
-      </button>
-      <Link href="/lernen" prefetch={false} className={`${styles.button} ${styles.learning}`} aria-label="Zum Lernbereich" aria-current={learningCurrent ? "true" : undefined}>
-        <AppIcon name="book" size={18} /> Lernen
-      </Link>
-      <Link href="/lernen#lernen-suche" prefetch={false} className={styles.button} aria-label="Alle Lernangebote suchen"><AppIcon name="search" size={18} /> Suche</Link>
-      <details className={styles.more} ref={menuRef} onKeyDown={event => {
+      {[...primaryItems, <details key="menu" className={styles.more} ref={menuRef} onKeyDown={event => {
         if (event.key === "Escape" && menuRef.current?.open) {
           event.preventDefault(); setSingleMenuOpen(menuRef.current, false);
           menuRef.current.querySelector("summary")?.focus();
@@ -324,20 +371,24 @@ export default function GlobalHomeButton() {
       }}>
         <summary className={styles.button} aria-label="Menü öffnen"><AppIcon name="menu" size={18} />Menü</summary>
         <div className={styles.moreLinks} data-navigation-view role="region" aria-label="Navigation und Auswahl">
-          <div id={PAGE_MENU_OUTLET_ID} className={styles.pageMenu} />
-          {mainMenuItems.map(item => item.href === "/lernen" ? <details key={item.href} className={styles.categoryTree}>
+          {[
+          ...(revierPage ? [<button key="revier-back" type="button" className={`${styles.button} ${styles.menuBack}`} aria-label="Zurück zur vorherigen Seite" disabled={!revierContext}
+            onClick={event => { if (currentRevier(event)) { closeMenu(event); goBack(); } }}><AppIcon name="arrow-left" size={20} />Zurück</button>] : []),
+          <div key="page-menu" id={PAGE_MENU_OUTLET_ID} className={styles.pageMenu} />,
+          ...mainMenuItems.map(item => item.href === "/lernen" ? <details key={item.href} className={styles.categoryTree}>
             <summary><AppIcon name="book" size={21} />Kategorien<span aria-hidden="true">›</span></summary>
             <div><Link href="/lernen" prefetch={false} onClick={closeMenu}>Alle Kategorien</Link>
             {learningCategoryDetails.map(category => <Link key={category.slug} href={`/lernen/${category.slug}`} prefetch={false} scroll={false} onClick={closeMenu} aria-current={pathname === `/lernen/${category.slug}` || category.slug === "jagdrecht" && inSection(pathname, "/jagdrecht") ? "page" : undefined}>{category.title}</Link>)}</div>
-          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}><AppIcon name={item.icon} size={21} />{item.title}</Link>)}
-          <WebCoursePlatformEntry onClick={closeMenu} current={pathname === "/online-kurse"} />
-          <AppUpdateStatus offline={pathname === "/lernen/offline-rucksack"} />
+          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}><AppIcon name={item.icon} size={21} />{item.title}</Link>),
+          <WebCoursePlatformEntry key="web-course-platform" onClick={closeMenu} current={pathname === "/online-kurse"} />,
+          <AppUpdateStatus key="update-status" offline={pathname === "/lernen/offline-rucksack"} />,
+          ]}
         </div>
-      </details>
-      <Link href={pathname === CHAT_PATH ? "#jagdlatein-chat-question" : CHAT_PATH} prefetch={false}
+      </details>,
+      <Link key="chat" href={pathname === CHAT_PATH ? "#jagdlatein-chat-question" : CHAT_PATH} prefetch={false}
         className={styles.chatLauncher} aria-label="Jagdlatein-Chat öffnen" title="Jagdlatein-Chat" onClick={closeMenu}>
         <img src={siteBranding.icon192} width={54} height={54} alt="" />
-      </Link>
+      </Link>]}
     </nav>
   );
 }
