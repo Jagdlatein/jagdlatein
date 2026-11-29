@@ -73,7 +73,7 @@ test('Malformed banks, legal category, duplicates and unusable answer mappings f
 });
 
 test('Correct answers score base plus remaining full seconds plus previous-streak bonus', () => {
-  for (const [remaining, expected] of [[12000,920],[11999.999,885],[11000,885],[10999.999,850],[1000,535],[999.999,500],[0,0],[-1,0]]) assert.equal(engine.duellAnswerPoints(true, remaining, 0), expected);
+  for (const [remaining, expected] of [[16000,920],[15999,920],[12000,920],[11999.999,885],[11000,885],[10999.999,850],[1000,535],[999.999,500],[0,0],[-1,0]]) assert.equal(engine.duellAnswerPoints(true, remaining, 0), expected);
   assert.equal(engine.duellAnswerPoints(true, 12000, 6), 1460); assert.equal(engine.duellAnswerPoints(true, 120000, 0), 920);
   for (const remaining of [NaN, Infinity, -Infinity]) assert.equal(engine.duellAnswerPoints(true, remaining, 0), 0);
   for (const streak of [-1, 0.1, 7, NaN, Infinity]) assert.equal(engine.duellAnswerPoints(true, 12000, streak), 0);
@@ -82,7 +82,7 @@ test('Correct answers score base plus remaining full seconds plus previous-strea
 
 test('A full perfect immediate round reaches exactly8330 and waits for manual next after every answer', () => {
   let state = engine.createDuellState(round()); assert.equal(state.phase, 'ready'); assert.equal(engine.duellRemainingMs(state, 0), 0);
-  state = send(state, 'start', { now: 0 }); assert.equal(state.phase, 'asking'); assert.equal(engine.duellRemainingMs(state, 0), 12000);
+  state = send(state, 'start', { now: 0 }); assert.equal(state.phase, 'asking'); assert.equal(engine.duellRemainingMs(state, 0), 16000);
   for (let index = 0; index < 7; index++) {
     const before = state; state = answer(state); assert.equal(state.phase, 'feedback'); assert.equal(state.index, index); assert.equal(state.answers.length, index + 1);
     assert.equal(state.answers[index].points, 920 + 90 * index); assert.equal(state.correctCount, index + 1); assert.equal(state.streak, index + 1);
@@ -103,8 +103,20 @@ test('The deadline wins even if the interval has not yet processed timeout; no a
   let state = started(50); const correct = state.questions[0].correctIds[0];
   assert.equal(send(state, 'timeout', { now: state.deadline - 0.001 }), state);
   const justInTime = send(state, 'answer', { now: state.deadline - 0.001, optionId: correct }); assert.equal(justInTime.correctCount, 1); assert.equal(justInTime.score, 500);
-  state = send(state, 'answer', { now: state.deadline, optionId: correct }); assert.equal(state.phase, 'feedback'); assert.equal(state.index, 0); assert.equal(state.score, 0); assert.equal(state.streak, 0); assert.equal(state.answers[0].timedOut, true); assert.equal(state.answers[0].selectedId, null); assert.equal(state.answers[0].elapsedMs, 12000);
-  const late = send(started(50), 'timeout', { now: 999999 }); assert.equal(late.score, 0); assert.equal(late.answers[0].timedOut, true); assert.equal(late.answers[0].elapsedMs, 12000);
+  state = send(state, 'answer', { now: state.deadline, optionId: correct }); assert.equal(state.phase, 'feedback'); assert.equal(state.index, 0); assert.equal(state.score, 0); assert.equal(state.streak, 0); assert.equal(state.answers[0].timedOut, true); assert.equal(state.answers[0].selectedId, null); assert.equal(state.answers[0].elapsedMs, 16000);
+  const late = send(started(50), 'timeout', { now: 999999 }); assert.equal(late.score, 0); assert.equal(late.answers[0].timedOut, true); assert.equal(late.answers[0].elapsedMs, 16000);
+});
+
+test('Sixteen seconds include the old deadline and preserve the existing maximum speed bonus', () => {
+  assert.equal(engine.DUELL_QUESTION_MS, 16000); assert.equal(engine.DUELL_BONUS_SECONDS, 12);
+  const state = started(100), optionId = state.questions[0].correctIds[0];
+  assert.equal(send(state, 'timeout', { now: 12100 }), state);
+  assert.equal(engine.duellRemainingMs(state, 12100), 4000);
+  assert.equal(send(state, 'answer', { now: 12100, optionId }).correctCount, 1);
+  const lastMillisecond = send(state, 'answer', { now: 16099, optionId });
+  assert.equal(lastMillisecond.answers[0].timedOut, false); assert.equal(lastMillisecond.score, 500);
+  const expired = send(state, 'answer', { now: 16100, optionId });
+  assert.equal(expired.answers[0].timedOut, true); assert.equal(expired.score, 0);
 });
 
 test('Double answers/nexts and callbacks from older questions or generations cannot apply twice', () => {

@@ -2,6 +2,18 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {createLoader,local,root}=require('./helpers/project-module.cjs');
 const load=createLoader(),server=load('lib/revierduell-server.js'),engine=load('lib/revierduell.js');
 const secure={getRandomValues(bytes){bytes.fill(17);return bytes;}};
+test('Sixteen-second challenges reject the previous twelve-second rule revision without changing the score range',()=>{
+ const {createHash}=require('node:crypto'),bank=server.getDuellBank();
+ assert.equal(engine.DUELL_QUESTION_MS,16000);assert.equal(engine.DUELL_MAX_SCORE,8330);
+ for(const topic of [null,'wildkunde']){
+  const query={duell:'time-change',...(topic?{thema:topic}:{})};
+  const legacy=createHash('sha256').update(JSON.stringify({algorithmVersion:1,rules:[7,12000,500,35,90],topic,questions:bank})).digest('hex').slice(0,16);
+  const current=server.getDuellPageProps(query),old=server.getDuellPageProps({...query,v:legacy,ziel:'8330'});
+  assert.notEqual(current.revision,legacy);assert.equal(old.unavailable,true);assert.equal(old.target,null);assert.deepEqual(old.questions,[]);
+  const matching=server.getDuellPageProps({...query,v:current.revision,ziel:'0'});
+  assert.equal(matching.unavailable,false);assert.equal(matching.target,0);assert.deepEqual(matching.questions,current.questions);
+ }
+});
 test('The reviewed reference bank projects original neutral questions with provenance and no full reading/private extras',()=>{
  const references=load('data/revierduell-question-ids-v1.json'),pool=load('lib/daily-review-pool.js').getDailyReviewPool(),bank=server.getDuellBank();assert.ok(bank.length>=57);assert.equal(bank.length,references.length);assert.equal(new Set(bank.map(q=>q.id)).size,bank.length);assert.equal(new Set(bank.map(q=>q.prompt.trim().toLocaleLowerCase('de'))).size,bank.length);assert.equal(new Set(bank.map(q=>q.categorySlug)).size,11);
  for(const q of bank){const original=pool.find(item=>item.id===q.id);assert.equal(q.prompt,original.q);assert.deepEqual(q.options,original.answers);assert.deepEqual(q.correctIds,original.correct);assert.equal(q.explanation,original.explain);assert.equal(q.href,original.href);assert.equal(q.courseTitle,original.courseTitle);assert.equal(q.sourceScope,original.sourceScope);assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(q.reviewedOn));assert.equal(q.options.length,4);assert.equal(q.correctIds.length,1);assert.notEqual(q.categorySlug,'jagdrecht');assert.ok(q.sources.every(s=>/^https:\/\//.test(s.url)));assert.equal(Object.hasOwn(q,'reading'),false);}

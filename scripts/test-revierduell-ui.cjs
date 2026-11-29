@@ -82,7 +82,7 @@ async function harness({ path = `/revierduell?duell=${seed}&v=${revision}`, read
 async function finishMixed(h, wrong = [1], timeouts = [4]) {
   await h.click(h.button('Duell starten'));
   for (let index = 0; index < 7; index++) {
-    if (timeouts.includes(index)) { h.setTime(h.time() + 12000); await h.tick(); }
+    if (timeouts.includes(index)) { h.setTime(h.time() + 16000); await h.tick(); }
     else await h.key(wrong.includes(index) ? '2' : '1');
     await h.key('Enter');
   }
@@ -142,12 +142,28 @@ test('Revierduell DOM: delayed visibility/focus timers expire once, keep feedbac
   const h = await harness();
   try {
     await h.click(h.button('Duell starten')); await h.key('1'); await h.key('Enter'); assert.match(h.text(), /Serie 1/);
-    const lateAnswer = reactHandler(h.answerButtons()[0]); h.setTime(h.time() + 12000);
+    const lateAnswer = reactHandler(h.answerButtons()[0]); h.setTime(h.time() + 16000);
     await h.act(() => h.dom.window.document.dispatchEvent(new h.dom.window.Event('visibilitychange')));
     assert.match(h.text(), /Zeit abgelaufen/); assert.match(h.text(), /Serie 0/); assert.match(h.text(), /\+0 Punkte/);
     await h.act(() => lateAnswer()); await h.tick(); await h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('focus')));
     assert.match(h.text(), /Frage 2 von 7/); assert.equal(h.dom.window.document.querySelectorAll('.feedback').length, 1);
-    await h.key('Enter'); const next = reactHandler(h.answerButtons()[0]); h.setTime(h.time() + 12001); await h.act(() => next()); assert.match(h.text(), /Zeit abgelaufen/);
+    await h.key('Enter'); const next = reactHandler(h.answerButtons()[0]); h.setTime(h.time() + 16001); await h.act(() => next()); assert.match(h.text(), /Zeit abgelaufen/);
+  } finally { await h.close(); }
+});
+
+test('Revierduell DOM: sixteen-second text, timer and progress agree; answers remain possible after twelve seconds', async () => {
+  const h = await harness();
+  try {
+    assert.match(h.text(), /Du hast 16 Sekunden je Frage/); assert.match(h.text(), /16 s je Frage/); assert.doesNotMatch(h.text(), /12 Sekunden|12 s|zwölf Sekunden/); assert.match(h.text(), /höchstens 420 Zeitpunkte/);
+    await h.click(h.button('Duell starten')); const start = h.time();
+    assert.equal(h.dom.window.document.querySelector('[role="timer"]').textContent, '16 s');
+    assert.equal(h.dom.window.document.querySelector('progress[aria-label="Verbleibende Antwortzeit"]').max, 16000);
+    h.setTime(start + 12000); await h.tick();
+    assert.equal(h.dom.window.document.querySelector('[role="timer"]').textContent, '4 s');
+    assert.ok(h.answerButtons().every(node => !node.disabled)); assert.doesNotMatch(h.text(), /Zeit abgelaufen/);
+    h.setTime(start + 15999); await h.key('1'); assert.match(h.text(), /Deine richtige Antwort/); assert.match(h.text(), /\+500 Punkte/);
+    await h.key('Enter'); h.setTime(h.time() + 16000); await h.tick();
+    assert.match(h.text(), /Keine Antwort innerhalb der 16 Sekunden/); assert.ok(h.answerButtons().every(node => node.disabled));
   } finally { await h.close(); }
 });
 
