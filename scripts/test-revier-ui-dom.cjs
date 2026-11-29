@@ -12,7 +12,7 @@ const settings = () => ({ version: 1, territories: [territory(), territory('zwei
 const dto = (value = settings(), accountKey = A, revision = 3) => ({ settings: value, accountKey, revision, deliveryReady: false, delivery: { message: 'Versand nicht aktiviert.' } });
 const wrap = component => ({ __esModule: true, default: component });
 
-async function fixture(t, { query = {}, strict = true } = {}) {
+async function fixture(t, { query = {}, strict = true, commitMapEntrySynchronously = false } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://example.invalid/mein-revier', pretendToBeVisual: true });
   const descriptors = new Map(), calls = [], navigations = [], planning = [], weather = [], scrolls = [], timers = new Map();
   const nativeTimeout = global.setTimeout, nativeClear = global.clearTimeout;
@@ -50,12 +50,21 @@ async function fixture(t, { query = {}, strict = true } = {}) {
     ...props, href: typeof href === 'string' ? href : href.pathname + (Object.keys(href.query || {}).length ? '?' + new URLSearchParams(href.query) : ''),
   }, children);
   const Child = () => null;
-  const load = createLoader({
+  const overrides = {
     'next/router': { useRouter: () => router }, 'next/link': wrap(Link), './LearningToolLayout': wrap(Layout), './AppIcon': wrap(Child),
     './RevierWeather': wrap(props => { weather.push(props); return React.createElement('section', { 'data-weather-mount': props.territory.id }); }),
     './RevierTeam': wrap(Child), './RevierBoundaryPicker': wrap(Child),
     './RevierPlanning': wrap(props => { planning.push(props); return React.createElement('section', { 'data-plan-owner': props.territory.id }); }),
-  });
+  };
+  if (commitMapEntrySynchronously) {
+    // Force the legitimate parent commit before the awaited child's
+    // continuation. Both Main and Canvas remain their real components.
+    const Canvas = createLoader()('components/RevierMapCanvas.js').default;
+    overrides['./RevierMapCanvas'] = wrap(props => React.createElement(Canvas, { ...props, onCreateAt: position => {
+      let task; local('react-dom').flushSync(() => { task = props.onCreateAt(position); }); return task;
+    } }));
+  }
+  const load = createLoader(overrides);
   const Component = load('components/MeinRevier.js').default, core = load('lib/revier-core.js'), planApi = load('lib/revier-planning.js');
   function Probe({ value }) { React.useLayoutEffect(() => { layoutAction?.(); }, [value]); return null; }
   const tree = () => React.createElement(strict ? React.StrictMode : React.Fragment, {}, React.createElement(Component), React.createElement(Probe, { value: probe }));
@@ -191,13 +200,14 @@ test('late source response after genuine unmount cannot render private content o
 });
 
 async function prepareMapPoint(h) {
+  const dirtyBefore = /Ungespeicherter Entwurf/.test(h.container.textContent);
   const add = h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]'); assert.ok(add);
   await h.act(() => nativeProps(add).onClick()); assert.equal(h.navigations.length, 0, 'The plus button only starts placement');
   await h.act(() => nativeProps(h.button('Mittelpunkt wählen')).onClick());
   const panel = h.container.querySelector('[data-map-entry-panel]'); assert.ok(panel);
   assert.equal(h.navigations.length, 0, 'Choosing the map point opens the local form on the same map');
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
-  assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+  assert.equal(/Ungespeicherter Entwurf/.test(h.container.textContent), dirtyBefore, 'Choosing a point does not change the existing saved/draft state');
   return { submit: nativeProps(panel.querySelector('form')).onSubmit,
     change: nativeProps(panel.querySelector('input[maxlength="80"]')).onChange,
     close: nativeProps(panel.querySelector('button[aria-label="Karteneintrag schliessen"]')).onClick };
@@ -213,6 +223,10 @@ test('Map placement opens the shared inline form with coordinates on the same ex
   assert.ok(h.container.querySelector('[aria-label="Interaktive Revierkarte"]'));
   for (const input of mapCoordinateInputs(h)) { assert.notEqual(input.value, ''); assert.ok(Number.isFinite(Number(input.value))); }
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
+  await h.act(() => nativeProps(h.container.querySelector('button[aria-label="Karteneintrag schliessen"]')).onClick());
+  assert.equal(h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]').disabled, false);
+  assert.equal(h.container.querySelector('button[aria-label="Mein Standort anzeigen"]').disabled, false);
+  await prepareMapPoint(h); assert.ok(h.container.querySelector('[data-map-entry-panel]'));
 });
 for (const [title, view, hash] of [
   ['an unrelated committed view', { ansicht: 'uebersicht', revier: 'wald' }, ''],
@@ -243,6 +257,8 @@ test('an inline map Add keeps a consented background with a normalized boundary,
   await h.act(() => nativeProps(h.container.querySelector('[data-map-entry-panel] form')).onSubmit({ preventDefault() {} }));
   assert.equal(Boolean(h.container.querySelector('[data-map-entry-panel]')), false);
   assert.ok(h.container.querySelector('button[aria-label="Eigene Kanzel anzeigen"]'));
+  assert.equal(h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]').disabled, false);
+  assert.equal(h.container.querySelector('button[aria-label="Mein Standort anzeigen"]').disabled, false);
   assert.deepEqual([...h.container.querySelectorAll('image[href]')].map(node => node.getAttribute('href')), imageUrls);
   assert.equal(h.container.querySelector('image[href]'), images[0], 'Draft normalization preserves the loaded map image owner');
   assert.equal(h.dom.window.location.href, original); assert.equal(h.navigations.length, 0);
@@ -257,4 +273,20 @@ test('an inline map Add keeps a consented background with a normalized boundary,
   assert.match(h.container.textContent, /im Konto gespeichert/); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
   assert.ok(h.container.querySelector('button[aria-label="Eigene Kanzel anzeigen"]')); assert.equal(h.dom.window.location.href, original);
   assert.equal(h.container.querySelector('image[href]'), images[0], 'Confirmed settings normalization also preserves the consented map');
+});
+
+for (const finish of ['close', 'add']) test(`a synchronous parent inline ${finish} commit cannot strand the real Canvas placement operation`, async t => {
+  const h = await fixture(t, { query: { revier: 'wald' }, commitMapEntrySynchronously: true }); await h.ready(); await h.sources();
+  const retained = await prepareMapPoint(h);
+  assert.equal(h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]').disabled, true);
+  if (finish === 'add') {
+    await h.act(() => retained.change({ target: { value: 'First inline entry' } }));
+    await h.act(() => nativeProps(h.container.querySelector('[data-map-entry-panel] form')).onSubmit({ preventDefault() {} }));
+    assert.ok(h.container.querySelector('button[aria-label="First inline entry anzeigen"]'));
+  } else await h.act(() => retained.close());
+  assert.equal(Boolean(h.container.querySelector('[data-map-entry-panel]')), false);
+  assert.equal(h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]').disabled, false, 'Parent completion releases the Canvas pending operation');
+  assert.equal(h.container.querySelector('button[aria-label="Mein Standort anzeigen"]').disabled, false);
+  await prepareMapPoint(h); assert.ok(h.container.querySelector('[data-map-entry-panel]'));
+  assert.equal(h.navigations.length, 0); assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
 });

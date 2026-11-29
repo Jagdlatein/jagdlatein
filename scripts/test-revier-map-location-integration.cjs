@@ -163,4 +163,3 @@ test('The initial permission card carries native location errors in one current 
   assert.equal(h.container.querySelectorAll('[role="status"]').length,1);assert.equal(h.container.querySelector('.locationStatus'),null);assert.equal(h.geolocation.length,0);assert.equal(h.created.length,0);
   await h.click('Nur Grenzen anzeigen');assert.equal(h.container.querySelectorAll('[role="status"]').length,1);assert.match(h.container.querySelector('.locationStatus').textContent,/Diese App-Version/);
 });
-

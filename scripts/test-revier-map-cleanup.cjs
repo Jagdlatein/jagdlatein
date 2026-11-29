@@ -168,3 +168,23 @@ for(const google of [false,true])test(`Very short actual frames separate the rem
   const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapCanvas.module.css'),'utf8');assert.match(css,/\.workspace\[data-map-short=true\] \.tools\{right:76px\}/,'Short-frame horizontal separation applies to every renderer, not only Google');assert.match(css,/\.workspace\[data-map-short=true\] \.tools button\[aria-label="Ganzes Revier anzeigen"\]\{display:none\}/);
   const layerRight=320-76,addLeft=320-12-60;assert.ok(layerRight<=addLeft,'Layer and Add remain horizontally separate even if their vertical ranges intersect');assert.equal(h.created.length,0);
 });
+
+for(const blocker of ['externalPanelOpen','disabled'])test(`Finishing the current placement releases its pending flag during ${blocker} without reopening controls early`,async t=>{
+  let complete,calls=0;const first=new Promise(resolve=>{complete=resolve});
+  const h=await fixture(t,{initial:{onCreateAt:()=>++calls===1?first:true}});await h.click('Nur Grenzen anzeigen');await h.click('Neuen Eintrag auf der Karte anlegen');await h.click('Mittelpunkt wählen');assert.equal(calls,1);assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,true);
+  await h.render({[blocker]:true});await h.act(()=>complete(true));assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,true,'Parent form or disabled state still blocks actions after cleanup');await h.click('Neuen Eintrag auf der Karte anlegen');assert.equal(calls,1);
+  await h.render({[blocker]:false});assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,false,'Current completed job must not leave Canvas stuck pending');
+  if(![...h.container.querySelectorAll('button')].some(node=>node.textContent==='Mittelpunkt wählen'))await h.click('Neuen Eintrag auf der Karte anlegen');await h.click('Mittelpunkt wählen');assert.equal(calls,2,'A new explicit preparation is possible after the parent form closes');assert.equal(h.created.length,0);assert.equal(h.external.length,0);
+});
+
+for(const replacement of ['account','scope'])test(`A late previous ${replacement} placement cannot clear the successor pending job`,async t=>{
+  let oldComplete,currentComplete,calls=0;const oldJob=new Promise(resolve=>{oldComplete=resolve}),currentJob=new Promise(resolve=>{currentComplete=resolve});
+  const h=await fixture(t,{initial:{onCreateAt:()=>++calls===1?oldJob:currentJob}});await h.click('Nur Grenzen anzeigen');await h.click('Neuen Eintrag auf der Karte anlegen');await h.click('Mittelpunkt wählen');
+  await h.render(replacement==='account'?{accountKey:OTHER}:{scopeKey:'cleanup-successor'});await h.click('Nur Grenzen anzeigen');await h.click('Neuen Eintrag auf der Karte anlegen');await h.click('Mittelpunkt wählen');assert.equal(calls,2);assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,true);
+  await h.act(()=>oldComplete(true));assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,true,'Old cleanup must leave the exact successor job pending');assert.match(h.container.textContent,/Eintrag wird vorbereitet/);
+  await h.act(()=>currentComplete(true));assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled,false);assert.doesNotMatch(h.container.textContent,/Eintrag wird vorbereitet/);assert.equal(h.created.length,0);assert.equal(h.external.length,0);
+});
+
+test('A placement finishing after actual unmount performs no late UI update or external action',async t=>{
+  let complete,calls=0;const pending=new Promise(resolve=>{complete=resolve});const h=await fixture(t,{initial:{onCreateAt:()=>{calls++;return pending}}});await h.click('Nur Grenzen anzeigen');await h.click('Neuen Eintrag auf der Karte anlegen');await h.click('Mittelpunkt wählen');assert.equal(calls,1);await h.unmount();await h.act(()=>complete(true));assert.equal(h.container.textContent,'');assert.equal(calls,1);assert.equal(h.created.length,0);assert.equal(h.external.length,0);
+});

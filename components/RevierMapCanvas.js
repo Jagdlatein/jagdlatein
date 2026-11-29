@@ -101,6 +101,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (['view', 'map', 'background', 'backgroundTicket', 'permissionDismissed', 'layerPanel', 'infoPanel', 'weatherOpen', 'selected', 'selectedBoundary', 'boundaryTicket', 'placing', 'pending'].some(key => !Object.is(previous[key], next[key]))) choice.current++;
     stateRef.current = next; setState(next);
   }
+  // Releasing this job's pending flag is cleanup, including while the parent
+  // form owns the panel. It must never unlock a different account or job.
+  function finishOperation(job) {
+    if (!alive() || operation.current !== job || stateRef.current.origin !== origin) return;
+    operation.current = null;
+    if (!stateRef.current.pending) return;
+    choice.current++;
+    const next = { ...stateRef.current, pending: false };
+    stateRef.current = next; setState(next);
+  }
   useEffect(() => {
     mounted.current = origin; clearGesture(); operation.current = null;
     const logout = () => { if (mounted.current !== origin || identity.current !== origin) return; loggedOut.current = true; clearGesture(); operation.current = null; const next = emptyState(null); stateRef.current = next; setState(next); };
@@ -201,7 +211,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       if (active() && operation.current === job && stateRef.current.boundaryTicket === selectionTicket && accepted === false) update(previous => ({ ...previous, boundaryError: 'Das Revier konnte nicht geöffnet werden. Bitte erneut versuchen.' }));
     } catch {
       if (active() && operation.current === job && stateRef.current.boundaryTicket === selectionTicket) update(previous => ({ ...previous, boundaryError: 'Das Revier konnte nicht geöffnet werden. Bitte erneut versuchen.' }));
-    } finally { if (active() && operation.current === job) { operation.current = null; update(previous => ({ ...previous, pending: false })); } }
+    } finally { finishOperation(job); }
   }
   const markers = [];
   for (const [kind, list] of [['facility', visible.facilities ? territory.facilities : []], ['observation', visible.observations ? territory.observations : []]]) {
@@ -231,7 +241,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const ticket = {}; operation.current = ticket; update(previous => ({ ...previous, pending: true, placeError: false }));
     try { const accepted = await onCreateAt(position); if (active() && operation.current === ticket) update(previous => ({ ...previous, placing: accepted === false, placeError: accepted === false })); }
     catch { if (active() && operation.current === ticket) update(previous => ({ ...previous, placeError: true })); }
-    finally { if (active() && operation.current === ticket) { operation.current = null; update(previous => ({ ...previous, pending: false })); } }
+    finally { finishOperation(ticket); }
   }
   function pointerDown(event) {
     if (!active() || stateRef.current.pending) { if (drag.current?.origin === origin) clearGesture(); return; }
