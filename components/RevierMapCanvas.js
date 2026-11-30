@@ -242,6 +242,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const officialLines = useMemo(() => officialDatasets.flatMap(data => data.entries).filter(item => item.status === 'ready').map(item => ({ ...item, key: `official:${item.boundarySource.sourceId}:${item.id}`, bounds: getRevierBounds(item.boundary) })).filter(item => item.bounds), [officialDatasets]);
   const officialCounts = officialDatasets.reduce((counts, data) => { for (const key of ['territories', 'protectedAreas', 'ready', 'unsupported', 'featureCount']) counts[key] += data.completeness[key]; return counts; }, { territories: 0, protectedAreas: 0, ready: 0, unsupported: 0, featureCount: 0 });
   const shownLines = useMemo(() => [...(visible.official ? officialLines : []), ...(visible.others ? ownLines : [])], [visible.official, visible.others, officialLines, ownLines]);
+  const shownLinesRef = useRef(shownLines); shownLinesRef.current = shownLines;
   function pathFor(boundary) {
     const polygons = boundary.type === 'Polygon' ? [boundary.coordinates] : boundary.coordinates;
     return polygons.flatMap(polygon => polygon.map(ring => ring.map((position, index) => {
@@ -260,6 +261,17 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     return true;
   }
   function chooseBoundary(item, keyboard = false) { if (active() && !visible.pending && !visible.placing && (keyboard || !dragged.current)) update(previous => ({ ...previous, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false })); }
+  function selectBoundaryFromMenu(key) {
+    const state = stateRef.current;
+    if (!active() || choice.current !== choiceVersion || cameraIdentity.current !== cameraToken || shownLinesRef.current !== shownLines ||
+        state.origin !== origin || !state.layerPanel || !state.map || state.background !== 'google-hybrid' || state.pending || state.placing ||
+        state.official !== visible.official || state.others !== visible.others || typeof key !== 'string') return;
+    const item = shownLines.find(line => line.key === key);
+    const next = item && fitRevierMapBounds([item.bounds], cameraDimensions, 72);
+    if (!next) return;
+    clearGesture();
+    update(previous => ({ ...previous, view: next, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false, tileError: false }));
+  }
   async function openOwnBoundary(item, selectionTicket) {
     const state = stateRef.current;
     if (!active() || operation.current || state.origin !== origin || !state.others || state.selectedBoundary !== item.key || state.boundaryTicket !== selectionTicket || typeof onSelectTerritory !== 'function') return;
@@ -450,7 +462,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <label><input type="checkbox" checked={visible.official} onChange={event => update(previous => ({ ...previous, official: event.target.checked, selectedBoundary: null }))} />Amtliche Grenzobjekte und Banngebiete</label>
       <p className={styles.panelNote} role="status">{official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'ready' ? `${officialDatasets.length} Quellen · ${officialCounts.territories} Grenzobjekte · ${officialCounts.protectedAreas} gesonderte Banngebiete · ${officialCounts.unsupported} ohne unterstützte Geometrie.` : official.phase === 'error' ? official.error : 'Für diese Region sind noch keine amtlichen Reviergeometrien eingebunden.'} Keine vollständige DACH-Abdeckung; Grenzen sind nicht als rechtlich aktuell bestätigt.</p>
       {(official.phase === 'error' || official.failures?.length > 0) && <><p className={styles.panelNote}>Einzelne Grenzquellen konnten nicht geladen werden.</p><button type="button" className={styles.textButton} onClick={() => void official.reload()}>Amtliche Grenzen erneut laden</button></>}
-      {googleActive && shownLines.length > 0 && <label>Grenze auswählen<select aria-label="Reviergrenze auf der Karte wählen" value="" disabled={visible.pending} onChange={event => { const item = shownLines.find(line => line.key === event.target.value); if (item) chooseBoundary(item, true); }}><option value="">Revier oder Banngebiet …</option>{shownLines.map(item => <option key={item.key} value={item.key}>{item.name}{item.own ? ' · eigen' : item.kind === 'territory' ? ' · amtlich' : ' · Banngebiet'}</option>)}</select></label>}
+      {googleActive && shownLines.length > 0 && <label>Grenze auswählen<select aria-label="Reviergrenze auf der Karte wählen" value="" disabled={visible.pending} onChange={event => selectBoundaryFromMenu(event.target.value)}><option value="">Revier oder Banngebiet …</option>{shownLines.map(item => <option key={item.key} value={item.key}>{item.name}{item.own ? ' · eigen' : item.kind === 'territory' ? ' · amtlich' : ' · Banngebiet'}</option>)}</select></label>}
       <button type="button" className={styles.textButton} disabled={!everyFit || visible.official && official.phase === 'loading'} onClick={() => { if (official.phase !== 'loading' || !visible.official) update(previous => ({ ...previous, view: everyFit, tileError: false, selected: null, selectedBoundary: null, layerPanel: false })); }}>Alle Grenzen anzeigen</button>
       <label><input type="checkbox" checked={visible.facilities} onChange={event => update(previous => ({ ...previous, facilities: event.target.checked, selected: null }))} />Einrichtungen</label>
       <label><input type="checkbox" checked={visible.observations} onChange={event => update(previous => ({ ...previous, observations: event.target.checked, selected: null }))} />Sichtungen</label>

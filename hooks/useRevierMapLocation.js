@@ -66,6 +66,20 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     if (!job || operation.current !== job) return false;
     clearTimeout(job.timer); operation.current = null; job.origin.revision++; return true;
   }
+  function discardObsolete(job) {
+    if (!discard(job)) return false;
+    const revision = job.origin.revision;
+    // This is cleanup of this owner's pending status, not a position action.
+    // A newer parent intent may already be false before its passive cancel.
+    const ownsStatus = () => {
+      try { return typeof accountKey === 'string' && ACCOUNT.test(accountKey) && !invalid.current &&
+        mounted.current === job.owner && mounted.current?.origin === job.origin && identity.current === job.origin && latest.current.origin === job.origin &&
+        operation.current === null && job.origin.revision === revision && pathNow() === rawPath && rawPath === expectedPath; }
+      catch { return false; }
+    };
+    if (ownsStatus()) setState(previous => ownsStatus() && previous.origin === job.origin && previous.status === 'locating' ? initial(job.origin) : previous);
+    return true;
+  }
   useEffect(() => {
     const owner = { origin }; mounted.current = owner;
     const logout = () => {
@@ -94,14 +108,14 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     const owner = mounted.current, job = { owner, origin, startedAt: Date.now(), revision: ++origin.revision, timer: null };
     operation.current = job;
     const owns = () => active() && !latest.current.disabled && operation.current === job && mounted.current === owner && origin.revision === job.revision;
-    function fail(message) { if (!owns()) { discard(job); return; } if (discard(job)) setState({ origin, status: 'error', error: message }); }
+    function fail(message) { if (!owns()) { discardObsolete(job); return; } if (discard(job)) setState({ origin, status: 'error', error: message }); }
     function error(value) {
-      if (!owns()) { discard(job); return; }
+      if (!owns()) { discardObsolete(job); return; }
       let code; try { code = value?.code; } catch { /* Ignore native error details. */ }
       fail(Date.now() >= job.startedAt + TIMEOUT || code === 3 ? timedOut : code === 1 ? denied : unavailable);
     }
     function success(position) {
-      if (!owns()) { discard(job); return; }
+      if (!owns()) { discardObsolete(job); return; }
       if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
       let value;
       try {
@@ -110,7 +124,7 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
           Math.abs(longitude) > 180 || Math.abs(latitude) > MAX_LATITUDE || accuracy < 0 || accuracy > MAX_ACCURACY || timestamp < job.startedAt - MAX_AGE || timestamp > Date.now() + 5000) throw Error('position');
         value = { point: [longitude, latitude], accuracy, measuredAt: new Date(timestamp).toISOString() };
       } catch { fail(invalidPosition); return; }
-      if (!owns()) { discard(job); return; }
+      if (!owns()) { discardObsolete(job); return; }
       if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
       if (!discard(job)) return;
       setState({ origin, status: 'ready', error: '' });
