@@ -1,89 +1,156 @@
 import { useEffect, useRef, useState } from 'react';
-import { getRevierBoundarySource } from '../lib/revier-boundary-sources';
+import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
 import { normalizeRevierMapBoundaries, REVIER_MAP_BOUNDARY_LIMITS } from '../lib/revier-map-boundaries';
 
-const initial = origin => ({ origin, phase: 'idle', data: null, error: '' });
-// The request contains only the chosen jurisdiction, never a private boundary,
-// pin, map viewport or account identifier. Existing API authentication applies.
-export default function useRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid }) {
-  const [state, setState] = useState(() => initial(origin));
-  const current = useRef(null), mounted = useRef(null), operation = useRef(null), signedOut = useRef(false);
+// Three separately validated released catalogues, never an unbounded provider
+// scan. Increasing the catalogue requires an explicit aggregate-budget review.
+export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 3,
+  bytes: 3 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 3 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
+  features: 3 * REVIER_MAP_BOUNDARY_LIMITS.features, positions: 3 * REVIER_MAP_BOUNDARY_LIMITS.positions,
+  operations: 3 * REVIER_MAP_BOUNDARY_LIMITS.operations });
+const initial = (origin, scope) => ({ origin, scope, phase: 'idle', data: null, datasets: [], failures: [], error: '' });
+const unavailable = 'Die amtlichen Reviergrenzen sind gerade nicht verfügbar.';
+const tooLarge = 'Die Reviergrenzen überschreiten die Darstellungsgrenze.';
+const sessionChanged = 'Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.';
+function cancel(value) { try { Promise.resolve(value?.cancel()).catch(() => {}); } catch {} }
+
+// Requests contain released source jurisdictions only, never a private shape,
+// pin, viewport, GPS fix or account identifier. Existing API authentication applies.
+export default function useRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid, allAvailable = false }) {
+  const identity = useRef(null), signature = [origin, accountKey, territory.country, territory.region, allAvailable];
+  if (!identity.current || signature.some((value, i) => !Object.is(value, identity.current.signature[i]))) identity.current = { signature };
+  const scope = identity.current;
+  const [state, setState] = useState(() => initial(origin, scope)), stateRef = useRef(state); stateRef.current = state;
+  const current = useRef(null), mounted = useRef(null), mountedScope = useRef(null), operation = useRef(null), signedOut = useRef(false);
   const previousAccount = useRef(accountKey);
   if (previousAccount.current !== accountKey) { previousAccount.current = accountKey; signedOut.current = false; }
-  current.current = { origin, enabled, isCurrent, onSessionInvalid };
+  current.current = { origin, scope, enabled, isCurrent, onSessionInvalid };
   const live = () => {
-    try { return mounted.current === origin && current.current.origin === origin && current.current.enabled && !signedOut.current && isCurrent() === true && current.current.isCurrent() === true; } catch { return false; }
+    try { return mounted.current === origin && mountedScope.current === scope && current.current.scope === scope && current.current.origin === origin && current.current.enabled && !signedOut.current && isCurrent() === true && current.current.isCurrent() === true; } catch { return false; }
   };
+  function publish(value) { const next = { ...value, origin, scope }; stateRef.current = next; setState(next); }
   async function load() {
     if (!live() || operation.current) return false;
-    if (!getRevierBoundarySource(territory.country, territory.region)) {
-      setState({ origin, phase: 'unavailable', data: null, error: '' }); return false;
+    const sources = allAvailable ? [...REVIER_BOUNDARY_SOURCES] : [getRevierBoundarySource(territory.country, territory.region)].filter(Boolean);
+    if (!sources.length) { publish({ phase: 'unavailable', data: null, datasets: [], failures: [], error: '' }); return false; }
+    if (sources.length > REVIER_ALL_MAP_BOUNDARY_LIMITS.sources || new Set(sources.map(source => source.id)).size !== sources.length) {
+      publish({ phase: 'error', data: null, datasets: [], failures: [], error: tooLarge }); return false;
     }
-    const job = { controller: new AbortController() }; operation.current = job;
-    setState({ origin, phase: 'loading', data: null, error: '' });
-    let timer, body;
-    try {
-      const query = new URLSearchParams({ country: territory.country, region: territory.region, mode: 'map' });
-      const work = (async () => {
-        const response = await fetch(`/api/revier/boundaries?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: job.controller.signal });
-        if (!live() || operation.current !== job || job.controller.signal.aborted) { void response.body?.cancel().catch(() => {}); return null; }
-        body = response.body;
-        if ([401, 403, 409].includes(response.status)) {
-          setState({ origin, phase: 'blocked', data: null, error: 'Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.' });
-          signedOut.current = true;
-          current.current.onSessionInvalid?.('Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.');
-          return null;
-        }
-        if (!response.ok) throw Error('Die amtlichen Reviergrenzen sind gerade nicht verfügbar.');
-        if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw Error('Die Reviergrenzen konnten nicht vollständig geprüft werden.');
-        const wireLimit = REVIER_MAP_BOUNDARY_LIMITS.wireBytes || REVIER_MAP_BOUNDARY_LIMITS.bytes;
-        const decodedLimit = response.headers.get('content-encoding') === 'gzip' ? REVIER_MAP_BOUNDARY_LIMITS.bytes : wireLimit;
-        const declared = response.headers.get('content-length');
-        if (declared && (!/^\d+$/.test(declared) || Number(declared) > wireLimit)) throw Error('Die Reviergrenzen überschreiten die Darstellungsgrenze.');
-        const reader = response.body?.getReader();
-        let raw;
-        if (reader) {
-          const parts = []; let size = 0;
-          try {
-            while (true) {
-              const next = await reader.read();
-              if (!live() || operation.current !== job || job.controller.signal.aborted) { void reader.cancel().catch(() => {}); return null; }
-              if (next.done) break;
-              size += next.value.length;
-              if (size > decodedLimit) { void reader.cancel().catch(() => {}); throw Error('Die Reviergrenzen überschreiten die Darstellungsgrenze.'); }
-              parts.push(next.value);
+    const previous = stateRef.current.scope === scope ? stateRef.current : initial(origin, scope);
+    const retryPartial = allAvailable && previous.datasets.length > 0 && previous.failures.length > 0;
+    const retained = retryPartial ? previous.datasets : [];
+    const requested = retryPartial ? sources.filter(source => previous.failures.some(failure => failure.sourceId === source.id)) : sources;
+    const job = { controller: new AbortController(), requests: new Set(), results: new Map(retained.map(value => [value.source.id, value])),
+      failures: new Map(), pending: requested.length, blocked: false };
+    operation.current = job;
+    const currentJob = () => live() && operation.current === job && !job.controller.signal.aborted;
+    const updateJob = () => {
+      if (!currentJob()) return;
+      const datasets = sources.map(source => job.results.get(source.id)).filter(Boolean);
+      const failures = sources.map(source => job.failures.get(source.id)).filter(Boolean);
+      const data = allAvailable ? null : datasets[0] || null;
+      publish({ phase: datasets.length ? 'ready' : job.pending ? 'loading' : 'error', data, datasets, failures,
+        error: datasets.length || job.pending ? '' : failures[0]?.error || unavailable });
+    };
+    const stop = () => {
+      for (const request of job.requests) {
+        request.controller.abort(); cancel(request.reader);
+        if (request.body && !request.body.locked) cancel(request.body);
+      }
+    };
+    job.controller.signal.addEventListener('abort', stop, { once: true });
+    updateJob();
+    async function requestSource(source) {
+      const request = { controller: new AbortController(), body: null, reader: null }; job.requests.add(request);
+      const active = () => currentJob() && !request.controller.signal.aborted;
+      let timer, timedOut = false, rejectAbort;
+      const aborted = new Promise((_, reject) => { rejectAbort = reject; });
+      const onAbort = () => rejectAbort(Error(timedOut ? 'Der Grenzabruf dauert zu lange. Bitte erneut versuchen.' : unavailable));
+      request.controller.signal.addEventListener('abort', onAbort, { once: true });
+      timer = setTimeout(() => { timedOut = true; request.controller.abort(); }, 22000);
+      try {
+        const query = new URLSearchParams({ country: source.country, region: source.region, mode: 'map' });
+        const work = (async () => {
+          const response = await fetch(`/api/revier/boundaries?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: request.controller.signal });
+          if (!active()) { cancel(response.body); return null; }
+          request.body = response.body;
+          if ([401, 403, 409].includes(response.status)) {
+            if (!job.blocked && currentJob()) {
+              job.blocked = true;
+              publish({ phase: 'blocked', data: null, datasets: [], failures: [], error: sessionChanged });
+              signedOut.current = true; job.controller.abort();
+              current.current.onSessionInvalid?.(sessionChanged);
             }
-            const bytes = new Uint8Array(size); let offset = 0;
-            for (const part of parts) { bytes.set(part, offset); offset += part.length; }
-            raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-          } finally { reader.releaseLock(); }
-        } else {
-          raw = await response.text();
-          if (new TextEncoder().encode(raw).length > decodedLimit) throw Error('Die Reviergrenzen überschreiten die Darstellungsgrenze.');
-        }
-        if (!live() || operation.current !== job || job.controller.signal.aborted) return null;
-        const value = normalizeRevierMapBoundaries(JSON.parse(raw), { country: territory.country, region: territory.region, accountKey });
-        if (!value) throw Error('Die Reviergrenzen konnten nicht vollständig geprüft werden.');
-        return value;
-      })();
-      const result = await Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => { job.controller.abort(); reject(Error('Der Grenzabruf dauert zu lange. Bitte erneut versuchen.')); }, 22000); })]);
-      if (!live() || operation.current !== job || !result) return false;
-      setState({ origin, phase: result.available ? 'ready' : 'unavailable', data: result, error: '' }); return true;
-    } catch (error) {
-      if (live() && operation.current === job) setState({ origin, phase: 'error', data: null, error: error instanceof Error ? error.message : 'Die Reviergrenzen sind gerade nicht verfügbar.' });
-      return false;
+            return null;
+          }
+          if (!response.ok) throw Error(unavailable);
+          if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw Error('Die Reviergrenzen konnten nicht vollständig geprüft werden.');
+          const wireLimit = REVIER_MAP_BOUNDARY_LIMITS.wireBytes || REVIER_MAP_BOUNDARY_LIMITS.bytes;
+          const decodedLimit = response.headers.get('content-encoding') === 'gzip' ? REVIER_MAP_BOUNDARY_LIMITS.bytes : wireLimit;
+          const declared = response.headers.get('content-length');
+          if (declared && (!/^\d+$/.test(declared) || Number(declared) > wireLimit)) throw Error(tooLarge);
+          const reader = response.body?.getReader(); request.reader = reader;
+          let raw;
+          if (reader) {
+            const parts = []; let size = 0;
+            try {
+              while (true) {
+                const next = await reader.read();
+                if (!active()) { cancel(reader); return null; }
+                if (next.done) break;
+                size += next.value.length;
+                if (size > decodedLimit) { cancel(reader); throw Error(tooLarge); }
+                parts.push(next.value);
+              }
+              const bytes = new Uint8Array(size); let offset = 0;
+              for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+              raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            } finally { reader.releaseLock(); request.reader = null; }
+          } else {
+            raw = await response.text();
+            if (new TextEncoder().encode(raw).length > decodedLimit) throw Error(tooLarge);
+          }
+          if (!active()) return null;
+          const value = normalizeRevierMapBoundaries(JSON.parse(raw), { country: source.country, region: source.region, accountKey });
+          if (!value) throw Error('Die Reviergrenzen konnten nicht vollständig geprüft werden.');
+          return value;
+        })();
+        const result = await Promise.race([work, aborted]);
+        if (currentJob() && result) job.results.set(source.id, result);
+      } catch (error) {
+        if (currentJob()) job.failures.set(source.id, { sourceId: source.id, error: error instanceof Error ? error.message : unavailable });
+      } finally {
+        clearTimeout(timer); request.controller.signal.removeEventListener('abort', onAbort); request.controller.abort();
+        cancel(request.reader); if (request.body && !request.body.locked) cancel(request.body);
+        job.requests.delete(request); job.pending--; updateJob();
+      }
+    }
+    try {
+      await Promise.allSettled(requested.map(source => requestSource(source)));
+      return currentJob() && job.results.size > 0;
     } finally {
-      clearTimeout(timer); job.controller.abort();
-      if (body && !body.locked) void body.cancel().catch(() => {});
+      job.controller.abort(); job.controller.signal.removeEventListener('abort', stop);
       if (operation.current === job) operation.current = null;
     }
   }
   useEffect(() => {
-    mounted.current = origin;
-    const logout = () => { signedOut.current = true; operation.current?.controller.abort(); operation.current = null; setState(initial(null)); };
+    mounted.current = origin; mountedScope.current = scope;
+    const logout = () => {
+      // A removed listener may already be queued. Its previous owner cannot
+      // sign out, cancel or clear a successor, including same-origin mode changes.
+      if (mounted.current !== origin || current.current.origin !== origin || mountedScope.current !== scope || current.current.scope !== scope) return;
+      signedOut.current = true; operation.current?.controller.abort(); operation.current = null;
+      const next = initial(null, null); stateRef.current = next; setState(next);
+    };
     window.addEventListener('jagdlatein-logout', logout);
+    window.addEventListener('jagdlatein-account-deleted', logout);
     if (enabled) void load();
-    return () => { if (mounted.current === origin) mounted.current = null; operation.current?.controller.abort(); operation.current = null; window.removeEventListener('jagdlatein-logout', logout); };
-  }, [origin, enabled]);
-  return { ...(state.origin === origin ? state : initial(origin)), reload: load };
+    return () => {
+      if (mountedScope.current === scope) { mounted.current = null; mountedScope.current = null; }
+      operation.current?.controller.abort(); operation.current = null;
+      window.removeEventListener('jagdlatein-logout', logout); window.removeEventListener('jagdlatein-account-deleted', logout);
+    };
+  }, [scope, enabled]);
+  const visible = state.scope === scope ? state : initial(origin, scope);
+  return { origin: visible.origin, phase: visible.phase, data: visible.data, datasets: visible.datasets, failures: visible.failures, error: visible.error, reload: load };
 }

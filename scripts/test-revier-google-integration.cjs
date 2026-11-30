@@ -12,7 +12,24 @@ const ring = (x = 8, y = 47, size = .01) => [[x, y], [x + size, y], [x + size, y
 const polygon = (x = 8, y = 47) => ({ type: 'Polygon', coordinates: [ring(x, y)] });
 const compound = () => ({ type: 'MultiPolygon', coordinates: [[ring(), ring(8.002, 47.002, .002)], [ring(8.02, 47, .005)]] });
 function territory() { return { id: 'synthetic-active', name: 'Privater Testwald', country: 'CH', region: 'LU', boundary: compound(), facilities: [{ id: 'hut', type: 'huette', name: 'Private Testhütte', position: [8.005, 47.005], note: 'Privater Kommentar Hütte' }, { id: 'seat', type: 'hochsitz', name: 'Privater Testhochsitz', position: [8.005, 47.005], note: 'Privater Kommentar Sitz' }], observations: [{ id: 'sighting', species: 'Reh', count: 2, position: [8.005, 47.005], note: 'Private Testbeobachtung' }] }; }
-function catalogue() { return { phase: 'ready', error: '', reload: () => false, data: { entries: [{ id: 'synthetic-official', name: 'Synthetisches amtliches Grenzobjekt', status: 'ready', kind: 'territory', boundary: polygon(8.03), boundarySource: null }, { id: 'synthetic-protected', name: 'Synthetisches Banngebiet', status: 'ready', kind: 'protected', boundary: polygon(8.04), boundarySource: null }, { id: 'unsupported', name: 'Nicht darstellbares Objekt', status: 'unsupported', kind: 'territory', boundary: null }], completeness: { territories: 1, protectedAreas: 1, unsupported: 1, ready: 2, featureCount: 3 }, source: { datasetDate: '2026-10-01', partial: true, area: 'Synthetisches Testgebiet', title: 'Synthetische Katalogquelle', description: 'Isolierter Testdatensatz', url: 'https://example.invalid/source', termsUrl: 'https://example.invalid/terms' } } }; }
+function catalogue(accountKey) {
+  const load = createLoader(), sources = load('lib/revier-boundary-sources.js'), server = load('lib/revier-boundaries-server.js'), map = load('lib/revier-map-boundaries.js');
+  const stamp = '2026-11-30T16:00:00.000Z';
+  const build = (country, region, features, confirmation = null) => {
+    const source = sources.getRevierBoundarySource(country, region);
+    const raw = { type: 'FeatureCollection', features, ...(region === 'LU' ? {} : { numberMatched: features.length, numberReturned: features.length }) };
+    const parsed = server.parseOfficialBoundaries(raw, stamp, source, confirmation);
+    const value = map.normalizeRevierMapBoundaries({ ...map.createRevierMapBoundaryResponse(parsed, { country, region }), accountKey }, { country, region, accountKey });
+    assert.ok(value, 'The synthetic hook double must satisfy the actual source, completeness, geometry and account DTO contract');
+    return value;
+  };
+  const wesel = build('DE', 'NW', [{ type: 'Feature', id: 1, properties: { name_jagdbezirk: 'Synthetisches amtliches Grenzobjekt', nr_jagdbezirk: 'synthetic-district' }, geometry: polygon(8.03) }]);
+  const lu = build('CH', 'LU', [
+    { type: 'Feature', properties: { OBJECTID: 100, REV_NR: 1, STATUS: '1', REV_NAME: 'Synthetisches Banngebiet' }, geometry: polygon(8.04) },
+    { type: 'Feature', properties: { OBJECTID: 101, REV_NR: 2, STATUS: '0', REV_NAME: 'Nicht darstellbares Objekt' }, geometry: { type: 'Point', coordinates: [8.05, 47] } },
+  ], { count: 2, objectIdFieldName: 'OBJECTID', objectIds: [100, 101] });
+  return { phase: 'ready', error: '', reload: () => false, data: null, datasets: [wesel, lu], failures: [] };
+}
 function sdkDouble(document) {
   const maps = [], layers = [], listeners = [];
   class Events {
@@ -38,8 +55,8 @@ function sdkDouble(document) {
 async function fixture(t, { configured = true, initial = {} } = {}) {
   const dom = new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>', { url: 'https://example.invalid/mein-revier?ansicht=karte', pretendToBeVisual: true });
   const descriptors = new Map(), network = [], storage = [], geolocation = [], errors = [], observers = [], timers = [], created = [], selections = [], information = [], boundaryActions = [];
-  const sdk = sdkDouble(dom.window.document), googleApi = createLoader()('lib/revier-google-maps.js'), official = catalogue();
-  const loader = createLoader({ '../lib/revier-google-maps': { ...googleApi, getRevierGoogleMapsConfig: () => configured ? { apiKey: KEY } : null }, '../hooks/useRevierMapBoundaries': { __esModule: true, default: () => official } });
+  const sdk = sdkDouble(dom.window.document), googleApi = createLoader()('lib/revier-google-maps.js'); let official = catalogue(ACCOUNT);
+  const loader = createLoader({ '../lib/revier-google-maps': { ...googleApi, getRevierGoogleMapsConfig: () => configured ? { apiKey: KEY } : null }, '../hooks/useRevierMapBoundaries': { __esModule: true, default: ({ accountKey }) => { if (official.datasets[0].accountKey !== accountKey) official = catalogue(accountKey); return official; } } });
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () { return this.classList.contains('canvas') ? { left: 0, top: 0, width: 390, height: 640, right: 390, bottom: 640 } : this.tagName === 'FOOTER' ? { left: 0, top: 528, width: 390, height: 112, right: 390, bottom: 640 } : { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }; };
   dom.window.setTimeout = (callback, delay) => { const item = { callback, delay, cleared: false }; timers.push(item); return item; }; dom.window.clearTimeout = item => { if (item) item.cleared = true; };
   const noNetwork = (...args) => { network.push(args); throw Error('No external or internal requests allowed in integration'); }; dom.window.fetch = noNetwork;
@@ -49,7 +66,7 @@ async function fixture(t, { configured = true, initial = {} } = {}) {
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, SVGElement: dom.window.SVGElement, ResizeObserver: ResizeObserverDouble, IS_REACT_ACT_ENVIRONMENT: true, fetch: noNetwork })) { descriptors.set(name, Object.getOwnPropertyDescriptor(globalThis, name)); Object.defineProperty(globalThis, name, { configurable: true, writable: true, value }); }
   const oldError = console.error; console.error = (...args) => { errors.push(args.map(String).join(' ')); oldError(...args); };
   const Component = loader('components/RevierMapCanvas.js').default, active = territory(), other = { ...territory(), id: 'synthetic-own-other', name: 'Weiteres privates Testrevier', boundary: polygon(8.06), facilities: [], observations: [] };
-  let values = { territory: active, territories: [active, other], accountKey: ACCOUNT, scopeKey: '/mein-revier?ansicht=karte', isCurrent: () => true, onCreateAt: value => { created.push(value); return true; }, onSelectTerritory: value => { selections.push(value); return true; }, onInfo: () => information.push(true), onBoundary: () => boundaryActions.push(true), ...initial };
+  let values = { territory: active, territories: [active, other], accountKey: ACCOUNT, scopeKey: '/mein-revier?ansicht=karte', showAllAvailableBoundaries: true, isCurrent: () => true, onCreateAt: value => { created.push(value); return true; }, onSelectTerritory: value => { selections.push(value); return true; }, onInfo: () => information.push(true), onBoundary: () => boundaryActions.push(true), ...initial };
   const container = dom.window.document.getElementById('root'), root = local('react-dom/client').createRoot(container); let disposed = false, probe;
   function Wrapper() { React.useLayoutEffect(() => { const action = probe; probe = null; action?.(); }); return React.createElement(Component, values); }
   async function render(next = {}, beforeCleanup) { values = { ...values, ...next }; probe = beforeCleanup; await React.act(async () => { root.render(React.createElement(React.StrictMode, null, React.createElement(Wrapper))); await tick(); }); }
@@ -78,9 +95,9 @@ test('Configured Google is the offered default but no SDK, image or map starts b
 });
 
 test('Google mode receives complete local and catalogue geometry, all holes, own entries and an honest coverage legend', async t => {
-  const h = await fixture(t); await h.activate(); const json = h.layer.imports.at(-1), areas = json.features.filter(item => item.geometry.type !== 'Point'), points = json.features.filter(item => item.geometry.type === 'Point');
+  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); const json = h.layer.imports.at(-1), areas = json.features.filter(item => item.geometry.type !== 'Point'), points = json.features.filter(item => item.geometry.type === 'Point');
   assert.equal(areas.length, 4); assert.deepEqual(areas.find(item => item.properties.role === 'active').geometry, h.props.territory.boundary); assert.deepEqual(areas.find(item => item.properties.role === 'own').geometry, h.props.territories[1].boundary); assert.equal(areas.filter(item => item.properties.role === 'official').length, 1); assert.equal(areas.filter(item => item.properties.role === 'protected').length, 1); assert.equal(points.length, 1); assert.equal(points[0].properties.role, 'cluster');
-  assert.doesNotMatch(JSON.stringify(json), /Privat|privat|Kommentar|11111111|synthetic-active|synthetic-own-other/); assert.equal(h.images().length, 0); assert.match(h.container.querySelector('footer').textContent, /Google Maps/); assert.match(h.container.querySelector('footer').textContent, /Teilabdeckung: Synthetisches Testgebiet/);
+  assert.doesNotMatch(JSON.stringify(json), /Privat|privat|Kommentar|11111111|synthetic-active|synthetic-own-other/); assert.equal(h.images().length, 0); assert.match(h.container.querySelector('footer').textContent, /Google Maps/); assert.match(h.container.querySelector('footer').textContent, /Teilabdeckung Kreis Wesel/);
 });
 
 test('Google cluster and official boundary selections open a single local panel without saving or changing territory', async t => {
@@ -90,7 +107,7 @@ test('Google cluster and official boundary selections open a single local panel 
 });
 
 test('The Google own-boundary popup changes territory only after its explicit open action', async t => {
-  const h = await fixture(t); await h.activate(); const own = [...h.layer.features.values()].find(item => item.getProperty('role') === 'own'); await h.call(h.layer.handler('click'), { feature: own }); assert.equal(h.selections.length, 0);
+  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); const own = [...h.layer.features.values()].find(item => item.getProperty('role') === 'own'); await h.call(h.layer.handler('click'), { feature: own }); assert.equal(h.selections.length, 0);
   await h.click('Dieses Revier öffnen'); assert.deepEqual(h.selections, ['synthetic-own-other']); assert.equal(h.created.length, 0); assert.equal(h.sdk.maps.length, 1);
 });
 

@@ -6,16 +6,18 @@ const React=local('react'),{JSDOM}=require(process.env.JAGDLATEIN_TEST_DOM||path
 const ACCOUNT='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222',KEY='AIza'+'D'.repeat(35),ROUTE='/mein-revier?ansicht=karte';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
+const propsOf=node=>node?.[Object.keys(node).find(key=>key.startsWith('__reactProps$'))];
 const wrap=component=>({__esModule:true,default:component});
 const territory=(extra={})=>({id:'synthetic',name:'Privates synthetisches Revier',country:'CH',region:'SG',boundary:{type:'Polygon',coordinates:[[[8,47],[8.01,47],[8.01,47.01],[8,47.01],[8,47]]]},facilities:[],observations:[],...extra});
 function sdkDouble(document){
-  const maps=[],layers=[],listeners=[];
+  const maps=[],layers=[],listeners=[],geocodes=[];
   class Events{constructor(){this.listeners=[]}addListener(name,handler){const item={name,handler,removed:false,remove(){this.removed=true}};this.listeners.push(item);listeners.push(item);return item}}
   class MapDouble extends Events{constructor(host,options){super();this.options={...options};this.center=options.center;this.zoom=options.zoom;maps.push(this);const node=document.createElement('span');node.dataset.syntheticGoogle='';host.append(node)}getCenter(){return{lng:()=>this.center.lng,lat:()=>this.center.lat}}getZoom(){return this.zoom}setCenter(value){this.center=value}setZoom(value){this.zoom=value}setOptions(value){Object.assign(this.options,value)}}
-  class DataDouble extends Events{constructor({map}){super();this.map=map;this.features=new Map();layers.push(this)}forEach(fn){for(const item of [...this.features.values()])fn(item)}remove(item){this.features.delete(item.getId())}setMap(value){this.map=value}setStyle(fn){this.style=fn}addGeoJson(value){for(const raw of value.features){const item=structuredClone(raw);this.features.set(item.id,{getId:()=>item.id,getProperty:key=>item.properties[key],data:item})}}getFeatureById(id){return this.features.get(id)}}
-  return{namespace:{Map:MapDouble,Data:DataDouble,SymbolPath:{CIRCLE:'CIRCLE'}},maps,layers,listeners};
+  class DataDouble extends Events{constructor({map}){super();this.map=map;this.features=new Map();this.addCalls=0;layers.push(this)}forEach(fn){for(const item of [...this.features.values()])fn(item)}remove(item){this.features.delete(item.getId())}setMap(value){this.map=value}setStyle(fn){this.style=fn}addGeoJson(value){this.addCalls++;for(const raw of value.features){const item=structuredClone(raw);this.features.set(item.id,{getId:()=>item.id,getProperty:key=>item.properties[key],data:item})}}getFeatureById(id){return this.features.get(id)}}
+  class GeocoderDouble{geocode(request){const job={request,...deferred()};geocodes.push(job);return job.promise}}
+  return{namespace:{Map:MapDouble,Data:DataDouble,Geocoder:GeocoderDouble,SymbolPath:{CIRCLE:'CIRCLE'}},maps,layers,listeners,geocodes};
 }
-async function fixture(t,{main=false,configuration={enabled:'true',apiKey:KEY},initial={},ready=true,beforeEffects}={}){
+async function fixture(t,{main=false,configuration={enabled:'true',apiKey:KEY},initial={},ready=true,beforeEffects,permission,expectedLocationRequests=0,catalogues=false,boundaryWait=null}={}){
   const dom=new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>',{url:`https://example.invalid${ROUTE}`,pretendToBeVisual:true});
   const descriptors=new Map(),external=[],requests=[],storage=[],location=[],created=[],errors=[],timers=new Set(),sdk=sdkDouble(dom.window.document);
   let disposed=false,probe=beforeEffects;
@@ -23,11 +25,12 @@ async function fixture(t,{main=false,configuration={enabled:'true',apiKey:KEY},i
   dom.window.scrollTo=()=>{};
   dom.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains('canvas')?{left:0,top:0,width:390,height:640,right:390,bottom:640}:{left:0,top:0,width:0,height:0,right:0,bottom:0}};
   for(const name of ['localStorage','sessionStorage'])Object.defineProperty(dom.window,name,{get(){storage.push(name);throw Error('No persistent map choice')}});
-  Object.defineProperty(dom.window.navigator,'geolocation',{value:{getCurrentPosition(){location.push(true);throw Error('No automatic GPS')},watchPosition(){location.push(true);throw Error('No tracking')}}});
+  Object.defineProperty(dom.window.navigator,'geolocation',{value:{getCurrentPosition(success,error,options){location.push({success,error,options});if(!expectedLocationRequests)throw Error('No automatic GPS')},watchPosition(){throw Error('No tracking')}}});
+  if(permission)Object.defineProperty(dom.window.navigator,'permissions',{value:{query:permission}});
   dom.window.setTimeout=(callback,delay)=>{const job={callback,delay};timers.add(job);return job};dom.window.clearTimeout=job=>timers.delete(job);
   const fetcher=(url,options={})=>{
     if(url==='/api/account/revier'){assert.equal(options.credentials,'same-origin');assert.equal(options.cache,'no-store');assert.ok(!options.method||options.method==='GET');const job={url,options,...deferred()};requests.push(job);options.signal?.addEventListener('abort',()=>job.reject(Object.assign(Error('Synthetic abort'),{name:'AbortError'})),{once:true});return job.promise}
-    if(typeof url==='string'&&url.startsWith('/api/revier/boundaries?')){requests.push({url,options});const query=new URL(url,'https://example.invalid').searchParams;assert.deepEqual([...query.keys()],['country','region','mode']);return Promise.resolve(Response.json({message:'Synthetic unavailable catalogue'},{status:503}))}
+    if(typeof url==='string'&&url.startsWith('/api/revier/boundaries?')){requests.push({url,options});const query=new URL(url,'https://example.invalid').searchParams;assert.deepEqual([...query.keys()],['country','region','mode']);if(catalogues){const source=createLoader()('lib/revier-boundary-sources.js').getRevierBoundarySource(query.get('country'),query.get('region'));assert.ok(source);const [x,y]=source.region==='ZH'?[8.5,47.3]:source.region==='LU'?[8.2,47.05]:[6.6,51.6],stamp='2026-11-30T00:00:00.000Z',entry={id:'1',name:`Synthetic ${source.region}`,kind:'territory',status:'ready',message:'Synthetic complete original object',boundary:{type:'Polygon',coordinates:[[[x,y],[x+.01,y],[x+.01,y+.01],[x,y+.01],[x,y]]]},boundarySource:{sourceId:source.id,featureId:'1',datasetDate:source.datasetDate,fetchedAt:stamp,changed:false},...(source.country==='DE'?{districtNumber:'S1'}:{})};const response=()=>Response.json({available:true,mode:'map',source:{...source},fetchedAt:stamp,completeness:{numberMatched:1,numberReturned:1,featureCount:1,complete:true,territories:1,protectedAreas:0,ready:1,unsupported:0},entries:[entry],message:'Synthetic catalogue',accountKey:ACCOUNT});return boundaryWait?boundaryWait.promise.then(response):Promise.resolve(response())}return Promise.resolve(Response.json({message:'Synthetic unavailable catalogue'},{status:503}))}
     if(typeof url==='string'&&url.startsWith('/api/revier/updates?')){requests.push({url,options});return Promise.resolve(Response.json({accountKey:ACCOUNT,sources:[],checkedAt:new Date().toISOString()}))}
     external.push([url,options]);throw Error('No provider or billable request is permitted');
   };
@@ -51,9 +54,88 @@ async function fixture(t,{main=false,configuration={enabled:'true',apiKey:KEY},i
   async function finish(script=scripts().at(-1)){assert.ok(script);const callback=dom.window[new URL(script.src).searchParams.get('callback')];assert.equal(typeof callback,'function');dom.window.google={maps:sdk.namespace};await act(callback)}
   async function unmount(){if(!disposed){await act(()=>root.unmount());disposed=true}}
   async function account(status=200){const job=requests.filter(item=>item.url==='/api/account/revier'&&!item.options.signal.aborted).at(-1);assert.ok(job);await act(()=>job.resolve(Response.json(status===200?{accountKey:ACCOUNT,revision:3,settings:{version:1,territories:[territory()],activeId:'synthetic',channels:{email:false,push:false}},deliveryReady:false,delivery:{message:'Synthetic delivery disabled'}}:{message:'Anmeldung erforderlich'},{status})))}
-  t.after(async()=>{try{await unmount();assert.equal(external.length,0);assert.equal(storage.length,0);assert.equal(location.length,0);assert.equal(created.length,0);assert.ok(sdk.listeners.every(item=>item.removed));assert.equal(requests.filter(item=>item.options?.method&&item.options.method!=='GET').length,0);assert.equal(errors.filter(value=>/unmounted component|not wrapped in act|Cannot update a component/i.test(value)).length,0)}finally{console.error=originalError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
-  await render({},beforeEffects);return{container,window:dom.window,sdk,router,requests,external,created,scripts,images,button,click,act,render,finish,unmount,account,get props(){return values}};
+  t.after(async()=>{try{await unmount();assert.equal(external.length,0);assert.equal(storage.length,0);assert.equal(location.length,expectedLocationRequests);assert.equal(created.length,0);assert.ok(sdk.listeners.every(item=>item.removed));assert.equal(requests.filter(item=>item.options?.method&&item.options.method!=='GET').length,0);assert.equal(errors.filter(value=>/unmounted component|not wrapped in act|Cannot update a component/i.test(value)).length,0)}finally{console.error=originalError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
+  await render({},beforeEffects);return{container,window:dom.window,sdk,router,requests,external,created,location,scripts,images,button,click,act,render,finish,unmount,account,get props(){return values}};
 }
+
+const placeResult=(label='Berlin, Deutschland',country='DE',lon=13.405,lat=52.52)=>({formatted_address:label,address_components:[{types:['country','political'],short_name:country}],geometry:{location:{lng:()=>lon,lat:()=>lat}}});
+const typePlace=(h,value)=>h.act(()=>propsOf(h.container.querySelector('#revier-place-query')).onChange({target:{value}}));
+const submitPlace=h=>h.act(()=>h.container.querySelector('[aria-label="Ortssuche"] form').dispatchEvent(new h.window.Event('submit',{bubbles:true,cancelable:true})));
+
+test('Town search sends nothing while typing and only explicit selection centres the existing Google map',async t=>{
+  const h=await fixture(t);await h.finish();const before={...h.sdk.maps[0].center},original=structuredClone(h.props.territory);await h.click('Ort suchen');
+  assert.equal(h.window.document.activeElement,h.container.querySelector('#revier-place-query'));await typePlace(h,'Berlin');assert.equal(h.sdk.geocodes.length,0);await submitPlace(h);assert.equal(h.sdk.geocodes.length,1);
+  assert.equal(h.sdk.geocodes[0].request.address,'Berlin');assert.equal(h.sdk.geocodes[0].request.region,'ch');assert.equal(h.sdk.geocodes[0].request.componentRestrictions,undefined);
+  await h.act(()=>h.sdk.geocodes[0].resolve({results:[placeResult()]}));assert.deepEqual(h.sdk.maps[0].center,before);assert.ok(h.container.querySelector('[aria-label="Gefundene Orte"]'));assert.match(h.container.querySelector('[aria-label="Ortssuche"]').textContent,/Google Maps/);
+  await h.click('Berlin, Deutschland');assert.equal(h.container.querySelector('[aria-label="Ortssuche"]'),null);assert.ok(Math.abs(h.sdk.maps[0].center.lng-13.405)<1e-10);assert.ok(Math.abs(h.sdk.maps[0].center.lat-52.52)<1e-10);assert.equal(h.sdk.maps[0].zoom,13);assert.deepEqual(h.props.territory,original);assert.equal(h.window.location.search,'?ansicht=karte');assert.equal(h.window.document.activeElement,h.button('Ort suchen'));
+});
+
+test('All released catalogues load from an SG map without adoption and same feature IDs stay independent',async t=>{
+  const h=await fixture(t,{catalogues:true,initial:{territory:territory({boundary:null}),showAllAvailableBoundaries:true}});await h.finish();for(let index=0;index<4;index++)await h.act();const calls=h.requests.filter(item=>item.url.startsWith('/api/revier/boundaries?'));assert.equal(calls.length,6,'StrictMode mounts, cleans up and remounts each of the three catalogue requests');const regions=calls.map(item=>new URL(item.url,'https://example.invalid').searchParams.get('region'));assert.deepEqual(new Set(regions),new Set(['ZH','LU','NW']));for(const region of ['ZH','LU','NW'])assert.equal(regions.filter(value=>value===region).length,2);assert.ok(calls.slice(0,3).every(item=>item.options.signal.aborted),'The first StrictMode owner releases its requests');await h.render();assert.equal(h.requests.filter(item=>item.url.startsWith('/api/revier/boundaries?')).length,6,'An unchanged owner must retain its completed catalogues');
+  assert.equal(h.props.territory.boundary,null);await h.click('Kartenebenen');const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.equal(select.options.length,4);assert.equal(new Set([...select.options].slice(1).map(item=>item.value)).size,3);assert.match(h.container.querySelector('footer').textContent,/3 Quellen/);assert.match(h.container.textContent,/Keine vollständige DACH-Abdeckung/);
+  await h.click('Alle Grenzen anzeigen');await h.act();const layer=h.sdk.layers[0];assert.equal([...layer.features.values()].filter(item=>item.data.properties.role==='official').length,3);const count=layer.addCalls;await h.click('Kartenebenen');await h.act(()=>{h.sdk.maps[0].center={lng:h.sdk.maps[0].center.lng+.000001,lat:h.sdk.maps[0].center.lat};h.sdk.maps[0].listeners.find(item=>item.name==='idle').handler()});assert.equal(layer.addCalls,count,'Panning inside the same visible feature set must not rebuild hundreds of complete polygon rings');assert.equal(h.props.territory.boundary,null);
+});
+
+test('A competing weather panel retires the old town request and reopening starts a clean form',async t=>{
+  const h=await fixture(t);await h.finish();await h.click('Ort suchen');await typePlace(h,'Berlin');await submitPlace(h);const old=h.sdk.geocodes[0];await h.click('Wind & Wetter');assert.equal(h.container.querySelector('[aria-label="Ortssuche"]'),null);assert.ok(h.container.querySelector('[aria-label="Wind und Temperatur"]'));
+  await h.click('Ort suchen');assert.equal(h.container.querySelector('#revier-place-query').value,'');assert.equal(h.container.querySelector('[aria-label="Wind und Temperatur"]'),null);await h.act(()=>old.resolve({results:[placeResult()]}));assert.equal(h.container.querySelector('[aria-label="Gefundene Orte"]'),null);await typePlace(h,'Innsbruck');await submitPlace(h);assert.equal(h.sdk.geocodes.length,2);
+});
+
+test('Catalogue reads finish during an external entry form and remain visible after it closes',async t=>{
+  const wait=deferred(),h=await fixture(t,{catalogues:true,boundaryWait:wait,initial:{showAllAvailableBoundaries:true}});await h.finish();assert.equal(h.requests.filter(item=>item.url.startsWith('/api/revier/boundaries?')).length,6);
+  await h.render({externalPanelOpen:true});await h.act(()=>wait.resolve());for(let index=0;index<3;index++)await h.act();assert.equal(h.container.querySelector('[data-revier-map]').dataset.mapPanelOpen,'true');
+  await h.render({externalPanelOpen:false});await h.click('Kartenebenen');const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.equal(select.options.length,4);assert.match(h.container.querySelector('footer').textContent,/3 Quellen/);assert.doesNotMatch(h.container.querySelector('[aria-label="Kartenebenen"]').textContent,/Amtliche Grenzen werden geladen/);assert.equal(h.requests.filter(item=>item.url.startsWith('/api/revier/boundaries?')).length,6,'Finishing the allowed read needs no additional request');
+});
+
+test('Retained town open/close actions cannot replace a newer panel or edited query',async t=>{
+  const h=await fixture(t);await h.finish();const oldOpen=propsOf(h.button('Ort suchen')).onClick;await h.click('Wind & Wetter');await h.act(oldOpen);assert.equal(h.container.querySelector('[aria-label="Ortssuche"]'),null);assert.ok(h.container.querySelector('[aria-label="Wind und Temperatur"]'));
+  await h.click('Ort suchen');const oldClose=propsOf(h.button('Ortssuche schliessen')).onClick;await typePlace(h,'Valens');await h.act(oldClose);assert.equal(h.container.querySelector('#revier-place-query').value,'Valens');await h.click('Ortssuche schliessen');assert.equal(h.container.querySelector('[aria-label="Ortssuche"]'),null);
+});
+
+test('Ready town choices cannot move the camera after another map panel is opened',async t=>{
+  const h=await fixture(t);await h.finish();await h.click('Ort suchen');await typePlace(h,'Berlin');await submitPlace(h);await h.act(()=>h.sdk.geocodes[0].resolve({results:[placeResult()]}));const oldChoose=propsOf(h.button('Berlin, Deutschland')).onClick,before={...h.sdk.maps[0].center};await h.click('Kartenebenen');await h.act(oldChoose);assert.deepEqual(h.sdk.maps[0].center,before);assert.ok(h.container.querySelector('[aria-label="Kartenebenen"]'));assert.equal(h.container.querySelector('[aria-label="Ortssuche"]'),null);
+});
+
+test('Immediate old Google events cannot replace the town form before child props catch up',async t=>{
+  const h=await fixture(t,{initial:{territory:territory({facilities:[{id:'seat',type:'hochsitz',name:'Synthetic seat',note:'',position:[8.005,47.005]}]})}});await h.finish();const before={...h.sdk.maps[0].center},map=h.sdk.maps[0],layer=h.sdk.layers[0],feature=layer.getFeatureById('p0'),oldClick=layer.listeners.find(item=>item.name==='click').handler,oldIdle=map.listeners.find(item=>item.name==='idle').handler;
+  assert.ok(feature);const open=propsOf(h.button('Ort suchen')).onClick;await h.act(()=>{open();oldClick({feature,stop(){}});map.center={lng:9,lat:48};oldIdle()});assert.ok(h.container.querySelector('[aria-label="Ortssuche"]'));assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);await h.click('Ortssuche schliessen');assert.deepEqual(map.center,before);
+});
+
+for(const clustered of [false,true])test(`Replacing a ${clustered?'cluster member':'single entry'} at the same coordinates retires its old Google feature`,async t=>{
+  const seat=id=>({id,type:'hochsitz',name:`Synthetic ${id}`,note:'',position:[8.005,47.005]});
+  const h=await fixture(t,{initial:{territory:territory({facilities:[seat('old-seat'),...(clustered?[seat('retained-seat')]:[])]})}});await h.finish();
+  const layer=h.sdk.layers[0],oldFeature=layer.getFeatureById('p0'),click=layer.listeners.find(item=>item.name==='click').handler,count=layer.addCalls;assert.ok(oldFeature);
+  await h.render({territory:{...h.props.territory,facilities:[seat('new-seat'),...(clustered?[seat('retained-seat')]:[])]}},()=>click({feature:oldFeature,stop(){}}));
+  assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null,'Old feature is blocked before passive drawing');assert.ok(layer.addCalls>count);assert.notEqual(layer.getFeatureById('p0'),oldFeature);
+  await h.act(()=>click({feature:oldFeature,stop(){}}));assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);
+  await h.act(()=>click({feature:layer.getFeatureById('p0'),stop(){}}));const panel=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.ok(panel);assert.match(panel.textContent,/Synthetic new-seat/);assert.doesNotMatch(panel.textContent,/Synthetic old-seat/);assert.equal(JSON.stringify([...layer.features.values()].map(item=>item.data)).includes('new-seat'),false,'Private membership never enters SDK GeoJSON');
+});
+
+test('Existing granted location permission allows one initial foreground position in StrictMode',async t=>{
+  let checks=0;const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>{checks++;return Promise.resolve({state:'granted'})},expectedLocationRequests:1});await h.finish();assert.ok(checks>=1);assert.equal(h.location.length,1);assert.deepEqual(h.location[0].options,{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+  await h.act(()=>h.location[0].success({coords:{longitude:8.5,latitude:47.2,accuracy:15},timestamp:Date.now()}));assert.deepEqual(h.sdk.maps[0].center,{lng:8.5,lat:47.2});assert.equal(h.sdk.maps[0].zoom,16);assert.ok(h.container.querySelector('[aria-label^="Dein einmalig bestimmter Standort"]'));await h.render();assert.equal(h.location.length,1);
+});
+
+for(const state of ['prompt','denied'])test(`Initial location permission ${state} never starts GPS or requests a new permission`,async t=>{
+  const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>Promise.resolve({state})});await h.finish();await h.render();assert.equal(h.location.length,0);assert.equal(h.container.querySelector('[aria-label^="Dein einmalig bestimmter Standort"]'),null);
+});
+
+test('An explicit failed GPS action consumes an older permission probe instead of retrying automatically',async t=>{
+  const pending=deferred();const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>pending.promise,expectedLocationRequests:1});await h.finish();await h.click('Mein Standort anzeigen');assert.equal(h.location.length,1);await h.act(()=>h.location[0].error({code:1}));await h.act(()=>pending.resolve({state:'granted'}));assert.equal(h.location.length,1);assert.match(h.container.textContent,/Standortzugriff wurde abgelehnt/);
+});
+
+for(const blocker of ['externalPanelOpen','disabled'])test(`Closing a newer ${blocker} never restarts an unfinished initial location probe`,async t=>{
+  let checks=0;const pending=deferred();const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>{checks++;return pending.promise}});await h.finish();assert.equal(checks,1);
+  await h.render({[blocker]:true});await h.render({[blocker]:false});assert.equal(checks,1,'A newer interaction consumes the initial probe, even while it is unresolved');await h.act(()=>pending.resolve({state:'granted'}));assert.equal(h.location.length,0);assert.equal(checks,1);await h.render();assert.equal(checks,1);
+});
+
+test('A late initial permission probe never overrides a newer town-search intent',async t=>{
+  const pending=deferred();const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>pending.promise});await h.finish();await h.click('Ort suchen');await h.act(()=>pending.resolve({state:'granted'}));assert.equal(h.location.length,0);assert.ok(h.container.querySelector('[aria-label="Ortssuche"]'));
+});
+
+test('A late granted-location callback cannot undo a newer manual camera movement',async t=>{
+  const h=await fixture(t,{initial:{autoLocateGranted:true},permission:()=>Promise.resolve({state:'granted'}),expectedLocationRequests:1});await h.finish();await h.click('Karte vergrössern');const before={...h.sdk.maps[0].center},zoom=h.sdk.maps[0].zoom;await h.act(()=>h.location[0].success({coords:{longitude:8.5,latitude:47.2,accuracy:15},timestamp:Date.now()}));assert.deepEqual(h.sdk.maps[0].center,before);assert.equal(h.sdk.maps[0].zoom,zoom);
+});
 
 test('Configured direct Canvas opens one SDK session in StrictMode without a consent window, GPS, raster tiles or persistence',async t=>{
   const h=await fixture(t);assert.equal(h.scripts().length,1);assert.equal(h.sdk.maps.length,0);assert.equal(h.images().length,0);assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);const url=new URL(h.scripts()[0].src);assert.equal(url.origin,'https://maps.googleapis.com');assert.equal(url.searchParams.get('key'),KEY);assert.doesNotMatch(url.href,/synthetic|Privat|11111111|8\.01|47\.01/);await h.finish();assert.equal(h.sdk.maps.length,1);assert.equal(h.sdk.maps[0].options.mapTypeId,'hybrid');await h.render();await h.render();assert.equal(h.sdk.maps.length,1);assert.equal(h.scripts().length,1);assert.match(h.container.querySelector('footer').textContent,/Google Maps/);

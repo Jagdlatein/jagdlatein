@@ -102,10 +102,24 @@ test('Feature conversion retains every disjoint polygon and hole, copies coordin
 test('Geometry conversion rejects invalid, open, excessive and unsupported data without a partial substitute', () => {
   const api = createLoader()('lib/revier-google-maps.js'), b = geometry => [{ key: 'test', role: 'active', geometry }];
   for (const geometry of [null, { type: 'Point', coordinates: [8, 47] }, { type: 'Polygon', coordinates: [] }, { type: 'Polygon', coordinates: [ring().slice(0, 4)] }, { type: 'Polygon', coordinates: [[[8, 47], [8, 47], [8, NaN], [8, 47]]] }, { type: 'Polygon', coordinates: [[[8, 47], [181, 47], [8, 48], [8, 47]]] }]) assert.throws(() => api.createRevierGoogleFeatures(b(geometry), []));
-  assert.throws(() => api.createRevierGoogleFeatures(Array.from({ length: 512 }, () => b(polygon())[0]), []));
+  assert.throws(() => api.createRevierGoogleFeatures(Array.from({ length: api.REVIER_GOOGLE_BOUNDARY_LIMITS.features + 1 }, () => b(polygon())[0]), []));
   assert.throws(() => api.createRevierGoogleFeatures([], Array.from({ length: 151 }, () => markers()[0])));
   assert.throws(() => api.createRevierGoogleFeatures([], [{ key: 'bad', role: 'facility', position: [8, Infinity] }]));
   assert.throws(() => api.createRevierGoogleFeatures([{ key: 'bad', role: 'invented', geometry: polygon() }], []));
+});
+
+test('The three released catalogues can share one Google layer without truncating whole polygon rings', () => {
+  const api = createLoader()('lib/revier-google-maps.js');
+  const list = Array.from({ length: 583 }, (_, index) => ({ key: `catalogue:${index}`, role: 'official', geometry: polygon() }));
+  assert.equal(api.createRevierGoogleFeatures(list, []).geojson.features.length, 583);
+  const denseRing = Array.from({ length: 140000 }, (_, index) => [8 + .01 * Math.cos(index / 140000 * Math.PI * 2), 47 + .01 * Math.sin(index / 140000 * Math.PI * 2)]);
+  denseRing.push([...denseRing[0]]);
+  const dense = [0, 1].map(index => ({ key: `source:${index}`, role: 'official', geometry: { type: 'Polygon', coordinates: [denseRing] } }));
+  const rendered = api.createRevierGoogleFeatures(dense, []).geojson.features;
+  assert.equal(rendered.length, 2);
+  for (const item of rendered) assert.equal(item.geometry.coordinates[0].length, 140001);
+  assert.deepEqual(rendered[1].geometry.coordinates[0].at(-1), denseRing[0]);
+  assert.equal(denseRing.length, 140001);
 });
 
 test('The loader creates only one official async quarterly script with origin auth policy and no private parameters', async t => {
