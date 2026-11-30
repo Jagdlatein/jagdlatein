@@ -108,7 +108,7 @@ test('Geometry conversion rejects invalid, open, excessive and unsupported data 
   assert.throws(() => api.createRevierGoogleFeatures([{ key: 'bad', role: 'invented', geometry: polygon() }], []));
 });
 
-test('The three released catalogues can share one Google layer without truncating whole polygon rings', () => {
+test('The three previously released catalogues can share one Google layer without truncating whole polygon rings', () => {
   const api = createLoader()('lib/revier-google-maps.js');
   const list = Array.from({ length: 583 }, (_, index) => ({ key: `catalogue:${index}`, role: 'official', geometry: polygon() }));
   assert.equal(api.createRevierGoogleFeatures(list, []).geojson.features.length, 583);
@@ -120,6 +120,19 @@ test('The three released catalogues can share one Google layer without truncatin
   for (const item of rendered) assert.equal(item.geometry.coordinates[0].length, 140001);
   assert.deepEqual(rendered[1].geometry.coordinates[0].at(-1), denseRing[0]);
   assert.equal(denseRing.length, 140001);
+});
+
+test('Four complete catalogues and the reserved own shapes fit the reviewed Google layer capacity', () => {
+  const api = createLoader()('lib/revier-google-maps.js');
+  const source = Array.from({ length: 4 * 500 }, (_, index) => ({ key: `source:${Math.floor(index / 500)}:${index % 500}`, role: 'official', geometry: polygon() }));
+  const own = Array.from({ length: 10 }, (_, index) => ({ key: `own:${index}`, role: 'own', geometry: polygon() }));
+  const active = { key: 'active', role: 'active', geometry: compound() }, all = [...source, ...own, active];
+  const result = api.createRevierGoogleFeatures(all, []);
+  assert.equal(result.geojson.features.length, 2011); assert.equal(result.lookup.size, 2011);
+  assert.deepEqual(result.geojson.features.at(-1).geometry, active.geometry);
+  assert.equal(result.geojson.features.filter(feature => feature.properties.role === 'official').length, 2000);
+  assert.throws(() => api.createRevierGoogleFeatures([...all, source[0]], []), /Zu viele Kartenobjekte/);
+  assert.equal(all.length, 2011);
 });
 
 test('The loader creates only one official async quarterly script with origin auth policy and no private parameters', async t => {

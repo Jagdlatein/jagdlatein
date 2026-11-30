@@ -57,6 +57,19 @@ test('Luzern ban objects are visible separately but cannot trigger a detail fetc
   assert.equal(h.requests.length,1); assert.equal(h.dom.window.document.querySelector('select').value,''); assert.equal(h.selected.length,0);
 });
 
+test('Thurgau preview explains metadata date and unknown boundary currency before explicit adoption', async t => {
+  const h = await fixture(t, { territory: { id: 'synthetic-tg', country: 'CH', region: 'TG' } });
+  const source = createLoader()('lib/revier-boundary-sources.js').getRevierBoundarySource('CH', 'TG');
+  h.catalog.source = source; h.detail.source = source;
+  h.detail.boundarySource = { sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: h.catalog.fetchedAt, changed: false };
+  await h.preview();
+  const text = h.dom.window.document.body.textContent;
+  assert.match(text, /Metadatenstand: 2026-01-06/); assert.doesNotMatch(text, /Angegebener Datenstand: 2026-01-06/);
+  assert.match(text, /Katalogangaben/); assert.match(text, /Grenzlinien.*Pachtperiode.*nicht bestätigt/);
+  assert.equal(h.selected.length, 0); await h.call(propsOf(h.button('Zur Importvorschau')).onClick);
+  assert.equal(h.selected.length, 1); assert.deepEqual(h.selected[0][2], h.detail.boundarySource); assert.deepEqual(h.selected[0][0], h.detail.entry.boundary);
+});
+
 test('Forged source links or missing provenance never reach the boundary adoption callback', async t => {
   const h = await fixture(t); await h.catalogue();
   await h.call(propsOf(h.dom.window.document.querySelector('select')).onChange,{target:{value:'1'}});
