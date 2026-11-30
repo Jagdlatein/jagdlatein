@@ -5,6 +5,13 @@ import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMaps
 import { REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
 
 const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
+// Static, centred vector marks: roughly 30–32 px including their white outline.
+// Only the existing display role selects a path; private marker data stays local.
+const markerPaths = Object.freeze({
+  facility: 'M -14 -2 L 0 -14 L 14 -2 L 10 -2 L 10 14 L -10 14 L -10 -2 Z M -4 14 L -4 4 L 4 4 L 4 14 Z',
+  observation: 'M -15 0 Q 0 -20 15 0 Q 0 20 -15 0 Z M -5 0 A 5 5 0 1 0 5 0 A 5 5 0 1 0 -5 0 Z',
+  cluster: 'M -14 -5 A 8 8 0 1 0 2 -5 A 8 8 0 1 0 -14 -5 Z M -2 -5 A 8 8 0 1 0 14 -5 A 8 8 0 1 0 -2 -5 Z M -8 6 A 8 8 0 1 0 8 6 A 8 8 0 1 0 -8 6 Z',
+});
 const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 
 // Mounted after a provider choice or opening the configured Revierkarte.
@@ -69,7 +76,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
         ticket.layer.setStyle(feature => {
           const role = feature.getProperty('role'), point = ['facility', 'observation', 'cluster'].includes(role);
           if (role === 'weather') { const direction = feature.getProperty('flowBearing'); return { clickable: false, zIndex: 12, icon: { path: direction === null ? maps.SymbolPath.CIRCLE : REVIER_WIND_ARROW_PATH, rotation: direction ?? 0, scale: direction === null ? 6 : 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } }; }
-          return point ? { clickable: true, zIndex: 8, icon: { path: maps.SymbolPath.CIRCLE, scale: 11, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } }
+          return point ? { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } }
             : { clickable: role !== 'active', fillColor: colours[role], fillOpacity: role === 'protected' ? 0.15 : 0.04, strokeColor: colours[role], strokeWeight: role === 'active' ? 4 : 3, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 };
         });
         ticket.listeners.push(ticket.map.addListener('dragstart', () => { if (current(ticket)) { ticket.dragging = true; suppressPlace.current = true; } }));

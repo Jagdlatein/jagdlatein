@@ -163,6 +163,34 @@ test('StrictMode load resolves once into the actual current hybrid map with SDK 
   const json = h.layer.imports.at(-1); assert.deepEqual(json.features[0].geometry, h.props.boundaries[0].geometry); assert.equal(json.features.length, 4); assert.doesNotMatch(JSON.stringify(json), /private|Private|account|note/); assert.equal(h.container.querySelector('[role="status"]'), null);
 });
 
+test('The actual Data style gives facilities, sightings and clusters distinct static vector symbols without private metadata or SDK sizing helpers', async t => {
+  const pins = [...markers(), { key: 'private-cluster/id', role: 'cluster', position: [8.007, 47.007], name: 'Private cluster title', note: 'Private cluster note' }];
+  const h = await fixture(t, { markers: pins }); await h.finish();
+  assert.equal(h.sdk.namespace.Point, undefined); assert.equal(h.sdk.namespace.Size, undefined);
+  const paths = [], expectedColours = { facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
+  for (const [index, pin] of pins.entries()) {
+    const feature = h.layer.getFeatureById(`p${index}`), style = h.layer.style(feature);
+    assert.deepEqual(feature.value.properties, { role: pin.role }); assert.deepEqual(feature.value.geometry.coordinates, pin.position);
+    assert.equal(style.clickable, true); assert.equal(style.zIndex, 8); assert.equal(style.icon.scale, 1); assert.equal(style.icon.fillColor, expectedColours[pin.role]); assert.equal(style.icon.fillOpacity, 1); assert.equal(style.icon.strokeColor, '#ffffff'); assert.equal(style.icon.strokeWeight, 2);
+    assert.equal(typeof style.icon.path, 'string'); assert.match(style.icon.path, /^M /); assert.notEqual(style.icon.path, h.sdk.namespace.SymbolPath.CIRCLE); paths.push(style.icon.path);
+    assert.deepEqual(Object.keys(style.icon).sort(), ['fillColor', 'fillOpacity', 'path', 'scale', 'strokeColor', 'strokeWeight']);
+    await h.call(h.layer.handler('click'), { feature });
+  }
+  assert.equal(new Set(paths).size, 3, 'All three roles remain distinguishable without depending on colour alone');
+  assert.deepEqual(h.selectedMarkers, pins.map(pin => pin.key), 'The existing local click ledger is unchanged');
+  assert.doesNotMatch(JSON.stringify(h.layer.imports), /private|Private|account|note|name|label|count|url/i);
+  assert.doesNotMatch(JSON.stringify(paths), /private|account|note|https?:|data:|url/i);
+  assert.equal(h.layer.style(h.layer.getFeatureById('b0')).strokeColor, '#f9dc75'); assert.equal(h.layer.style(h.layer.getFeatureById('b1')).strokeColor, '#54e7df');
+});
+
+test('The actual weather style keeps its existing wind arrow and calm-weather circle independently of the new marker symbols', async t => {
+  const arrow = createLoader()('lib/revier-weather-display.js').REVIER_WIND_ARROW_PATH;
+  const h = await fixture(t, { weather: { point: [8.008, 47.008], flowBearing: 125 } }); await h.finish();
+  assert.deepEqual(h.layer.style(h.layer.getFeatureById('weather')), { clickable: false, zIndex: 12, icon: { path: arrow, rotation: 125, scale: 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } });
+  await h.render({ weather: { point: [8.008, 47.008], flowBearing: null } });
+  assert.deepEqual(h.layer.style(h.layer.getFeatureById('weather')), { clickable: false, zIndex: 12, icon: { path: h.sdk.namespace.SymbolPath.CIRCLE, rotation: 0, scale: 6, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } });
+});
+
 test('Current boundary and marker events use the private local ledger while no private fields enter the SDK', async t => {
   const h = await fixture(t); await h.finish(); await h.call(h.layer.handler('click'), { feature: h.layer.getFeatureById('b1') }); await h.call(h.layer.handler('click'), { feature: h.layer.getFeatureById('p0') });
   assert.deepEqual(h.selectedBoundaries, [h.props.boundaries[1].key]); assert.deepEqual(h.selectedMarkers, [h.props.markers[0].key]); assert.equal(h.placed.length, 0); assert.equal(h.network.length, 0);
