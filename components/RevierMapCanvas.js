@@ -44,7 +44,7 @@ function BoundarySources({ source }) {
 // Session-only map permission. Location is a separate explicit one-shot action.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onInfo, onBoundary, onSelectTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onInfo, onBoundary, onSelectTerritory, onSessionInvalid }) {
   const initialPath = useRef(browserPath());
   const expectedPath = routePath === undefined ? initialPath.current : routePath;
   const identity = useRef(null);
@@ -60,6 +60,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const viewportRef = useRef(viewport); viewportRef.current = viewport;
   const [footerHeight, setFooterHeight] = useState(44), [workspaceHeight, setWorkspaceHeight] = useState(null);
   const workspace = useRef(null), frame = useRef(null), footer = useRef(null), drag = useRef(null), operation = useRef(null), dragged = useRef(false), paint = useRef(null), choice = useRef(0), external = useRef(externalPanelOpen);
+  const autoOpened = useRef(null);
   if (external.current !== externalPanelOpen) { external.current = externalPanelOpen; choice.current++; }
   const choiceVersion = choice.current;
   const infoHeading = useRef(null), infoSummary = useRef(null), infoWasOpen = useRef(null);
@@ -117,6 +118,15 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     window.addEventListener('jagdlatein-logout', logout);
     return () => { if (mounted.current === origin) mounted.current = null; clearGesture(); operation.current = null; window.removeEventListener('jagdlatein-logout', logout); };
   }, [origin]);
+  useEffect(() => {
+    if (autoOpenConfiguredMap !== true || !googleConfiguration || !active() || autoOpened.current === origin || operation.current || (stateRef.current.origin === origin && stateRef.current.pending)) return;
+    // Opening the authenticated Revierkarte requests its configured Google map.
+    // Other embeddings/providers still require their explicit load action.
+    // A deliberate background choice or dismissal is never undone on rerender.
+    if (stateRef.current.origin === origin && (stateRef.current.map || stateRef.current.permissionDismissed)) { autoOpened.current = origin; return; }
+    const configured = backgrounds.find(item => item.id === 'google-hybrid');
+    if (configured && loadBackground(configured)) autoOpened.current = origin;
+  }, [origin, autoOpenConfiguredMap, disabled, externalPanelOpen, isCurrent, visible.pending, choiceVersion]);
   useEffect(() => { if (disabled) clearGesture(); }, [disabled]);
   useEffect(() => {
     if (!externalPanelOpen || !alive()) return;
@@ -197,8 +207,9 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const selectedBoundary = !externalPanelOpen && shownLines.find(item => item.key === visible.selectedBoundary);
   const everyFit = fitRevierMapBounds([...(territory.boundary ? [getRevierBounds(territory.boundary)] : []), ...shownLines.map(item => item.bounds)], cameraDimensions, 72);
   function loadBackground(item) {
-    if (!active() || stateRef.current.pending || choice.current !== choiceVersion) return;
+    if (!active() || (stateRef.current.origin === origin && stateRef.current.pending) || choice.current !== choiceVersion) return false;
     update(previous => ({ ...previous, map: true, background: item.id, backgroundTicket: {}, backgroundEpoch: previous.backgroundEpoch + 1, permissionDismissed: false, tileError: false, layerPanel: false, selected: null, selectedBoundary: null }));
+    return true;
   }
   function chooseBoundary(item, keyboard = false) { if (active() && !visible.pending && !visible.placing && (keyboard || !dragged.current)) update(previous => ({ ...previous, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false })); }
   async function openOwnBoundary(item, selectionTicket) {
@@ -319,7 +330,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   if (official.phase === 'blocked' || weather.phase === 'blocked') return <p role="alert">Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.</p>;
   const attribution = getRevierBoundaryAttribution(territory.boundarySource);
   const otherCredits = [...new Set(shownLines.map(item => getRevierBoundaryAttribution(item.boundarySource)).filter(value => value && value !== attribution))];
-  const permissionOpen = !externalPanelOpen && !visible.map && !visible.permissionDismissed && !visible.layerPanel && !visible.infoPanel && !visible.weatherOpen && !selected.length && !selectedBoundary && !visible.placing;
+  const permissionOpen = !(autoOpenConfiguredMap === true && googleConfiguration) && !externalPanelOpen && !visible.map && !visible.permissionDismissed && !visible.layerPanel && !visible.infoPanel && !visible.weatherOpen && !selected.length && !selectedBoundary && !visible.placing;
   const panelOpen = externalPanelOpen || visible.layerPanel || visible.infoPanel || selected.length > 0 || !!selectedBoundary || visible.weatherOpen;
   return <section ref={workspace} className={styles.workspace} style={{ '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, ...(workspaceHeight ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-compact={(workspaceHeight || viewport.height + footerHeight) < 500 ? 'true' : 'false'} data-map-short={(workspaceHeight || viewport.height + footerHeight) < 350 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing ? 'true' : 'false'}>
     <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={0} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
@@ -376,7 +387,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <button type="button" className={styles.textButton} disabled={!everyFit || visible.official && official.phase === 'loading'} onClick={() => { if (official.phase !== 'loading' || !visible.official) update(previous => ({ ...previous, view: everyFit, tileError: false, selected: null, selectedBoundary: null, layerPanel: false })); }}>Alle Grenzen anzeigen</button>
       <label><input type="checkbox" checked={visible.facilities} onChange={event => update(previous => ({ ...previous, facilities: event.target.checked, selected: null }))} />Einrichtungen</label>
       <label><input type="checkbox" checked={visible.observations} onChange={event => update(previous => ({ ...previous, observations: event.target.checked, selected: null }))} />Sichtungen</label>
-      {visible.map && <button type="button" className={styles.textButton} onClick={() => update(previous => ({ ...previous, map: false, layerPanel: false, tileError: false }))}>Kartenhintergrund ausschalten</button>}
+      {visible.map && <button type="button" className={styles.textButton} onClick={() => update(previous => ({ ...previous, map: false, permissionDismissed: true, layerPanel: false, tileError: false }))}>Kartenhintergrund ausschalten</button>}
       <details className={styles.sourceDetails}><summary>Bildquellen und Bildstand</summary>{backgrounds.map(item => <div key={item.id}><p><strong>{item.label}</strong> · {item.nativeResolution} · {item.dateHint}</p><a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{item.provider}</a><a href={item.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></div>)}</details>
       <BoundarySources source={official.data?.source} />
     </aside>}

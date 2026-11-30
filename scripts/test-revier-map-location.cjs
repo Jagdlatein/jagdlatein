@@ -3,9 +3,22 @@
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('node:path');
 const { createLoader, local } = require('./helpers/project-module.cjs');
 const React = local('react'), { JSDOM } = require(process.env.JAGDLATEIN_TEST_DOM || path.join(process.env.TEMP || '', 'jagdlatein-page-menu-dom/node_modules/jsdom'));
+const fs = require('node:fs'), vm = require('node:vm');
 const ACCOUNT = '11111111-1111-4111-8111-111111111111', OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
 const NOW = Date.parse('2026-11-29T19:00:00.000Z');
 const sample = (changes = {}) => ({ coords: { longitude: 8.123456, latitude: 47.123456, accuracy: 7.5 }, timestamp: NOW, ...changes });
+const nativeMapScript = fs.readFileSync('mobile/ios/App/App/SceneDelegate.swift', 'utf8').match(/let mapLocationSource = """\r?\n([\s\S]*?)\r?\n\s*"""/)?.[1];
+function futureIOS(h, origin = 'https://jagdlatein.de') {
+  h.dom.reconfigure({ url: origin + '/mein-revier?ansicht=karte' });
+  h.dom.window.jagdlateinPhotoCapture = true;
+  assert.ok(nativeMapScript);
+  vm.runInNewContext(nativeMapScript.replace('\\(originsJSON)', JSON.stringify([origin])), { window: h.dom.window });
+}
+function futureAndroid(h) {
+  h.dom.reconfigure({ url: 'https://jagdlatein.de/mein-revier?ansicht=karte' });
+  h.dom.window.Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true };
+  Object.defineProperty(h.dom.window.navigator, 'userAgent', { configurable: true, value: 'Synthetic Android wv JagdlateinMapLocationV1' });
+}
 
 test('Server rendering stays idle without a browser or any location access', () => {
   const useLocation = createLoader()('hooks/useRevierMapLocation.js').default;
@@ -182,6 +195,74 @@ test('Existing iOS and Android native bridges never enter browser geolocation an
     h.dom.window.Capacitor = { getPlatform: () => platform, isNativePlatform: () => true };
     await h.click(); assert.equal(h.native.length, 0); assert.equal(h.api.status, 'error'); assert.match(h.api.error, /Diese App-Version/); assert.match(h.api.error, /Standort im Webbrowser/); assert.match(h.api.error, /Ort auf der Karte/); assert.equal(h.positions.length, 0);
   }
+});
+
+test('Only the future immutable custom-iOS capability permits one explicit standard request and handles denied or approximate positions', async t => {
+  const h = await fixture(t); futureIOS(h); await h.render(); assert.equal(h.native.length, 0);
+  await h.click(); assert.equal(h.native.length, 1); assert.equal(h.api.status, 'locating');
+  await h.act(() => h.native[0].error({ code: 1, message: 'private OS details' }));
+  assert.equal(h.api.status, 'error'); assert.match(h.api.error, /Standortzugriff wurde abgelehnt/); assert.equal(h.positions.length, 0);
+  await h.click(); assert.equal(h.native.length, 2);
+  await h.act(() => h.native[1].success(sample({ coords: { longitude: 8.12, latitude: 47.12, accuracy: 5000 } })));
+  assert.deepEqual(h.positions, [{ point: [8.12, 47.12], accuracy: 5000, measuredAt: '2026-11-29T19:00:00.000Z' }]);
+});
+
+test('A plain mutable, accessor, false or inherited capability never unlocks a former native app', async t => {
+  const h = await fixture(t); h.dom.reconfigure({ url: 'https://jagdlatein.de/mein-revier?ansicht=karte' }); h.dom.window.jagdlateinPhotoCapture = true;
+  for (const descriptor of [{ value: true, writable: true, configurable: true }, { value: false, configurable: true }, { get() { throw Error('private marker getter'); }, configurable: true }]) {
+    Object.defineProperty(h.dom.window, 'jagdlateinMapLocationV1', descriptor); await h.click();
+    assert.equal(h.native.length, 0); assert.match(h.api.error, /Diese App-Version/); delete h.dom.window.jagdlateinMapLocationV1;
+  }
+  const prototype = Object.getPrototypeOf(h.dom.window); Object.defineProperty(prototype, 'jagdlateinMapLocationV1', { configurable: true, value: true });
+  try { await h.click(); assert.equal(h.native.length, 0); } finally { delete prototype.jagdlateinMapLocationV1; }
+});
+
+test('Even a valid future capability rejects foreign origins, embedded contexts and contradictory native bridges', async t => {
+  const h = await fixture(t); futureIOS(h);
+  h.dom.reconfigure({ url: 'https://evil.test/mein-revier?ansicht=karte' }); await h.click(); assert.equal(h.native.length, 0);
+  h.dom.reconfigure({ url: 'https://jagdlatein.de/mein-revier?ansicht=karte', windowTop: {} }); await h.click(); assert.equal(h.native.length, 0);
+  h.dom.reconfigure({ windowTop: h.dom.window });
+  h.dom.window.Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true }; await h.click(); assert.equal(h.native.length, 0);
+  delete h.dom.window.Capacitor; delete h.dom.window.jagdlateinPhotoCapture; await h.click(); assert.equal(h.native.length, 0);
+});
+
+test('The future capability retains exact raw-route, logout and unmount fences for late native callbacks', async t => {
+  const h = await fixture(t); futureIOS(h); await h.click(); const old = h.native[0];
+  h.dom.window.history.replaceState({}, '', '/mein-revier?ansicht=karte#changed');
+  await h.act(() => old.success(sample())); assert.equal(h.positions.length, 0);
+  h.dom.window.history.replaceState({}, '', '/mein-revier?ansicht=karte'); await h.render({ scopeKey: {} }); await h.click(); const next = h.native.at(-1);
+  await h.act(() => { h.dom.window.dispatchEvent(new h.dom.window.Event('jagdlatein-logout')); next.success(sample()); }); assert.equal(h.positions.length, 0);
+  await h.render({ accountKey: OTHER_ACCOUNT }); await h.click(); const last = h.native.at(-1); await h.unmount();
+  await h.act(() => { last.success(sample()); last.error({ code: 1 }); }); assert.equal(h.positions.length, 0);
+});
+
+test('The separately prepared Android UA and matching native bridge allow only the explicit standard one-shot request', async t => {
+  const h = await fixture(t); futureAndroid(h); await h.render(); assert.equal(h.native.length, 0);
+  await h.click(); assert.equal(h.native.length, 1);
+  await h.act(() => h.native[0].success(sample({ coords: { longitude: 8.12, latitude: 47.12, accuracy: 3500 } })));
+  assert.deepEqual(h.positions, [{ point: [8.12, 47.12], accuracy: 3500, measuredAt: '2026-11-29T19:00:00.000Z' }]);
+});
+
+test('The Android marker rejects partial tokens, ambiguous bridges, foreign frames/origins and every iOS marker', async t => {
+  const h = await fixture(t); futureAndroid(h);
+  for (const bridge of [undefined, {}, { getPlatform: () => 'ios', isNativePlatform: () => true }, { getPlatform: () => 'android', isNativePlatform: () => false }, { getPlatform: () => 'android' }, { getPlatform() { throw Error('private bridge'); }, isNativePlatform: () => true }]) {
+    h.dom.window.Capacitor = bridge; await h.click(); assert.equal(h.native.length, 0); assert.match(h.api.error, /Diese App-Version/);
+  }
+  futureAndroid(h);
+  for (const ua of ['Synthetic Android wv xJagdlateinMapLocationV1', 'Synthetic Android wv JagdlateinMapLocationV10', 'Synthetic Android wv JagdlateinMapLocationV1-extra']) {
+    Object.defineProperty(h.dom.window.navigator, 'userAgent', { configurable: true, value: ua }); await h.click(); assert.equal(h.native.length, 0);
+  }
+  futureAndroid(h); h.dom.reconfigure({ url: 'https://jagdlatein-sandbox.vercel.app/mein-revier?ansicht=karte' }); await h.click(); assert.equal(h.native.length, 0);
+  futureAndroid(h); h.dom.reconfigure({ windowTop: {} }); await h.click(); assert.equal(h.native.length, 0);
+  h.dom.reconfigure({ windowTop: h.dom.window }); h.dom.window.jagdlateinMapLocationV1 = undefined; await h.click(); assert.equal(h.native.length, 0);
+});
+
+test('The prepared Android branch preserves denial and immediate account/logout/unmount response fences', async t => {
+  const h = await fixture(t); futureAndroid(h); await h.click();
+  await h.act(() => h.native[0].error({ code: 1 })); assert.match(h.api.error, /Standortzugriff wurde abgelehnt/);
+  await h.click(); const old = h.native[1]; await h.render({ accountKey: OTHER_ACCOUNT }, () => old.success(sample())); assert.equal(h.positions.length, 0);
+  await h.click(); const current = h.native[2]; await h.act(() => { h.dom.window.dispatchEvent(new h.dom.window.Event('jagdlatein-logout')); current.success(sample()); }); assert.equal(h.positions.length, 0);
+  await h.unmount(); await h.act(() => { old.success(sample()); current.error({ code: 2 }); }); assert.equal(h.positions.length, 0);
 });
 
 test('An unknown, contradictory or throwing Capacitor bridge fails closed without native location', async t => {

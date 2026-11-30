@@ -18,9 +18,26 @@ const initial = origin => ({ origin, status: 'idle', error: '' });
 function browserLocationAllowed() {
   try {
     const bridge = window.Capacitor;
+    const mapLocation = Object.getOwnPropertyDescriptor(window, 'jagdlateinMapLocationV1');
+    const customNative = window.jagdlateinNativePush !== undefined || window.webkit?.messageHandlers?.jagdlateinNativePush !== undefined || window.jagdlateinPhotoCapture === true;
+    if (mapLocation !== undefined) {
+      // Compatibility contract for the future custom iOS binary only. The
+      // native declarations and explicit click still lead to WebKit/OS consent;
+      // this marker grants no account rights or location permission.
+      return mapLocation.value === true && mapLocation.writable === false && mapLocation.configurable === false && mapLocation.enumerable === false &&
+        customNative && (bridge === undefined || bridge === null) && window.top === window &&
+        ['https://jagdlatein.de', 'https://www.jagdlatein.de', 'https://jagdlatein-sandbox.vercel.app'].includes(window.location.origin);
+    }
     // The shipped iOS app is our custom WKWebView, not Capacitor. Its push
     // handler and camera marker are injected at document start on our origins.
-    if (window.jagdlateinNativePush !== undefined || window.webkit?.messageHandlers?.jagdlateinNativePush !== undefined || window.jagdlateinPhotoCapture === true) return false;
+    if (customNative) return false;
+    // A separately prepared future Android binary declares both foreground
+    // permissions before adding this exact UA token. Existing binaries do not.
+    const androidMarker = typeof navigator.userAgent === 'string' && /(?:^|\s)JagdlateinMapLocationV1(?:\s|$)/.test(navigator.userAgent);
+    if (androidMarker) return !('jagdlateinMapLocationV1' in window) && window.top === window &&
+      ['https://jagdlatein.de', 'https://www.jagdlatein.de'].includes(window.location.origin) &&
+      typeof bridge?.getPlatform === 'function' && bridge.getPlatform() === 'android' &&
+      typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() === true;
     // Existing native releases lack the platform location declarations. An
     // unknown/broken bridge must not fall through to unsafe WebView access.
     if (bridge !== undefined && bridge !== null && (typeof bridge.getPlatform !== 'function' || bridge.getPlatform() !== 'web' || typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() !== false)) return false;

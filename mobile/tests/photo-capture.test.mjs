@@ -19,7 +19,9 @@ test("Photo inputs declare specific opt-in purposes without adding unrelated dev
   assert.match(info.NSCameraUsageDescription, /Revier-Fotohelfer/);
   assert.match(info.NSCameraUsageDescription, /wählst/);
   assert.match(info.NSPhotoLibraryUsageDescription, /Foto auswählen/);
-  for (const key of ["NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSLocationWhenInUseUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription"]) {
+  // One-shot foreground map location now has its own explicit purpose and
+  // dedicated tests. The photo feature still adds no unrelated permissions.
+  for (const key of ["NSMicrophoneUsageDescription", "NSPhotoLibraryAddUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription"]) {
     assert.equal(info[key], undefined, key);
   }
   assert.doesNotMatch(scene, /PHPhotoLibrary\.(?:requestAuthorization|shared)|AVCaptureDevice\.requestAccess|UIImageWriteToSavedPhotosAlbum/);

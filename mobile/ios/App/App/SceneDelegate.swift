@@ -68,6 +68,21 @@ private final class WebsiteViewController: UIViewController, WKNavigationDelegat
             configuration.userContentController.addUserScript(WKUserScript(
                 source: photoCaptureSource, injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
+            // Only this binary with its WhenInUse purpose string supports the
+            // standard one-shot WebKit location prompt. This marker does not
+            // grant OS permission and performs no location request at launch.
+            let mapLocationSource = """
+            (() => {
+              const allowedOrigins = \(originsJSON);
+              if (window.top !== window || !allowedOrigins.includes(window.location.origin)) return;
+              Object.defineProperty(window, "jagdlateinMapLocationV1", {
+                value: true, writable: false, configurable: false, enumerable: false
+              });
+            })();
+            """
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: mapLocationSource, injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
         }
         let view = WKWebView(frame: .zero, configuration: configuration)
         pushBridge.attach(to: view)

@@ -53,7 +53,7 @@ test('Explicit permission creates bounded Swiss aerial XYZ hrefs with visible cr
   for(const image of images){const url=new URL(image.getAttribute('href'));assert.equal(url.origin,'https://wmts.geo.admin.ch');assert.match(url.pathname,/^\/1\.0\.0\/ch\.swisstopo\.swissimage-product\/default\/current\/3857\/(?:[3-9]|1[0-8])\/\d+\/\d+\.jpeg$/);assert.equal(url.search,'');assert.equal(url.hash,'');assert.equal(image.getAttribute('width'),'256');assert.equal(image.getAttribute('height'),'256');assert.equal(image.getAttribute('crossorigin'),'anonymous');assert.doesNotMatch(url.href,/Testwald|Hütte|Kommentar|11111111|synthetic/i)}
   const copyright=h.container.querySelector('a[href="https://www.swisstopo.admin.ch/de/orthobilder-swissimage-10-cm"]');assert.ok(copyright);assert.match(copyright.textContent,/swisstopo/);assert.match(h.container.textContent,/Luftbild Schweiz/);
   assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);assert.equal(h.requests.length,0);
-  await h.click('Kartenebenen');await h.click('Kartenhintergrund ausschalten');assert.equal(h.images().length,0);assert.ok(h.button('Kartenhintergrund laden'));
+  await h.click('Kartenebenen');await h.click('Kartenhintergrund ausschalten');assert.equal(h.images().length,0);assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);await h.click('Kartenebenen');assert.ok(h.button('Luftbild Schweiz laden'));
 });
 
 test('Explicit background changes preserve every boundary ring and use only the newly selected credited provider',async t=>{
@@ -80,7 +80,7 @@ test('A previous consent card cannot start image requests after dismissal or aft
   const firstImage=h.images()[0],obsoleteError=propsOf(firstImage).onError;
   await h.click('Kartenebenen');await h.click('Kartenhintergrund ausschalten');
   await h.call(oldConsent);assert.equal(h.images().length,0);
-  await h.click('Kartenhintergrund laden');assert.ok(h.images().length);assert.notEqual(h.images()[0],firstImage);
+  assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'),null);await h.click('Kartenebenen');await h.click('Luftbild Schweiz laden');assert.ok(h.images().length);assert.notEqual(h.images()[0],firstImage);
   await h.call(obsoleteError);assert.doesNotMatch(h.container.textContent,/Kartenbilder teilweise nicht verfügbar/);
 });
 for(const[name,change]of[

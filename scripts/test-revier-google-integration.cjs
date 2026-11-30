@@ -106,8 +106,8 @@ test('Switching from Google to the street map disposes Google and retained callb
   await h.call(() => { click({ feature }); idle(); }); assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'), null); assert.equal(h.created.length + h.selections.length, 0); assert.equal(h.sdk.maps.length, 1);
 });
 
-test('Explicit provider-off returns to local boundaries and a fresh Google choice uses fresh consent and Map lifetime', async t => {
-  const h = await fixture(t); await h.activate(); const old = h.layer; await h.click('Kartenebenen'); await h.click('Kartenhintergrund ausschalten'); assert.equal(old.map, null); assert.equal(h.googleHost(), null); assert.equal(h.images().length, 0); assert.ok(h.container.querySelector('path.boundary')); assert.ok(h.button('Google Maps · Satellit laden'));
+test('Explicit provider-off returns to local boundaries without another card and a fresh explicit Google choice uses a new Map lifetime', async t => {
+  const h = await fixture(t); await h.activate(); const old = h.layer; await h.click('Kartenebenen'); await h.click('Kartenhintergrund ausschalten'); assert.equal(old.map, null); assert.equal(h.googleHost(), null); assert.equal(h.images().length, 0); assert.ok(h.container.querySelector('path.boundary')); assert.equal(h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'), null); await h.click('Kartenebenen'); assert.ok(h.button('Google Maps · Satellit laden'));
   await h.activate(); assert.equal(h.sdk.maps.length, 2); assert.equal(h.scripts().length, 1); assert.notEqual(h.layer, old); assert.equal(h.images().length, 0);
 });
 

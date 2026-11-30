@@ -7,7 +7,8 @@ import { REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
 const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
 const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 
-// Mounted only after explicit provider consent. No geolocation, persistence,
+// Mounted after a provider choice or opening the configured Revierkarte.
+// No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
 export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boundaries, markers, weather = null, placing = false, disabled = false, onViewChange, onBoundary, onMarker, onPlace }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
