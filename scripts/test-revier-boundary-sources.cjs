@@ -14,8 +14,10 @@ const lu = registry.getRevierBoundarySource('CH', 'LU'), wesel = registry.getRev
 const sourceValue = (source = lu) => ({ sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: stamp, changed: false });
 
 test('Versioned boundary registry keeps fixed original sources and explicit regional coverage', () => {
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 5);
-  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 5);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 6);
+  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 6);
+  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.map(source => source.region), ['ZH', 'NW', 'LU', 'TG', 'SH', 'SO']);
+  assert.equal(registry.getRevierBoundarySource('CH', 'SO').id, 'ch-so-jagdreviere-20230301');
   for (const source of registry.REVIER_BOUNDARY_SOURCES) {
     assert.ok(Object.isFrozen(source)); assert.equal(new URL(source.url).protocol, 'https:');
     assert.equal(new URL(source.licenseUrl).protocol, 'https:'); assert.equal(new URL(source.termsUrl).protocol, 'https:');

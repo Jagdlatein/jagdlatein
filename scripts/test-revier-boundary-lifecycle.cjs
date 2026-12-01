@@ -75,10 +75,10 @@ test('Forged source links or missing provenance never reach the boundary adoptio
   await h.call(propsOf(h.dom.window.document.querySelector('select')).onChange,{target:{value:'1'}});
   await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);
   await h.reply(h.requests[1],{...h.detail,source:{...h.detail.source,termsUrl:'https://evil.invalid'}});
-  assert.equal(h.dom.window.document.querySelector('h4'),null); assert.equal(h.selected.length,0); assert.ok(h.dom.window.document.querySelector('[role="alert"]'));
+  assert.equal(h.dom.window.document.querySelector('.status h4'),null); assert.equal(h.selected.length,0); assert.ok(h.dom.window.document.querySelector('[role="alert"]'));
   await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);
   await h.reply(h.requests[2],{...h.detail,boundarySource:null});
-  assert.equal(h.dom.window.document.querySelector('h4'),null); assert.equal(h.selected.length,0);
+  assert.equal(h.dom.window.document.querySelector('.status h4'),null); assert.equal(h.selected.length,0);
 });
 
 test('Logout stays latched when the territory changes within the same old account generation', async t => {
@@ -110,7 +110,7 @@ test('parent invalidation during JSON parsing cannot reveal or apply a late boun
   await React.act(async () => { h.requests[1].resolve({ ok: true, status: 200, json: () => { reads++; return body.promise; } }); await new Promise(done => setImmediate(done)); });
   assert.equal(reads, 1); current = false;
   await React.act(async () => { body.resolve(h.detail); await new Promise(done => setImmediate(done)); });
-  assert.equal(h.dom.window.document.querySelector('h4'), null); assert.equal(h.selected.length, 0);
+  assert.equal(h.dom.window.document.querySelector('.status h4'), null); assert.equal(h.selected.length, 0);
 });
 
 test('a retained preview cannot be adopted after parent navigation before child cleanup', async t => {

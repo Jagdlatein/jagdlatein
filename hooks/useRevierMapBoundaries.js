@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
 import { normalizeRevierMapBoundaries, REVIER_MAP_BOUNDARY_LIMITS } from '../lib/revier-map-boundaries';
 
-// Five separately validated released catalogues, never an unbounded provider
-// scan. A sixth catalogue requires an explicit aggregate-budget review.
-export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 5,
-  bytes: 5 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 5 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
-  features: 5 * REVIER_MAP_BOUNDARY_LIMITS.features, positions: 5 * REVIER_MAP_BOUNDARY_LIMITS.positions,
-  operations: 5 * REVIER_MAP_BOUNDARY_LIMITS.operations });
+// Six separately validated released catalogues, never an unbounded provider
+// scan. A seventh catalogue requires an explicit aggregate-budget review.
+export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 6,
+  bytes: 6 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 6 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
+  features: 6 * REVIER_MAP_BOUNDARY_LIMITS.features, positions: 6 * REVIER_MAP_BOUNDARY_LIMITS.positions,
+  operations: 6 * REVIER_MAP_BOUNDARY_LIMITS.operations });
 const initial = (origin, scope) => ({ origin, scope, phase: 'idle', data: null, datasets: [], failures: [], error: '' });
 const unavailable = 'Die amtlichen Reviergrenzen sind gerade nicht verfügbar.';
 const tooLarge = 'Die Reviergrenzen überschreiten die Darstellungsgrenze.';

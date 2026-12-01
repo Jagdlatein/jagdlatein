@@ -66,6 +66,24 @@ test('A selected ban area is framed as protected geometry and remains unavailabl
   await h.click('Kartenebenen'); await choose(h, LU); assert.equal(hasPolygon(h, 8.2, 47.05, 'protected'), true); assert.match(selected(h).textContent, /Banngebiet · kein Jagdrevier/); assert.doesNotMatch(selected(h).textContent, /Dieses Revier öffnen/); assert.equal(h.props.territory.region, 'SG');
 });
 
+test('An original SO Schongebiet name on synthetic geometry keeps its qualification without becoming a ban claim or territory adoption', async t => {
+  const load = createLoader(), geometry = rectangle(7.6, 47.2), key = 'official:ch-so-jagdreviere-20230301:90';
+  const h = await ready(t, { replaceResponse(url, _request, response) {
+    if (!url.includes('/api/revier/boundaries?') || new URL(url, 'https://example.invalid').searchParams.get('region') !== 'SO') return response;
+    const source = load('lib/revier-boundary-sources.js').getRevierBoundarySource('CH', 'SO'), bbox = [7.6, 47.2, 7.61, 47.21];
+    const raw = { type: 'FeatureCollection', bbox, features: [{ type: 'Feature', id: 'ch.so.awjf.jagdreviere.90', bbox, properties: { nummer: 90, aname: 'Schongebiet Stadt Grenchen' }, geometry }] };
+    const catalog = load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw, '2026-11-30T00:00:00.000Z', source, { count: 1 });
+    assert.equal(catalog.entries[0].kind, 'special-area'); assert.deepEqual(catalog.entries[0].boundary, geometry);
+    const body = load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(catalog, { country: 'CH', region: 'SO' }); assert.ok(body); return Response.json({ ...body, accountKey: ACCOUNT });
+  } });
+  const original = structuredClone(h.props.territory), calls = h.requests.length;
+  await h.click('Kartenebenen'); await choose(h, key);
+  assert.equal(hasPolygon(h, 7.6, 47.2, 'protected'), true); assert.match(selected(h).textContent, /Schongebiet Stadt Grenchen/);
+  assert.match(selected(h).textContent, /Schongebiet laut Quelldatensatz · keine Revierübernahme/); assert.match(selected(h).textContent, /örtlichen Regeln sind damit nicht bestätigt/);
+  assert.doesNotMatch(selected(h).textContent, /Banngebiet · kein Jagdrevier|Dieses Revier öffnen/);
+  assert.deepEqual(h.props.territory, original); assert.equal(h.requests.length, calls); assert.equal(h.created.length, 0);
+});
+
 test('An empty, unknown or non-string menu value changes neither camera nor selection', async t => {
   const h = await ready(t); await h.click('Kartenebenen'); const handler = propsOf(dropdown(h)).onChange, before = camera(h);
   for (const value of ['', 'unknown-source', 'own:missing', null, {}, 1]) await change(h, handler, value);
@@ -94,8 +112,8 @@ test('A measured canvas resize retires a dropdown computed for the old camera di
 test('A late catalogue retires an earlier dropdown even when its listed object still exists', async t => {
   const held = deferred();
   const h = await ready(t, { replaceResponse: (url, _request, response) => url.includes('/api/revier/boundaries?') && new URL(url, 'https://example.invalid').searchParams.get('region') === 'TG' ? held.promise.then(() => response) : response });
-  await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 5);
-  await h.act(() => held.resolve()); for (let i = 0; i < 3; i++) await h.act(); assert.equal(dropdown(h).options.length, 6);
+  await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 6);
+  await h.act(() => held.resolve()); for (let i = 0; i < 3; i++) await h.act(); assert.equal(dropdown(h).options.length, 7);
   const before = camera(h); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); await choose(h, FAR); assert.equal(hasPolygon(h, 6.6, 51.6), true);
 });
 

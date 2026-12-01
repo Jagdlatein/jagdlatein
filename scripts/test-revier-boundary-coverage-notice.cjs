@@ -56,7 +56,7 @@ for (const missing of [1, 2]) test(`The incomplete geometry warning names ${miss
   assert.equal(Boolean(h.container.querySelector('aside[aria-label="Kartenebenen"]')), false);
   assert.deepEqual(h.props.territory, original); assert.equal(h.created.length, 0);
   const officialShapes = [...h.sdk.layers.at(-1).features.values()].filter(feature => feature.getProperty('role') === 'official');
-  assert.equal(officialShapes.length, 5, 'The overview draws exactly one supported original per catalogue, never the excluded SH geometries');
+  assert.equal(officialShapes.length, 6, 'The overview draws exactly one supported original per catalogue, never the excluded SH geometries');
 });
 test('Fully supported catalogues do not show a missing-geometry warning', async t => {
   const h = await ready(t);

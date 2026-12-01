@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import RevierSwissBoundaryGuide from './RevierSwissBoundaryGuide';
 import { importRevierBoundary } from '../lib/revier-core';
 import { getRevierBoundarySource } from '../lib/revier-boundary-sources';
+import { getSolothurnBoundaryKind } from '../lib/revier-solothurn-catalogue';
 import { normalizeRevierBoundarySource, getRevierBoundaryNotices, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
 import styles from '../styles/MeinRevier.module.css';
 
 const alwaysCurrent = () => true;
+const knownEntryKind = (source, entry) => source.id === 'ch-so-jagdreviere-20230301'
+  ? ['territory', 'special-area'].includes(entry.kind) && getSolothurnBoundaryKind(entry.id, entry.name) === entry.kind
+  : (source.region === 'LU' ? ['territory', 'federal-ban', 'cantonal-ban'] : ['territory']).includes(entry.kind);
 
 export default function RevierBoundaryPicker({ territory, accountKey, onSelect, disabled = false, isCurrent = alwaysCurrent }) {
   const [data, setData] = useState(null), [selected, setSelected] = useState(''), [preview, setPreview] = useState(null);
@@ -52,7 +57,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
         const sourceMatches = source && result.source && ['id', 'title', 'url', 'license', 'licenseUrl', 'termsUrl', 'datasetDate', 'country', 'region'].every(field => result.source[field] === source[field]);
         if (result.accountKey !== accountKey || typeof result.available !== 'boolean' ||
           (result.available && !sourceMatches) ||
-          (!id && (!Array.isArray(result.entries) || result.entries.length > 500 || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !['territory', 'federal-ban', 'cantonal-ban'].includes(entry.kind)))) ||
+          (!id && (!Array.isArray(result.entries) || result.entries.length > 500 || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !knownEntryKind(source, entry)))) ||
           (id && (!result.available || result.entry?.id !== id || result.entry.kind !== 'territory'))) throw new Error('Deine Auswahl oder Anmeldung hat sich geändert.');
         if (id) {
           const boundarySource = normalizeRevierBoundarySource(result.boundarySource, territory);
@@ -89,14 +94,16 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     onSelectRef.current?.(preview.entry.boundary, preview.entry.name, preview.boundarySource);
   }
   if (!parentActive()) return null;
-  if (!getRevierBoundarySource(territory.country, territory.region)) return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Reviergrenze zuweisen</h3><p>Für diese Region ist noch kein nutzbarer amtlicher Revierdatensatz in Jagdlatein eingebunden. Importiere unten deine eigene KML- oder GeoJSON-Grenze. Der Reviername allein legt keine Lage oder Grenze fest.</p></section>;
+  const guide = <RevierSwissBoundaryGuide territory={territory} accountKey={accountKey} disabled={disabled} isCurrent={live} />;
+  if (!getRevierBoundarySource(territory.country, territory.region)) return <section className={styles.card} aria-label="Gebietsgrenze und amtliche Karten">{territory.country === 'CH' ? guide : <><h3>Reviergrenze zuweisen</h3><p>Für diese Region ist noch kein nutzbarer amtlicher Revierdatensatz in Jagdlatein eingebunden.</p></>}<p>Eine eigene KML- oder GeoJSON-Gebietsskizze kannst du unten importieren. Der Name allein legt keine Lage oder Grenze fest.</p></section>;
   return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Amtliches Revier auswählen</h3>
     <p>Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.</p>
     <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : 'Verfügbare Reviere abrufen'}</button>
     {error && <p role="alert">{error}</p>}
-    {data && <><p>{data.message}</p>{data.completeness && <p>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.territories} Revierobjekte · {data.completeness.protectedAreas} Banngebietsobjekte · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} nicht übernommen.</p>}{data.entries.length > 0 && <label className={styles.field}>Revier aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">Revier wählen</option><optgroup label="Reviere">{data.entries.filter(entry => entry.kind === 'territory').map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</optgroup>{data.entries.some(entry => entry.kind !== 'territory') && <optgroup label="Banngebietsobjekte · keine Revierübernahme">{data.entries.filter(entry => entry.kind !== 'territory').map(entry => <option key={entry.id} value={entry.id} disabled>{entry.name} · {entry.kind === 'federal-ban' ? 'eidgenössisch' : 'kantonal'}</option>)}</optgroup>}</select></label>}
+    {data && <><p>{data.message}</p>{data.completeness && <p>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.territories} Revierobjekte · {data.completeness.protectedAreas} {data.entries.some(entry => entry.kind === 'special-area') ? 'gesonderte Schutzflächen' : 'Banngebietsobjekte'} · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} nicht übernommen.</p>}{data.entries.length > 0 && <label className={styles.field}>Revier aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">Revier wählen</option><optgroup label="Reviere">{data.entries.filter(entry => entry.kind === 'territory').map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</optgroup>{data.entries.some(entry => entry.kind !== 'territory') && <optgroup label={data.entries.some(entry => entry.kind === 'special-area') ? 'Schutzflächen · keine Revierübernahme' : 'Banngebietsobjekte · keine Revierübernahme'}>{data.entries.filter(entry => entry.kind !== 'territory').map(entry => <option key={entry.id} value={entry.id} disabled>{entry.name} · {entry.kind === 'federal-ban' ? 'eidgenössisch' : entry.kind === 'cantonal-ban' ? 'kantonal' : 'Schongebiet laut Quelle'}</option>)}</optgroup>}</select></label>}
       {selected && <button className={styles.button} type="button" disabled={busy || disabled} onClick={() => request(selected)}>Grenze zur Vorschau laden</button>}
     </>}
     {preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. {getRevierBoundaryDateLabel(preview.source.id, 'Angegebener Datenstand')}: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>{getRevierBoundaryNotices(preview.boundarySource)?.attribution}</p>{getRevierBoundaryDateNotice(preview.source.id) && <p>{getRevierBoundaryDateNotice(preview.source.id)}</p>}<p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen. Herkunft und Nutzungsbedingungen bleiben bei Weitergabe erhalten.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a> · <a href={preview.source.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p></div>}
+    {guide}
   </section>;
 }
