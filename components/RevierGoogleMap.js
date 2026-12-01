@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
 import { REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
+import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
 
 const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
 // Static, centred vector marks: roughly 30–32 px including their white outline.
@@ -29,6 +30,17 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
     try { return !loggedOut.current && generation.current === ticket && identity.current === origin && pathNow() === origin.path && latest.current.isCurrent() === true; } catch { return false; }
   }
   const current = ticket => alive(ticket) && !latest.current.disabled;
+  function restyle(ticket, zoom) {
+    if (!current(ticket) || !ticket.map || !ticket.layer || ticket.appliedCamera !== latest.current.cameraKey) return;
+    const tier = getRevierBoundaryDisplayTier(zoom);
+    ticket.styleZoom = zoom;
+    if (ticket.styleTier === tier) return;
+    ticket.styleTier = tier;
+    // Re-evaluate styles only; keep the existing features, rings and lookup.
+    // A fresh function identity also invalidates SDK style caching; a changed
+    // closure value alone is not a feature-property update.
+    ticket.layer.setStyle(feature => ticket.styleForFeature(feature));
+  }
   function draw(ticket) {
     if (!current(ticket) || !ticket.layer) return;
     // Invalidate old Data click handlers before changing the catalogue.
@@ -73,12 +85,19 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
         ticket.appliedCamera = initialCamera;
         if (!current(ticket)) { dispose(); return; }
         ticket.layer = new maps.Data({ map: ticket.map });
-        ticket.layer.setStyle(feature => {
+        ticket.styleForFeature = feature => {
           const role = feature.getProperty('role'), point = ['facility', 'observation', 'cluster'].includes(role);
           if (role === 'weather') { const direction = feature.getProperty('flowBearing'); return { clickable: false, zIndex: 12, icon: { path: direction === null ? maps.SymbolPath.CIRCLE : REVIER_WIND_ARROW_PATH, rotation: direction ?? 0, scale: direction === null ? 6 : 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } }; }
-          return point ? { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } }
-            : { clickable: role !== 'active', fillColor: colours[role], fillOpacity: role === 'protected' ? 0.15 : 0.04, strokeColor: colours[role], strokeWeight: role === 'active' ? 4 : 3, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 };
-        });
+          if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
+          const boundaryStyle = getRevierBoundaryDisplayStyle(role, ticket.styleZoom);
+          return boundaryStyle ? { clickable: role !== 'active', fillColor: colours[role], strokeColor: colours[role], ...boundaryStyle, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 } : { visible: false, clickable: false };
+        };
+        restyle(ticket, initial.zoom);
+        ticket.listeners.push(ticket.map.addListener('zoom_changed', () => {
+          if (!current(ticket) || ticket.settingCamera || ticket.appliedCamera !== latest.current.cameraKey) return;
+          try { restyle(ticket, ticket.map.getZoom()); }
+          catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
+        }));
         ticket.listeners.push(ticket.map.addListener('dragstart', () => { if (current(ticket)) { ticket.dragging = true; suppressPlace.current = true; } }));
         ticket.listeners.push(ticket.map.addListener('idle', () => {
           ticket.dragging = false;
@@ -141,6 +160,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, boun
       if (!Number.isFinite(zoom) || Math.abs(zoom - view.zoom) > 1e-6) ticket.map.setZoom(view.zoom);
       ticket.appliedCamera = cameraKey;
     } finally { ticket.settingCamera = false; }
+    try { restyle(ticket, ticket.map.getZoom()); }
+    catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
   }, [origin, view.center[0], view.center[1], view.zoom, disabled]);
   const status = phase.origin === origin ? phase.status : 'loading';
   return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
