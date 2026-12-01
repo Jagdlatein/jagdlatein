@@ -123,7 +123,9 @@ test('The three previously released catalogues can share one Google layer withou
 });
 
 test('Four complete catalogues and the reserved own shapes fit the reviewed Google layer capacity', () => {
-  const api = createLoader()('lib/revier-google-maps.js');
+  // Keep the former four-source capacity and its exact boundary regression.
+  const registry = createLoader()('lib/revier-boundary-sources.js');
+  const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 4) } })('lib/revier-google-maps.js');
   const source = Array.from({ length: 4 * 500 }, (_, index) => ({ key: `source:${Math.floor(index / 500)}:${index % 500}`, role: 'official', geometry: polygon() }));
   const own = Array.from({ length: 10 }, (_, index) => ({ key: `own:${index}`, role: 'own', geometry: polygon() }));
   const active = { key: 'active', role: 'active', geometry: compound() }, all = [...source, ...own, active];
@@ -133,6 +135,21 @@ test('Four complete catalogues and the reserved own shapes fit the reviewed Goog
   assert.equal(result.geojson.features.filter(feature => feature.properties.role === 'official').length, 2000);
   assert.throws(() => api.createRevierGoogleFeatures([...all, source[0]], []), /Zu viele Kartenobjekte/);
   assert.equal(all.length, 2011);
+});
+
+test('Five released catalogues and all reserved own shapes fit exactly the new finite Google layer capacity', () => {
+  const api = createLoader()('lib/revier-google-maps.js');
+  assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 2511, positions: 1340112 });
+  assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
+  const source = Array.from({ length: 5 * 500 }, (_, index) => ({ key: 'source:' + Math.floor(index / 500) + ':' + index % 500, role: 'official', geometry: polygon() }));
+  const own = Array.from({ length: 10 }, (_, index) => ({ key: 'own:' + index, role: 'own', geometry: polygon() }));
+  const active = { key: 'active', role: 'active', geometry: compound() }, all = [...source, ...own, active];
+  const result = api.createRevierGoogleFeatures(all, []);
+  assert.equal(result.geojson.features.length, 2511); assert.equal(result.lookup.size, 2511);
+  assert.deepEqual(result.geojson.features.at(-1).geometry, active.geometry);
+  assert.equal(result.geojson.features.filter(feature => feature.properties.role === 'official').length, 2500);
+  assert.throws(() => api.createRevierGoogleFeatures([...all, { key: 'overflow', role: 'official', geometry: polygon() }], []), /Zu viele Kartenobjekte/);
+  assert.equal(all.length, 2511);
 });
 
 test('The loader creates only one official async quarterly script with origin auth policy and no private parameters', async t => {

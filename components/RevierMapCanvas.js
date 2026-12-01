@@ -488,6 +488,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <p>«Mein Standort» fragt nach deinem Klick einmalig die Geräteposition ab. Wenn die Gerätefreigabe bereits vorliegt, wird die Position beim Öffnen der eingerichteten Google-Karte einmalig bestimmt. Kein laufendes Tracking und kein automatisches Speichern. Ein geladener Kartenanbieter erhält den Kartenausschnitt beim Zentrieren. Erst «Standort wählen» und deine ausdrückliche Übernahme machen daraus einen Reviereintrag.</p>
       </div></details></div>
       {(attribution || otherCredits.length > 0 || weatherEntry) && <div className={styles.boundaryCredits}>{[attribution, ...otherCredits].filter(Boolean).join(' · ')}{weatherEntry && <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">{attribution || otherCredits.length ? ' · ' : ''}Wetter: MET Norway</a>}</div>}
+      {visible.official && official.phase === 'ready' && officialCounts.unsupported > 0 && <span className={styles.coverageWarning} role="status" aria-label="Grenzabdeckung">{officialCounts.unsupported} {officialCounts.unsupported === 1 ? 'Grenzobjekt' : 'Grenzobjekte'} nicht darstellbar · Teilabdeckung</span>}
     </footer>
   </section>;
 }

@@ -24,3 +24,4 @@
 @media(max-width:360px){.mapPermission{padding:13px}.mapPermission strong{font-size:17px}.quickTools{gap:6px}.boundaryHint{font-size:13px}.locationStatus{left:64px;padding:7px}}
 @media(max-height:650px){.tools{gap:5px}.tools button[aria-label="Karte vergrössern"],.tools button[aria-label="Karte verkleinern"],.north{display:none}.locationStatus{max-height:58px}.placingHint{padding:12px}}
 @media print{.workspace{height:600px;min-height:0}.quickTools,.tools,.mapPermission,.add,.locate,.locationStatus,.placingHint,.panel{display:none}}
+.coverageWarning{display:block;margin-bottom:6px;padding:4px 8px;border-radius:6px;background:#fff1d0;color:#684c0e;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
