@@ -65,6 +65,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   parent.current = isCurrent; blocked.current = disabled || externalPanelOpen;
   const [state, setState] = useState(() => emptyState(origin)), stateRef = useRef(state); stateRef.current = state;
   const [viewport, setViewport] = useState(() => normalizeRevierMapViewport({ width: 390, height: 640 }));
+  const [cullingViewport, setCullingViewport] = useState(() => normalizeRevierMapViewport({ width: 390, height: 640 }));
   const viewportRef = useRef(viewport); viewportRef.current = viewport;
   const [footerHeight, setFooterHeight] = useState(44), [workspaceHeight, setWorkspaceHeight] = useState(null);
   const workspace = useRef(null), frame = useRef(null), footer = useRef(null), drag = useRef(null), operation = useRef(null), dragged = useRef(false), paint = useRef(null), choice = useRef(0), external = useRef(externalPanelOpen);
@@ -225,8 +226,15 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       const box = frame.current?.getBoundingClientRect();
       if (!box || box.width < 1 || box.height < 1) return;
       const next = normalizeRevierMapViewport({ width: box.width, height: box.height });
+      // The copyright row must not decide whether its own source survives
+      // culling. Measure one conservative frame independent of row height.
+      // CSS clipping and geographic projection still use the actual canvas.
+      const appliedFooter = Number.parseFloat(workspace.current?.style.getPropertyValue('--map-attribution-height'));
+      const outerHeight = Number.isFinite(area?.height) && area.height > 44 ? area.height : box.height + (Number.isFinite(appliedFooter) ? appliedFooter : 44);
+      const culling = normalizeRevierMapViewport({ width: box.width, height: Math.max(box.height, outerHeight - 44) });
       if (viewportRef.current.width !== next.width || viewportRef.current.height !== next.height) clearGesture();
       setViewport(previous => previous.width === next.width && previous.height === next.height ? previous : next);
+      setCullingViewport(previous => previous.width === culling.width && previous.height === culling.height ? previous : culling);
       const height = footer.current?.getBoundingClientRect().height;
       if (Number.isFinite(height) && height > 0) setFooterHeight(Math.ceil(height));
     };
@@ -247,7 +255,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const officialLines = useMemo(() => officialDatasets.flatMap(data => data.entries).filter(item => item.status === 'ready').map(item => ({ ...item, key: `official:${item.boundarySource.sourceId}:${item.id}`, bounds: getRevierBounds(item.boundary) })).filter(item => item.bounds), [officialDatasets]);
   const officialCounts = officialDatasets.reduce((counts, data) => { for (const key of ['territories', 'protectedAreas', 'ready', 'unsupported', 'featureCount']) counts[key] += data.completeness[key]; return counts; }, { territories: 0, protectedAreas: 0, ready: 0, unsupported: 0, featureCount: 0 });
   const shownLines = useMemo(() => [...(visible.official ? officialLines : []), ...(visible.others ? ownLines : [])], [visible.official, visible.others, officialLines, ownLines]);
-  const drawnLines = useMemo(() => shownLines.filter(item => revierMapBoundsVisible(item.bounds, view, viewport)), [shownLines, view.center[0], view.center[1], view.zoom, viewport]);
+  const drawnLines = useMemo(() => shownLines.filter(item => revierMapBoundsVisible(item.bounds, view, cullingViewport)), [shownLines, view.center[0], view.center[1], view.zoom, cullingViewport]);
   const shownLinesRef = useRef(shownLines); shownLinesRef.current = shownLines;
   function pathFor(boundary) {
     const polygons = boundary.type === 'Polygon' ? [boundary.coordinates] : boundary.coordinates;

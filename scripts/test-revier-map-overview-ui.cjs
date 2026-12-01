@@ -200,3 +200,65 @@ test('The SG missing-boundary hint keeps the existing management callback withou
   await h.act(()=>button.dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));
   assert.equal(opened,1);assert.equal(h.sdk.geocodes.length,0);assert.equal(h.location.length,0);assert.deepEqual(h.sdk.maps[0].center,before);assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.props.territory.boundary,null);
 });
+
+for(const renderer of ['google','svg'])for(const fallback of [false,true])for(const edge of ['top','bottom'])
+test(`Measured44/64px credits stay stable at the ${edge} edge in ${renderer} with ${fallback?'zero-height workspace fallback':'measured workspace'}`,async t=>{
+  const mapMath=load('lib/revier-map-view.js'), view={center:[8,47],zoom:13}, world=mapMath.lonLatToRevierWorld(view.center,view.zoom), observers=[];
+  const edgeRing=outside=>{
+    const near=edge==='bottom'?303:-306, offset=outside?(edge==='bottom'?10:-10):0;
+    return[[-4,near+offset],[4,near+offset],[4,near+offset+3],[-4,near+offset+3],[-4,near+offset]].map(([dx,dy])=>[...mapMath.revierWorldToLonLat([world[0]+dx,world[1]+dy],13)]);
+  };
+  const active=territory({boundary:null,facilities:[{id:'synthetic-center',name:'Synthetic centre',type:'hochsitz',note:'',position:[8,47]}]});
+  const source=renderer==='google'?LU:TG;
+  const copy={...territory(),id:'edge-copy',name:'Synthetic edge copy',boundary:{type:'Polygon',coordinates:[edgeRing(false)]},boundarySource:provenance(source)};
+  const outside={...territory(),id:'outside-reference',name:'Outside stable reference',boundary:{type:'Polygon',coordinates:[edgeRing(true)]}};
+  const h=await fixture(t,{configuration:renderer==='google'?{enabled:'true',apiKey:'AIza'+'D'.repeat(35)}:{enabled:'false',apiKey:''},
+    initial:{territory:active,territories:[active,copy,outside]},beforeEffects(window){
+      global.ResizeObserver=class{constructor(callback){this.callback=callback;this.elements=new Map();this.live=true;observers.push(this)}observe(element){this.elements.set(element,null)}disconnect(){this.live=false}};
+      window.HTMLElement.prototype.getBoundingClientRect=function(){
+        const box=(height,top=0)=>({x:0,y:top,left:0,top,width:390,height,right:390,bottom:top+height});
+        if(this.matches('[data-revier-map]'))return box(fallback?0:640);
+        if(this.classList.contains('canvas')){const applied=Number.parseFloat(this.closest('[data-revier-map]').style.getPropertyValue('--map-attribution-height'))||44;return box(640-applied);}
+        if(this.tagName==='FOOTER'){const height=this.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]')?64:44;return box(height,640-height);}
+        return{x:0,y:0,left:0,top:0,width:0,height:0,right:0,bottom:0};
+      };
+    }});
+  if(renderer==='google')await h.finish();else await h.click('Nur Grenzen anzeigen');
+  // One existing entry fits at zoom15; two explicit steps reach zoom13
+  // without a GPS/geocoder action. Capture the normalized camera exactly.
+  await h.click('Karte verkleinern');await h.click('Karte verkleinern');
+  const cameraBeforeResize=renderer==='google'?{center:{...h.sdk.maps[0].center},zoom:h.sdk.maps[0].zoom}:null;
+  if(cameraBeforeResize){assert.ok(Math.abs(cameraBeforeResize.center.lng-8)<1e-10);assert.ok(Math.abs(cameraBeforeResize.center.lat-47)<1e-10);assert.equal(cameraBeforeResize.zoom,13);}
+  const original=structuredClone(h.props.territories), samples=[];
+  const sample=()=>({credit:Boolean(required(h)),reserved:Number.parseFloat(workspace(h).style.getPropertyValue('--map-attribution-height')),
+    measuredFooter:footer(h).getBoundingClientRect().height,frame:h.container.querySelector('.canvas').getBoundingClientRect().height,
+    viewport:Number.parseFloat(workspace(h).style.getPropertyValue('--map-canvas-height')),
+    drawn:renderer==='google'?[...h.sdk.layers.at(-1).features.values()].filter(item=>item.data.properties.role==='own').length:h.container.querySelectorAll('path.otherBoundary').length});
+  samples.push(sample());let notifications=0,settled=false;
+  for(let turn=0;turn<12;turn++){
+    const pending=[];
+    for(const observer of observers.filter(item=>item.live)){
+      const entries=[];
+      for(const[element,last]of observer.elements){const rect=element.getBoundingClientRect(),signature=rect.width+'/'+rect.height;if(signature!==last){observer.elements.set(element,signature);entries.push({target:element,contentRect:rect});}}
+      if(entries.length)pending.push({observer,entries});
+    }
+    if(!pending.length){settled=true;break;}
+    notifications+=pending.length;
+    await h.act(()=>{for(const item of pending)item.observer.callback(item.entries,item.observer)});samples.push(sample());
+    if(cameraBeforeResize){assert.deepEqual(h.sdk.maps[0].center,cameraBeforeResize.center);assert.equal(h.sdk.maps[0].zoom,cameraBeforeResize.zoom);}
+  }
+  assert.ok(notifications>0);assert.ok(settled,'Observed frame/footer changes must converge rather than alternate indefinitely');
+  assert.ok(samples.every(value=>value.credit&&value.drawn===1),'One edge original remains in both renderer input and credits; an object outside the stable reference never leaks in during mixed measurements');
+  assert.deepEqual(samples.at(-1),{credit:true,reserved:64,measuredFooter:64,frame:576,viewport:576,drawn:1});
+  assert.match(required(h).textContent,source===LU?/rawi Kanton Luzern/:/Kanton Thurgau · Jagdreviere/);
+  if(renderer==='google'){
+    const drawn=[...h.sdk.layers.at(-1).features.values()].find(item=>item.data.properties.role==='own');assert.deepEqual(drawn.data.geometry,copy.boundary);
+    assert.deepEqual(h.sdk.maps[0].center,cameraBeforeResize.center);assert.equal(h.sdk.maps[0].zoom,cameraBeforeResize.zoom);
+  }else{
+    const svg=h.container.querySelector('svg.surface'),shape=h.container.querySelector('path.otherBoundary');assert.equal(svg.getAttribute('viewBox'),'0 0 390 576');
+    const project=mapMath.createRevierMapProjector(view,{width:390,height:576});
+    const expected=copy.boundary.coordinates[0].map((point,index)=>{const value=project(point);return(index?'L':'M')+value[0].toFixed(2)+','+value[1].toFixed(2)}).join(' ')+'Z';
+    assert.equal(shape.getAttribute('d'),expected,'Input culling stays conservative while actual projection/clipping uses the measured576px frame');
+  }
+  assert.deepEqual(h.props.territories,original);assert.equal(h.requests.length,0);assert.equal(h.location.length,0);assert.equal(h.sdk.geocodes.length,0);assert.equal(h.images().length,0);
+});
