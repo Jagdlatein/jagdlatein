@@ -77,7 +77,8 @@ test('Dates and unfinished source meaning remain visible instead of becoming fre
   assert.match(get('AI').note, /rechtliche Bedeutung.*noch offen/);
   assert.match(get('JU').note, /laufende Neudefinition/);
   assert.match(get('AG').note, /2027–2034/);
-  assert.match(get('AG').note, /Ältere Geodaten werden dadurch nicht zu neuen Reviergrenzen/);
+  assert.match(get('AG').note, /2019–2026/);
+  assert.match(get('AG').note, /Die ältere Ebene wird dadurch nicht zu einer neuen Pachtgrenze/);
   assert.equal(get('SO').areaLabel, 'Jagdreviere und Schongebiete');
   assert.match(get('SO').note, /örtliche Regelung ist gesondert zu prüfen/);
   assert.doesNotMatch(get('SO').note, /pauschales Jagdverbot|Banngebiet/);

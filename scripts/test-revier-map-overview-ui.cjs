@@ -36,6 +36,10 @@ function catalogue(source, unsupported=false) {
     raw={type:'FeatureCollection',bbox,features:[{type:'Feature',id:'ch.so.awjf.jagdreviere.1',bbox,properties:{nummer:1,aname:'Grenchen-Nord'},geometry}]};confirmation={count:1};
   } else if(source.region==='TG') {
     raw={type:'FeatureCollection',name:'jagdreviere_Layer',numberMatched:1,features:[{type:'Feature',properties:{ogc_fid:'100',irnummer:'1',rname:'Synthetic TG'},geometry}]};confirmation={count:1};
+  } else if(source.region==='AG') {
+    raw={type:'FeatureCollection',features:[{type:'Feature',id:100,properties:{OBJECTID:100,NUMMER:1,NAME:'Biberstein'},geometry}]};confirmation={count:1,objectIdFieldName:'OBJECTID',objectIds:[100]};
+  } else if(source.country==='AT'&&source.region==='V') {
+    raw={type:'FeatureCollection',features:[{type:'Feature',id:'reviere.1',geometry_name:'the_geom',bbox,properties:{reviere_:1,reviere_id:1,art_neu:'EJ Synthetic V',gemeinde:'Synthetic municipality'},geometry}],totalFeatures:1,numberMatched:1,numberReturned:1,timeStamp:STAMP,crs:{type:'name',properties:{name:'urn:ogc:def:crs:EPSG::4326'}},bbox};confirmation={count:1};
   } else if(source.country==='DE') {
     raw={type:'FeatureCollection',numberMatched:1,numberReturned:1,features:[{type:'Feature',id:1,properties:{name_jagdbezirk:'Synthetic Wesel',nr_jagdbezirk:'S1'},geometry}]};
   } else raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Synthetic ZH'},geometry}]};
@@ -94,11 +98,11 @@ async function googleView(h,zoom,center={lng:8.005,lat:47.005}) {
   await h.act();
 }
 
-test('Google and Canvas zoom tiers agree while keeping all seven complete originals, holes and disjoint parts',async t=>{
+test('Google and Canvas zoom tiers agree while keeping all nine complete originals, holes and disjoint parts',async t=>{
   const h=await ready(t), original=structuredClone(h.props.territory), calls=h.requests.length;
-  assert.equal(googleShapes(h).length,7);
+  assert.equal(googleShapes(h).length,9);
   const shapes=googleShapes(h).map(item=>structuredClone(item.data)), addCalls=h.sdk.layers.at(-1).addCalls;
-  assert.equal(shapes.filter(item=>item.geometry.type==='MultiPolygon').length,6);
+  assert.equal(shapes.filter(item=>item.geometry.type==='MultiPolygon').length,8);
   for(const tier of ['overview','regional','detail']) {
     await googleView(h,{overview:8,regional:11,detail:13}[tier]);checkTier(h,tier);
     assert.deepEqual(googleShapes(h).map(item=>item.data),shapes);
@@ -107,22 +111,25 @@ test('Google and Canvas zoom tiers agree while keeping all seven complete origin
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
-test('SVG overview, regional and detail styles keep all nineteen original rings without clipping or source-ID deduplication',async t=>{
+test('SVG overview, regional and detail styles keep all twenty-five original rings without clipping or source-ID deduplication',async t=>{
   const h=await ready(t,{renderer:'svg'}), original=structuredClone(h.props.territory), calls=h.requests.length;
-  const verify=()=>{const paths=svgShapes(h);assert.equal(paths.length,7);assert.equal(paths.reduce((sum,node)=>sum+(node.getAttribute('d').match(/M/g)||[]).length,0),19);assert.ok(paths.every(node=>node.getAttribute('fill-rule')==='evenodd'));};
+  const verify=()=>{const paths=svgShapes(h);assert.equal(paths.length,9);assert.equal(paths.reduce((sum,node)=>sum+(node.getAttribute('d').match(/M/g)||[]).length,0),25);assert.ok(paths.every(node=>node.getAttribute('fill-rule')==='evenodd'));};
   for(let i=0;workspace(h).dataset.mapBoundaryDetail!=='overview'&&i<16;i++)await h.click('Karte verkleinern');
   checkTier(h,'overview');verify();
   for(const tier of ['regional','detail']) {for(let i=0;workspace(h).dataset.mapBoundaryDetail!==tier&&i<16;i++)await h.click('Karte vergrössern');checkTier(h,tier);verify();}
   assert.equal(h.sdk.maps.length,0);assert.equal(h.images().length,0);assert.equal(h.requests.length,calls);assert.deepEqual(h.props.territory,original);
 });
 
-test('Only LU and TG mandatory credits remain outside the closed legend; all six full source descriptions remain available once',async t=>{
+test('LU, TG, AG and V mandatory credits remain outside the closed legend; all eight full source descriptions remain available once',async t=>{
   const h=await ready(t), original=structuredClone(h.props.territory), calls=h.requests.length, line=required(h);
   assert.ok(line);assert.equal(line.closest('details'),null);assert.match(line.textContent,/© \d{4}, rawi Kanton Luzern/);assert.match(line.textContent,/Kanton Thurgau · Jagdreviere/);
+  assert.match(line.textContent,/Daten des Kantons Aargau/);assert.match(line.textContent,/© Land Vorarlberg · Jagdreviere/);assert.equal(line.querySelectorAll('span').length,4);
   assert.equal(line.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]').textContent,'CC BY 4.0');
+  assert.equal(line.querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,2);
+  const period=footer(h).querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(period);assert.equal(period.closest('details'),null);assert.match(period.textContent,/2019–2026.*2027/);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/Zürich|Schaffhausen|Solothurn|Kreis Wesel|Metadatenstand|Teilabdeckung Kanton/);
   assert.equal(legend(h).open,false);
-  const details=[...legend(h).querySelectorAll('details.sourceDetails')];assert.equal(details.length,6);assert.ok(details.every(node=>!node.open));
+  const details=[...legend(h).querySelectorAll('details.sourceDetails')];assert.equal(details.length,8);assert.ok(details.every(node=>!node.open));
   for(const source of registry.REVIER_BOUNDARY_SOURCES) assert.equal(details.filter(node=>node.querySelector('p').textContent.includes(source.description)).length,1);
   await h.act(()=>legend(h).querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
   assert.equal(legend(h).open,true);assert.ok(details.every(node=>!node.open));assert.match(legend(h).textContent,/Keine vollständige DACH-Abdeckung/);
@@ -132,12 +139,12 @@ test('Only LU and TG mandatory credits remain outside the closed legend; all six
 
 for(const renderer of ['google','svg'])test(`An isolated GPS move removes offscreen originals and their mandatory credits in ${renderer}`,async t=>{
   const h=await ready(t,{renderer,gps:true}), original=structuredClone(h.props.territory), calls=h.requests.length;
-  assert.ok(required(h));assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,7);
+  assert.ok(required(h));assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,9);
   await h.click('Mein Standort anzeigen');assert.equal(h.location.length,1);
   await h.act(()=>h.location[0].success({coords:{longitude:13.405,latitude:52.52,accuracy:12},timestamp:Date.now()}));
   assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,0);assert.equal(required(h),null);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/rawi|Thurgau|Zürich|Schaffhausen|Solothurn/);
-  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,6);
+  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,8);
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
@@ -154,7 +161,7 @@ for(const id of [LU,TG])test(`An active ${id===LU?'LU':'TG'} original keeps its 
 test('Unsupported originals keep a separate visible warning outside every closed source detail',async t=>{
   const h=await ready(t,{unsupported:true}), original=structuredClone(h.props.territory), warning=footer(h).querySelector('[aria-label="Grenzabdeckung"]');
   assert.ok(warning);assert.equal(warning.closest('details'),null);assert.equal(warning.getAttribute('role'),'status');assert.equal(warning.textContent,'1 Grenzobjekt nicht darstellbar · Teilabdeckung');
-  assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,7);assert.deepEqual(h.props.territory,original);
+  assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,9);assert.deepEqual(h.props.territory,original);
 });
 
 test('An explicitly loaded isolated forecast keeps its MET credit visible outside the closed legend without another forecast request',async t=>{
@@ -189,7 +196,10 @@ test('A changed own TG copy after unchanged TG entries retains canonical change 
   others=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Weitere eigene Reviere'));
   await h.act(()=>propsOf(others).onChange({target:{checked:true}}));assert.ok(note());await h.click('Kartenebenen schliessen');
   await googleView(h,17,{lng:8.004,lat:47.004});assert.equal(note(),null,'An offscreen modified copy must not credit an unchanged visible copy as modified');
-  assert.match(required(h).textContent,/Kanton Thurgau · Jagdreviere/);assert.equal(required(h).querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,1);
+  assert.match(required(h).textContent,/Kanton Thurgau · Jagdreviere/);
+  const tgCredits=[...required(h).querySelectorAll('span')].filter(node=>node.textContent.includes('Kanton Thurgau · Jagdreviere'));
+  assert.equal(tgCredits.length,1);assert.equal(tgCredits[0].querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,1);
+  assert.equal(required(h).querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,2,'The other visible CC BY licence belongs to the independent Vorarlberg source');
   assert.deepEqual(h.props.territories,before);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
