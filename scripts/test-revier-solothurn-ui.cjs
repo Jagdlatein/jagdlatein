@@ -168,7 +168,7 @@ test('The actual Google-map boundary menu names the SO special area correctly wi
   await h.click('Kartenebenen');
   const select = h.container.querySelector('select[aria-label="Reviergrenze auf der Karte wählen"]'); assert.ok(select);
   const option = [...select.options].find(item => item.value.endsWith(':90')); assert.ok(option);
-  assert.equal(option.textContent, `${soName} · Schongebiet`); assert.doesNotMatch(option.textContent, /Banngebiet/);
+  assert.equal(option.textContent, `${soName} · Objekt 90 · Schongebiet`); assert.doesNotMatch(option.textContent, /Banngebiet/);
   await h.act(() => google.propsOf(select).onChange({ target: { value: option.value } }));
   const panel = h.container.querySelector('aside[aria-label="Ausgewählte Reviergrenze"]'); assert.ok(panel);
   assert.match(panel.querySelector('p').textContent, /Schongebiet laut Quelldatensatz/);

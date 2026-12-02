@@ -129,10 +129,12 @@ test('LU, TG, AG, V, Trier and SG mandatory credits remain outside the closed le
   const period=footer(h).querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(period);assert.equal(period.closest('details'),null);assert.match(period.textContent,/2019–2026.*2027/);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/Zürich|Schaffhausen|Solothurn|Kreis Wesel|Metadatenstand|Teilabdeckung Kanton/);
   assert.equal(legend(h).open,false);
-  const details=[...legend(h).querySelectorAll('details.sourceDetails')];assert.equal(details.length,11);assert.ok(details.every(node=>!node.open));
+  const details=[...legend(h).querySelectorAll('[data-revier-boundary-source]')];assert.equal(details.length,11);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,0,'One closed legend contains every source without eleven more nested panels');
+  assert.deepEqual(details.map(node=>node.dataset.revierBoundarySource).sort(),registry.REVIER_BOUNDARY_SOURCES.map(source=>source.id).sort());
+  for(const source of registry.REVIER_BOUNDARY_SOURCES) {const block=details.find(node=>node.dataset.revierBoundarySource===source.id);for(const href of [source.url,source.licenseUrl,source.termsUrl])assert.ok([...block.querySelectorAll('a')].some(a=>a.getAttribute('href')===href));}
   for(const source of registry.REVIER_BOUNDARY_SOURCES) assert.equal(details.filter(node=>node.querySelector('p').textContent.includes(source.description)).length,1);
   await h.act(()=>legend(h).querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
-  assert.equal(legend(h).open,true);assert.ok(details.every(node=>!node.open));assert.match(legend(h).textContent,/Keine vollständige DACH-Abdeckung/);
+  assert.equal(legend(h).open,true);assert.ok(details.every(node=>node.closest('details')===legend(h)));assert.match(legend(h).textContent,/Keine vollständige DACH-Abdeckung/);
   await h.click('Kartenlegende schliessen');assert.equal(legend(h).open,false);
   assert.equal(h.requests.length,calls);assert.deepEqual(h.props.territory,original);
 });
@@ -144,7 +146,7 @@ for(const renderer of ['google','svg'])test(`An isolated GPS move removes offscr
   await h.act(()=>h.location[0].success({coords:{longitude:13.405,latitude:52.52,accuracy:12},timestamp:Date.now()}));
   assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,0);assert.equal(required(h),null);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/rawi|Thurgau|Zürich|Schaffhausen|Solothurn/);
-  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,11);
+  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('[data-revier-boundary-source]').length,11);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,0);
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 

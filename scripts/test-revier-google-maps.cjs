@@ -26,6 +26,8 @@ function syntheticSdk(document) {
     constructor(host, options) { super(); this.host = host; this.options = options; this.center = { ...options.center }; this.zoom = options.zoom; this.centerChanges = []; this.zoomChanges = []; this.optionChanges = []; maps.push(this); const child = document.createElement('span'); child.dataset.syntheticMap = 'true'; child.textContent = 'Synthetic SDK map'; host.append(child); }
     getCenter() { return coordinate(this.center); }
     getZoom() { return this.zoom; }
+    getHeading() { return this.options.heading; }
+    getRenderingType() { return 'RASTER'; }
     setCenter(value) { this.center = { ...value }; this.centerChanges.push(value); }
     setZoom(value) { this.zoom = value; this.zoomChanges.push(value); }
     setOptions(value) { Object.assign(this.options, value); this.optionChanges.push(value); }
@@ -415,5 +417,6 @@ test('Old SDK idle before the camera effect cannot overwrite a newer requested c
   const h = await fixture(t); await h.finish(); const idle = h.map.handler('idle');
   await h.render({ view: { center: [8.045, 47.025], zoom: 15 } }, () => idle());
   assert.equal(h.views.length, 0); assert.deepEqual(h.map.center, { lng: 8.045, lat: 47.025 }); assert.equal(h.map.zoom, 15);
-  await h.call(idle); assert.deepEqual(h.views, [{ center: [8.045, 47.025], zoom: 15 }]); assert.equal(h.sdk.maps.length, 1);
+  await h.call(idle); assert.equal(h.views.length, 0, 'The retired camera callback remains inert after the new binding');
+  await h.call(h.map.handler('idle')); assert.deepEqual(h.views, [{ center: [8.045, 47.025], zoom: 15 }]); assert.equal(h.sdk.maps.length, 1);
 });

@@ -28,6 +28,8 @@ function sdkDouble(document) {
     constructor(host, options) { super(); this.options = { ...options }; this.center = { ...options.center }; this.zoom = options.zoom; maps.push(this); host.append(document.createElement('span')); }
     getCenter() { return location(this.center); }
     getZoom() { return this.zoom; }
+    getHeading() { return this.options.heading; }
+    getRenderingType() { return 'RASTER'; }
     setCenter(value) { this.center = { ...value }; }
     setZoom(value) { this.zoom = value; }
     setOptions(value) { Object.assign(this.options, value); }
@@ -106,10 +108,10 @@ test('Weather geometry and bearing reject malformed, missing, sparse and out-of-
   for (const value of [0, 90, 180, 270, 359.999]) assert.equal(helpers.createRevierGoogleFeatures([], [], weather(value)).geojson.features[0].properties.flowBearing, value);
 });
 
-test('The map uses a non-clickable weather arrow with native clockwise rotation and a locked flat north-up camera', async t => {
+test('The map requests vector heading interaction while retaining a flat initial north-up camera and a non-clickable weather arrow', async t => {
   const h = await fixture(t);
   assert.equal(h.sdk.maps.length, 1); assert.equal(h.sdk.layers.length, 1);
-  assert.equal(h.map.options.heading, 0); assert.equal(h.map.options.tilt, 0); assert.equal(h.map.options.headingInteractionEnabled, false); assert.equal(h.map.options.tiltInteractionEnabled, false);
+  assert.equal(h.map.options.heading, 0); assert.equal(h.map.options.tilt, 0); assert.equal(h.map.options.headingInteractionEnabled, true); assert.equal(h.map.options.tiltInteractionEnabled, false); assert.equal(h.map.options.renderingType, 'VECTOR'); assert.equal(h.map.getRenderingType(), 'RASTER', 'This fixture exercises an actual reported north-up raster fallback');
   const feature = h.layer.getFeatureById('weather'), style = h.layer.style(feature);
   assert.equal(style.clickable, false); assert.equal(style.icon.path, display.REVIER_WIND_ARROW_PATH); assert.equal(style.icon.rotation, 180);
   assert.deepEqual(feature.value.geometry.coordinates, point);
