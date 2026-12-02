@@ -112,8 +112,8 @@ test('A measured canvas resize retires a dropdown computed for the old camera di
 for (const lateRegion of ['TG', 'AG', 'V']) test(`A late ${lateRegion} catalogue retires an earlier dropdown even when its listed object still exists`, async t => {
   const held = deferred();
   const h = await ready(t, { replaceResponse: (url, _request, response) => url.includes('/api/revier/boundaries?') && new URL(url, 'https://example.invalid').searchParams.get('region') === lateRegion ? held.promise.then(() => response) : response });
-  await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 8);
-  await h.act(() => held.resolve()); for (let i = 0; i < 3; i++) await h.act(); assert.equal(dropdown(h).options.length, 9);
+  await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 10);
+  await h.act(() => held.resolve()); for (let i = 0; i < 3; i++) await h.act(); assert.equal(dropdown(h).options.length, 11);
   const lateSource = createLoader()('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES.find(source => source.region === lateRegion);
   assert.ok([...dropdown(h).options].some(option => option.value === `official:${lateSource.id}:1`));
   const before = camera(h); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); await choose(h, FAR); assert.equal(hasPolygon(h, 6.6, 51.6), true);

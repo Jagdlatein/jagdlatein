@@ -53,7 +53,7 @@ test('Original numbers identify territories while distinct UUIDs and every polyg
 });
 
 test('Complete source counts retain every unsupported object without a substitute shape or provenance', () => {
-  const a=prepared(),bad=polygon(); bad.coordinates[0].splice(2,0,[...bad.coordinates[0][1]]);
+  const a=prepared(),bad=polygon(); bad.coordinates[0].splice(3,0,[...bad.coordinates[0][1]]);
   const raw=collection([feature(),feature('2',uuid(2),bad),feature('3',uuid(3),{type:'Point',coordinates:[8.6,47.7]})]),before=structuredClone(raw);
   const parsed=a.server.parseOfficialBoundaries(raw,STAMP,a.source,{count:3}),map=a.map.createRevierMapBoundaryResponse(parsed,PROFILE);
   assert.equal(parsed.completeness.complete,true); assert.equal(parsed.completeness.featureCount,3); assert.equal(parsed.completeness.ready,1); assert.equal(parsed.completeness.unsupported,2);
@@ -144,7 +144,7 @@ test('The unchanged deadline aborts both abort-ignoring source requests and late
 });
 
 test('Map, list and detail requests share the same counted source and unsupported details cannot gain provenance', async () => {
-  const a=prepared(),invalid=polygon();invalid.coordinates[0].splice(2,0,[...invalid.coordinates[0][1]]);const io=transport({raw:collection([feature(),feature('2',uuid(2),invalid)])}),args={fetcher:io.fetcher,now:()=>Date.parse(STAMP)};
+  const a=prepared(),invalid=polygon();invalid.coordinates[0].splice(3,0,[...invalid.coordinates[0][1]]);const io=transport({raw:collection([feature(),feature('2',uuid(2),invalid)])}),args={fetcher:io.fetcher,now:()=>Date.parse(STAMP)};
   const [map,list]=await Promise.all([a.server.getOfficialBoundaryResponse({...PROFILE,id:null,mode:'map'},args),a.server.getOfficialBoundaryResponse({...PROFILE,id:null},args)]),detail=await a.server.getOfficialBoundaryResponse({...PROFILE,id:'1'},args);
   assert.equal(io.calls.length,2);assert.equal(map.entries.length,2);assert.equal(Object.hasOwn(list.entries[0],'boundary'),false);assert.deepEqual(detail.entry.boundary,map.entries[0].boundary);assert.deepEqual(detail.boundarySource,map.entries[0].boundarySource);
   assert.equal(map.entries[1].boundary,null);assert.equal(map.entries[1].boundarySource,null);await assert.rejects(a.server.getOfficialBoundaryResponse({...PROFILE,id:'2'},args),{code:'REVIER_BOUNDARY_UNSUPPORTED'});assert.equal(io.calls.length,2);

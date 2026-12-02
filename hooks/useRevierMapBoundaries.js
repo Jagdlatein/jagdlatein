@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
 import { normalizeRevierMapBoundaries, REVIER_MAP_BOUNDARY_LIMITS } from '../lib/revier-map-boundaries';
 
-// Eight separately reviewed catalogues, never a provider scan. The original
-// seven budgets stay fixed; Vorarlberg adds exactly 503 objects / 311000 points.
+// Ten separately reviewed catalogues, never a provider scan. Nine retain the
+// original budgets; Vorarlberg adds exactly 503 objects / 311000 points.
 // Another source requires a new explicit aggregate-budget review.
-export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 8,
-  bytes: 8 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 8 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
-  features: 7 * REVIER_MAP_BOUNDARY_LIMITS.features + 503, positions: 7 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000,
-  operations: 8 * REVIER_MAP_BOUNDARY_LIMITS.operations });
+export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 10,
+  bytes: 10 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 10 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
+  features: 9 * REVIER_MAP_BOUNDARY_LIMITS.features + 503, positions: 9 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000,
+  operations: 10 * REVIER_MAP_BOUNDARY_LIMITS.operations });
 const initial = (origin, scope) => ({ origin, scope, phase: 'idle', data: null, datasets: [], failures: [], error: '' });
 const unavailable = 'Die amtlichen Reviergrenzen sind gerade nicht verfügbar.';
 const tooLarge = 'Die Reviergrenzen überschreiten die Darstellungsgrenze.';

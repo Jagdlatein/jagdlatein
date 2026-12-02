@@ -55,7 +55,7 @@ test('A special area cannot be adopted through detail even when its full geometr
 });
 
 test('Unsupported original features retain all names and counts without substituted shapes or provenance',()=>{
- const a=prepared(),bad=polygon();bad.coordinates[0][0].splice(2,0,[...bad.coordinates[0][0][1]]);const raw=collection([feature(),feature(2,'Grenchen Süd',288,bad),feature(90,'Schongebiet Stadt Grenchen',289,{type:'Point',coordinates:[7.6,47.3]})]),before=structuredClone(raw);
+ const a=prepared(),bad=polygon();bad.coordinates[0][0].splice(3,0,[...bad.coordinates[0][0][1]]);const raw=collection([feature(),feature(2,'Grenchen Süd',288,bad),feature(90,'Schongebiet Stadt Grenchen',289,{type:'Point',coordinates:[7.6,47.3]})]),before=structuredClone(raw);
  const r=parse(a,raw),m=checkedMap(a,raw);assert.equal(r.completeness.complete,true);assert.equal(r.completeness.ready,1);assert.equal(r.completeness.unsupported,2);assert.equal(r.completeness.protectedAreas,1);
  for(const e of m.entries.filter(e=>e.status==='unsupported')){assert.equal(e.boundary,null);assert.equal(e.boundarySource,null);}assert.deepEqual(raw,before);
 });
@@ -137,7 +137,7 @@ test('An abort-ignoring older request cannot outlive the source deadline or repl
 });
 
 test('Map, list and detail share one counted cached catalogue and unsupported details remain unavailable',async()=>{
- const a=prepared(),bad=polygon();bad.coordinates[0][0].splice(2,0,[...bad.coordinates[0][0][1]]);const io=transport({raw:collection([feature(),feature(2,'Grenchen Süd',300,bad)])}),args={fetcher:io.fetcher,now:()=>Date.parse(STAMP)};
+ const a=prepared(),bad=polygon();bad.coordinates[0][0].splice(3,0,[...bad.coordinates[0][0][1]]);const io=transport({raw:collection([feature(),feature(2,'Grenchen Süd',300,bad)])}),args={fetcher:io.fetcher,now:()=>Date.parse(STAMP)};
  const [map,list]=await Promise.all([a.server.getOfficialBoundaryResponse({...PROFILE,mode:'map'},args),a.server.getOfficialBoundaryResponse({...PROFILE,id:null},args)]);assert.equal(io.calls.length,2);assert.equal(map.entries.length,72);assert.equal(list.entries.length,72);assert.equal(Object.hasOwn(list.entries[0],'boundary'),false);
  const detail=await a.server.getOfficialBoundaryResponse({...PROFILE,id:'1'},args);assert.deepEqual(detail.entry.boundary,map.entries.find(e=>e.id==='1').boundary);await assert.rejects(a.server.getOfficialBoundaryResponse({...PROFILE,id:'2'},args),{code:'REVIER_BOUNDARY_UNSUPPORTED'});assert.equal(io.calls.length,2);
 });

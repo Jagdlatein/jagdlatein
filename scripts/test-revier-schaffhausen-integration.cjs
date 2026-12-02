@@ -164,7 +164,7 @@ test('Forged SH date roles, extra source fields, wrong accounts and other jurisd
 });
 
 test('Repeated-corner and over-8192 SH originals stay listed but unsupported without any partial geometry or individual adoption', async () => {
-  const repeated = { type: 'Polygon', coordinates: [[[8.6,47.6],[8.61,47.6],[8.61,47.6],[8.61,47.61],[8.6,47.6]]] };
+  const repeated = { type: 'Polygon', coordinates: [[[8.6,47.6],[8.61,47.6],[8.61,47.61],[8.61,47.6],[8.6,47.61],[8.6,47.6]]] };
   const ring = Array.from({ length: 8192 }, (_, i) => [8.6 + Math.cos(i / 8192 * Math.PI * 2) * .01,47.6 + Math.sin(i / 8192 * Math.PI * 2) * .01]); ring.push([...ring[0]]);
   const oversized = { type: 'Polygon', coordinates: [ring] }, originals = [feature(17,repeated),feature(3,oversized)], before = clone(originals), a = prepared(originals);
   assert.deepEqual(a.client.completeness, { numberMatched: 2, numberReturned: 2, featureCount: 2, complete: true, territories: 2, protectedAreas: 0, ready: 0, unsupported: 2 });

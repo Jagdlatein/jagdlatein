@@ -84,7 +84,7 @@ test('Unexpected or ambiguous original object identities, properties, namespaces
 });
 
 test('Unsupported and overcomplex original geometries remain labelled without a repaired, simplified or partial shape', () => {
-  const a=prepared(), repeated=polygon();repeated.coordinates[0][0].splice(2,0,[9.81,47.1]);
+  const a=prepared(), repeated=polygon();repeated.coordinates[0][0].splice(3,0,[9.81,47.1]);
   const tooMany=polygon();tooMany.coordinates[0][0]=Array.from({length:8193},()=>[9.8,47.1]);
   const raw=collection([feature(1,{geometry:repeated}),feature(2,{geometry:tooMany}),feature(3)]), before=clone(raw);
   const result=a.parseVorarlbergBoundaries(raw,stamp,source,{count:3});

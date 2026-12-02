@@ -41,16 +41,16 @@ test('Registry identifies dated Vorarlberg objects, CC BY4 and partial coverage 
 
 test('Only the exact reviewed Vorarlberg source receives 503 objects and 311000 positions; all seven older sources retain their caps',()=>{
  const a=ready(),limits=a.load('lib/revier-boundary-limits.js'),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;
- assert.equal(sources.length,8);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
+ assert.equal(sources.length,10);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
  for(const s of sources){const value=limits.getRevierMapBoundaryLimits(s.id);assert.ok(Object.isFrozen(value));assert.equal(value.features,s.id===SOURCE?503:500);assert.equal(value.positions,s.id===SOURCE?311000:250000);assert.equal(value.bytes,8388608);assert.equal(value.operations,12000000);}
  for(const id of [null,undefined,'AT:V','at-v-jagdreviere-20260421',{}])assert.equal(limits.getRevierMapBoundaryLimits(id),limits.REVIER_MAP_BOUNDARY_LIMITS);
  const geometry=a.load('lib/revier-geometry.js').REVIER_GEOMETRY_LIMITS;assert.equal(geometry.positions,8192);assert.equal(geometry.rings,64);assert.equal(geometry.polygons,32);
 });
 
-test('Eight-source aggregate and Google drawing budgets reserve exactly their source envelopes plus eleven own shapes',()=>{
+test('Ten-source aggregate and Google drawing budgets reserve exactly their source envelopes plus eleven own shapes',()=>{
  const a=ready(),all=a.load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,google=a.load('lib/revier-google-maps.js').REVIER_GOOGLE_BOUNDARY_LIMITS;
- assert.ok(Object.isFrozen(all));assert.equal(all.sources,8);assert.equal(all.features,4003);assert.equal(all.positions,2061000);assert.equal(all.bytes,8*8388608);assert.equal(all.wireBytes,8*3145728);assert.equal(all.operations,8*12000000);
- assert.deepEqual(google,{features:4014,positions:2151112});assert.ok(Object.isFrozen(google));
+ assert.ok(Object.isFrozen(all));assert.equal(all.sources,10);assert.equal(all.features,5003);assert.equal(all.positions,2561000);assert.equal(all.bytes,10*8388608);assert.equal(all.wireBytes,10*3145728);assert.equal(all.operations,10*12000000);
+ assert.deepEqual(google,{features:5014,positions:2651112});assert.ok(Object.isFrozen(google));
 });
 
 test('Shared parser dispatch retains duplicate business IDs and names separately under original feature IDs with every coordinate unchanged',()=>{
@@ -78,7 +78,7 @@ test('A complete 503-object AT map normalizes without allowing a 501-object lega
 });
 
 test('Unsupported original AT shapes remain named in the map but cannot be adopted through shared detail',async()=>{
- const a=ready(),raw=full(),bad=polygon();bad.coordinates[0].splice(2,0,[...bad.coordinates[0][1]]);raw.features[0].geometry=bad;
+ const a=ready(),raw=full(),bad=polygon();bad.coordinates[0].splice(3,0,[...bad.coordinates[0][1]]);raw.features[0].geometry=bad;
  const io=transport(a,{raw}),options={fetcher:io.fetcher,useCache:false,now:()=>Date.parse(STAMP)},map=await a.server.getOfficialBoundaryResponse({...PROFILE,mode:'map'},options),entry=map.entries.find(e=>e.id==='1');
  assert.equal(entry.name,'EJ Synthetisches Revier');assert.equal(entry.status,'unsupported');assert.equal(entry.boundary,null);assert.equal(entry.boundarySource,null);assert.equal(map.completeness.unsupported,1);
  await assert.rejects(a.server.getOfficialBoundaryResponse({...PROFILE,id:'1'},options),{code:'REVIER_BOUNDARY_UNSUPPORTED',status:422});assert.deepEqual(raw.features[0].geometry,bad);

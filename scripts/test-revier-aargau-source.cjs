@@ -83,7 +83,7 @@ test('Unknown, renamed and misclassified ordinary or special-area number/name pa
 });
 
 test('Unsupported original geometry retains original identity and role without substituted boundary or provenance',()=>{
-  const a=prepared(),bad=polygon();bad.coordinates[0].splice(2,0,[...bad.coordinates[0][1]]);
+  const a=prepared(),bad=polygon();bad.coordinates[0].splice(3,0,[...bad.coordinates[0][1]]);
   const raw=collection([feature(),feature(2,'Buchs',92,bad),feature(900,'Flachsee',93,{type:'Point',coordinates:[8.05,47.4]})]),before=clone(raw),r=parse(a,raw);
   assert.equal(r.completeness.ready,1);assert.equal(r.completeness.unsupported,2);assert.equal(r.completeness.protectedAreas,1);
   for(const e of r.entries.filter(e=>e.status==='unsupported'))assert.equal(e.boundary,null);assert.deepEqual(raw,before);
