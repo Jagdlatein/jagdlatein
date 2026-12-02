@@ -93,7 +93,8 @@ test('Documented links and general portals are labelled honestly without inventi
   assert.equal(get('SG').mapUrl, 'https://www.geoportal.ch/ktsg/map/537?y=2741051.60&x=1255906.40&scale=10000&rotation=0');
   assert.equal(get('SG').linkStatus, 'official-specific');
   assert.equal(get('SG').mapLabel, 'Amtliche Jagdkarte öffnen');
-  assert.match(get('SG').note, /direkte Weiterverwendung.*noch nicht freigegeben/);
+  assert.match(get('SG').note, /Archivebene vom 19\. August 2024.*144 Jagdgebiete.*44 weitere Gebiete/);
+  assert.match(get('SG').note, /10–25 m.*2016–2024.*heutige Pachtgrenzen sind nicht bestätigt/);
   assert.ok(get('SG').evidenceUrls.includes('https://metadata.geo.sg.ch/geo_records/33'));
   assert.ok(get('SG').evidenceUrls.includes('https://www.sg.ch/bauen/geoinformation/gi/geodaten/jr.html'));
   for (const code of ['UR', 'SZ', 'GL', 'BS', 'BL', 'AR']) assert.equal(get(code).linkStatus, 'official-portal');

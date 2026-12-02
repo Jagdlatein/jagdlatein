@@ -41,16 +41,16 @@ test('Registry identifies dated Vorarlberg objects, CC BY4 and partial coverage 
 
 test('Only the exact reviewed Vorarlberg source receives 503 objects and 311000 positions; all seven older sources retain their caps',()=>{
  const a=ready(),limits=a.load('lib/revier-boundary-limits.js'),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;
- assert.equal(sources.length,10);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
+ assert.equal(sources.length,11);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
  for(const s of sources){const value=limits.getRevierMapBoundaryLimits(s.id);assert.ok(Object.isFrozen(value));assert.equal(value.features,s.id===SOURCE?503:500);assert.equal(value.positions,s.id===SOURCE?311000:250000);assert.equal(value.bytes,8388608);assert.equal(value.operations,12000000);}
  for(const id of [null,undefined,'AT:V','at-v-jagdreviere-20260421',{}])assert.equal(limits.getRevierMapBoundaryLimits(id),limits.REVIER_MAP_BOUNDARY_LIMITS);
  const geometry=a.load('lib/revier-geometry.js').REVIER_GEOMETRY_LIMITS;assert.equal(geometry.positions,8192);assert.equal(geometry.rings,64);assert.equal(geometry.polygons,32);
 });
 
-test('Ten-source aggregate and Google drawing budgets reserve exactly their source envelopes plus eleven own shapes',()=>{
+test('Eleven-source aggregate and Google drawing budgets reserve exactly their source envelopes plus eleven own shapes',()=>{
  const a=ready(),all=a.load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,google=a.load('lib/revier-google-maps.js').REVIER_GOOGLE_BOUNDARY_LIMITS;
- assert.ok(Object.isFrozen(all));assert.equal(all.sources,10);assert.equal(all.features,5003);assert.equal(all.positions,2561000);assert.equal(all.bytes,10*8388608);assert.equal(all.wireBytes,10*3145728);assert.equal(all.operations,10*12000000);
- assert.deepEqual(google,{features:5014,positions:2651112});assert.ok(Object.isFrozen(google));
+ assert.ok(Object.isFrozen(all));assert.equal(all.sources,11);assert.equal(all.features,5503);assert.equal(all.positions,2811000);assert.equal(all.bytes,11*8388608);assert.equal(all.wireBytes,11*3145728);assert.equal(all.operations,11*12000000);
+ assert.deepEqual(google,{features:5514,positions:2901112});assert.ok(Object.isFrozen(google));
 });
 
 test('Shared parser dispatch retains duplicate business IDs and names separately under original feature IDs with every coordinate unchanged',()=>{

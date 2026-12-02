@@ -43,7 +43,7 @@ function catalogue(source, unsupported=false) {
   } else if(source.country==='DE'&&source.region==='NW') {
     raw={type:'FeatureCollection',numberMatched:1,numberReturned:1,features:[{type:'Feature',id:1,properties:{name_jagdbezirk:'Synthetic Wesel',nr_jagdbezirk:'S1'},geometry}]};
   } else raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Synthetic ZH'},geometry}]};
-  const parsed=require('./helpers/german-boundary-fixture.cjs').germanFixtureCatalog(source,geometry,STAMP)||load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw,STAMP,source,confirmation);
+  const parsed=require('./helpers/german-boundary-fixture.cjs').germanFixtureCatalog(source,geometry,STAMP)||require('./helpers/german-boundary-fixture.cjs').stGallenFixtureCatalog(source,geometry,STAMP)||load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw,STAMP,source,confirmation);
   const result=load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(parsed,{country:source.country,region:source.region});
   assert.ok(result);return {...result,accountKey:ACCOUNT};
 }
@@ -98,11 +98,11 @@ async function googleView(h,zoom,center={lng:8.005,lat:47.005}) {
   await h.act();
 }
 
-test('Google and Canvas zoom tiers agree while keeping all eleven complete originals, holes and disjoint parts',async t=>{
+test('Google and Canvas zoom tiers agree while keeping all twelve complete originals, holes and disjoint parts',async t=>{
   const h=await ready(t), original=structuredClone(h.props.territory), calls=h.requests.length;
-  assert.equal(googleShapes(h).length,11);
+  assert.equal(googleShapes(h).length,12);
   const shapes=googleShapes(h).map(item=>structuredClone(item.data)), addCalls=h.sdk.layers.at(-1).addCalls;
-  assert.equal(shapes.filter(item=>item.geometry.type==='MultiPolygon').length,10);
+  assert.equal(shapes.filter(item=>item.geometry.type==='MultiPolygon').length,11);
   for(const tier of ['overview','regional','detail']) {
     await googleView(h,{overview:8,regional:11,detail:13}[tier]);checkTier(h,tier);
     assert.deepEqual(googleShapes(h).map(item=>item.data),shapes);
@@ -111,25 +111,25 @@ test('Google and Canvas zoom tiers agree while keeping all eleven complete origi
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
-test('SVG overview, regional and detail styles keep all thirty-one original rings without clipping or source-ID deduplication',async t=>{
+test('SVG overview, regional and detail styles keep all thirty-four original rings without clipping or source-ID deduplication',async t=>{
   const h=await ready(t,{renderer:'svg'}), original=structuredClone(h.props.territory), calls=h.requests.length;
-  const verify=()=>{const paths=svgShapes(h);assert.equal(paths.length,11);assert.equal(paths.reduce((sum,node)=>sum+(node.getAttribute('d').match(/M/g)||[]).length,0),31);assert.ok(paths.every(node=>node.getAttribute('fill-rule')==='evenodd'));};
+  const verify=()=>{const paths=svgShapes(h);assert.equal(paths.length,12);assert.equal(paths.reduce((sum,node)=>sum+(node.getAttribute('d').match(/M/g)||[]).length,0),34);assert.ok(paths.every(node=>node.getAttribute('fill-rule')==='evenodd'));};
   for(let i=0;workspace(h).dataset.mapBoundaryDetail!=='overview'&&i<16;i++)await h.click('Karte verkleinern');
   checkTier(h,'overview');verify();
   for(const tier of ['regional','detail']) {for(let i=0;workspace(h).dataset.mapBoundaryDetail!==tier&&i<16;i++)await h.click('Karte vergrössern');checkTier(h,tier);verify();}
   assert.equal(h.sdk.maps.length,0);assert.equal(h.images().length,0);assert.equal(h.requests.length,calls);assert.deepEqual(h.props.territory,original);
 });
 
-test('LU, TG, AG, V and Trier mandatory credits remain outside the closed legend; all ten full source descriptions remain available once',async t=>{
+test('LU, TG, AG, V, Trier and SG mandatory credits remain outside the closed legend; all eleven full source descriptions remain available once',async t=>{
   const h=await ready(t), original=structuredClone(h.props.territory), calls=h.requests.length, line=required(h);
   assert.ok(line);assert.equal(line.closest('details'),null);assert.match(line.textContent,/© \d{4}, rawi Kanton Luzern/);assert.match(line.textContent,/Kanton Thurgau · Jagdreviere/);
-  assert.match(line.textContent,/Daten des Kantons Aargau/);assert.match(line.textContent,/© Land Vorarlberg · Jagdreviere/);assert.match(line.textContent,/Stadt Trier \(\d{4}\).*dl-de\/by2-0/);assert.equal(line.querySelectorAll('span').length,5);assert.equal(line.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]').textContent,'dl-de/by-2-0');
+  assert.match(line.textContent,/Daten des Kantons Aargau/);assert.match(line.textContent,/© Land Vorarlberg · Jagdreviere/);assert.match(line.textContent,/Stadt Trier \(\d{4}\).*dl-de\/by2-0/);assert.match(line.textContent,/Kanton St.Gallen · ANJF \/ AREG/);assert.equal(line.querySelectorAll('span').length,6);assert.equal(line.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]').textContent,'dl-de/by-2-0');
   assert.equal(line.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]').textContent,'CC BY 4.0');
-  assert.equal(line.querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,2);
+  assert.equal(line.querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,3);
   const period=footer(h).querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(period);assert.equal(period.closest('details'),null);assert.match(period.textContent,/2019–2026.*2027/);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/Zürich|Schaffhausen|Solothurn|Kreis Wesel|Metadatenstand|Teilabdeckung Kanton/);
   assert.equal(legend(h).open,false);
-  const details=[...legend(h).querySelectorAll('details.sourceDetails')];assert.equal(details.length,10);assert.ok(details.every(node=>!node.open));
+  const details=[...legend(h).querySelectorAll('details.sourceDetails')];assert.equal(details.length,11);assert.ok(details.every(node=>!node.open));
   for(const source of registry.REVIER_BOUNDARY_SOURCES) assert.equal(details.filter(node=>node.querySelector('p').textContent.includes(source.description)).length,1);
   await h.act(()=>legend(h).querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
   assert.equal(legend(h).open,true);assert.ok(details.every(node=>!node.open));assert.match(legend(h).textContent,/Keine vollständige DACH-Abdeckung/);
@@ -139,12 +139,12 @@ test('LU, TG, AG, V and Trier mandatory credits remain outside the closed legend
 
 for(const renderer of ['google','svg'])test(`An isolated GPS move removes offscreen originals and their mandatory credits in ${renderer}`,async t=>{
   const h=await ready(t,{renderer,gps:true}), original=structuredClone(h.props.territory), calls=h.requests.length;
-  assert.ok(required(h));assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,11);
+  assert.ok(required(h));assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,12);
   await h.click('Mein Standort anzeigen');assert.equal(h.location.length,1);
   await h.act(()=>h.location[0].success({coords:{longitude:13.405,latitude:52.52,accuracy:12},timestamp:Date.now()}));
   assert.equal(renderer==='google'?googleShapes(h).length:svgShapes(h).length,0);assert.equal(required(h),null);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/rawi|Thurgau|Zürich|Schaffhausen|Solothurn/);
-  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,10);
+  assert.equal(legend(h).open,false);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,11);
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
@@ -161,7 +161,7 @@ for(const id of [LU,TG])test(`An active ${id===LU?'LU':'TG'} original keeps its 
 test('Unsupported originals keep a separate visible warning outside every closed source detail',async t=>{
   const h=await ready(t,{unsupported:true}), original=structuredClone(h.props.territory), warning=footer(h).querySelector('[aria-label="Grenzabdeckung"]');
   assert.ok(warning);assert.equal(warning.closest('details'),null);assert.equal(warning.getAttribute('role'),'status');assert.equal(warning.textContent,'1 Grenzobjekt nicht darstellbar · Teilabdeckung');
-  assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,11);assert.deepEqual(h.props.territory,original);
+  assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,12);assert.deepEqual(h.props.territory,original);
 });
 
 test('An explicitly loaded isolated forecast keeps its MET credit visible outside the closed legend without another forecast request',async t=>{
@@ -199,16 +199,25 @@ test('A changed own TG copy after unchanged TG entries retains canonical change 
   assert.match(required(h).textContent,/Kanton Thurgau · Jagdreviere/);
   const tgCredits=[...required(h).querySelectorAll('span')].filter(node=>node.textContent.includes('Kanton Thurgau · Jagdreviere'));
   assert.equal(tgCredits.length,1);assert.equal(tgCredits[0].querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,1);
-  assert.equal(required(h).querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,2,'The other visible CC BY licence belongs to the independent Vorarlberg source');
+  assert.equal(required(h).querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,3,'The other visible CC BY licences belong to the independent Vorarlberg and St. Gallen sources');
+  assert.match(required(h).textContent,/Land Vorarlberg/);assert.match(required(h).textContent,/Kanton St.Gallen/);
   assert.deepEqual(h.props.territories,before);assert.equal(h.requests.length,calls);assert.equal(h.sdk.geocodes.length,0);
 });
 
 test('The SG missing-boundary hint keeps the existing management callback without geocoding, moving or inventing a boundary',async t=>{
   let opened=0;const h=await fixture(t,{initial:{territory:territory({name:'Valens',boundary:null}),onBoundary:()=>{opened++;}}});await h.finish();
   const before={...h.sdk.maps[0].center}, calls=h.requests.length, original=structuredClone(h.props.territory);
-  const button=[...h.container.querySelectorAll('button')].find(node=>node.textContent.includes('Grenzebene noch offen'));assert.ok(button);assert.match(button.textContent,/St\.?\s?Gallen · Grenzebene noch offen/);
+  const button=[...h.container.querySelectorAll('button')].find(node=>node.textContent==='Reviergrenze fehlt · zuweisen');assert.ok(button);assert.doesNotMatch(button.textContent,/Grenzebene noch offen/);
   await h.act(()=>button.dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));
   assert.equal(opened,1);assert.equal(h.sdk.geocodes.length,0);assert.equal(h.location.length,0);assert.deepEqual(h.sdk.maps[0].center,before);assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);assert.equal(h.props.territory.boundary,null);
+});
+
+test('BL still identifies its genuinely unavailable boundary layer without adopting another canton source',async t=>{
+  let opened=0;const h=await fixture(t,{initial:{territory:territory({region:'BL',boundary:null}),onBoundary:()=>{opened++;}}});await h.finish();
+  const before=structuredClone(h.props.territory),camera={...h.sdk.maps[0].center},calls=h.requests.length;
+  const button=[...h.container.querySelectorAll('button')].find(node=>node.textContent.includes('Grenzebene noch offen'));assert.ok(button);assert.match(button.textContent,/Basel-Landschaft · Grenzebene noch offen/);
+  await h.act(()=>button.dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));
+  assert.equal(opened,1);assert.deepEqual(h.props.territory,before);assert.deepEqual(h.sdk.maps[0].center,camera);assert.equal(h.requests.length,calls);assert.equal(h.location.length,0);assert.equal(h.sdk.geocodes.length,0);
 });
 
 for(const renderer of ['google','svg'])for(const fallback of [false,true])for(const edge of ['top','bottom'])
@@ -218,7 +227,7 @@ test(`Measured44/64px credits stay stable at the ${edge} edge in ${renderer} wit
     const near=edge==='bottom'?303:-306, offset=outside?(edge==='bottom'?10:-10):0;
     return[[-4,near+offset],[4,near+offset],[4,near+offset+3],[-4,near+offset+3],[-4,near+offset]].map(([dx,dy])=>[...mapMath.revierWorldToLonLat([world[0]+dx,world[1]+dy],13)]);
   };
-  const active=territory({boundary:null,facilities:[{id:'synthetic-center',name:'Synthetic centre',type:'hochsitz',note:'',position:[8,47]}]});
+  const active=territory({region:'BL',boundary:null,facilities:[{id:'synthetic-center',name:'Synthetic centre',type:'hochsitz',note:'',position:[8,47]}]});
   const source=renderer==='google'?LU:TG;
   const copy={...territory(),id:'edge-copy',name:'Synthetic edge copy',boundary:{type:'Polygon',coordinates:[edgeRing(false)]},boundarySource:provenance(source)};
   const outside={...territory(),id:'outside-reference',name:'Outside stable reference',boundary:{type:'Polygon',coordinates:[edgeRing(true)]}};

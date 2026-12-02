@@ -13,7 +13,9 @@ const {fixture,territory,propsOf}=fixtureModule.exports;
 const ACCOUNT='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222';
 const ROUTE='/mein-revier?ansicht=karte',math=createLoader()('lib/revier-map-view.js');
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
-const privateTerritory=(extra={})=>territory({boundary:null,facilities:[{id:'synthetic-seat',name:'PRIVATE_SEAT',type:'hochsitz',note:'PRIVATE_FACILITY_NOTE',position:[8,47]}],observations:[{id:'synthetic-sighting',species:'Reh',count:2,observedAt:'2026-12-01T08:00:00.000Z',note:'PRIVATE_SIGHTING_NOTE',position:[8,47]}],...extra});
+// Keep drawing-only no-request assertions independent of newly added sources.
+// SG source lifecycles and its external-map link are tested explicitly below.
+const privateTerritory=(extra={})=>territory({region:'BL',boundary:null,facilities:[{id:'synthetic-seat',name:'PRIVATE_SEAT',type:'hochsitz',note:'PRIVATE_FACILITY_NOTE',position:[8,47]}],observations:[{id:'synthetic-sighting',species:'Reh',count:2,observedAt:'2026-12-01T08:00:00.000Z',note:'PRIVATE_SIGHTING_NOTE',position:[8,47]}],...extra});
 const originalPolygon={type:'Polygon',coordinates:[[[8,47],[8.01,47],[8.01,47.01],[8,47.01],[8,47]]]};
 const originalSource={sourceId:'ch-lu-jagdrevx-20241003',featureId:'12',datasetDate:'2024-10-03',fetchedAt:'2026-11-28T12:00:00.000Z',changed:false};
 const buttons=h=>[...h.container.querySelectorAll('button')];
@@ -128,10 +130,10 @@ test('Actual Main receives a sketch only as a topmost import preview; explicit a
   await h.click('Import übernehmen · vorhandene Einträge behalten');assert.equal(detail.open,false);assert.equal(h.container.querySelector('[aria-label="Importvorschau"]'),null);assert.match(h.container.textContent,/Ungespeicherter Entwurf/);
   const active=h.sdk.layers.at(-1).features.get('b0');assert.ok(active);assert.deepEqual(active.data.geometry,closed(TRIANGLE));assert.deepEqual(area,before,'Original account response is not mutated');
   // Explicit adoption replaces the existing map owner, just as a file import
-  // does. Only its ten already configured same-origin catalogue GETs may recur.
-  const refresh=h.requests.slice(calls),sources=createLoader()('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(refresh.length,10);
+  // does. Only its eleven already configured same-origin catalogue GETs may recur.
+  const refresh=h.requests.slice(calls),sources=createLoader()('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(refresh.length,11);
   assert.deepEqual(refresh.map(item=>{const url=new URL(item.url,'https://example.invalid');assert.equal(url.origin,'https://example.invalid');assert.equal(url.pathname,'/api/revier/boundaries');assert.deepEqual([...url.searchParams.keys()],['country','region','mode']);assert.equal(url.searchParams.get('mode'),'map');assert.ok(!item.options.method||item.options.method==='GET');assert.equal(item.options.credentials,'same-origin');assert.equal(item.options.cache,'no-store');assert.equal(item.options.body,undefined);return[url.searchParams.get('country'),url.searchParams.get('region')]}),sources.map(source=>[source.country,source.region]));
-  const layer=h.sdk.layers.at(-1),cluster=layer.features.get('p0');assert.equal(cluster.getProperty('role'),'cluster');const click=layer.listeners.find(item=>item.name==='click'&&!item.removed);assert.ok(click);await h.act(()=>click.handler({feature:cluster}));const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.match(selected.textContent,/PRIVATE_FACILITY_NOTE/);assert.match(selected.textContent,/PRIVATE_SIGHTING_NOTE/);noSideEffects(h,calls+10);
+  const layer=h.sdk.layers.at(-1),cluster=layer.features.get('p0');assert.equal(cluster.getProperty('role'),'cluster');const click=layer.listeners.find(item=>item.name==='click'&&!item.removed);assert.ok(click);await h.act(()=>click.handler({feature:cluster}));const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.match(selected.textContent,/PRIVATE_FACILITY_NOTE/);assert.match(selected.textContent,/PRIVATE_SIGHTING_NOTE/);noSideEffects(h,calls+11);
 });
 
 test('Actual Main cancels a sketch preview without replacing the original boundary or attribution',async t=>{
@@ -142,11 +144,11 @@ test('Actual Main cancels a sketch preview without replacing the original bounda
 
 const SG_MAP='https://www.geoportal.ch/ktsg/map/537?y=2741051.60&x=1255906.40&scale=10000&rotation=0';
 test('The SG official map link uses only the reviewed public address and hides during own drawing without fetching or locating',async t=>{
-  const h=await ready(t),calls=h.requests.length,before=structuredClone(h.props.territory),link=h.container.querySelector('a.officialMapLink');assert.ok(link);assert.equal(link.href,SG_MAP);assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.doesNotMatch(link.href,/PRIVATE|synthetic|Valens/);
+  const h=await ready(t,{initial:{territory:privateTerritory({region:'SG'})}}),calls=h.requests.length,before=structuredClone(h.props.territory),link=h.container.querySelector('a.officialMapLink');assert.ok(link);assert.equal(link.href,SG_MAP);assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.doesNotMatch(link.href,/PRIVATE|synthetic|Valens/);
   const click=propsOf(link).onClick;let prevented=0;await h.act(()=>click({preventDefault(){prevented++}}));assert.equal(prevented,0);assert.equal(h.window.location.pathname+h.window.location.search,ROUTE);
   await start(h);assert.equal(h.container.querySelector('a.officialMapLink'),null);await h.act(()=>click({preventDefault(){prevented++}}));assert.equal(prevented,1);assert.deepEqual(h.props.territory,before);noSideEffects(h,calls);
 });
 test('An old SG official map click is blocked after territory replacement and actual unmount',async t=>{
-  const h=await ready(t),calls=h.requests.length,link=h.container.querySelector('a.officialMapLink'),old=propsOf(link).onClick;let prevented=0;
+  const h=await ready(t,{initial:{territory:privateTerritory({region:'SG'})}}),calls=h.requests.length,link=h.container.querySelector('a.officialMapLink'),old=propsOf(link).onClick;let prevented=0;
   await h.render({territory:privateTerritory({id:'new-canton',region:'BE'})},()=>old({preventDefault(){prevented++}}));assert.equal(prevented,1);assert.equal(h.container.querySelector('a.officialMapLink'),null);await h.unmount();await h.act(()=>old({preventDefault(){prevented++}}));assert.equal(prevented,2);noSideEffects(h,calls);
 });
