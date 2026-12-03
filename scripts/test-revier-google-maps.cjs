@@ -227,9 +227,9 @@ test('Eleven released catalogues retain the exact Vorarlberg allowance plus elev
   assert.equal(all.length, 5514);
 });
 
-test('The loader creates only one official async quarterly script with origin auth policy and no private parameters', async t => {
+test('The loader creates only one official async supported 3.67 script with origin auth policy and no private parameters', async t => {
   const h = isolated(t), first = h.api.loadRevierGoogleMaps(SYNTHETIC_KEY, h.document), second = h.api.loadRevierGoogleMaps(SYNTHETIC_KEY, h.document); assert.equal(first, second); assert.equal(h.scripts().length, 1);
-  const script = h.scripts()[0], url = new URL(script.src); assert.equal(url.origin + url.pathname, 'https://maps.googleapis.com/maps/api/js'); assert.equal(url.searchParams.get('loading'), 'async'); assert.equal(url.searchParams.get('v'), 'quarterly'); assert.equal(url.searchParams.get('auth_referrer_policy'), 'origin'); assert.equal(script.async, true); assert.equal(script.referrerPolicy, 'strict-origin-when-cross-origin'); assert.deepEqual([...url.searchParams.keys()].sort(), ['auth_referrer_policy', 'callback', 'key', 'language', 'loading', 'v']);
+  const script = h.scripts()[0], url = new URL(script.src); assert.equal(url.origin + url.pathname, 'https://maps.googleapis.com/maps/api/js'); assert.equal(url.searchParams.get('loading'), 'async'); assert.equal(url.searchParams.get('v'), '3.67'); assert.equal(url.searchParams.get('auth_referrer_policy'), 'origin'); assert.equal(script.async, true); assert.equal(script.referrerPolicy, 'strict-origin-when-cross-origin'); assert.deepEqual([...url.searchParams.keys()].sort(), ['auth_referrer_policy', 'callback', 'key', 'language', 'loading', 'v']);
   await h.finish(script); assert.equal(await first, h.sdk.namespace); assert.equal(h.scripts().length, 1); assert.ok(h.timers.every(timer => timer.cleared)); assert.equal(await h.api.loadRevierGoogleMaps(SYNTHETIC_KEY, h.document), h.sdk.namespace);
 });
 
