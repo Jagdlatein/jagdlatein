@@ -104,7 +104,7 @@ test('Upgrading an active pan to a pinch starts at the measured current camera w
  const h=await ready(t);await h.touch('touchstart',one(145,320));await h.touch('touchmove',one(185,320));const panned=snapshot(h);assert.notEqual(panned.center.lng,8);
  await h.touch('touchstart',[point(10,185,320),point(20,285,320)],[point(20,285,320)]);assert.deepEqual(snapshot(h),panned);
  await h.touch('touchmove',[point(10,135,320),point(20,335,320)]);near(h.map.zoom,panned.zoom+1);assert.equal(h.views.length,0);assert.equal(h.orientations.length,0);
- await h.touch('touchend',[point(10,135,320)],[point(20,335,320)]);const frozen=snapshot(h);await h.touch('touchmove',[point(10,215,320)]);assert.deepEqual(snapshot(h),frozen);assert.equal(h.map.options.gestureHandling,'none');
+ await h.touch('touchend',[point(10,135,320)],[point(20,335,320)]);const continued=snapshot(h);await h.touch('touchmove',[point(10,215,320)]);cameraNear(h,expectedPan({center:[continued.center.lng,continued.center.lat],zoom:continued.zoom},continued.heading,80,0),continued.heading);assert.equal(h.views.length,0);assert.equal(h.orientations.length,0);assert.equal(h.map.options.gestureHandling,'none');
  await h.touch('touchend',[],[point(10,215,320)]);assert.equal(h.views.length,1);assert.equal(h.orientations.length,1);assert.equal(h.map.options.gestureHandling,'greedy');
 });
 

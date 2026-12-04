@@ -228,7 +228,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       if (!measured.known || (state.mode === 'pinch' && state.rotatable && !measured.supported)) { cancelTouch(ticket); return; }
       const points = pixelPairs(values, state);
       if (!points) { state.baseline = null; return; }
-      if (state.mode === 'pan' && !state.changed && Math.hypot(points[0][0] - state.baseline.points[0][0], points[0][1] - state.baseline.points[0][1]) < 6) return;
+      if (state.mode === 'pan' && !state.changed && !state.multi && Math.hypot(points[0][0] - state.baseline.points[0][0], points[0][1] - state.baseline.points[0][1]) < 6) return;
       stop(event);
       const camera = projectRevierTouchCamera(state.baseline, state.mode === 'pan' ? panPair(points[0]) : points, state.mode === 'pinch' && state.rotatable && measured.supported);
       if (!camera || !active(state)) { cancelTouch(ticket); return; }
@@ -271,12 +271,24 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
         if (event.type === 'touchcancel') cancelTouch(ticket);
         if (!values.length && ending) { finishAfterDispatch(state); return; }
         if (values.some(point => !point.inside)) { cancelTouch(ticket); return; }
-        if (state.mode === 'pan' && event.type === 'touchstart' && values.length === 2 && active(state) && state.baseline) {
+        if (state.mode === 'pan' && event.type === 'touchstart' && values.length === 2 && state.ids.length === 1 && values.some(point => point.id === state.ids[0]) && active(state) && state.baseline) {
           const measured = orientation(ticket), points = values.map(point => [point.x - state.rect.left, point.y - state.rect.top]);
           if (!sameRect(state) || !measured.known) { cancelTouch(ticket); return; }
           state.baseline = createRevierTouchBaseline(actualView(ticket), measured.heading, state.rect, points);
           if (!state.baseline) { cancelTouch(ticket); return; }
           state.mode = 'pinch'; state.multi = true; state.ids = values.map(point => point.id); state.rotatable = measured.supported;
+          ticket.touchSuppressed = true; suppressPlace.current = true;
+          return;
+        }
+        if (state.mode === 'pinch' && event.type === 'touchend' && values.length === 1 && state.ids.length === 2 && state.ids.includes(values[0].id) && active(state) && state.baseline) {
+          const measured = orientation(ticket), point = [values[0].x - state.rect.left, values[0].y - state.rect.top];
+          if (!sameRect(state) || !measured.known || state.rotatable && !measured.supported) { cancelTouch(ticket); return; }
+          state.baseline = createRevierTouchBaseline(actualView(ticket), measured.heading, state.rect, panPair(point));
+          if (!state.baseline) { cancelTouch(ticket); return; }
+          // The surviving original finger continues from the actual camera.
+          // This remains one multi-touch gesture until every contact lifts.
+          state.mode = 'pan'; state.ids = [values[0].id];
+          state.pointerId = null; state.releaseCandidate = false; state.endingTap = false;
           ticket.touchSuppressed = true; suppressPlace.current = true;
           return;
         }
