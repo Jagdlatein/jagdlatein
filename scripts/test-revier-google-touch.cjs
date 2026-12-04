@@ -151,11 +151,14 @@ test('Actual accepted vector heading is reported rather than the requested gestu
   assert.equal(h.orientations.at(-1).heading, h.map.getHeading()); assert.equal(h.orientations.at(-1).heading % 15, 0);
 });
 
-test('Single-finger touch remains available to native greedy panning and does not create an app camera gesture', async t => {
+test('Single-finger touch changes the actual camera and publishes its pan only after the final lift', async t => {
   const h = await ready(t), before = snapshot(h);
   const event = await h.touch('touchstart', [point(10, 150, 320)]); await h.touch('touchmove', [point(10, 210, 320)]);
-  assert.equal(event.defaultPrevented, false); assert.deepEqual(snapshot(h), before); assert.equal(h.map.options.gestureHandling, 'greedy');
+  assert.equal(event.defaultPrevented, false); near(h.map.center.lng, before.center.lng - 60 / (256 * 2 ** before.zoom) * 360);
+  near(h.map.center.lat, before.center.lat); near(h.map.zoom, before.zoom); near(h.map.getHeading(), before.heading);
   assert.equal(h.views.length, 0); assert.equal(h.orientations.length, 0);
+  await h.touch('touchend', []); assert.equal(h.map.options.gestureHandling, 'greedy'); assert.equal(h.views.length, 1); assert.equal(h.orientations.length, 1);
+  near(h.views[0].center[0], h.map.center.lng); near(h.orientations[0].view.center[0], h.map.center.lng);
 });
 
 test('Reordering a TouchList preserves identifier pairing instead of reversing the map by 180 degrees', async t => {

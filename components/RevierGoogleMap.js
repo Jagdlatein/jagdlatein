@@ -142,12 +142,13 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       for (let index = 0; index < list.length; index++) {
         const point = list[index];
         if (!point || !Number.isInteger(point.identifier) || !Number.isFinite(point.clientX) || !Number.isFinite(point.clientY) || ids.has(point.identifier)) return null;
-        // TouchEvent.touches is document-wide, not restricted to this map.
-        // A second finger on an outside control must not become map input.
+        // Keep document-wide contact counts for cleanup, but never use an
+        // outside contact as part of this map's camera geometry.
+        let inside = true;
         if (point.target !== undefined && point.target !== null) {
-          try { if (!element.contains(point.target)) return null; } catch { return null; }
+          try { inside = element.contains(point.target); } catch { return null; }
         }
-        ids.add(point.identifier); values.push({ id: point.identifier, x: point.clientX, y: point.clientY });
+        ids.add(point.identifier); values.push({ id: point.identifier, x: point.clientX, y: point.clientY, inside });
       }
       return values;
     }
@@ -161,15 +162,24 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       try { ticket.map.setOptions({ gestureHandling: enabled ? 'greedy' : 'none', headingInteractionEnabled: enabled, tiltInteractionEnabled: false }); }
       finally { ticket.settingCamera = false; }
     }
-    function finish(state) {
+    const sameRect = state => {
       const rect = element.getBoundingClientRect();
-      if (!['left', 'top', 'width', 'height'].every(key => Number.isFinite(rect[key]) && rect[key] === state.rect[key])) cancelTouch(ticket);
+      return ['left', 'top', 'width', 'height'].every(key => Number.isFinite(rect[key]) && rect[key] === state.rect[key]);
+    };
+    // A fixed two-pixel segment expresses pure translation through the same
+    // validated camera geometry. It is not a second physical contact.
+    const panPair = point => [point, [point[0] + 2, point[1]]];
+    function finish(state) {
+      if (!installed() || ticket.touch !== state || state.count !== 0) return;
+      if (!sameRect(state)) cancelTouch(ticket);
       const publish = active(state) && state.changed && !state.cancelled;
+      const suppress = state.changed || state.cancelled || state.multi;
       state.sequence = false; state.count = 0; state.baseline = null;
-      ticket.touchSuppressed = true; suppressPlace.current = true;
+      ticket.dragging = false;
+      ticket.touchSuppressed = suppress; suppressPlace.current = suppress;
       // A cancellation never publishes the partly manipulated old camera via
       // a delayed idle event. A new press or external camera retires this flag.
-      ticket.touchPublicationSuppressed = !publish && state.camera === latest.current.camera;
+      ticket.touchPublicationSuppressed = state.cancelled && state.camera === latest.current.camera;
       if (!installed() || !current(ticket)) return;
       if (state.cancelled && state.changed && cameraCurrent(ticket, state.camera)) {
         // Cancellation rejects the tentative camera. Restore the still-current
@@ -186,64 +196,103 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       reportOrientation(ticket, state.camera);
       if (cameraCurrent(ticket, state.camera) && !touching(ticket) && value) latest.current.onViewChange?.(value);
     }
+    function finishAfterDispatch(state) {
+      if (state.finishing || ticket.touch !== state) return;
+      const token = {}; state.finishing = token;
+      state.endingTap = !state.changed && !state.cancelled && !state.multi;
+      // The SDK saw the real touchstart. Let it receive the matching end or
+      // cancel under gestureHandling:none before restoring native interaction.
+      queueMicrotask(() => {
+        if (!installed() || ticket.touch !== state || state.finishing !== token || state.count !== 0) return;
+        try { finish(state); }
+        catch { if (installed()) { ticket.dispose(); setPhase({ origin, status: 'error' }); } }
+      });
+    }
+    function begin(values) {
+      const captured = ticket.camera, measured = orientation(ticket), view = actualView(ticket), rect = element.getBoundingClientRect();
+      if (!values || ![1, 2].includes(values.length) || values.some(point => !point.inside) || !measured.known || ![rect.left, rect.top].every(Number.isFinite)) return false;
+      const next = { sequence: true, count: values.length, camera: captured, cancelled: false, changed: false,
+        mode: values.length === 1 ? 'pan' : 'pinch', multi: values.length > 1, ids: values.map(point => point.id), pointerId: pointers.current.size === 1 ? [...pointers.current][0] : null,
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, baseline: null, rotatable: measured.supported };
+      const points = pixelPairs(values, next);
+      next.baseline = createRevierTouchBaseline(view, measured.heading, rect, values.length === 1 ? panPair(points[0]) : points);
+      if (!next.baseline || !cameraCurrent(ticket, captured)) return false;
+      ticket.touch = next; ticket.dragging = false; ticket.touchPublicationSuppressed = false;
+      ticket.touchSuppressed = next.multi; suppressPlace.current = next.multi;
+      interaction(false);
+      return true;
+    }
+    function move(state, values, event) {
+      if (!active(state) || !state.baseline || !sameRect(state)) { cancelTouch(ticket); return; }
+      const measured = orientation(ticket);
+      if (!measured.known || (state.mode === 'pinch' && state.rotatable && !measured.supported)) { cancelTouch(ticket); return; }
+      const points = pixelPairs(values, state);
+      if (!points) { state.baseline = null; return; }
+      if (state.mode === 'pan' && !state.changed && Math.hypot(points[0][0] - state.baseline.points[0][0], points[0][1] - state.baseline.points[0][1]) < 6) return;
+      stop(event);
+      const camera = projectRevierTouchCamera(state.baseline, state.mode === 'pan' ? panPair(points[0]) : points, state.mode === 'pinch' && state.rotatable && measured.supported);
+      if (!camera || !active(state)) { cancelTouch(ticket); return; }
+      ticket.settingCamera = true;
+      try {
+        const request = { center: { lng: camera.view.center[0], lat: camera.view.center[1] } };
+        if (state.mode === 'pinch') request.zoom = camera.view.zoom;
+        if (state.mode === 'pinch' && state.rotatable && measured.supported) request.heading = camera.heading;
+        if (!active(state)) return;
+        if (typeof ticket.map.moveCamera === 'function') ticket.map.moveCamera(request);
+        else {
+          ticket.map.setCenter(request.center);
+          if (!active(state)) return;
+          if (request.zoom !== undefined) ticket.map.setZoom(request.zoom);
+          if (!active(state)) return;
+          if (request.heading !== undefined) ticket.map.setHeading(request.heading);
+        }
+        if (!active(state)) return;
+        state.changed = true; ticket.dragging = true;
+        ticket.touchSuppressed = true; suppressPlace.current = true;
+        restyle(ticket, ticket.map.getZoom());
+      } finally { ticket.settingCamera = false; }
+    }
     function handle(event) {
       if (!installed() || !ticket.map) return;
-      const state = ticket.touch, values = contacts(event), ending = event.type === 'touchend' || event.type === 'touchcancel';
+      let state = ticket.touch;
+      const values = contacts(event), ending = event.type === 'touchend' || event.type === 'touchcancel';
+      // A newer physical press retires a pending old end callback. Its camera
+      // can no longer be rolled back or unlocked by that queued callback.
+      if (state.finishing && event.type === 'touchstart') {
+        state.finishing = null; state.sequence = false;
+        ticket.touch = { sequence: false, count: 0 }; state = ticket.touch;
+      }
       if (touching(ticket)) {
-        stop(event);
+        if (!ending && event.type === 'touchmove' && (state.mode !== 'pan' || state.changed || state.cancelled || state.multi)) stop(event);
         // A retained queued callback cannot move or publish a retired camera.
         if (!active(state)) cancelTouch(ticket);
         if (!values) { cancelTouch(ticket); return; }
         state.count = values.length;
         if (event.type === 'touchcancel') cancelTouch(ticket);
-        if (!values.length && ending) { finish(state); return; }
-        if (values.length !== 2 || !pixelPairs(values, state)) { state.baseline = null; return; }
-        if (!state.baseline || !active(state) || ending) return;
-        const rect = element.getBoundingClientRect();
-        if (!['left', 'top', 'width', 'height'].every(key => Number.isFinite(rect[key]) && rect[key] === state.rect[key])) { cancelTouch(ticket); return; }
-        const measured = orientation(ticket);
-        if (!measured.known || (state.rotatable && !measured.supported)) { cancelTouch(ticket); return; }
-        const camera = projectRevierTouchCamera(state.baseline, pixelPairs(values, state), state.rotatable && measured.supported);
-        if (!camera || !active(state)) { cancelTouch(ticket); return; }
-        ticket.settingCamera = true;
-        try {
-          const request = { center: { lng: camera.view.center[0], lat: camera.view.center[1] }, zoom: camera.view.zoom };
-          if (state.rotatable && measured.supported) request.heading = camera.heading;
-          if (!active(state)) return;
-          if (typeof ticket.map.moveCamera === 'function') ticket.map.moveCamera(request);
-          else {
-            ticket.map.setCenter(request.center);
-            if (!active(state)) return;
-            ticket.map.setZoom(request.zoom);
-            if (!active(state)) return;
-            if (request.heading !== undefined) ticket.map.setHeading(request.heading);
-          }
-          if (!active(state)) return;
-          state.changed = true;
-          restyle(ticket, ticket.map.getZoom());
-        } catch {
-          if (installed()) { cancelTouch(ticket); ticket.dispose(); setPhase({ origin, status: 'error' }); }
-        } finally { ticket.settingCamera = false; }
+        if (!values.length && ending) { finishAfterDispatch(state); return; }
+        if (values.some(point => !point.inside)) { cancelTouch(ticket); return; }
+        if (state.mode === 'pan' && event.type === 'touchstart' && values.length === 2 && active(state) && state.baseline) {
+          const measured = orientation(ticket), points = values.map(point => [point.x - state.rect.left, point.y - state.rect.top]);
+          if (!sameRect(state) || !measured.known) { cancelTouch(ticket); return; }
+          state.baseline = createRevierTouchBaseline(actualView(ticket), measured.heading, state.rect, points);
+          if (!state.baseline) { cancelTouch(ticket); return; }
+          state.mode = 'pinch'; state.multi = true; state.ids = values.map(point => point.id); state.rotatable = measured.supported;
+          ticket.touchSuppressed = true; suppressPlace.current = true;
+          return;
+        }
+        if (values.length !== state.ids.length || !pixelPairs(values, state)) { state.baseline = null; state.multi = true; return; }
+        if (ending || event.type !== 'touchmove') return;
+        move(state, values, event);
         return;
       }
       if (!current(ticket) || !cameraCurrent(ticket, ticket.camera)) return;
-      // Native greedy one-finger pan stays untouched. Only a fresh physical
-      // press retires compatibility-click suppression from an earlier gesture.
+      // Unknown orientation stays with native Google interaction. Known touch
+      // cameras use the same deterministic pan/pinch path across WebViews.
       if (event.type === 'touchstart' && values?.length === 1 && state.count === 0) {
         ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; suppressPlace.current = false;
       }
       if (values) state.count = values.length;
-      if (ending || (values && values.length < 2)) return;
-      if (event.type !== 'touchstart') return;
-      stop(event); ticket.touchSuppressed = true; suppressPlace.current = true;
-      const captured = ticket.camera, measured = orientation(ticket), view = actualView(ticket), rect = element.getBoundingClientRect();
-      const next = { sequence: true, count: values?.length ?? 1, camera: captured, cancelled: true, changed: false,
-        ids: values?.length === 2 ? values.map(point => point.id) : [], rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, baseline: null, rotatable: measured.supported };
-      ticket.touch = next;
-      if (values?.length === 2 && measured.known && [rect.left, rect.top].every(Number.isFinite)) next.baseline = createRevierTouchBaseline(view, measured.heading, rect, pixelPairs(values, next));
-      if (!next.baseline || !cameraCurrent(ticket, captured)) return;
-      next.cancelled = false; ticket.touchPublicationSuppressed = false;
-      interaction(false);
+      if (!ending && event.type === 'touchstart') begin(values);
     }
     const options = { capture: true, passive: false };
     const names = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
@@ -252,13 +301,38 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       catch { if (installed()) { cancelTouch(ticket); ticket.dispose(); setPhase({ origin, status: 'error' }); } }
     };
     for (const name of names) element.addEventListener(name, listener, options);
-    ticket.removeTouch = () => { for (const name of names) element.removeEventListener(name, listener, options); ticket.host = null; };
+    const documentObject = element.ownerDocument;
+    const outsideEnd = event => {
+      if (!installed() || !touching(ticket) || !ticket.map) return;
+      try { if (element.contains(event.target)) return; } catch { return; }
+      const state = ticket.touch, values = contacts(event);
+      if (!active(state) || event.type === 'touchcancel') cancelTouch(ticket);
+      if (!values) { cancelTouch(ticket); return; }
+      state.count = values.length;
+      if (!state.count) finishAfterDispatch(state);
+    };
+    const endListener = event => {
+      try { outsideEnd(event); }
+      catch { if (installed()) { cancelTouch(ticket); ticket.dispose(); setPhase({ origin, status: 'error' }); } }
+    };
+    documentObject?.addEventListener('touchend', endListener, options);
+    documentObject?.addEventListener('touchcancel', endListener, options);
+    ticket.removeTouch = () => {
+      for (const name of names) element.removeEventListener(name, listener, options);
+      documentObject?.removeEventListener('touchend', endListener, options);
+      documentObject?.removeEventListener('touchcancel', endListener, options);
+      ticket.host = null;
+    };
   }
   function listenForCamera(ticket, captured) {
     for (const listener of ticket.listeners) listener?.remove?.(); ticket.listeners = [];
     if (!cameraCurrent(ticket, captured)) return;
     const binding = {}; ticket.cameraBinding = binding;
-    const active = () => ticket.cameraBinding === binding && cameraCurrent(ticket, captured) && !ticket.settingCamera && !touching(ticket);
+    const bound = () => ticket.cameraBinding === binding && cameraCurrent(ticket, captured) && !ticket.settingCamera;
+    const active = () => bound() && !touching(ticket);
+    // A genuine tap may become a Data/map click on pointerup before touchend,
+    // or in the SDK's touchend handler before our end-cleanup microtask runs.
+    const clickActive = () => bound() && (!touching(ticket) || (ticket.touch.endingTap || ticket.touch.releaseCandidate) && ticket.touch.mode === 'pan' && ticket.touch.baseline && !ticket.touch.changed && !ticket.touch.cancelled && !ticket.touch.multi);
     const listen = (target, name, handler) => ticket.listeners.push(target.addListener(name, handler));
     listen(ticket.map, 'zoom_changed', () => {
       if (!active()) return;
@@ -284,20 +358,20 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       if (active() && view) latest.current.onViewChange?.(view);
     });
     listen(ticket.map, 'click', event => {
-      if (!active() || !latest.current.placing || ticket.dragging || ticket.touchSuppressed || suppressPlace.current || !event.latLng) return;
+      if (!clickActive() || !latest.current.placing || ticket.dragging || ticket.touchSuppressed || suppressPlace.current || !event.latLng) return;
       const point = [event.latLng.lng(), event.latLng.lat()];
-      if (active() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
+      if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
     });
     listen(ticket.layer, 'click', event => {
-      if (!active() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather) return;
+      if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather) return;
       const id = event.feature.getId();
-      if (ticket.layer.getFeatureById(id) !== event.feature || !active()) return;
+      if (ticket.layer.getFeatureById(id) !== event.feature || !clickActive()) return;
       event.stop?.();
-      if (!active()) return;
+      if (!clickActive()) return;
       if (latest.current.placing) {
         if (!suppressPlace.current && event.latLng) {
           const point = [event.latLng.lng(), event.latLng.lat()];
-          if (active() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
+          if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
         }
         return;
       }
@@ -418,8 +492,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
   const status = phase.origin === origin ? phase.status : 'loading';
   return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%', touchAction: 'none' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
     onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !cameraCurrent(ticket, camera) || event.button > 0) return; if (!pointers.current.size && !touching(ticket) && !ticket.touch?.count) { suppressPlace.current = false; ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; } pointers.current.add(event.pointerId); if (pointers.current.size > 1) { suppressPlace.current = true; ticket.touchSuppressed = true; } }}
-    onPointerMoveCapture={event => { const ticket = job.current; if (ticket && current(ticket) && touching(ticket)) { event.preventDefault?.(); event.stopPropagation?.(); event.nativeEvent?.stopImmediatePropagation?.(); } }}
-    onPointerUpCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera)) pointers.current.delete(event.pointerId); }}
+    onPointerMoveCapture={event => { const ticket = job.current; if (event.pointerType && event.pointerType !== 'touch') return; if (ticket && current(ticket) && touching(ticket) && (ticket.touch.mode !== 'pan' || ticket.touch.changed || ticket.touch.cancelled || ticket.touch.multi)) { event.preventDefault?.(); event.stopPropagation?.(); event.nativeEvent?.stopImmediatePropagation?.(); } }}
+    onPointerUpCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera)) { const state = ticket.touch; if (touching(ticket) && state.pointerId === event.pointerId && event.pointerType && event.pointerType !== 'touch') return; if (event.pointerType === 'touch' && state?.mode === 'pan' && state.pointerId === event.pointerId && pointers.current.has(event.pointerId) && state.baseline && !state.changed && !state.cancelled && !state.multi && Math.hypot(event.clientX - state.rect.left - state.baseline.points[0][0], event.clientY - state.rect.top - state.baseline.points[0][1]) < 6) state.releaseCandidate = true; pointers.current.delete(event.pointerId); } }}
     onPointerCancelCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
     onLostPointerCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
   />{status !== 'ready' && <p role={status === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', left: 20, right: 90, top: 115, padding: 14, background: '#fffefa', color: '#193e35', borderRadius: 12 }}>{status === 'error' ? 'Google Maps konnte nicht geladen werden. Wähle in den Ebenen einen anderen Hintergrund oder lade Google Maps erneut.' : status === 'closed' ? 'Kartenansicht geschlossen.' : 'Google Maps wird geladen …'}</p>}</>;
