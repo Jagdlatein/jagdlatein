@@ -136,9 +136,12 @@ for(const change of ['account','unmount'])test('Retained SG preview cannot apply
  if(change==='account')await h.render({accountKey:OTHER});else await h.unmount();await h.call(apply);assert.equal(h.selected.length,0);
 });
 
-test('Actual SG Canvas keeps mandatory credit and accuracy/period warning visible outside closed source details',async t=>{
- const{a,h}=await readyCanvas(t),credit=h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');assert.ok(credit);assert.ok(credit.textContent.includes(a.source.attribution));assert.equal(credit.closest('details'),null);
- const publicNotes=[...h.container.querySelectorAll('p,[role="status"]')].filter(n=>!n.closest('details')).map(n=>n.textContent).join(' ');assert.match(publicNotes,/10–25 m/);assert.match(publicNotes,/2016–2024/);assert.match(publicNotes,/heutige Pachtgrenzen.*nicht bestätigt/);
+test('Actual SG Canvas keeps mandatory credit and the compact archive limit visible, with complete accuracy/period detail in the existing Info page',async t=>{
+ const{a,h}=await readyCanvas(t),credit=h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');assert.ok(credit);assert.ok(credit.textContent.includes(a.source.attribution));assert.equal(Boolean(credit.closest('details')),false);
+ const publicNotes=[...h.container.querySelectorAll('p,[role="status"],[role="note"]')].filter(n=>!n.closest('details')).map(n=>n.textContent).join(' ');assert.match(publicNotes,/SG · Archiv 2024-08-19 · heute nicht bestätigt\./);assert.match(publicNotes,/Ohne Rechtswirkung/);assert.doesNotMatch(publicNotes,/10–25 m|2016–2024/);assert.equal(h.container.querySelector('[aria-label="Grenzstand auf der Karte"]').getAttribute('role'),'note');
+ const info=h.container.querySelector('footer .creditLine>details');assert.ok(info);assert.equal(info.open,false);await h.act(()=>info.querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
+ assert.equal(info.open,true);const full=info.querySelector('[aria-label="St. Galler Grenzstand"]');assert.ok(full);assert.equal(full.closest('details')===info,true);assert.equal(full.getAttribute('role'),'status');assert.equal(full.textContent,'SG · Archiv 2024-08-19 · Produktprofil 2016–2024 · 10–25 m · heutige Pachtgrenzen nicht bestätigt.');assert.match(full.textContent,/10–25 m/);assert.match(full.textContent,/2016–2024/);assert.match(full.textContent,/heutige Pachtgrenzen.*nicht bestätigt/);
+ await h.click('Kartenlegende schliessen');assert.equal(info.open,false);
  assert.equal(h.props.territory.boundarySource,undefined);assert.equal(h.created.length,0);assert.equal(h.external.length,0);assert.equal(h.location.length,0);assert.equal(h.sdk.geocodes.length,0);
 });
 

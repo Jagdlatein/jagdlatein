@@ -126,7 +126,7 @@ test('LU, TG, AG, V, Trier and SG mandatory credits remain outside the closed le
   assert.match(line.textContent,/Daten des Kantons Aargau/);assert.match(line.textContent,/© Land Vorarlberg · Jagdreviere/);assert.match(line.textContent,/Stadt Trier \(\d{4}\).*dl-de\/by2-0/);assert.match(line.textContent,/Kanton St.Gallen · ANJF \/ AREG/);assert.equal(line.querySelectorAll('span').length,6);assert.equal(line.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]').textContent,'dl-de/by-2-0');
   assert.equal(line.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]').textContent,'CC BY 4.0');
   assert.equal(line.querySelectorAll('a[href="https://creativecommons.org/licenses/by/4.0/"]').length,3);
-  const period=footer(h).querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(period);assert.equal(period.closest('details'),null);assert.match(period.textContent,/2019–2026.*2027/);
+  const compact=footer(h).querySelector('[aria-label="Grenzstand auf der Karte"]');assert.ok(compact);assert.equal(Boolean(compact.closest('details')),false);assert.equal(compact.getAttribute('role'),'note');assert.match(compact.textContent,/AG · Grenzen 2019–2026 · ab 2027 geändert\./);
   assert.doesNotMatch(outsideDetailsText(footer(h)),/Zürich|Schaffhausen|Solothurn|Kreis Wesel|Metadatenstand|Teilabdeckung Kanton/);
   assert.equal(legend(h).open,false);
   const details=[...legend(h).querySelectorAll('[data-revier-boundary-source]')];assert.equal(details.length,11);assert.equal(legend(h).querySelectorAll('details.sourceDetails').length,0,'One closed legend contains every source without eleven more nested panels');
@@ -135,6 +135,7 @@ test('LU, TG, AG, V, Trier and SG mandatory credits remain outside the closed le
   for(const source of registry.REVIER_BOUNDARY_SOURCES) assert.equal(details.filter(node=>node.querySelector('p').textContent.includes(source.description)).length,1);
   await h.act(()=>legend(h).querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
   assert.equal(legend(h).open,true);assert.ok(details.every(node=>node.closest('details')===legend(h)));assert.match(legend(h).textContent,/Keine vollständige DACH-Abdeckung/);
+  const period=legend(h).querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(period);assert.equal(period.closest('details')===legend(h),true);assert.equal(period.getAttribute('role'),'status');assert.equal(period.textContent,'Aargau: Grenzen 2019–2026 · ab 2027 geänderte Grenzen');
   await h.click('Kartenlegende schliessen');assert.equal(legend(h).open,false);
   assert.equal(h.requests.length,calls);assert.deepEqual(h.props.territory,original);
 });
@@ -160,10 +161,13 @@ for(const id of [LU,TG])test(`An active ${id===LU?'LU':'TG'} original keeps its 
   assert.deepEqual(h.props.territory,original);assert.equal(h.requests.length,calls);
 });
 
-test('Unsupported originals keep a separate visible warning outside every closed source detail',async t=>{
-  const h=await ready(t,{unsupported:true}), original=structuredClone(h.props.territory), warning=footer(h).querySelector('[aria-label="Grenzabdeckung"]');
-  assert.ok(warning);assert.equal(warning.closest('details'),null);assert.equal(warning.getAttribute('role'),'status');assert.equal(warning.textContent,'1 Grenzobjekt nicht darstellbar · Teilabdeckung');
+test('Unsupported originals keep their compact visible count and the complete partial-coverage warning in the existing Info page',async t=>{
+  const h=await ready(t,{unsupported:true}), original=structuredClone(h.props.territory), warning=footer(h).querySelector('[aria-label="Grenzstand auf der Karte"]');
+  assert.ok(warning);assert.equal(Boolean(warning.closest('details')),false);assert.equal(warning.getAttribute('role'),'note');assert.match(warning.textContent,/Ohne Rechtswirkung · 1 nicht darstellbar/);
   assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,12);assert.deepEqual(h.props.territory,original);
+  await h.act(()=>legend(h).querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
+  assert.equal(legend(h).open,true);const full=legend(h).querySelector('[aria-label="Grenzabdeckung"]');assert.ok(full);assert.equal(full.closest('details')===legend(h),true);assert.equal(full.getAttribute('role'),'status');assert.equal(full.textContent,'1 Grenzobjekt nicht darstellbar · Teilabdeckung');
+  await h.click('Kartenlegende schliessen');assert.equal(legend(h).open,false);assert.equal(googleShapes(h).length,12);assert.deepEqual(h.props.territory,original);
 });
 
 test('An explicitly loaded isolated forecast keeps its MET credit visible outside the closed legend without another forecast request',async t=>{

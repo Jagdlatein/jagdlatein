@@ -42,3 +42,6 @@
  .workspace :is(.panel,.infoBody,aside[data-revier-map-weather]) :is(input,select,textarea,button){scroll-margin-block:80px 24px}
 }
 @media print{.sketchOverlay,.sketchTools{display:none}}
+
+/* Compact map credits remain measured; long explanations use the one Info page. */
+.attribution{padding:0 8px;background:#fffef8eb}.creditLine{box-sizing:border-box;align-items:center;gap:8px;padding-block:4px;min-height:44px}.mapCredits{flex:1;min-width:0;font-size:11px;line-height:1.35;overflow-wrap:anywhere}.backgroundCredit{display:block}.mapCredits .boundaryCredits{font-size:11px;line-height:1.35;padding:0;gap:0 8px}.compactCoverage{display:flex;flex-wrap:wrap;gap:0 6px;color:#665020;font-size:11px;line-height:1.35}.compactCoverage span{max-width:100%}.creditLine>details>summary{box-sizing:border-box;width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border:1px solid #cedbc9;border-radius:50%;background:#fffefb;color:#244f40;box-shadow:0 2px 7px #173c3317}.screenReader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0}@media(max-width:899px){.workspace[data-map-panel-open=true] .mapCredits{visibility:hidden;pointer-events:none}}

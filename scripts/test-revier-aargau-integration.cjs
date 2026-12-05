@@ -115,10 +115,13 @@ async function readyCanvas(t){
  await h.render({disabled:false});await h.finish();for(let i=0;i<4;i++)await h.act();return{h,a};
 }
 
-test('Actual AG Google adapter displays mandatory credit and a visible current-vs-future lease banner without opening source details',async t=>{
- const{h,a}=await readyCanvas(t),credits=h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]'),banner=h.container.querySelector('[aria-label="Aargauer Pachtperiode"]');
- assert.ok(credits);assert.match(credits.textContent,/Daten des Kantons Aargau/);assert.equal(credits.querySelector('a').href,a.source.url);assert.equal(credits.closest('details'),null);
- assert.ok(banner);assert.match(banner.textContent,/2019.?2026/);assert.match(banner.textContent,/2027.*geänderte Grenzen/);assert.equal(banner.closest('details'),null);
+test('Actual AG Google adapter keeps credit and the short lease distinction visible, with the complete warning in the same Info page',async t=>{
+ const{h,a}=await readyCanvas(t),credits=h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]'),compact=h.container.querySelector('[aria-label="Grenzstand auf der Karte"]');
+ assert.ok(credits);assert.match(credits.textContent,/Daten des Kantons Aargau/);assert.equal(credits.querySelector('a').href,a.source.url);assert.equal(Boolean(credits.closest('details')),false);
+ assert.ok(compact);assert.equal(Boolean(compact.closest('details')),false);assert.match(compact.textContent,/AG · Grenzen 2019–2026 · ab 2027 geändert\./);assert.match(compact.textContent,/Ohne Rechtswirkung/);
+ const info=h.container.querySelector('footer .creditLine>details');assert.ok(info);assert.equal(info.open,false);await h.act(()=>info.querySelector('summary').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true})));
+ assert.equal(info.open,true);const banner=info.querySelector('[aria-label="Aargauer Pachtperiode"]');assert.ok(banner);assert.match(banner.textContent,/2019.?2026/);assert.match(banner.textContent,/2027.*geänderte Grenzen/);assert.equal(banner.closest('details')===info,true);assert.equal(banner.textContent,'Aargau: Grenzen 2019–2026 · ab 2027 geänderte Grenzen');
+ await h.click('Kartenlegende schliessen');assert.equal(info.open,false);
  const layer=h.sdk.layers.at(-1),special=[...layer.features.values()].filter(f=>f.getProperty('role')==='protected');assert.equal(special.length,2);
  assert.equal(h.created.length,0);assert.equal(h.external.length,0);
 });
