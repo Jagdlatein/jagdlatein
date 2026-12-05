@@ -76,4 +76,9 @@
 @media(max-width:650px){.mapPage>div>.details{margin:16px 14px}.mapEntryPanel .row{grid-template-columns:1fr}}
 @media(min-width:900px){.mapPage{margin-top:18px!important}.boundaryTools[open],.mapEntryPanel{left:24px;right:auto;width:min(520px,calc(100% - 48px))}}
 @media(max-width:650px) { .hero { padding:24px 20px; border-radius:18px; } .grid,.row { grid-template-columns:1fr; } .card { padding:18px; } .stats { gap:7px; } .stats a { padding:12px 9px; } .stats strong { font-size:24px; } .learning { grid-template-columns:1fr; } .tabs a { padding:10px 13px; } }
+@media(max-width:899px){
+ .boundaryTools[open],.mapEntryPanel{position:fixed;inset:var(--revier-panel-top,0px) 0 var(--revier-panel-bottom,88px);width:auto;max-width:none;max-height:none;min-height:0;margin:0;border:0;border-radius:0;padding:0 18px 18px;background:#fffdf7;box-shadow:none;scroll-padding-block:80px 24px;z-index:20}
+ .boundaryTools[open] .mapTitle,.mapEntryPanel .mapTitle{position:sticky;top:0;z-index:2;background:#fffdf7;min-height:44px;padding-block:18px 12px}
+ .mapEntryPanel :is(input,select,textarea,button),.boundaryTools[open] :is(input,select,textarea,button){scroll-margin-block:80px 24px}
+}
 @media(prefers-reduced-motion:reduce) { .page * { scroll-behavior:auto!important; } }

@@ -7,6 +7,7 @@ import RevierMapWeather from './RevierMapWeather';
 import useRevierWeather from '../hooks/useRevierWeather';
 import useRevierMapLocation from '../hooks/useRevierMapLocation';
 import useRevierPlaceSearch from '../hooks/useRevierPlaceSearch';
+import useRevierPanelViewport from '../hooks/useRevierPanelViewport';
 import { getRevierWindDisplay, formatRevierWeatherNumber, revierWeatherTime, REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
@@ -59,6 +60,7 @@ function BoundarySources({ source, inline = false }) {
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
 export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onSessionInvalid }) {
+  const panelViewportStyle = useRevierPanelViewport();
   const initialPath = useRef(browserPath());
   const expectedPath = routePath === undefined ? initialPath.current : routePath;
   const identity = useRef(null);
@@ -273,12 +275,18 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     update(previous => ({ ...previous, weatherOpen: true, weatherFocus: false, permissionDismissed: true, layerPanel: false, selected: null, selectedBoundary: null, placing: false }));
   }
   useEffect(() => {
+    let measuring = true, animation = null;
     const measure = () => {
-      if (!alive()) return;
+      if (!measuring || !alive()) return;
       if (window.visualViewport && window.visualViewport.scale !== 1) return;
       const dock = document.querySelector('[data-revier-navigation]')?.getBoundingClientRect(), area = workspace.current?.getBoundingClientRect();
       if (dock && area && dock.height > 0 && dock.top > area.top && dock.top <= window.innerHeight) {
-        const height = Math.floor(dock.top - area.top);
+        const visual = window.visualViewport;
+        const visualEnd = Number.isFinite(visual?.height) && visual.height > 0 && Number.isFinite(visual.offsetTop) && visual.offsetTop >= 0 ? visual.offsetTop + visual.height : null;
+        // Navigation may commit later in the same keyboard event. Reserve its
+        // measured height immediately, then read its final position next frame.
+        const dockTop = visualEnd === null ? dock.top : Math.min(dock.top, visualEnd - dock.height);
+        const height = Math.max(0, Math.floor(dockTop - area.top));
         setWorkspaceHeight(previous => previous === height ? previous : height);
       }
       const box = frame.current?.getBoundingClientRect();
@@ -296,14 +304,20 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       const height = footer.current?.getBoundingClientRect().height;
       if (Number.isFinite(height) && height > 0) setFooterHeight(Math.ceil(height));
     };
-    measure();
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const schedule = () => {
+      if (!measuring || !alive()) return;
+      measure();
+      if (animation === null && typeof window.requestAnimationFrame === 'function') animation = window.requestAnimationFrame(() => { if (!measuring || !alive()) return; animation = null; measure(); });
+    };
+    schedule();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
     if (frame.current) observer?.observe(frame.current);
     if (footer.current) observer?.observe(footer.current);
     const dock = document.querySelector('[data-revier-navigation]'); if (dock) observer?.observe(dock);
-    window.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('resize', measure);
-    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); window.visualViewport?.removeEventListener('resize', measure); };
+    window.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('scroll', schedule);
+    return () => { measuring = false; if (animation !== null) window.cancelAnimationFrame?.(animation); observer?.disconnect(); window.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('scroll', schedule); };
   }, [origin, disabled]);
   const tiles = visible.map && !googleActive ? getVisibleRevierTiles(view, viewport, heading) : [];
   const paintKey = JSON.stringify([background.id, view, viewport, heading]); paint.current = { origin, key: paintKey };
@@ -409,6 +423,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   if (googleMarkerCache.current.membership !== markerMembership || googleMarkerCache.current.markers.length !== nextGoogleMarkers.length || nextGoogleMarkers.some((item, index) => { const previous = googleMarkerCache.current.markers[index]; return previous.key !== item.key || previous.role !== item.role || previous.position[0] !== item.position[0] || previous.position[1] !== item.position[1]; })) googleMarkerCache.current = { membership: markerMembership, markers: nextGoogleMarkers };
   const googleMarkers = googleMarkerCache.current.markers;
   const googleCurrent = () => active() && !stateRef.current.placeOpen && stateRef.current.origin === origin && stateRef.current.map && stateRef.current.cameraIntent === visible.cameraIntent && stateRef.current.backgroundTicket === visible.backgroundTicket && stateRef.current.background === 'google-hybrid';
+  const googleInputCurrent = () => googleCurrent() && !stateRef.current.layerPanel && !stateRef.current.infoPanel && !stateRef.current.weatherOpen && !stateRef.current.selected && !stateRef.current.selectedBoundary;
   const googleAlive = () => alive() && stateRef.current.origin === origin && stateRef.current.map && stateRef.current.backgroundTicket === visible.backgroundTicket && stateRef.current.background === 'google-hybrid';
   function pixel(event) {
     const box = frame.current?.getBoundingClientRect();
@@ -524,8 +539,9 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const sketchPixels = sketch ? sketch.points.map(project) : [];
   const permissionOpen = !(autoOpenConfiguredMap === true && googleConfiguration) && !externalPanelOpen && !visible.map && !visible.permissionDismissed && !visible.layerPanel && !visible.infoPanel && !visible.placeOpen && !visible.weatherOpen && !selected.length && !selectedBoundary && !visible.placing && !sketch;
   const panelOpen = externalPanelOpen || visible.layerPanel || visible.infoPanel || visible.placeOpen || selected.length > 0 || !!selectedBoundary || visible.weatherOpen;
-  return <section ref={workspace} className={styles.workspace} style={{ '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-boundary-detail={boundaryTier} data-map-compact={(workspaceHeight || viewport.height + footerHeight) < 500 ? 'true' : 'false'} data-map-short={(workspaceHeight || viewport.height + footerHeight) < 350 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing ? 'true' : 'false'}>
-    <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={0} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
+  const footerBlocked = panelOpen && (externalPanelOpen || !visible.infoPanel);
+  return <section ref={workspace} className={styles.workspace} style={{ ...panelViewportStyle, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing ? 'true' : 'false'}>
+    <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={panelOpen ? -1 : 0} inert={panelOpen ? true : undefined} aria-hidden={panelOpen ? true : undefined} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
       {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} markers={googleMarkers} weather={weatherMarker} placing={(visible.placing || !!sketch) && !externalPanelOpen}
         onOrientationChange={next => {
           if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading || !next ||
@@ -541,9 +557,9 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
             update(previous => ({ ...previous, ...(moved ? { view: nextView, selected: null, selectedBoundary: null } : {}), heading: next.heading, orientationKnown: known, rotationSupported: next.supported }));
         }}
         onViewChange={next => { if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading) return; const currentView = clampRevierMapView(stateRef.current.view || fit, cameraDimensions); if (currentView.zoom !== view.zoom || currentView.center.some((value,index) => value !== view.center[index])) return; const checked = clampRevierMapView(next, cameraDimensions); if (!checked || (Math.abs(checked.center[0] - view.center[0]) < 1e-8 && Math.abs(checked.center[1] - view.center[1]) < 1e-8 && Math.abs(checked.zoom - view.zoom) < 1e-6)) return; update(previous => ({ ...previous, view: checked, selected: null, selectedBoundary: null })); }}
-        onBoundary={key => { if (googleCurrent() && !stateRef.current.pending && !stateRef.current.placing) { const item = shownLines.find(line => line.key === key); if (item) chooseBoundary(item, true); } }}
-        onMarker={key => { if (!googleCurrent() || stateRef.current.pending || stateRef.current.placing || drawingNow()) return; const item = googleMarkers.find(marker => marker.key === key), index = item && googleMarkers.indexOf(item), group = item && markers[index]; if (group) update(previous => ({ ...previous, selected: group.records.map(entry => `${entry.kind}:${entry.record.id}`), selectedBoundary: null, layerPanel: false })); }}
-        onPlace={point => { if (!googleCurrent() || stateRef.current.pending) return; if (drawingNow()) addSketchPoint(point); else if (stateRef.current.placing) void place(point); }}
+        onBoundary={key => { if (googleInputCurrent() && !stateRef.current.pending && !stateRef.current.placing) { const item = shownLines.find(line => line.key === key); if (item) chooseBoundary(item, true); } }}
+        onMarker={key => { if (!googleInputCurrent() || stateRef.current.pending || stateRef.current.placing || drawingNow()) return; const item = googleMarkers.find(marker => marker.key === key), index = item && googleMarkers.indexOf(item), group = item && markers[index]; if (group) update(previous => ({ ...previous, selected: group.records.map(entry => `${entry.kind}:${entry.record.id}`), selectedBoundary: null, layerPanel: false })); }}
+        onPlace={point => { if (!googleInputCurrent() || stateRef.current.pending) return; if (drawingNow()) addSketchPoint(point); else if (stateRef.current.placing) void place(point); }}
       /></div> : <><svg className={styles.surface} viewBox={`0 0 ${viewport.width} ${viewport.height}`} role="img" aria-label={`Grenze und eigene Einträge von ${territory.name}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
         <defs><pattern id="revier-map-grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#789b8430" strokeWidth="1" /></pattern></defs>
         <rect width={viewport.width} height={viewport.height} fill="url(#revier-map-grid)" />
@@ -629,7 +645,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     <button type="button" className={styles.locate} title="Mein Standort · einmalig bestimmen, nicht speichern" aria-label="Mein Standort anzeigen" disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || location.status === 'locating'} onClick={() => { if (active() && choice.current === choiceVersion && !stateRef.current.placeOpen) { if (autoLocation.current) autoLocation.current.live = false; autoLocation.current = { origin, choice: choice.current, live: false, finished: true }; location.request(); } }}><Glyph name="location" /></button>
     {!externalPanelOpen && !panelOpen && !permissionOpen && locationMessage && <div className={styles.locationStatus} role="status">{locationMessage}</div>}
     <button type="button" className={styles.add} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} aria-label="Neuen Eintrag auf der Karte anlegen" aria-pressed={visible.placing} onClick={() => { if (!drawingNow()) update(previous => ({ ...previous, placing: !previous.placing, layerPanel: false, selected: null, selectedBoundary: null })); }}><Glyph name="plus" size={31} /></button>
-    <footer ref={footer} className={styles.attribution} tabIndex={0} aria-label="Kartenquellen, Bildstand und Grenzlegende">
+    <footer ref={footer} className={styles.attribution} tabIndex={footerBlocked ? -1 : 0} inert={footerBlocked ? true : undefined} aria-hidden={footerBlocked ? true : undefined} aria-label="Kartenquellen, Bildstand und Grenzlegende">
       <div className={styles.creditLine}>{visible.map ? <a href={background.attributionUrl} target="_blank" rel="noopener noreferrer">{background.attribution}</a> : 'Kartenansicht'}<details open={!externalPanelOpen && visible.infoPanel} onToggle={event => { if (!active() || choice.current !== choiceVersion || event.target !== event.currentTarget || event.currentTarget.open === stateRef.current.infoPanel) return; update(previous => ({ ...previous, infoPanel: event.currentTarget.open })); }}><summary ref={infoSummary} onClick={event => { event.preventDefault(); if (active() && !drawingNow() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: !previous.infoPanel })); }}>Legende & Quellen</summary><div className={styles.infoBody} onKeyDown={event => { if (event.key === 'Escape' && active() && choice.current === choiceVersion && stateRef.current.infoPanel) { event.preventDefault(); event.stopPropagation(); update(previous => ({ ...previous, infoPanel: false })); } }}>
       <div className={styles.panelTitle}><h2 ref={infoHeading} tabIndex={-1}>Legende & Quellen</h2><button type="button" aria-label="Kartenlegende schliessen" onClick={() => { if (active() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: false })); }}><Glyph name="close" size={18} /></button></div>
       {weatherEntry && <span data-revier-weather-status="">Wetterprognose {revierWeatherTime(weatherEntry.time, true)} · {formatRevierWeatherNumber(weatherEntry.temperature)} °C · Wind {formatRevierWeatherNumber(wind.speedKmh)} km/h{wind.from ? ` aus ${wind.from}` : ''} · <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a> · gerundeter Modellpunkt, keine Live-Messung.</span>}
