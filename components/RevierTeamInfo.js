@@ -26,15 +26,29 @@ export default function RevierTeamInfo({ territory, accountKey, scopeKey = "", i
   const origin = identity.current, mounted = useRef(null), parentGuard = useRef(isCurrent), loggedOut = useRef(false);
   parentGuard.current = isCurrent;
   const [message, setMessage] = useState(null), [closed, setClosed] = useState(false);
+  const weatherDetails = useRef(null), weatherPanelRef = useRef(null);
+  const [weatherPanel, setWeatherPanel] = useState(null);
   function parentActive() {
     try { return typeof isCurrent === "function" && isCurrent() === true && typeof parentGuard.current === "function" && parentGuard.current() === true; } catch { return false; }
   }
   const live = () => mounted.current === origin && identity.current === origin && !loggedOut.current && parentActive();
+  const weatherCurrent = panel => live() && !!panel && panel.origin === origin && weatherPanelRef.current === panel && weatherDetails.current === panel.element && panel.element.open === true;
+  function toggleWeather(event) {
+    if (!live()) return;
+    const element = event.currentTarget;
+    if (element !== weatherDetails.current || event.target !== element) return;
+    const panel = element.open ? { origin, element } : null;
+    weatherPanelRef.current = panel; setWeatherPanel(panel);
+  }
+  function retireWeather() {
+    if (!live() || !weatherDetails.current?.open) return;
+    weatherPanelRef.current = null; setWeatherPanel(null);
+  }
   useEffect(() => {
     mounted.current = origin;
     const logout = () => { loggedOut.current = true; setClosed(true); setMessage(null); };
     window.addEventListener("jagdlatein-logout", logout);
-    return () => { if (mounted.current === origin) mounted.current = null; window.removeEventListener("jagdlatein-logout", logout); };
+    return () => { if (mounted.current === origin) mounted.current = null; if (weatherPanelRef.current?.origin === origin) weatherPanelRef.current = null; window.removeEventListener("jagdlatein-logout", logout); };
   }, [origin]);
   const preview = useMemo(() => boundaryPreview(territory?.boundary), [territory?.boundary]);
   const { plans, invalidPlans } = useMemo(() => {
@@ -92,9 +106,9 @@ export default function RevierTeamInfo({ territory, accountKey, scopeKey = "", i
       {plans.length > 0 && <p className={styles.hint}>Exporte können persönliche Angaben enthalten. Die Kalenderdatei versendet keine Einladungen.</p>}
     </section>
     {visibleMessage && <p role="status" className={styles.message}>{visibleMessage}</p>}
-    <details>
-      <summary>Wetter für dieses Gruppenrevier</summary>
-      <RevierWeather key={key} territory={territory} accountKey={accountKey} isCurrent={live} />
+    <details key={key} ref={weatherDetails} onToggle={toggleWeather}>
+      <summary onClick={retireWeather}>Wetter für dieses Gruppenrevier</summary>
+      {weatherCurrent(weatherPanel) && <RevierWeather key={key} territory={territory} accountKey={accountKey} isCurrent={() => weatherCurrent(weatherPanel)} />}
     </details>
   </div>;
 }

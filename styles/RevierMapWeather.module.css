@@ -9,4 +9,5 @@
 .sources{border-top:1px solid #d5dfce;margin-top:14px}.sources summary{min-height:44px;padding:12px 0;box-sizing:border-box;cursor:pointer;font-weight:750}.sources a{display:block;padding:5px 0;color:#235c48}.panel :is(button,a,select):focus-visible,.strip:focus-visible{outline:3px solid #a6761b;outline-offset:3px}
 @media(max-width:360px){.strip{padding:9px}.strip strong{font-size:18px}.stripWind{font-size:13px;gap:3px}.metrics>div{padding:9px}.metrics strong{font-size:25px}.panel{padding:14px}}
 @media(min-width:700px){.strip{right:auto;width:280px;left:12px}}
+.automatic{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:750;cursor:pointer}.automatic input{width:20px;height:20px;flex-shrink:0;accent-color:#245d49}.automatic input:focus-visible{outline:3px solid #a6761b;outline-offset:3px}
 @media print{.strip,.panel{display:none}}

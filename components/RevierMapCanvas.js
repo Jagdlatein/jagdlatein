@@ -218,7 +218,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   }, [origin, visible.infoPanel, externalPanelOpen]);
   // Register the owner's mount effect before the layer's automatic request.
   const official = useRevierMapBoundaries({ territory, accountKey, origin, allAvailable: showAllAvailableBoundaries, enabled: !disabled && visible.official, isCurrent: alive, onSessionInvalid });
-  const weather = useRevierWeather({ territory, accountKey, scopeKey: origin, routePath: expectedPath, disabled: disabled || visible.pending, isCurrent: alive, onSessionInvalid });
+  const weather = useRevierWeather({ territory, accountKey, scopeKey: origin, routePath: expectedPath, disabled: disabled || visible.pending, allowAutomatic: true, isCurrent: alive, onSessionInvalid });
   const weatherRef = useRef(weather); weatherRef.current = weather;
   const location = useRevierMapLocation({ accountKey, scopeKey: origin, routePath: expectedPath, disabled: disabled || externalPanelOpen || visible.pending || visible.placeOpen,
     isCurrent: () => active() && choice.current === choiceVersion,
@@ -622,6 +622,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     <RevierMapWeather weather={weather} entry={weatherEntry} country={territory.country} open={visible.weatherOpen} hidden={externalPanelOpen || !visible.weatherOpen && (permissionOpen || panelOpen || visible.placing || !weather.point || visible.weatherFocus && !!weatherMarker)} disabled={disabled || visible.pending}
       onOpen={openWeather} onClose={() => { if (weatherAction()) update(previous => ({ ...previous, weatherOpen: false })); }}
       onLoad={() => { if (weatherAction()) void weather.load(); }}
+      onAutomaticChange={event => { if (weatherAction()) weatherRef.current.changeAutomatic(event); }}
       onSelect={time => { if (weatherAction() && weatherRef.current.data === weather.data && weather.data?.entries.some(entry => entry.time === time)) update(previous => ({ ...previous, weatherTime: time })); }}
       onFit={() => { if (weatherAction() && weatherRef.current.data === weather.data && weather.point) update(previous => ({ ...previous, weatherOpen: false, weatherFocus: true, view: clampRevierMapView({ center: [weather.point.lon, weather.point.lat], zoom: Math.max(view.zoom, 12) }, cameraDimensions), cameraIntent: {} })); }}
       onInfo={typeof onInfo === 'function' ? () => { if (weatherAction()) onInfo(); } : undefined}
