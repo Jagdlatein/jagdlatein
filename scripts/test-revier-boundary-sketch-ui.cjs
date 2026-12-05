@@ -34,7 +34,8 @@ async function ready(t,{renderer='google',initial={},onSketchBoundary=()=>true}=
   if(renderer==='google')await h.finish();else await h.click('Nur Grenzen anzeigen');
   return h;
 }
-async function start(h){await h.click('Eigene Grenze zeichnen');assert.ok(sketchPanel(h));assert.equal(count(h),0);assert.match(sketchPanel(h).textContent,/Eigene Skizze, keine amtliche Grenze/);}
+async function tools(h){if(!h.container.querySelector('aside[aria-label="Kartenebenen"]'))await h.click('Kartenebenen');}
+async function start(h){await tools(h);await h.click('Eigene Grenze zeichnen');assert.ok(sketchPanel(h));assert.equal(count(h),0);assert.match(sketchPanel(h).textContent,/Eigene Skizze, keine amtliche Grenze/);}
 async function triangle(h){for(const point of TRIANGLE)await googlePoint(h,point);assert.equal(count(h),3);}
 
 test('Three explicit Google map points preview an exact closed own polygon without changing any private data or saving',async t=>{
@@ -89,7 +90,7 @@ const invokeControls=controls=>{for(const handler of Object.values(controls))han
 for(const transition of ['account','territory','external panel','disabled','parent invalidation','logout','unmount'])
 test(`Retained sketch controls cannot cross ${transition} or affect a successor sketch`,async t=>{
   const previews=[],h=await ready(t,{onSketchBoundary:boundary=>{previews.push(boundary);return true}}),before=structuredClone(h.props.territory),calls=h.requests.length;
-  const oldStart=propsOf(h.button('Eigene Grenze zeichnen')).onClick;await start(h);await triangle(h);const old=retainedControls(h);
+  await tools(h);const oldStart=propsOf(h.button('Eigene Grenze zeichnen')).onClick;await start(h);await triangle(h);const old=retainedControls(h);
   const early=()=>{oldStart();invokeControls(old)};
   if(transition==='unmount'){await h.unmount();await h.act(early);}
   else if(transition==='logout'){await h.act(()=>{h.window.dispatchEvent(new h.window.Event('jagdlatein-logout'));early()});}

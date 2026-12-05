@@ -89,8 +89,9 @@ for(const[name,change]of[
   ['raw URL/query/hash scope',old=>({scopeKey:'/mein-revier?ansicht=karte&revier=synthetic-forest#other'})],
   ['boundary replacement',old=>({territory:{...old.territory,boundary:{type:'Polygon',coordinates:old.territory.boundary.coordinates.map(ring=>ring.map(([lon,lat])=>[lon+0.02,lat]))}}})],
 ])test(`A ${name} change immediately resets tile permission and retained handlers before passive cleanup`,async t=>{
-  const h=await fixture(t),oldLoad=propsOf(h.button('Kartenhintergrund laden')).onClick,oldInfo=propsOf(h.button('Wind & Wetter')).onClick,oldBoundary=propsOf(h.button('Grenze')).onClick;
+  const h=await fixture(t),oldLoad=propsOf(h.button('Kartenhintergrund laden')).onClick,oldInfo=propsOf(h.button('Wind & Wetter')).onClick;
   await h.click('Kartenhintergrund laden');assert.ok(h.images().length);const oldZoom=propsOf(h.button('Karte vergrössern')).onClick;
+  await h.click('Kartenebenen');const oldBoundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   await h.render(change(h.props),()=>{oldLoad();oldZoom();oldInfo();oldBoundary()});
   assert.equal(h.images().length,0);assert.ok(h.button('Kartenhintergrund laden'));assert.equal(h.information.length,0);assert.equal(h.boundaries.length,0);assert.equal(h.container.querySelector('[aria-label="Wind und Temperatur"]'),null);
   await h.call(()=>{oldLoad();oldZoom();oldInfo();oldBoundary()});assert.equal(h.images().length,0);
@@ -105,13 +106,15 @@ test('An equivalent normalized boundary copy preserves the accepted background w
 });
 
 test('Parent invalidation or disabled state synchronously blocks retained permission, info, boundary and create actions',async t=>{
-  let current=true;const h=await fixture(t,{isCurrent:()=>current}),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,boundary=propsOf(h.button('Grenze')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
+  let current=true;const h=await fixture(t,{isCurrent:()=>current}),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
+  await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   current=false;await h.call(()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
   current=true;await h.render({disabled:true},()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
-  await h.render({disabled:false});await h.click('Kartenhintergrund laden');assert.ok(h.images().length);
+  await h.render({disabled:false});await h.click('Luftbild Schweiz laden');assert.ok(h.images().length);
 });
 test('A native raw URL/query/hash change blocks old controls before props or effects catch up',async t=>{
-  const h=await fixture(t),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,boundary=propsOf(h.button('Grenze')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
+  const h=await fixture(t),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
+  await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   const raw='/mein-revier?ansicht=karte&revier=synthetic-forest&context=other#changed';h.window.history.pushState(null,'',raw);
   await h.call(()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
   await h.render({routePath:raw,scopeKey:raw});assert.ok(h.button('Kartenhintergrund laden'));assert.equal(h.images().length,0);

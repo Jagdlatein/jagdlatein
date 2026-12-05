@@ -111,7 +111,19 @@ for (const google of [false, true]) for (const size of [
   assert.equal(map(h).dataset.mapTiny, String(size.tiny));
   assert.equal(map(h).style.getPropertyValue('--map-canvas-height'), size.height + 'px');
   assert.equal(map(h).style.getPropertyValue('--map-attribution-height'), size.footer + 'px');
-  for (const label of ['Ort suchen', 'Kartenebenen', 'Eigene Grenze zeichnen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Karte nach Norden ausrichten', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
+  for (const label of ['Ort suchen', 'Kartenebenen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Karte nach Norden ausrichten', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
+  assert.equal(h.container.querySelector('button[aria-label="Eigene Grenze zeichnen"]'), null, 'Drawing is not a permanent map button');
+  assert.equal(h.container.querySelector('button[aria-label="Reviergrenze verwalten"]'), null, 'Boundary management is not a permanent map button');
+  // The deliberately tiny canvas hides the whole rail. Restore usable space
+  // before opening tools through an actually available user control.
+  if (size.tiny) await h.resize(size.width, 640, size.footer);
+  await h.click('Kartenebenen');
+  const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]'); assert.ok(panel);
+  assert.ok(panel.contains(h.button('Eigene Grenze zeichnen')));
+  assert.ok(panel.contains(h.button('Reviergrenze verwalten')));
+  await h.click('Kartenebenen schliessen');
+  assert.equal(h.container.querySelector('button[aria-label="Eigene Grenze zeichnen"]'), null);
+  assert.equal(h.container.querySelector('button[aria-label="Reviergrenze verwalten"]'), null);
   assert.equal(h.created.length + h.selections.length, 0);
 });
 

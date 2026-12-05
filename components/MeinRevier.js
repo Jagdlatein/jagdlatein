@@ -57,7 +57,10 @@ export default function MeinRevier() {
   const [settings, setSettings] = useState(EMPTY_REVIER_SETTINGS);
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false); dirtyRef.current = dirty;
-  const [notice, setNotice] = useState('');
+  const [noticeState, setNoticeState] = useState(() => ({ message: '' }));
+  const noticeRef = useRef(noticeState); noticeRef.current = noticeState;
+  const notice = noticeState.message;
+  function setNotice(message) { const next = { message }; noticeRef.current = next; setNoticeState(next); }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [feed, setFeed] = useState(null);
@@ -408,7 +411,7 @@ export default function MeinRevier() {
     {nav}
     <div className={mapMode ? styles.mapNotices : undefined}>
     {error && <p role="alert" className={`${styles.status} ${styles.error}`}>{error}</p>}
-    {notice && <p role="status" className={`${styles.status} ${styles.good}`}>{notice}</p>}
+    {notice && <div role="status" className={`${styles.status} ${styles.good} ${styles.feedback}`}><span>{notice}</span><button type="button" className={styles.noticeDismiss} aria-label="Hinweis schliessen" onClick={event => { if (!live() || noticeRef.current !== noticeState || boundaryAddress() !== boundaryPath) return; const restore = document.activeElement === event.currentTarget; setNotice(""); if (restore) heading.current?.focus({ preventScroll: true }); }}>×</button></div>}
     {dirty && <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>}
     </div>
     {account.phase === 'loading' ? <p role="status">Dein Revierbereich wird geladen …</p> : account.phase !== 'ready' ? <section className={styles.card}><h2>Dein Revierbereich</h2><p>Deine Revierdaten wurden noch nicht geladen. Eine leere Ansicht bestätigt keine Löschung und keine Speicherung.</p><div className={styles.actions}><button type="button" className={styles.button} onClick={() => load()}>Erneut laden</button>{account.phase === 'signed-out' && <Link className={`${styles.button} ${styles.secondary}`} href="/login?next=%2Fmein-revier">Anmelden</Link>}</div></section> : !selection.ready ? <p role="status">Die Ansicht wird vorbereitet …</p> : selection.invalid ? <section className={styles.card}><h2>Auswahl prüfen</h2><p>Diese Ansicht oder dieses Revier ist in deinem Konto nicht verfügbar.</p><Link className={styles.button} href="/mein-revier" shallow>Zur Revierkarte</Link></section> : <>
