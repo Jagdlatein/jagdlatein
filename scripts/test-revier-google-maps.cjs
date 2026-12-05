@@ -288,10 +288,9 @@ test('The actual Data style gives facilities, sightings and clusters distinct st
   assert.equal(h.layer.style(h.layer.getFeatureById('b0')).strokeColor, '#f9dc75'); assert.equal(h.layer.style(h.layer.getFeatureById('b1')).strokeColor, '#54e7df');
 });
 
-test('The actual weather style keeps its existing wind arrow and calm-weather circle independently of the new marker symbols', async t => {
-  const arrow = createLoader()('lib/revier-weather-display.js').REVIER_WIND_ARROW_PATH;
+test('The actual weather style uses the same neutral model point for known and calm wind independently of the marker symbols', async t => {
   const h = await fixture(t, { weather: { point: [8.008, 47.008], flowBearing: 125 } }); await h.finish();
-  assert.deepEqual(h.layer.style(h.layer.getFeatureById('weather')), { clickable: false, zIndex: 12, icon: { path: arrow, rotation: 125, scale: 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } });
+  assert.equal(h.layer.getFeatureById('weather').getProperty('flowBearing'),125);assert.deepEqual(h.layer.style(h.layer.getFeatureById('weather')), { clickable: false, zIndex: 12, icon: { path: h.sdk.namespace.SymbolPath.CIRCLE, rotation: 0, scale: 6, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } });
   await h.render({ weather: { point: [8.008, 47.008], flowBearing: null } });
   assert.deepEqual(h.layer.style(h.layer.getFeatureById('weather')), { clickable: false, zIndex: 12, icon: { path: h.sdk.namespace.SymbolPath.CIRCLE, rotation: 0, scale: 6, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } });
 });

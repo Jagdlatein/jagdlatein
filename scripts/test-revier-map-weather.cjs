@@ -61,17 +61,17 @@ test('Formatting uses Swiss local time, finite numbers and no invented values',(
   assert.equal(display.formatRevierWeatherNumber(28.8),'28.8');assert.equal(display.formatRevierWeatherNumber(0),'0');assert.equal(display.formatRevierWeatherNumber(-2),'-2');for(const value of [NaN,Infinity,null,'2'])assert.equal(display.formatRevierWeatherNumber(value),'–');
 });
 
-test('Real DOM renders one correct north-origin flow arrow with temperature and optional gust',async t=>{
-  const h=await fixture(t),arrow=h.container.querySelector(`path[d="${display.REVIER_WIND_ARROW_PATH}"]`);assert.ok(arrow);assert.equal(arrow.getAttribute('transform'),'rotate(180)');assert.equal(h.container.querySelectorAll('svg path').length,1);
-  assert.match(h.container.textContent,/-2\s*°C/);assert.match(h.container.textContent,/18\s*km\/h/);assert.match(h.container.textContent,/aus N \(0°\)/);assert.match(h.container.textContent,/Böen: 28\.8 km\/h/);assert.match(h.container.textContent,/wohin die Luft strömt/);assert.equal(h.events.length,0);
+test('Real DOM renders one north-origin rose sector without an arrow, with temperature and optional gust',async t=>{
+  const h=await fixture(t),rose=h.container.querySelector('[data-revier-windrose]'),origin=rose.querySelector('[data-revier-wind-origin]');assert.ok(origin);assert.equal(rose.dataset.windroseState,'direction');assert.deepEqual([...rose.querySelectorAll('text')].map(node=>node.textContent),['N','O','S','W']);assert.equal(origin.getAttribute('cx'),'40');assert.equal(origin.getAttribute('cy'),'19');assert.equal(rose.querySelectorAll('[data-revier-wind-sector]').length,1);assert.equal(Boolean(rose.querySelector(`path[d="${display.REVIER_WIND_ARROW_PATH}"]`)),false);
+  assert.match(h.container.textContent,/-2\s*°C/);assert.match(h.container.textContent,/18\s*km\/h/);assert.match(h.container.textContent,/aus N \(0°\)/);assert.match(h.container.textContent,/Böen: 28\.8 km\/h/);assert.match(h.container.textContent,/woher der Wind kommt/);assert.equal(h.events.length,0);
 });
 
 test('Changing the actual entry replaces direction and omits missing gust while keeping the same panel',async t=>{
-  const h=await fixture(t),panel=h.container.querySelector('aside');await h.render({entry:{...second}});assert.equal(h.container.querySelector('aside'),panel);assert.equal(h.container.querySelector('svg path').getAttribute('transform'),'rotate(270)');assert.match(h.container.textContent,/aus O \(90°\)/);assert.doesNotMatch(h.container.textContent,/Böen:/);assert.match(h.container.textContent,/9\s*km\/h/);assert.equal(h.events.length,0);
+  const h=await fixture(t),panel=h.container.querySelector('aside');await h.render({entry:{...second}});assert.equal(h.container.querySelector('aside')===panel,true);const origin=h.container.querySelector('[data-revier-wind-origin]');assert.ok(origin);assert.equal(origin.getAttribute('cx'),'61');assert.equal(origin.getAttribute('cy'),'40');assert.match(h.container.textContent,/aus O \(90°\)/);assert.doesNotMatch(h.container.textContent,/Böen:/);assert.match(h.container.textContent,/9\s*km\/h/);assert.equal(h.events.length,0);
 });
 
 for(const entry of [{...first,windSpeed:0},{...first,windDirection:undefined}])test(`Actual DOM never draws an invented arrow for ${entry.windSpeed===0?'calm':'missing direction'}`,async t=>{
-  const h=await fixture(t,{entry});assert.equal(h.container.querySelectorAll(`path[d="${display.REVIER_WIND_ARROW_PATH}"]`).length,0);assert.ok(h.container.querySelector('svg circle'));assert.match(h.container.textContent,entry.windSpeed===0?/Windgeschwindigkeit 0 vorhergesagt; kein Richtungspfeil/:/keine Windrichtung verfügbar; es wird kein Richtungspfeil erfunden/);
+  const h=await fixture(t,{entry});assert.equal(h.container.querySelectorAll(`path[d="${display.REVIER_WIND_ARROW_PATH}"]`).length,0);assert.equal(h.container.querySelectorAll('[data-revier-wind-sector]').length,0);assert.equal(h.container.querySelector('[data-revier-windrose]').dataset.windroseState,entry.windSpeed===0?'calm':'missing-direction');assert.ok(h.container.querySelector('svg circle'));assert.match(h.container.textContent,entry.windSpeed===0?/Windgeschwindigkeit 0 vorhergesagt; keine Richtungsmarkierung/:/keine Windrichtung verfügbar; die Windrose bleibt ohne Richtungsmarkierung/);
   await h.render({open:false});assert.equal(h.container.querySelectorAll('svg path').length,0);assert.match(h.container.querySelector('button').getAttribute('aria-label'),entry.windSpeed===0?/Wind 0 km\/h/:/Richtung fehlt/);
 });
 

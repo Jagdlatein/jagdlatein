@@ -108,24 +108,24 @@ test('Weather geometry and bearing reject malformed, missing, sparse and out-of-
   for (const value of [0, 90, 180, 270, 359.999]) assert.equal(helpers.createRevierGoogleFeatures([], [], weather(value)).geojson.features[0].properties.flowBearing, value);
 });
 
-test('The map requests vector heading interaction while retaining a flat initial north-up camera and a non-clickable weather arrow', async t => {
+test('The map requests vector heading interaction while retaining a flat initial north-up camera and a non-clickable neutral model point', async t => {
   const h = await fixture(t);
   assert.equal(h.sdk.maps.length, 1); assert.equal(h.sdk.layers.length, 1);
   assert.equal(h.map.options.heading, 0); assert.equal(h.map.options.tilt, 0); assert.equal(h.map.options.headingInteractionEnabled, true); assert.equal(h.map.options.tiltInteractionEnabled, false); assert.equal(h.map.options.renderingType, 'VECTOR'); assert.equal(h.map.getRenderingType(), 'RASTER', 'This fixture exercises an actual reported north-up raster fallback');
   const feature = h.layer.getFeatureById('weather'), style = h.layer.style(feature);
-  assert.equal(style.clickable, false); assert.equal(style.icon.path, display.REVIER_WIND_ARROW_PATH); assert.equal(style.icon.rotation, 180);
+  assert.equal(style.clickable, false); assert.equal(style.icon.path, h.sdk.namespace.SymbolPath.CIRCLE); assert.equal(style.icon.rotation, 0); assert.equal(style.icon.scale, 6);
   assert.deepEqual(feature.value.geometry.coordinates, point);
   assert.deepEqual(h.layer.getFeatureById('b0').value.geometry, h.props.boundaries[0].geometry, 'All rings, holes and disjoint parts retained');
   await h.call(h.layer.handler('click'), { feature }); assert.equal(h.selected.length + h.placed.length, 0, 'No private selection lookup for forecast overlay');
 });
 
-test('FROM-to-flow conversion is made once and SDK arrows preserve each native bearing', async t => {
+test('FROM-to-flow conversion and native feature bearing stay exact while the SDK model point remains neutral', async t => {
   const h = await fixture(t);
   for (const [from, expectedFlow] of [[0, 180], [90, 270], [180, 0], [270, 90], [360, 180], [225, 45]]) {
     const wind = display.getRevierWindDisplay({ windSpeed: 2, windDirection: from }); assert.equal(wind.flowBearing, expectedFlow);
     await h.render({ weather: weather(wind.flowBearing) });
     const style = h.layer.style(h.layer.getFeatureById('weather'));
-    assert.equal(style.icon.rotation, expectedFlow); assert.equal(style.icon.path, display.REVIER_WIND_ARROW_PATH); assert.equal(style.clickable, false);
+    assert.equal(h.layer.getFeatureById('weather').getProperty('flowBearing'), expectedFlow); assert.equal(style.icon.rotation, 0); assert.equal(style.icon.path, h.sdk.namespace.SymbolPath.CIRCLE); assert.equal(style.clickable, false);
   }
   assert.equal(h.sdk.maps.length, 1);
 });
@@ -135,7 +135,7 @@ test('Weather-only replacement redraws and clears Data without another map or SD
   const replacement = { point: [8.13, 47.13], flowBearing: 270 };
   await h.render({ weather: replacement });
   assert.equal(h.map, map); assert.equal(h.layer, layer); assert.equal(h.sdk.maps.length, 1); assert.equal(h.loadCalls, loads); assert.ok(layer.imports.length > initialImports);
-  assert.deepEqual(layer.getFeatureById('weather').value.geometry.coordinates, replacement.point); assert.equal(layer.style(layer.getFeatureById('weather')).icon.rotation, 270);
+  assert.deepEqual(layer.getFeatureById('weather').value.geometry.coordinates, replacement.point); assert.equal(layer.getFeatureById('weather').getProperty('flowBearing'), 270); assert.equal(layer.style(layer.getFeatureById('weather')).icon.rotation, 0); assert.equal(layer.style(layer.getFeatureById('weather')).icon.path, h.sdk.namespace.SymbolPath.CIRCLE);
   await h.render({ weather: null }); assert.equal(layer.getFeatureById('weather'), undefined); assert.equal(layer.features.size, h.props.boundaries.length + h.props.markers.length);
   await h.render({ weather: weather(null) }); const unknown = layer.style(layer.getFeatureById('weather'));
   assert.equal(unknown.icon.path, h.sdk.namespace.SymbolPath.CIRCLE); assert.equal(unknown.clickable, false); assert.equal(h.sdk.maps.length, 1); assert.equal(h.loadCalls, loads);

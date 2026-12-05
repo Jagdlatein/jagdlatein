@@ -38,9 +38,9 @@ function splitSelectors(value) {
     return group ? splitSelectors(group[1]).map(item => selector.slice(0, group.index) + item + selector.slice(group.index + group[0].length)) : [selector];
   });
 }
-function declarations(selector) {
+function declarations(selector, sheet = css()) {
   const result = {};
-  for (const rule of css().nodes) {
+  for (const rule of sheet.nodes) {
     if (rule.type !== 'rule' || !splitSelectors(rule.selector).some(item => normalize(item) === normalize(selector))) continue;
     for (const declaration of rule.nodes) if (declaration.type === 'decl') result[declaration.prop] = declaration.value;
   }
@@ -111,7 +111,10 @@ for (const google of [false, true]) for (const size of [
   assert.equal(map(h).dataset.mapTiny, String(size.tiny));
   assert.equal(map(h).style.getPropertyValue('--map-canvas-height'), size.height + 'px');
   assert.equal(map(h).style.getPropertyValue('--map-attribution-height'), size.footer + 'px');
-  for (const label of ['Ort suchen', 'Kartenebenen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Karte nach Norden ausrichten', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
+  for (const label of ['Ort suchen', 'Kartenebenen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
+  const rose = h.container.querySelector('button[aria-label="Karte nach Norden ausrichten"] [data-revier-windrose]');
+  assert.equal(Boolean(rose), size.height >= 300, 'The rose is available on usable maps and omitted in a keyboard-short frame');
+  if (rose) { assert.equal(rose.dataset.windroseHeading, '0'); assert.deepEqual([...rose.querySelectorAll('text')].map(node => node.textContent), ['N', 'O', 'S', 'W']); }
   assert.equal(h.container.querySelector('button[aria-label="Eigene Grenze zeichnen"]'), null, 'Drawing is not a permanent map button');
   assert.equal(h.container.querySelector('button[aria-label="Reviergrenze verwalten"]'), null, 'Boundary management is not a permanent map button');
   // The deliberately tiny canvas hides the whole rail. Restore usable space
@@ -180,11 +183,16 @@ for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} rail bu
   }
 });
 
-test('Tiny frames hide both conflicting overlay groups while keeping the compass reachable in normal compact frames', () => {
+test('Tiny frames hide conflicting rail groups while the usable compact map has a visible windrose', () => {
   assert.equal(declarations('.workspace[data-map-tiny=true] .tools').display, 'none');
   assert.equal(declarations('.workspace[data-map-tiny=true] .add').display, 'none');
-  assert.notEqual(declarations('.workspace[data-map-compact=true] .compass').display, 'none');
-  assert.notEqual(declarations('.workspace[data-map-compact=true] .tools .compass').display, 'none');
+  const rose = postcss.parse(fs.readFileSync(path.join(__dirname, '../styles/RevierWindRose.module.css'), 'utf8'));
+  assert.equal(declarations('.control', rose).display, 'flex');
+  assert.equal(declarations('.control>svg', rose).width, '72px');
+  assert.equal(declarations('.control>svg', rose).height, '72px');
+  assert.equal(declarations(':global([data-map-short=true]) .control>svg', rose).width, '56px');
+  assert.equal(declarations(':global([data-map-short=true]) .control>svg', rose).height, '56px');
+  for (const sheet of [css(), rose]) sheet.walkRules(rule => assert.ok(!/data-map-north-up|\.compass\b|\.north\b/.test(rule.selector), 'The north-up rose has no obsolete hide rule or old arrow control'));
   assert.equal(declarations('.workspace[data-map-compact=true] .tools button[aria-label="Karte vergrössern"]').display, 'none');
   assert.equal(declarations('.workspace[data-map-compact=true] .tools button[aria-label="Karte verkleinern"]').display, 'none');
   assert.equal(declarations('.workspace[data-map-short=true] .tools button[aria-label="Ganzes Revier anzeigen"]').display, 'none');

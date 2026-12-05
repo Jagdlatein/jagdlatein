@@ -14,6 +14,7 @@ import RevierMapCanvas from './RevierMapCanvas';
 import PageMenu from './PageMenu';
 import useSelectionPageStart from '../hooks/useSelectionPageStart';
 import useRevierPanelViewport from '../hooks/useRevierPanelViewport';
+import useRevierSelectionHeader from '../hooks/useRevierSelectionHeader';
 import { examCountries, getExamProfileDetails, examProfileLawHref } from '../lib/exam-profile';
 import { EMPTY_REVIER_SETTINGS, normalizeRevierSettings, importRevierBoundary, importRevierKml, exportRevierKml, boundaryPreview } from '../lib/revier-core';
 import { validateRevierGeometry } from '../lib/revier-geometry';
@@ -82,6 +83,9 @@ export default function MeinRevier() {
   const pinSession = useRef({});
   const currentPinSession = pinSession.current;
   const navigation = useRef(null);
+  const [navigationPending, setNavigationPending] = useState(false);
+  const [switchRequest, setSwitchRequest] = useState(null);
+  const switchRef = useRef(null);
   const lifetime = useRef({ mounted: false, generation: 0, controller: null, feedController: null, importTicket: 0, busy: false });
   const renderGeneration = lifetime.current.generation;
   const accountRef = useRef(account); accountRef.current = account;
@@ -110,6 +114,9 @@ export default function MeinRevier() {
   const heading = useRef(null);
   const boundaryTools = useRef(null);
   const live = () => lifetime.current.mounted && lifetime.current.generation === renderGeneration && originRef.current === origin;
+  const navigationOriginCurrent = () => live() && accountRef.current.phase === 'ready' && accountRef.current.accountKey === account.accountKey &&
+    boundaryAddress() === boundaryPath && (boundaryPath === null || boundaryPath === router.asPath) &&
+    JSON.stringify([router.isReady, router.asPath, router.query, accountRef.current.accountKey]) === origin;
   const canEdit = () => live() && accountRef.current.phase === 'ready' && !lifetime.current.busy;
   const canEditPin = () => canEdit() && pinSession.current === currentPinSession && (selection.view !== 'karte' || mapEntryActive(mapEntryPanelRef.current));
   const boundaryActive = () => live() && boundaryOwner.current === boundaryOrigin && boundaryMounted.current === boundaryOrigin && boundaryAddress() === boundaryPath && (boundaryPath === null || boundaryPath === router.asPath) && accountRef.current.phase === 'ready' && selection.view === 'karte' && !!territory;
@@ -135,7 +142,7 @@ export default function MeinRevier() {
   function invalidateAccount(message = 'Bitte melde dich erneut an.') {
     lifetime.current.generation++; lifetime.current.importTicket++;
     lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); lifetime.current.busy = false;
-    pinSession.current = {}; navigation.current = null;
+    pinSession.current = {}; navigation.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
     boundaryPanelRef.current = null; setBoundaryPanel(null);
     mapEntryPanelRef.current = null; setMapEntryPanel(null);
     accountRef.current = { phase: 'signed-out', accountKey: null, revision: 0, delivery: null };
@@ -189,7 +196,7 @@ export default function MeinRevier() {
   useEffect(() => {
     lifetime.current.importTicket++;
     importPreviewRef.current = null; setImportPreview(null);
-    pinSession.current = {}; navigation.current = null;
+    pinSession.current = {}; navigation.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
     pinRef.current = freshPin(); setPin(pinRef.current);
     setEditingPin(null); setError(''); setFeed(null);
     if (selection.ready) focusSelection(heading.current);
@@ -264,12 +271,46 @@ export default function MeinRevier() {
     if (chosen) query.revier = chosen;
     return { pathname: '/mein-revier', query };
   }
-  async function navigate(view, chosen) {
-    if (!live() || lifetime.current.busy || navigation.current) return false;
+  async function navigate(view, chosen, approvedSwitch = null) {
+    if (!navigationOriginCurrent() || lifetime.current.busy || navigation.current || switchRef.current && switchOwnedContext(switchRef.current) && switchRef.current !== approvedSwitch) return false;
     const ticket = {}; navigation.current = ticket;
-    try { const accepted = await router.push(destination(view, chosen), undefined, { shallow: true, scroll: false }); if (accepted === false && live()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return accepted !== false; }
-    catch { if (live()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return false; }
-    finally { if (navigation.current === ticket) navigation.current = null; }
+    setNavigationPending(true);
+    const current = () => navigation.current === ticket && navigationOriginCurrent();
+    try { const accepted = await router.push(destination(view, chosen), undefined, { shallow: true, scroll: false }); if (accepted === false && current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return accepted !== false; }
+    catch { if (current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return false; }
+    finally { if (navigation.current === ticket) { navigation.current = null; if (navigationOriginCurrent()) setNavigationPending(false); } }
+  }
+  function selectorCurrent() {
+    if (!navigationOriginCurrent() || lifetime.current.busy || navigation.current || !selection.ready || selection.invalid || !router.isReady) return false;
+    const current = readRevierSelection(router, settingsRef.current);
+    return current.ready && !current.invalid && current.view === selection.view && current.territory?.id === territory?.id;
+  }
+  function selectorCanvas() { return heading.current?.parentElement?.querySelector('[data-revier-map]') || null; }
+  function switchOwnedContext(request) {
+    return !!request && navigationOriginCurrent() && switchRef.current === request && request.origin === boundaryOrigin && request.path === boundaryPath &&
+      request.entry === mapEntryPanelRef.current && request.preview === importPreviewRef.current && request.session === pinSession.current &&
+      (!request.sketch || request.canvas === selectorCanvas() && request.canvas?.getAttribute('data-map-sketch-open') === 'true' && request.sketchNode === request.canvas?.querySelector('svg[aria-label^="Eigene Grenzskizze"]'));
+  }
+  function switchContext(request) { return selectorCurrent() && switchOwnedContext(request); }
+  function selectTerritory(event) {
+    if (!selectorCurrent()) return;
+    const value = event.currentTarget?.value ?? event.target?.value;
+    if (typeof value !== 'string' || value === territory?.id || !settingsRef.current.territories.some(item => item.id === value)) return;
+    const canvas = selectorCanvas(), sketch = canvas?.getAttribute('data-map-sketch-open') === 'true';
+    if (mapEntryPanelRef.current || importPreviewRef.current || sketch) {
+      const request = { origin: boundaryOrigin, path: boundaryPath, target: value, view: selection.view, entry: mapEntryPanelRef.current, preview: importPreviewRef.current, session: pinSession.current, canvas, sketch, sketchNode: sketch ? canvas.querySelector('svg[aria-label^="Eigene Grenzskizze"]') : null };
+      switchRef.current = request; setSwitchRequest(request);
+    } else { switchRef.current = null; setSwitchRequest(null); return navigate(selection.view, value); }
+  }
+  function confirmTerritorySwitch(request) {
+    if (!switchContext(request) || !settingsRef.current.territories.some(item => item.id === request.target) || request.target === territory?.id) return;
+    // A refused navigation retains both the open tool and its unaccepted input.
+    // Only the committed URL's existing origin effect retires those sessions.
+    return navigate(request.view, request.target, request);
+  }
+  function cancelTerritorySwitch(request) {
+    if (!selectorCurrent() || switchRef.current !== request || request.origin !== boundaryOrigin || request.path !== boundaryPath) return;
+    switchRef.current = null; setSwitchRequest(null);
   }
   function addTerritory(event) {
     event.preventDefault(); if (!canEdit()) return;
@@ -378,6 +419,25 @@ export default function MeinRevier() {
   const locked = busy || account.phase !== 'ready';
   const mapMode = account.phase === 'ready' && selection.ready && !selection.invalid && territory && selection.view === 'karte';
   const panelViewportStyle = useRevierPanelViewport(!!mapMode);
+  const selectionHeaderHeight = useRevierSelectionHeader(heading, !!mapMode);
+  const selectionPanelStyle = { ...panelViewportStyle, '--revier-selection-header-height': `${selectionHeaderHeight}px` };
+  const visibleSwitch = switchOwnedContext(switchRequest);
+  useEffect(() => {
+    const request = switchRequest;
+    if (!request) return;
+    const retire = () => {
+      if (switchRef.current !== request || !navigationOriginCurrent() || switchOwnedContext(request)) return;
+      switchRef.current = null;
+      setSwitchRequest(current => current === request ? null : current);
+    };
+    retire();
+    if (!request.sketch || switchRef.current !== request || typeof window.MutationObserver !== 'function') return;
+    // Canvas owns sketch cancellation locally; retire only this exact request
+    // when its captured sketch disappears, even without a parent render.
+    const observer = new window.MutationObserver(retire);
+    observer.observe(request.canvas, { attributes: true, attributeFilter: ['data-map-sketch-open'], childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [switchRequest, boundaryOrigin, mapEntryPanel, importPreview, currentPinSession]);
   const visibleBoundaryPanel = !!(mapMode && boundaryActive() && boundaryPanel?.origin === boundaryOrigin && boundaryPanelRef.current === boundaryPanel);
   const visibleMapEntryPanel = !!(mapMode && mapEntryActive(mapEntryPanel));
   useEffect(() => { if (visibleBoundaryPanel) boundaryHeading.current?.focus({ preventScroll: true }); }, [visibleBoundaryPanel, boundaryPanel]);
@@ -405,17 +465,18 @@ export default function MeinRevier() {
   </form></section>;
   const sourceNotes = <details className={`${styles.card} ${styles.details}`}><summary>Quellen und Grenzen</summary><p>Amtliche Meldungsquellen werden zunächst für ausgewählte Regionen eingebunden. Ein technischer Abruf ist keine vollständige rechtliche Inhaltsprüfung. Quellenänderungen sind keine automatisch bestätigten Rechtsänderungen. Eine allgemeine Jagdzeit bestätigt weder persönliche Berechtigung noch sämtliche örtlichen Bedingungen.</p><ul><li><a href="https://developers.google.com/maps/documentation/earth/import-data" target="_blank" rel="noopener noreferrer">Google Earth: eigene Geodaten importieren</a></li><li><a href="https://developers.google.com/kml/documentation/kmlreference" target="_blank" rel="noopener noreferrer">KML: Sichtbarkeit und Grenzdarstellung</a></li><li><a href="https://support.google.com/earth/answer/6327779" target="_blank" rel="noopener noreferrer">Google Earth: Aufnahmezeit der Bilder</a></li></ul><p>Google-Earth-Bilder sind keine Livebilder. Der Dateiaustausch ist kein automatischer Abgleich deiner Earth-Projekte. An Google Earth gibst du die Revierdaten durch deinen ausdrücklichen Export und Import weiter. Für Wetterprognosen wird nach deinem Abruf ein gerundeter Mittelpunkt über Jagdlateins Server an MET Norway übermittelt.</p></details>;
   return <LearningToolLayout title="Mein Revier" description="Dein persönlicher Revierbereich mit Karte, Einträgen, amtlichen Quellen und Wissen." icon="compass" headingOnly hideCommunity robots="noindex,nofollow" className={`${styles.page}${mapMode ? ` ${styles.mapPage}` : ''}`}>
-    <div ref={heading} tabIndex={-1} className={mapMode ? styles.mapHeading : undefined}>
+    <div ref={heading} tabIndex={-1} className={mapMode ? styles.mapHeading : undefined} style={mapMode ? selectionPanelStyle : undefined} data-revier-selection-header={mapMode ? '' : undefined}>
       <section className={styles.hero} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
-        {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready} onChange={event => navigate(selection.view, event.target.value)}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready || selection.invalid || navigationPending} onChange={selectTerritory}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        {visibleSwitch && <div className={styles.switchPrompt} role="group" aria-label="Offene Eingaben vor Revierwechsel" data-revier-switch-confirm=""><p><strong>Zu {settings.territories.find(item => item.id === switchRequest.target)?.name || 'deinem gewählten Revier'} wechseln?</strong> Offene Eingaben wurden noch nicht übernommen. Bereits übernommene Entwürfe bleiben erhalten.</p><button type="button" disabled={locked || navigationPending} onClick={() => confirmTerritorySwitch(switchRequest)}>Offene Eingaben verwerfen und wechseln</button><button type="button" disabled={locked || navigationPending} onClick={() => cancelTerritorySwitch(switchRequest)}>Hier bleiben</button></div>}
         {territory && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
       </section>
     </div>
     {nav}
-    <div className={mapMode ? styles.mapNotices : undefined}>
+    <div className={mapMode ? styles.mapNotices : undefined} style={mapMode ? { '--revier-selection-header-height': `${selectionHeaderHeight}px` } : undefined}>
     {error && <p role="alert" className={`${styles.status} ${styles.error}`}>{error}</p>}
     {notice && <div role="status" className={`${styles.status} ${styles.good} ${styles.feedback}${mapMode ? ` ${styles.mapFeedback}` : ''}`}><span className={mapMode ? styles.screenReader : undefined}>{notice}</span><button type="button" className={styles.noticeDismiss} aria-label="Hinweis schliessen" title={notice} onClick={event => { if (!live() || noticeRef.current !== noticeState || boundaryAddress() !== boundaryPath) return; const restore = document.activeElement === event.currentTarget; setNotice(""); if (restore) heading.current?.focus({ preventScroll: true }); }}>{mapMode ? <MapActionIcon saved={!dirty && notice === 'Dein Revier ist im Konto gespeichert.'} info={dirty || notice !== 'Dein Revier ist im Konto gespeichert.'} /> : '×'}</button></div>}
-    {dirty && (mapMode ? <button type="button" className={styles.mapSave} aria-label="Im Konto speichern" title={busy ? 'Wird gespeichert …' : 'Änderungen speichern'} aria-busy={busy} disabled={locked} onClick={() => { if (!boundaryActive() || locked || boundaryPanelRef.current || mapEntryPanelRef.current) return; const canvas = heading.current?.parentElement?.querySelector('[data-revier-map]'); if (!canvas || canvas.getAttribute('data-map-tools-open') === 'true') return; void save(); }}><MapActionIcon /><span className={styles.screenReader}>Ungespeicherter Entwurf · {busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</span></button> : <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>)}
+    {dirty && (mapMode ? <button type="button" className={styles.mapSave} aria-label="Im Konto speichern" title={busy ? 'Wird gespeichert …' : 'Änderungen speichern'} aria-busy={busy} disabled={locked} onClick={() => { if (!boundaryActive() || locked || boundaryPanelRef.current || mapEntryPanelRef.current || switchOwnedContext(switchRef.current) || navigation.current) return; const canvas = heading.current?.parentElement?.querySelector('[data-revier-map]'); if (!canvas || canvas.getAttribute('data-map-tools-open') === 'true') return; void save(); }}><MapActionIcon /><span className={styles.screenReader}>Ungespeicherter Entwurf · {busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</span></button> : <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>)}
     </div>
     {account.phase === 'loading' ? <p role="status">Dein Revierbereich wird geladen …</p> : account.phase !== 'ready' ? <section className={styles.card}><h2>Dein Revierbereich</h2><p>Deine Revierdaten wurden noch nicht geladen. Eine leere Ansicht bestätigt keine Löschung und keine Speicherung.</p><div className={styles.actions}><button type="button" className={styles.button} onClick={() => load()}>Erneut laden</button>{account.phase === 'signed-out' && <Link className={`${styles.button} ${styles.secondary}`} href="/login?next=%2Fmein-revier">Anmelden</Link>}</div></section> : !selection.ready ? <p role="status">Die Ansicht wird vorbereitet …</p> : selection.invalid ? <section className={styles.card}><h2>Auswahl prüfen</h2><p>Diese Ansicht oder dieses Revier ist in deinem Konto nicht verfügbar.</p><Link className={styles.button} href="/mein-revier" shallow>Zur Revierkarte</Link></section> : <>
       {(!territory || selection.view === 'einrichten') && <section className={styles.card}><h2>{territory ? 'Weiteres Revier' : 'Revier einrichten'}</h2><p>Deine Revierregion ist unabhängig von deinem Prüfungsziel. Eigene Gebiete sind in allen Kantonen und Bundesländern auswählbar; geprüfte amtliche Daten stehen bislang nur teilweise bereit.</p><form className={styles.form} onSubmit={addTerritory}>
@@ -427,7 +488,7 @@ export default function MeinRevier() {
       {territory && selection.view === 'uebersicht' && <RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} />}
       {territory && selection.view === 'planung' && <><RevierPlanning territory={territory} accountKey={account.accountKey} isCurrent={live} savedPlans={territory.plans || []} onSavePlan={plan => changeTerritory(current => ({ ...current, plans: [...(current.plans || []).filter(item => item.id !== plan.id), plan] }))} onRemovePlan={planId => changeTerritory(current => ({ ...current, plans: (current.plans || []).filter(item => item.id !== planId) }))} /><RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} /></>}
       {selection.view === 'gruppe' && <section className={styles.card}><RevierTeam accountKey={account.accountKey} personalSettings={settings} isCurrent={live} /></section>}
-      {territory && selection.view === 'karte' && <><RevierMapCanvas autoOpenConfiguredMap={true} showAllAvailableBoundaries={true} autoLocateGranted={true} territory={territory} territories={mapTerritories.current.value} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} externalPanelOpen={visibleBoundaryPanel || visibleMapEntryPanel} isCurrent={live} onCreateAt={prepareMapEntry} onSketchBoundary={previewSketchBoundary} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} onSelectTerritory={chosen => navigate('karte', chosen)} onSessionInvalid={message => { if (live()) invalidateAccount(message); }} />{visibleMapEntryPanel && <aside className={`${styles.boundaryTools} ${styles.mapEntryPanel}`} data-map-entry-panel="" style={panelViewportStyle} aria-label="Eintrag auf der Karte">{sharedPinEditor}</aside>}<details ref={boundaryTools} className={styles.boundaryTools} style={panelViewportStyle} open={visibleBoundaryPanel} onToggle={event => { if (!boundaryActive() || event.currentTarget !== boundaryTools.current || event.target && event.target !== event.currentTarget) return; if (event.currentTarget.open) { if (!visibleBoundaryPanel) event.currentTarget.open = false; } else closeBoundaryTools(boundaryPanel); }}><summary>Reviergrenze und Import</summary><section className={styles.card}><div className={styles.mapTitle}><h2 ref={boundaryHeading} tabIndex={-1}>Reviergrenze verwalten</h2><button type="button" className={`${styles.button} ${styles.secondary}`} aria-label="Grenzverwaltung schliessen" onClick={() => closeBoundaryTools(boundaryPanel)}>×</button></div>
+      {territory && selection.view === 'karte' && <><RevierMapCanvas autoOpenConfiguredMap={true} showAllAvailableBoundaries={true} autoLocateGranted={true} selectionHeaderHeight={selectionHeaderHeight} territory={territory} territories={mapTerritories.current.value} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} externalPanelOpen={visibleBoundaryPanel || visibleMapEntryPanel} isCurrent={live} onCreateAt={prepareMapEntry} onSketchBoundary={previewSketchBoundary} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} onSelectTerritory={chosen => navigate('karte', chosen)} onSessionInvalid={message => { if (live()) invalidateAccount(message); }} />{visibleMapEntryPanel && <aside className={`${styles.boundaryTools} ${styles.mapEntryPanel}`} data-map-entry-panel="" style={selectionPanelStyle} aria-label="Eintrag auf der Karte">{sharedPinEditor}</aside>}<details ref={boundaryTools} className={styles.boundaryTools} style={selectionPanelStyle} open={visibleBoundaryPanel} onToggle={event => { if (!boundaryActive() || event.currentTarget !== boundaryTools.current || event.target && event.target !== event.currentTarget) return; if (event.currentTarget.open) { if (!visibleBoundaryPanel) event.currentTarget.open = false; } else closeBoundaryTools(boundaryPanel); }}><summary>Reviergrenze und Import</summary><section className={styles.card}><div className={styles.mapTitle}><h2 ref={boundaryHeading} tabIndex={-1}>Reviergrenze verwalten</h2><button type="button" className={`${styles.button} ${styles.secondary}`} aria-label="Grenzverwaltung schliessen" onClick={() => closeBoundaryTools(boundaryPanel)}>×</button></div>
         <RevierBoundaryNotice source={territory.boundarySource} /><p className={styles.muted}>Einzeichnungen begründen keine Jagd- oder Zutrittsberechtigung. Amtliche Grenzen und örtliche Sonderregelungen separat prüfen.</p>{visibleBoundaryPanel && error && <p className={`${styles.status} ${styles.error}`} role="alert">{error}</p>}
         {importPreview?.panel === boundaryPanel && (() => { const summary = summarizeRevierImport(territory, importPreview.imported); return <section className={styles.status} aria-label="Importvorschau"><h3 ref={importPreviewHeading} tabIndex={-1}>{importPreview.kind === 'sketch' ? 'Grenzskizze prüfen' : 'Importvorschau'}</h3><p>{importPreview.name}</p>{importPreview.kind === 'sketch' && <SketchPreview boundary={importPreview.imported.boundary} />}<RevierBoundaryNotice source={importPreview.imported.boundarySource} /><p>{summary.additions} neue Einträge · {summary.unchanged} unverändert · {summary.conflicts} abweichende vorhandene Einträge.</p><p>{importPreview.imported.boundary ? importPreview.kind === 'sketch' ? 'Deine Skizze wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die Grenze aus der Datei wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die bestehende Reviergrenze bleibt erhalten.'} Nicht in der Datei enthaltene Einträge bleiben erhalten.</p><div className={styles.actions}><button type="button" className={styles.button} disabled={locked} onClick={() => applyImport(false)}>Import übernehmen · vorhandene Einträge behalten</button>{summary.conflicts > 0 && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked} onClick={() => applyImport(true)}>Import übernehmen · geänderte Einträge ersetzen</button>}<button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEdit() && boundaryPanelActive(boundaryPanel) && importPreviewRef.current === importPreview) { importPreviewRef.current = null; setImportPreview(null); lifetime.current.importTicket++; } }}>Verwerfen</button></div></section>; })()}
         <RevierBoundaryPicker territory={territory} accountKey={account.accountKey} onSelect={previewOfficialBoundary} disabled={locked} isCurrent={() => boundaryPanelActive(boundaryPanel)} />

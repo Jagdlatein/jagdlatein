@@ -28,9 +28,22 @@ function harness(query = {}, ready = true) {
   };
   const load = createLoader({ react: hooks, 'next/router': { useRouter: () => router },
     '../hooks/useSelectionPageStart': { __esModule: true, default: () => ({ focusSelection() { focus++; } }) },
+    // This element-tree harness attaches no DOM refs or browser viewport. The
+    // real measured header/panel lifetimes are covered in the DOM suites.
+    '../hooks/useRevierPanelViewport': { __esModule: true, default: () => ({}) },
+    '../hooks/useRevierSelectionHeader': { __esModule: true, default: () => 0 },
   });
   const product = load('components/MeinRevier.js');
-  function render() { cursor = 0; dirty = false; tree = product.default(); }
+  function render() {
+    cursor = 0; dirty = false; tree = product.default();
+    // Attach the same parent/map relationship needed by the existing map-save
+    // guard; ReactDOM's actual ref lifetime is exercised in the DOM suites.
+    const header = walk(tree, node => node.type === 'div' && node.props['data-revier-selection-header'] === '')[0];
+    if (header) header.props.ref.current = { focus() {}, parentElement: { querySelector(selector) {
+      if (selector !== '[data-revier-map]') return null;
+      return { getAttribute(name) { return name === 'data-map-tools-open' ? String(Boolean(walk(tree, node => node.type === load('components/RevierMapCanvas.js').default)[0]?.props.externalPanelOpen)) : name === 'data-map-sketch-open' ? 'false' : null; }, querySelector() { return null; } };
+    } } };
+  }
   function flush() { let tries = 0; do { if (++tries > 30) throw new Error('Unstable render'); render(); while (queue.length) queue.shift()(); } while (dirty); return tree; }
   const nodes = (type, predicate = () => true) => walk(tree, node => node.type === type && predicate(node));
   const button = text => { const result = nodes('button', node => words(node).includes(text)); assert.equal(result.length, 1, text); return result[0]; };

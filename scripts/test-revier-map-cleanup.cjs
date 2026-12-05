@@ -156,7 +156,8 @@ test('Actual short map frames activate compact controls even inside a tall brows
   const h=await fixture(t,{height:376,footerHeight:44});Object.defineProperty(h.window,'innerHeight',{configurable:true,value:900});await h.render();const workspace=h.container.querySelector('[data-revier-map]');assert.equal(workspace.dataset.mapCompact,'true','420px actual workspace is compact despite a900px browser viewport');
   await h.resize(360,600,44);assert.equal(workspace.dataset.mapCompact,'false');await h.resize(320,276,44);assert.equal(workspace.dataset.mapCompact,'true');assert.equal(h.surface().getAttribute('viewBox'),'0 0 320 276');assert.equal(h.created.length,0);
   // Boundary management moved into the panel, leaving two header buttons.
-  const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapCanvas.module.css'),'utf8');assert.match(css,/\.workspace\[data-map-compact=true\][^}]*Karte vergrössern[^}]*display:none/);const locate=css.match(/\.locate\{([^}]+)\}/)?.[1];assert.ok(locate);assert.match(locate,/top:12px/);assert.match(locate,/right:64px/);assert.doesNotMatch(locate,/bottom:(?!auto)[^;}]*/,'Location is kept in its own header slot rather than colliding with the vertical toolbar');
+  // Match the standalone placement rule, not the shared button-style group.
+  const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapCanvas.module.css'),'utf8');assert.match(css,/\.workspace\[data-map-compact=true\][^}]*Karte vergrössern[^}]*display:none/);const locate=css.match(/(?:^|})\s*\.locate\{([^}]+)\}/)?.[1];assert.ok(locate);assert.match(locate,/top:12px/);assert.match(locate,/right:64px/);assert.doesNotMatch(locate,/bottom:(?!auto)[^;}]*/,'Location is kept in its own header slot rather than colliding with the vertical toolbar');
 });
 
 test('A deliberately loaded synthetic model keeps METcredit visible after closing the weather and explanation panels',async t=>{

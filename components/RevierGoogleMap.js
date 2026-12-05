@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
-import { REVIER_WIND_ARROW_PATH } from '../lib/revier-weather-display';
 import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
 
@@ -459,11 +458,10 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
         ticket.layer = new maps.Data({ map: ticket.map });
         ticket.styleForFeature = feature => {
           const role = feature.getProperty('role'), point = ['facility', 'observation', 'cluster'].includes(role);
-          // Point icons stay upright on the screen. Express the geographic
-          // wind bearing relative to the actual SDK heading, not a pending prop.
+          // The geographic forecast position is a neutral, noninteractive dot.
+          // Direction belongs to the separately labelled forecast wind rose.
           if (role === 'weather') {
-            const direction = feature.getProperty('flowBearing'), measured = orientation(ticket), neutral = direction === null || !measured.known;
-            return { clickable: false, zIndex: 12, icon: { path: neutral ? maps.SymbolPath.CIRCLE : REVIER_WIND_ARROW_PATH, rotation: neutral ? 0 : normalizedHeading((direction ?? 0) - measured.heading), scale: neutral ? 6 : 1.2, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } };
+            return { clickable: false, zIndex: 12, icon: { path: maps.SymbolPath.CIRCLE, rotation: 0, scale: 6, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } };
           }
           if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
           const boundaryStyle = getRevierBoundaryDisplayStyle(role, ticket.styleZoom);
