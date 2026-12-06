@@ -67,6 +67,11 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     catch { if (phase === 'ready') { phase = 'expired'; error = expired; } }
   }
   else if (selected.data) { phase = 'idle'; error = ''; }
+  // The validated presentation is recreated on each render. Actions belong to
+  // the underlying forecast revision, including renders React later discards.
+  // A new response or origin gets a different opaque ticket; invalid/expired
+  // data never exposes one.
+  const forecastRevision = useMemo(() => ({}), [origin, selected.data]);
   function automaticCurrent() {
     return active() && latest.current.allowAutomatic === true && automaticPreference.current?.owner === preferenceScope && automaticPreference.current.enabled === true;
   }
@@ -264,5 +269,5 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     if (!active() || !automaticAvailable || preferenceOwner.current !== preferenceScope) return false;
     return setAutomatic((event.currentTarget?.checked ?? event.target?.checked) === true);
   }
-  return { phase, point, data, error, load, automaticAvailable, automatic, automaticMemoryOnly, setAutomatic, changeAutomatic };
+  return { phase, point, data, forecastRevision: data ? forecastRevision : null, error, load, automaticAvailable, automatic, automaticMemoryOnly, setAutomatic, changeAutomatic };
 }
