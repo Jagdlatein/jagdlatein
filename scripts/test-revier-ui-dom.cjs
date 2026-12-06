@@ -15,6 +15,13 @@ const wrap = component => ({ __esModule: true, default: component });
 async function fixture(t, { query = {}, strict = true, commitMapEntrySynchronously = false } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://example.invalid/mein-revier', pretendToBeVisual: true });
   const descriptors = new Map(), calls = [], navigations = [], planning = [], weather = [], scrolls = [], timers = new Map();
+  // These Main/navigation cases explicitly keep weather off. A separate suite
+  // covers the real map's absent-preference automatic first load.
+  const weatherPreferenceReads = [], weatherPreferenceViolations = [];
+  const weatherPreferenceKey = /^jagdlatein:revier-weather-auto:v1:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+  const denyWeatherStorage = operation => { weatherPreferenceViolations.push(operation); throw Error('Only explicit off weather preference reads are allowed'); };
+  const weatherStorage = new Proxy({ getItem(key) { if (typeof key !== 'string' || !weatherPreferenceKey.test(key)) return denyWeatherStorage('getItem'); weatherPreferenceReads.push({ key, value: '0' }); return '0'; } }, { get(target, key) { if (key === 'getItem') return target.getItem; return () => denyWeatherStorage(String(key)); }, set() { return denyWeatherStorage('set'); } });
+  Object.defineProperty(dom.window, 'localStorage', { configurable: true, value: weatherStorage });
   const nativeTimeout = global.setTimeout, nativeClear = global.clearTimeout;
   let timerId = 0, root, disposed = false, closed = false, probe = 0, layoutAction;
   dom.window.scrollTo = point => scrolls.push(point);
@@ -74,11 +81,12 @@ async function fixture(t, { query = {}, strict = true, commitMapEntrySynchronous
   async function close() {
     if (closed) return; closed = true; await unmount(); timers.clear(); dom.window.close();
     for (const [name, descriptor] of descriptors) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; }
+    assert.equal(weatherPreferenceViolations.length, 0); assert.ok(weatherPreferenceReads.every(item => weatherPreferenceKey.test(item.key) && item.value === '0'));
   }
   t.after(close);
   await React.act(async () => root.render(tree()));
   const matches = (selector, text) => [...container.querySelectorAll(selector)].filter(node => node.textContent.includes(text));
-  return { container, dom, calls, navigations, planning, weather, scrolls, timers, core, planApi, router, nativeProps, close, unmount,
+  return { container, dom, calls, navigations, planning, weather, scrolls, timers, weatherPreferenceReads, weatherPreferenceViolations, core, planApi, router, nativeProps, close, unmount,
     button(text) { const found = matches('button', text); assert.equal(found.length, 1, text); return found[0]; },
     async respond(call, data, status = 200) { assert.ok(call, 'Deferred request exists'); await React.act(async () => call.resolve(Response.json(data, { status }))); },
     async ready(value = settings(), accountKey = A, revision = 3) {

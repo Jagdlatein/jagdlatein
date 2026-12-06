@@ -69,7 +69,7 @@ test('Actual cached replacement, calm, missing direction and expiry never leave 
   await h.open(); await h.click('Prognose laden'); await h.click('Kartenwetter schliessen'); noDirection(hud(h), 'unloaded'); assert.equal(Boolean(h.point()), false);
   await h.respond(h.jobs.at(-1), model({ direction: false })); noDirection(hud(h), 'missing-direction'); assert.ok(h.point());
   await h.open(); await h.click('Prognose laden'); await h.respond(h.jobs.at(-1), model()); await h.click('Kartenwetter schliessen'); assert.ok(sector(hud(h)));
-  h.setNow(START + 8 * 3600000); await h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('focus'))); noDirection(hud(h), 'unloaded'); assert.equal(Boolean(h.point()), false); assert.match(h.container.querySelector('button[data-revier-map-weather]').textContent, /Prognose abgelaufen/); assert.equal(h.jobs.length, 3);
+  h.setNow(START + 8 * 3600000); await h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('focus'))); noDirection(hud(h), 'unloaded'); assert.equal(Boolean(h.point()), false); assert.equal(h.container.querySelector('[data-revier-map-weather]'), null); assert.match(h.button('Wind & Wetter').title, /abgelaufen/); assert.equal(h.button('Wind & Wetter').getAttribute('data-weather-phase'), 'expired'); assert.equal(h.jobs.length, 3);
 });
 
 test('Map HUD is absent behind permission, tool pages, placement and insufficient height, then restores as one control', async t => {

@@ -19,7 +19,8 @@ async function fixture(t,extra={}){
   }
   const oldError=console.error;console.error=(...args)=>{errors.push(args.map(String).join(' '));oldError(...args)};
   const Component=createLoader()('components/RevierMapWeather.js').default;
-  let props={weather:{phase:'ready',data:model(),point:{lat:47.01,lon:8.01},error:''},entry:{...first},country:'CH',open:true,hidden:false,disabled:false,onOpen:()=>events.push(['open']),onClose:()=>events.push(['close']),onLoad:()=>events.push(['load']),onSelect:value=>events.push(['select',value]),onFit:()=>events.push(['fit']),...extra};
+  const trigger=dom.window.document.createElement('button');trigger.textContent='Wind & Wetter';dom.window.document.body.append(trigger);
+  let props={weather:{phase:'ready',data:model(),point:{lat:47.01,lon:8.01},error:''},entry:{...first},country:'CH',open:true,hidden:false,disabled:false,triggerRef:{current:trigger},onOpen:()=>events.push(['open']),onClose:()=>events.push(['close']),onLoad:()=>events.push(['load']),onSelect:value=>events.push(['select',value]),onFit:()=>events.push(['fit']),...extra};
   const container=dom.window.document.getElementById('root'),root=local('react-dom/client').createRoot(container);
   async function act(callback){await React.act(async()=>{callback?.();await new Promise(done=>setImmediate(done))})}
   const render=async(next={})=>{props={...props,...next};await act(()=>root.render(React.createElement(React.StrictMode,null,React.createElement(Component,props))))};
@@ -27,7 +28,7 @@ async function fixture(t,extra={}){
   const click=label=>act(()=>button(label).dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true})));
   async function unmount(){if(!disposed){await act(()=>root.unmount());disposed=true}}
   t.after(async()=>{try{await unmount();assert.equal(network.length,0);assert.equal(storage.length,0);assert.equal(geolocation.length,0);assert.equal(errors.filter(value=>/not wrapped in act|unmounted component|Cannot update a component/i.test(value)).length,0)}finally{console.error=oldError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
-  await render();return{container,window:dom.window,events,network,render,act,button,click,unmount,get props(){return props}};
+  await render();return{container,window:dom.window,events,network,trigger,render,act,button,click,unmount,get props(){return props}};
 }
 
 test('North/east origins become south/west flow arrows, including the equivalent360degree origin',()=>{
@@ -72,7 +73,7 @@ test('Changing the actual entry replaces direction and omits missing gust while 
 
 for(const entry of [{...first,windSpeed:0},{...first,windDirection:undefined}])test(`Actual DOM never draws an invented arrow for ${entry.windSpeed===0?'calm':'missing direction'}`,async t=>{
   const h=await fixture(t,{entry});assert.equal(h.container.querySelectorAll(`path[d="${display.REVIER_WIND_ARROW_PATH}"]`).length,0);assert.equal(h.container.querySelectorAll('[data-revier-wind-sector]').length,0);assert.equal(h.container.querySelector('[data-revier-windrose]').dataset.windroseState,entry.windSpeed===0?'calm':'missing-direction');assert.ok(h.container.querySelector('svg circle'));assert.match(h.container.textContent,entry.windSpeed===0?/Windgeschwindigkeit 0 vorhergesagt; keine Richtungsmarkierung/:/keine Windrichtung verfügbar; die Windrose bleibt ohne Richtungsmarkierung/);
-  await h.render({open:false});assert.equal(h.container.querySelectorAll('svg path').length,0);assert.match(h.container.querySelector('button').getAttribute('aria-label'),entry.windSpeed===0?/Wind 0 km\/h/:/Richtung fehlt/);
+  await h.render({open:false});assert.equal(h.container.innerHTML,'','Closed details must not add a weather bar or draw an invented wind mark');
 });
 
 test('Hour selection contains only real model times, including gaps, and only emits a local callback',async t=>{
@@ -90,25 +91,25 @@ for(const[country,expected]of [['CH','MeteoSchweiz'],['DE','DWD'],['AT','GeoSphe
   const h=await fixture(t,{country}),link=[...h.container.querySelectorAll('details a')].find(item=>item.textContent.includes('Wetter und Warninformationen'));assert.ok(link);assert.match(link.textContent,new RegExp(expected));assert.equal(new URL(link.href).protocol,'https:');assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.equal(h.events.length,0);
 });
 
-test('Closed view is a compact single button whose details require an explicit click',async t=>{
-  const h=await fixture(t,{open:false}),button=h.container.querySelector('button');assert.equal(h.container.querySelectorAll('button').length,1);assert.equal(h.container.querySelector('aside,select,details'),null);assert.equal(button.getAttribute('aria-expanded'),'false');assert.match(button.textContent,/Prognose · 20:00/);assert.match(button.textContent,/Modellpunkt · kein Livewert/);assert.match(button.getAttribute('aria-label'),/-2 Grad.*18 Kilometer pro Stunde.*aus N/);
-  await h.act(()=>button.dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));assert.deepEqual(h.events,[['open']]);assert.equal(h.container.querySelector('aside'),null,'Owner must explicitly commit the presentation change');await h.render({open:true});assert.ok(h.container.querySelector('aside'));
+test('Closed presentation leaves the map unobstructed; its existing owner trigger alone opens the details',async t=>{
+  const h=await fixture(t,{open:false});assert.equal(h.container.innerHTML,'');assert.equal(h.container.querySelector('aside,select,details,button'),null);assert.equal(h.events.length,0);assert.equal(h.window.document.activeElement===h.trigger,false,'Closed weather never steals focus on mount');
+  await h.render({open:true});assert.ok(h.container.querySelector('aside'));assert.match(h.container.textContent,/-2\s*°C/);assert.match(h.container.textContent,/18\s*km\/h/);assert.match(h.container.textContent,/aus N/);assert.equal(h.events.length,0,'The owner commits the open state; presentation starts no requests');
 });
 
 test('Initial and loading states clearly require an explicit current forecast request and expose rounded point only',async t=>{
   const h=await fixture(t,{entry:null,weather:{phase:'idle',point:{lat:47.01,lon:8.01},data:null,error:''}});assert.match(h.container.textContent,/Keine Live-Messung/);assert.match(h.container.querySelector('.consent').textContent,/47\.01, 8\.01.*Reviername, Konto und genaue Grenze werden nicht mitgesendet/s);assert.equal(h.container.querySelector('select,svg path'),null);assert.equal(h.events.length,0);
-  await h.click('Prognose laden');assert.deepEqual(h.events,[['load']]);await h.render({weather:{...h.props.weather,phase:'loading'}});assert.equal(h.button('Prognose wird geladen …').disabled,true);await h.click('Prognose wird geladen …');assert.deepEqual(h.events,[['load']]);await h.render({open:false});assert.match(h.container.textContent,/Wird geladen/);
+  await h.click('Prognose laden');assert.deepEqual(h.events,[['load']]);await h.render({weather:{...h.props.weather,phase:'loading'}});assert.equal(h.button('Prognose wird geladen …').disabled,true);await h.click('Prognose wird geladen …');assert.deepEqual(h.events,[['load']]);await h.render({open:false});assert.equal(h.container.innerHTML,'','Loading does not restore the removed weather bar');
 });
 
 test('Missing boundary, expired, blocked and error states never pretend to contain current model values',async t=>{
-  const h=await fixture(t,{entry:null,weather:{phase:'idle',point:null,data:null,error:''}});assert.match(h.container.textContent,/Hinterlege eine Reviergrenze/);assert.equal([...h.container.querySelectorAll('button')].some(item=>item.textContent==='Prognose laden'),false);await h.render({open:false});assert.match(h.container.textContent,/Reviergrenze fehlt/);
-  await h.render({weather:{phase:'expired',point:{lat:47.01,lon:8.01},data:null,error:'Bitte erneut abrufen.'}});assert.match(h.container.textContent,/Prognose abgelaufen/);await h.render({open:true,weather:{phase:'blocked',point:{lat:47.01,lon:8.01},data:null,error:'Bitte erneut anmelden.'}});assert.equal(h.button('Prognose laden').disabled,true);assert.match(h.container.querySelector('[role="status"]').textContent,/erneut anmelden/);
+  const h=await fixture(t,{entry:null,weather:{phase:'idle',point:null,data:null,error:''}});assert.match(h.container.textContent,/Hinterlege eine Reviergrenze/);assert.equal([...h.container.querySelectorAll('button')].some(item=>item.textContent==='Prognose laden'),false);await h.render({open:false});assert.equal(h.container.innerHTML,'');
+  await h.render({open:true,weather:{phase:'expired',point:{lat:47.01,lon:8.01},data:null,error:'Bitte erneut abrufen.'}});assert.match(h.container.textContent,/Bitte erneut abrufen/);assert.equal(h.container.querySelector('.metrics'),null);await h.render({open:true,weather:{phase:'blocked',point:{lat:47.01,lon:8.01},data:null,error:'Bitte erneut anmelden.'}});assert.equal(h.button('Prognose laden').disabled,true);assert.match(h.container.querySelector('[role="status"]').textContent,/erneut anmelden/);
   await h.render({weather:{phase:'error',point:{lat:47.01,lon:8.01},data:null,error:'Synthetischer Abruffehler'}});assert.equal(h.container.querySelector('[role="alert"]').textContent,'Synthetischer Abruffehler');assert.equal(h.container.querySelectorAll('svg path').length,0);
 });
 
 test('Disabled controls cannot request, select or fit while the explicit close action remains available',async t=>{
   const h=await fixture(t,{disabled:true});assert.equal(h.button('Prognose laden').disabled,true);assert.equal(h.button('Prognosepunkt auf der Karte zeigen').disabled,true);assert.equal(h.container.querySelector('select').disabled,true);await h.click('Prognose laden');await h.click('Prognosepunkt auf der Karte zeigen');assert.equal(h.events.length,0);await h.click('Kartenwetter schliessen');assert.deepEqual(h.events,[['close']]);
-  await h.render({open:false});assert.equal(h.container.querySelector('button').disabled,true);await h.act(()=>h.container.querySelector('button').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));assert.deepEqual(h.events,[['close']]);
+  await h.render({open:false});assert.equal(h.container.innerHTML,'');assert.deepEqual(h.events,[['close']]);
 });
 
 test('Model, fetch, check and next-fetch timestamps stay separate; deprecation is explained without inventing a date',async t=>{
@@ -120,25 +121,24 @@ test('Hidden or unmounted presentation removes every overlay without a retained 
   const h=await fixture(t);await h.render({hidden:true});assert.equal(h.container.innerHTML,'');assert.equal(h.events.length,0);await h.render({hidden:false});assert.ok(h.container.querySelector('aside'));await h.unmount();assert.equal(h.container.innerHTML,'');assert.equal(h.events.length,0);
 });
 
-test('Opening focuses the real heading without scrolling, Escape closes from a nested control and returns focus to the strip',async t=>{
+test('Opening focuses the real heading without scrolling, Escape closes from a nested control and returns focus to the existing map trigger',async t=>{
   const h=await fixture(t,{open:false}),focusCalls=[],prototype=h.window.HTMLElement.prototype,originalFocus=prototype.focus;
   prototype.focus=function(options){focusCalls.push({element:this,options});return originalFocus.call(this,options)};
-  const originalStrip=h.container.querySelector('button');await h.act(()=>originalStrip.dispatchEvent(new h.window.MouseEvent('click',{bubbles:true})));assert.deepEqual(h.events,[['open']]);await h.render({open:true});
+  await h.act(()=>h.trigger.focus());assert.equal(h.window.document.activeElement,h.trigger);await h.render({open:true});
   const heading=h.container.querySelector('h2');assert.equal(h.window.document.activeElement,heading);assert.equal(heading.tabIndex,-1);assert.ok(focusCalls.some(item=>item.element===heading&&item.options?.preventScroll===true));
   const select=h.container.querySelector('select');await h.act(()=>select.focus());assert.equal(h.window.document.activeElement,select);await h.render({entry:{...second}});assert.equal(h.window.document.activeElement,select,'A local hour update must not refocus the heading');
-  let escapedOutside=0;h.window.document.addEventListener('keydown',()=>escapedOutside++);const escape=new h.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true});await h.act(()=>select.dispatchEvent(escape));assert.equal(escape.defaultPrevented,true);assert.equal(escapedOutside,0,'Escape is consumed by the panel instead of reaching outside map shortcuts');assert.deepEqual(h.events,[['open'],['close']]);
-  await h.render({open:false});const strip=h.container.querySelector('button');assert.equal(h.window.document.activeElement,strip);assert.ok(focusCalls.some(item=>item.element===strip&&item.options?.preventScroll===true));assert.equal(h.network.length,0);
+  let escapedOutside=0;h.window.document.addEventListener('keydown',()=>escapedOutside++);const escape=new h.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true});await h.act(()=>select.dispatchEvent(escape));assert.equal(escape.defaultPrevented,true);assert.equal(escapedOutside,0,'Escape is consumed by the panel instead of reaching outside map shortcuts');assert.deepEqual(h.events,[['close']]);
+  await h.render({open:false});assert.equal(h.container.innerHTML,'');assert.equal(h.window.document.activeElement,h.trigger);assert.ok(focusCalls.some(item=>item.element===h.trigger&&item.options?.preventScroll===true));assert.equal(h.network.length,0);
 });
 
 test('Hiding weather for a competing map tool does not steal focus or expose a second panel',async t=>{
   const h=await fixture(t),outside=h.window.document.createElement('button');outside.textContent='Synthetic other map tool';h.container.parentElement.append(outside);await h.act(()=>outside.focus());
-  await h.render({hidden:true,open:false});assert.equal(h.container.innerHTML,'');assert.equal(h.window.document.activeElement,outside);await h.render({hidden:false,open:false});assert.equal(h.window.document.activeElement,outside,'Returning a previously hidden strip must not steal focus from the current tool');assert.equal(h.container.querySelector('aside'),null);assert.equal(h.events.length,0);
+  await h.render({hidden:true,open:false});assert.equal(h.container.innerHTML,'');assert.equal(h.window.document.activeElement,outside);await h.render({hidden:false,open:false});assert.equal(h.window.document.activeElement,outside,'Returning closed weather must not steal focus from the current tool');assert.equal(h.container.querySelector('aside'),null);assert.equal(h.events.length,0);
 });
 
 test('Declared compact420px CSS box budgets use a short footer and preserve the Google64px provider strip',()=>{
-  const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapWeather.module.css'),'utf8'),strip=css.match(/\.strip\{([^}]+)\}/)[1],panel=css.match(/\.panel\{([^}]+)\}/)[1];
-  assert.match(strip,/box-sizing:border-box/);assert.match(strip,/top:80px/);assert.match(strip,/left:12px/);assert.match(strip,/right:76px/);assert.match(strip,/max-height:calc\(100% - var\(--map-attribution-height,44px\) - 148px\)/);assert.match(strip,/overflow:auto/);
-  const cardHeight=420-44-148,cardBottom=80+cardHeight,providerTop=420-44-64;assert.equal(cardHeight,228);assert.ok(cardBottom<=providerTop);assert.ok(320-76-12>=232,'At320px the weather control has232px width rather than a tiny middle column');
+  const css=fs.readFileSync(path.join(__dirname,'../styles/RevierMapWeather.module.css'),'utf8'),panel=css.match(/\.panel\{([^}]+)\}/)[1];
+  assert.doesNotMatch(css,/\.strip\b/,'Removed weather-bar styling must not remain as a hidden alternative');const providerTop=420-44-64;
   assert.match(panel,/box-sizing:border-box/);assert.match(panel,/top:12px/);assert.match(panel,/max-height:calc\(100% - var\(--map-attribution-height,44px\) - 92px\)/);assert.match(panel,/overflow:auto/);assert.ok(12+(420-44-92)<=providerTop);assert.match(css,/\.time select\{[^}]*min-height:44px/);assert.match(css,/@media\(max-width:360px\)/);
   // These arithmetic/source checks do not claim a visually rendered phone test.
 });

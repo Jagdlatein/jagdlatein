@@ -10,11 +10,11 @@ const preferenceEvent = 'jagdlatein-weather-auto-change';
 // Different windows/documents and accounts never share this in-memory map.
 const documentPreferences = new WeakMap();
 function rememberedPreference(account) { return typeof window === 'undefined' ? null : documentPreferences.get(window)?.get(account) || null; }
-function rememberPreference(account, enabled, memoryOnly) {
+function rememberPreference(account, enabled, memoryOnly, explicit = true) {
   if (typeof window === 'undefined') return;
   let entries = documentPreferences.get(window);
   if (!entries) { entries = new Map(); documentPreferences.set(window, entries); }
-  entries.set(account, { enabled, memoryOnly });
+  entries.set(account, { enabled, memoryOnly, explicit });
 }
 const foreground = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && (typeof navigator === 'undefined' || navigator.onLine !== false);
 const unavailable = 'Die Prognose konnte nicht geladen werden. Bitte nutze den amtlichen Wetterdienst.';
@@ -27,10 +27,11 @@ const initial = origin => ({ origin, phase: 'idle', data: null, error: '' });
 function boundaryIdentity(value) { try { return JSON.stringify(value ?? null); } catch { return null; } }
 function cancelBody(body) { try { Promise.resolve(body?.cancel()).catch(() => {}); } catch { /* An active reader owns cancellation. */ } }
 
-// Manual loads stay one-off. Automatic loads require an explicit account/device
-// preference, run only in the visible online app, and respect our server's
-// nextFetchAt plus bounded retry pauses. Only a Boolean preference is persisted.
-export default function useRevierWeather({ territory, accountKey, scopeKey = null, routePath, disabled = false, allowAutomatic = false, isCurrent = alwaysCurrent, onSessionInvalid } = {}) {
+// Manual loads stay one-off. A map may opt into the automatic default only
+// when the device has no explicit choice. Automatic loads stay foreground-only
+// and respect nextFetchAt plus bounded pauses. Only explicit Boolean choices
+// are persisted; rendering the default never writes device preferences.
+export default function useRevierWeather({ territory, accountKey, scopeKey = null, routePath, disabled = false, allowAutomatic = false, defaultAutomatic = false, isCurrent = alwaysCurrent, onSessionInvalid } = {}) {
   const boundaryKey = boundaryIdentity(territory?.boundary);
   // Camera/UI renders do not repeat full topology/centroid work. The complete
   // serialized boundary still changes on an in-place coordinate mutation.
@@ -44,7 +45,7 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
   if (previousAccount.current !== accountKey) { previousAccount.current = accountKey; invalid.current = false; }
   latest.current = { origin, disabled, allowAutomatic, isCurrent, onSessionInvalid };
   const preferenceOwner = useRef(null);
-  if (!preferenceOwner.current || preferenceOwner.current.accountKey !== accountKey || preferenceOwner.current.allowed !== allowAutomatic) preferenceOwner.current = { accountKey, allowed: allowAutomatic };
+  if (!preferenceOwner.current || preferenceOwner.current.accountKey !== accountKey || preferenceOwner.current.allowed !== allowAutomatic || preferenceOwner.current.defaultAutomatic !== (defaultAutomatic === true)) preferenceOwner.current = { accountKey, allowed: allowAutomatic, defaultAutomatic: defaultAutomatic === true };
   const preferenceScope = preferenceOwner.current;
   const automaticPreference = useRef(null), automaticPlan = useRef(null), quotaPause = useRef(null);
   if (automaticPlan.current?.origin !== origin) automaticPlan.current = { origin, due: 0, failures: 0 };
@@ -75,15 +76,15 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     operation.current = null; job.cancel();
     if (active()) setState(previous => previous.origin === origin && previous.phase === 'loading' ? { ...previous, phase: previous.data ? 'ready' : 'idle', error: '' } : previous);
   }
-  function applyPreference(enabled, memoryOnly = false) {
-    const next = { owner: preferenceScope, enabled, memoryOnly };
+  function applyPreference(enabled, memoryOnly = false, explicit = true) {
+    const next = { owner: preferenceScope, enabled, memoryOnly, explicit };
     automaticPreference.current = next;
-    setPreference(previous => previous?.owner === next.owner && previous.enabled === enabled && previous.memoryOnly === memoryOnly ? previous : next);
+    setPreference(previous => previous?.owner === next.owner && previous.enabled === enabled && previous.memoryOnly === memoryOnly && previous.explicit === explicit ? previous : next);
     if (!enabled) cancelAutomatic();
   }
   function setAutomatic(enabled) {
     if (!active() || !automaticAvailable || typeof enabled !== 'boolean' || preferenceOwner.current !== preferenceScope) return false;
-    if (automaticPreference.current?.owner === preferenceScope && automaticPreference.current.enabled === enabled) return false;
+    if (automaticPreference.current?.owner === preferenceScope && automaticPreference.current.enabled === enabled && automaticPreference.current.explicit === true) return false;
     let memoryOnly = false;
     try { window.localStorage.setItem(preferenceKey(accountKey), enabled ? '1' : '0'); } catch { memoryOnly = true; }
     if (enabled && !data) automaticPlan.current = { origin, due: 0, failures: 0 };
@@ -127,11 +128,28 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
   useEffect(() => {
     if (!automaticAvailable || !active()) return;
     const remembered = rememberedPreference(accountKey);
-    let storage = null, enabled = remembered?.enabled ?? (automaticPreference.current?.owner === preferenceScope && automaticPreference.current.enabled === true);
-    let memoryOnly = remembered?.memoryOnly ?? (automaticPreference.current?.owner === preferenceScope && automaticPreference.current.memoryOnly === true);
-    try { storage = window.localStorage; if (!memoryOnly) enabled = storage.getItem(preferenceKey(accountKey)) === '1'; } catch { memoryOnly = true; }
-    rememberPreference(accountKey, enabled, memoryOnly);
-    applyPreference(enabled, memoryOnly);
+    let storage = null, explicit = remembered?.explicit === true;
+    let enabled = explicit && remembered.enabled === true, memoryOnly = remembered?.memoryOnly === true;
+    try {
+      storage = window.localStorage;
+      if (!memoryOnly || !explicit) {
+        const stored = storage.getItem(preferenceKey(accountKey));
+        memoryOnly = false;
+        // A previously explicit persisted choice that disappeared was cleared
+        // while this hook was absent. Do not revive its old enabled value.
+        if (stored === null) enabled = explicit ? false : defaultAutomatic === true;
+        else { enabled = stored === '1'; explicit = true; }
+      }
+    } catch {
+      // An unreadable store does not grant the map's default. Keep only an
+      // explicit session fallback, or an already withdrawn/disabled choice.
+      if (!(remembered?.memoryOnly === true && explicit)) {
+        enabled = false; explicit = explicit && remembered.enabled === false;
+      }
+      memoryOnly = true;
+    }
+    rememberPreference(accountKey, enabled, memoryOnly, explicit);
+    applyPreference(enabled, memoryOnly, explicit);
     const changed = event => {
       if (!active() || preferenceOwner.current !== preferenceScope || !storage || event.storageArea !== storage || event.key !== null && event.key !== preferenceKey(accountKey)) return;
       // Events may have been queued before a newer local choice. Re-read the
@@ -144,7 +162,7 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     const localChanged = event => {
       if (!active() || preferenceOwner.current !== preferenceScope || event.detail?.accountKey !== accountKey) return;
       const current = rememberedPreference(accountKey);
-      if (current) applyPreference(current.enabled, current.memoryOnly);
+      if (current) applyPreference(current.enabled, current.memoryOnly, current.explicit);
     };
     window.addEventListener('storage', changed);
     window.addEventListener(preferenceEvent, localChanged);
