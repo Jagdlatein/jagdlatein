@@ -41,6 +41,17 @@ const NO_TERRITORIES = Object.freeze([]);
 const boundaryKindLabel = (kind, entry) => entry?.boundarySource?.sourceId === 'ch-sg-jagdreviere-20240819'
   ? entry.category : kind === 'special-area' ? 'Schongebiet' : 'Banngebiet';
 const uniqueBoundarySources = values => [...new Map(values.filter(Boolean).map(value => [value.sourceId, value])).values()];
+function observationDisplayTime(value) {
+  if (typeof value !== 'string') return null;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!parts) return null;
+  const [year, month, day, hour, minute, second = 0] = parts.slice(1).map(part => part === undefined ? 0 : Number(part));
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > days[month - 1] || hour > 23 || minute > 59 || second > 59 || !Number.isFinite(Date.parse(value))) return null;
+  try { return new Intl.DateTimeFormat('de-CH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Zurich' }).format(new Date(value)); }
+  catch { return null; }
+}
 const googleConfiguration = getRevierGoogleMapsConfig();
 const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading: 0, orientationKnown: false, rotationSupported: false, map: false, background: null, backgroundTicket: null, backgroundEpoch: 0, permissionDismissed: false, layerPanel: false, infoPanel: false, placeOpen: false, location: null, weatherOpen: false, weatherTime: null, weatherFocus: false, facilities: true, observations: true, others: true, official: true, placing: false, placingIntent: null, measure: null, sketch: null, sketchError: '', selected: null, facilityAction: null, selectedBoundary: null, boundaryTicket: null, boundaryName: null, boundaryError: '', boundaryTap: null, tileError: false, pending: false, placeError: false });
 function Glyph({ name, size = 24 }) {
@@ -69,7 +80,7 @@ function BoundarySources({ source, inline = false }) {
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -577,34 +588,40 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const entrySignature = [origin, visible.selected, disabled, externalPanelOpen, ...selected.flatMap(item => [item.kind, item.record])];
   if (!entryOwner.current || entrySignature.some((value, index) => !Object.is(value, entryOwner.current.signature[index])) || entrySignature.length !== entryOwner.current.signature.length) entryOwner.current = { signature: entrySignature };
   const entryScope = entryOwner.current;
-  const facilityRequest = visible.facilityAction?.owner === entryScope ? visible.facilityAction : null;
+  const entryRequest = visible.facilityAction?.owner === entryScope ? visible.facilityAction : null;
+  const entryCallbacks = { onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation };
+  const latestEntryCallbacks = useRef(entryCallbacks); latestEntryCallbacks.current = entryCallbacks;
   function entrySelectionCurrent(expectedChoice = choiceVersion) {
     return active() && entryOwner.current === entryScope && choice.current === expectedChoice && cameraIdentity.current === cameraToken &&
       stateRef.current.origin === origin && !!visible.selected && stateRef.current.selected === visible.selected && !drawingNow();
   }
-  function facilityActionCurrent(record) {
-    return entrySelectionCurrent() && !operation.current && !stateRef.current.pending &&
-      selected.some(item => item.kind === 'facility' && item.record === record);
+  function entryActionCurrent(kind, record) {
+    return ['facility', 'observation'].includes(kind) && entrySelectionCurrent() && !operation.current && !stateRef.current.pending &&
+      selected.some(item => item.kind === kind && item.record === record);
   }
-  function requestFacilityRemoval(record) {
-    if (!facilityActionCurrent(record) || typeof onRemoveFacility !== 'function') return;
-    update(previous => ({ ...previous, facilityAction: { owner: entryScope, record, confirm: true, error: '' } }));
+  function entryCallbackKey(kind, remove) {
+    return kind === 'facility' ? remove ? 'onRemoveFacility' : 'onEditFacility' : kind === 'observation' ? remove ? 'onRemoveObservation' : 'onEditObservation' : null;
   }
-  function keepFacility(request) {
-    if (!facilityActionCurrent(request.record) || stateRef.current.facilityAction !== request) return;
+  function requestEntryRemoval(kind, record) {
+    const key = entryCallbackKey(kind, true), callback = entryCallbacks[key];
+    if (!entryActionCurrent(kind, record) || typeof callback !== 'function' || latestEntryCallbacks.current[key] !== callback) return;
+    update(previous => ({ ...previous, facilityAction: { owner: entryScope, kind, record, confirm: true, error: '' } }));
+  }
+  function keepEntry(request) {
+    if (!request || !entryActionCurrent(request.kind, request.record) || stateRef.current.facilityAction !== request) return;
     update(previous => ({ ...previous, facilityAction: null }));
   }
-  async function runFacilityAction(record, remove = false, request = null) {
-    const callback = remove ? onRemoveFacility : onEditFacility;
-    if (!facilityActionCurrent(record) || typeof callback !== 'function' ||
-        remove && (!request || stateRef.current.facilityAction !== request || !request.confirm)) return;
+  async function runEntryAction(kind, record, remove = false, request = null) {
+    const key = entryCallbackKey(kind, remove), callback = entryCallbacks[key];
+    if (!entryActionCurrent(kind, record) || typeof callback !== 'function' || latestEntryCallbacks.current[key] !== callback ||
+        remove && (!request || request.kind !== kind || request.record !== record || stateRef.current.facilityAction !== request || !request.confirm)) return;
     const job = {}; operation.current = job;
     update(previous => ({ ...previous, view: previous.view || view, pending: true, facilityAction: request ? { ...request, error: '' } : null }));
     const jobChoice = choice.current;
-    const currentJob = () => entrySelectionCurrent(jobChoice) && operation.current === job;
+    const currentJob = () => entrySelectionCurrent(jobChoice) && operation.current === job && latestEntryCallbacks.current[key] === callback;
     const failed = () => {
-      if (currentJob()) update(previous => ({ ...previous, facilityAction: { owner: entryScope, record, confirm: remove,
-        error: remove ? 'Die Einrichtung konnte nicht entfernt werden. Bitte erneut versuchen.' : 'Die Einrichtung konnte nicht geöffnet werden. Bitte erneut versuchen.' } }));
+      if (currentJob()) update(previous => ({ ...previous, facilityAction: { owner: entryScope, kind, record, confirm: remove,
+        error: `Die ${kind === 'facility' ? 'Einrichtung' : 'Sichtung'} konnte nicht ${remove ? 'entfernt' : 'geöffnet'} werden. Bitte erneut versuchen.` } }));
     };
     try {
       let accepted = callback(record);
@@ -906,19 +923,27 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </form> : (selectedBoundary.own && typeof onSelectTerritory === 'function' || officialChoice(selectedBoundary) && typeof onChooseTerritory === 'function') && <button type="button" className={styles.textButton} disabled={disabled || visible.pending} onClick={() => void (selectedBoundary.own ? openOwnBoundary(selectedBoundary, visible.boundaryTicket) : openOfficialBoundary(selectedBoundary, visible.boundaryTicket))}>{visible.pending ? 'Revier wird geöffnet …' : 'Dieses Revier öffnen'}</button>}<BoundarySources source={getRevierBoundarySourceById(selectedBoundary.boundarySource?.sourceId)} /></aside>}
     {selected.length > 0 && <aside className={`${styles.panel} ${styles.selection}`} aria-label="Ausgewählte Karteneinträge">
       <div className={styles.panelTitle}><strong>{selected.length > 1 ? `${selected.length} Einträge` : 'Dein Eintrag'}</strong><button type="button" aria-label="Karteneinträge schliessen" disabled={visible.pending} onClick={closeEntrySelection}><Glyph name="close" size={18} /></button></div>
-      {selected.map(({ kind, record }) => <article key={`${kind}:${record.id}`}>
-        <strong>{record.name || `${record.species} · ${record.count}`}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>{record.note && <p>{record.note}</p>}
-        {kind === 'facility' && <>
+      {selected.map(({ kind, record }) => {
+        const observedTime = kind === 'observation' ? observationDisplayTime(record.observedAt) : null;
+        const label = kind === 'facility' ? `Einrichtung ${record.name}` : `Sichtung ${record.species}`;
+        const canEdit = typeof entryCallbacks[entryCallbackKey(kind, false)] === 'function';
+        const canRemove = typeof entryCallbacks[entryCallbackKey(kind, true)] === 'function';
+        const request = entryRequest?.kind === kind && entryRequest.record === record ? entryRequest : null;
+        return <article key={`${kind}:${record.id}`}>
+        <strong>{record.name || `${record.species} · ${record.count}`}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>
+        {kind === 'observation' && <small>{observedTime ? <time dateTime={record.observedAt}>{observedTime}</time> : 'Zeitpunkt nicht verfügbar'}</small>}
+        {record.note && <p>{record.note}</p>}
+        {(canEdit || canRemove || request) && <>
           <div className={styles.entryActions}>
-            {typeof onEditFacility === 'function' && <button type="button" aria-label={`Einrichtung ${record.name} bearbeiten`} disabled={disabled || visible.pending} onClick={() => void runFacilityAction(record)}><Glyph name="draw" size={18} />Bearbeiten</button>}
-            {typeof onRemoveFacility === 'function' && <button type="button" aria-label={`Einrichtung ${record.name} entfernen`} disabled={disabled || visible.pending} onClick={() => requestFacilityRemoval(record)}><Glyph name="trash" size={18} />Entfernen</button>}
+            {canEdit && <button type="button" aria-label={`${label} bearbeiten`} disabled={disabled || visible.pending} onClick={() => void runEntryAction(kind, record)}><Glyph name="draw" size={18} />Bearbeiten</button>}
+            {canRemove && <button type="button" aria-label={`${label} entfernen`} disabled={disabled || visible.pending} onClick={() => requestEntryRemoval(kind, record)}><Glyph name="trash" size={18} />Entfernen</button>}
           </div>
-          {facilityRequest?.record === record && <div className={styles.entryConfirmation}>
-            {facilityRequest.confirm && <><p>Diese Einrichtung entfernen?</p><small>Die Änderung wird erst mit dem Speichern im Konto gesichert.</small><div className={styles.entryActions}><button type="button" disabled={disabled || visible.pending} onClick={() => void runFacilityAction(record, true, facilityRequest)}>Entfernen bestätigen</button><button type="button" disabled={disabled || visible.pending} onClick={() => keepFacility(facilityRequest)}>Behalten</button></div></>}
-            {facilityRequest.error && <p role="alert">{facilityRequest.error}</p>}
+          {request && <div className={styles.entryConfirmation}>
+            {request.confirm && <><p>Diese {kind === 'facility' ? 'Einrichtung' : 'Sichtung'} entfernen?</p><small>Die Änderung wird erst mit dem Speichern im Konto gesichert.</small><div className={styles.entryActions}><button type="button" disabled={disabled || visible.pending || !canRemove} onClick={() => void runEntryAction(kind, record, true, request)}>Entfernen bestätigen</button><button type="button" disabled={disabled || visible.pending} onClick={() => keepEntry(request)}>Behalten</button></div></>}
+            {request.error && <p role="alert">{request.error}</p>}
           </div>}
         </>}
-      </article>)}
+      </article>; })}
       {typeof onCreateAt === 'function' && selected.some(item => item.kind === 'facility') && <button type="button" className={styles.entryAdd} disabled={disabled || visible.pending} onClick={addFacilityFromSelection}><Glyph name="plus" size={18} />Einrichtung hinzufügen</button>}
     </aside>}
     {!externalPanelOpen && measure && <div className={`${styles.placingHint} ${styles.measureHint}`} role="status" data-revier-map-measure=""><strong>{measuredLabel ? `${measuredLabel} · Luftlinie` : 'Abstand messen'}</strong><span>{measure.points.length === 0 ? 'Tippe den Startpunkt auf der Karte an.' : measure.points.length === 1 ? 'Tippe den zweiten Punkt auf der Karte an.' : 'Ungefähre Luftlinie, keine Gelände- oder Wegstrecke.'}</span><div><button type="button" disabled={disabled || visible.pending || measure.points.length >= 2} onClick={() => addMeasurementPoint(view.center)}>Punkt in Kartenmitte</button><button type="button" disabled={disabled || visible.pending} onClick={resetMeasurement}>Neu messen</button><button type="button" disabled={disabled || visible.pending} onClick={endMeasurement}>Beenden</button></div></div>}
