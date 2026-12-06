@@ -62,6 +62,7 @@ export async function POST(req) {
       .select("code_hash, expires_at, attempts")
       .eq("email", email)
       .maybeSingle();
+    assertAuthRequestActive(req);
 
     if (codeError) {
       console.error("Login-Code Fehler:", codeError);
@@ -88,6 +89,7 @@ export async function POST(req) {
         .from("login_codes")
         .delete()
         .eq("email", email).eq("code_hash", loginCode.code_hash);
+      assertAuthRequestActive(req);
 
       return NextResponse.json(
         {
@@ -114,6 +116,7 @@ export async function POST(req) {
     const { data: attempt, error: attemptError } = await supabase.from("login_codes")
       .update({ attempts: attempts + 1 }).eq("email", email).eq("code_hash", loginCode.code_hash)
       .eq("attempts", attempts).select("email").maybeSingle();
+    assertAuthRequestActive(req);
     if (attemptError) return NextResponse.json({ success: false, message: "Serverfehler." }, { status: 500 });
     if (!attempt) return NextResponse.json({ success: false, message: "Code wird bereits geprüft. Bitte erneut versuchen." }, { status: 429 });
 
@@ -121,6 +124,7 @@ export async function POST(req) {
       code,
       loginCode.code_hash
     );
+    assertAuthRequestActive(req);
 
     if (!validCode) {
       return NextResponse.json(
@@ -137,6 +141,7 @@ export async function POST(req) {
       .select("email, is_premium, is_admin" + (isAccountGenerationEnabled() ? ",account_generation" : ""))
       .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
       .maybeSingle();
+    assertAuthRequestActive(req);
 
     if (profileError || !profile || normalizeAccountEmail(profile.email) !== email) {
       return NextResponse.json(
@@ -158,16 +163,19 @@ export async function POST(req) {
 
     const subscription = profile.is_admin === true && profile.is_premium !== true ? { paid: false, paidUntil: null }
       : await resolveSubscriptionAccess(supabase, email, { legacyPaid: profile.is_premium === true });
+    assertAuthRequestActive(req);
     const accountToken = createAccountSession(email, Date.now(), {
       paid: subscription.paid, paidUntil: subscription.paidUntil, accessType: subscription.accessType, admin: profile.is_admin === true,
       authenticatedAt: Math.floor(Date.now() / 1000),
       ...(isAccountGenerationEnabled() ? { accountGeneration: profile.account_generation } : {}),
     });
+    assertAuthRequestActive(req);
     if (!accountToken) return NextResponse.json({ success: false, message: "Die Anmeldung ist derzeit nicht verfügbar." }, { status: 503 });
     const { data: consumed, error: consumeError } = await supabase
       .from("login_codes")
       .delete()
       .eq("email", email).eq("code_hash", loginCode.code_hash).select("email").maybeSingle();
+    assertAuthRequestActive(req);
     if (consumeError) return NextResponse.json({ success: false, message: "Serverfehler." }, { status: 500 });
     if (!consumed) return NextResponse.json({ success: false, message: "Login-Code bereits verwendet. Bitte neuen Code anfordern." }, { status: 400 });
 
@@ -227,6 +235,8 @@ export async function POST(req) {
       message: "Login erfolgreich.",
     });
   } catch (error) {
+    if (error instanceof AuthRequestBodyError) return NextResponse.json(
+      { success: false, message: error.message }, { status: error.status });
     console.error("Verify-Code Fehler:", error);
 
     return NextResponse.json(

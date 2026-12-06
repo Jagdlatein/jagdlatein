@@ -190,7 +190,8 @@ test('Both entire login workflows and configuration/cookie/error blocks are pres
   const newBlock = '    let body;\n    try { body = await readAuthRequestBody(req); assertAuthRequestActive(req); } catch (error) {\n      const controlled = error instanceof AuthRequestBodyError;\n      return NextResponse.json({ success: false, message: controlled ? error.message : "Ungültige Anfrage." }, { status: controlled ? error.status : 400 });\n    }';
   const imported = 'import { assertAuthRequestActive, AuthRequestBodyError, readAuthRequestBody } from "../../../../lib/auth-request-body";\n';
   for (const endpoint of ['request-code', 'verify-code']) {
-    const relative = `app/api/auth/${endpoint}/route.js`, current = fs.readFileSync(path.join(root, relative), 'utf8').replaceAll('\r\n', '\n');
+    const relative = `app/api/auth/${endpoint}/route.js`, source = fs.readFileSync(path.join(root, relative), 'utf8').replaceAll('\r\n', '\n');
+    const current = endpoint === 'verify-code' ? require('./helpers/verify-code-lifecycle-dec06.cjs').restoreVerifyCodeBeforeLifecycle(source) : source;
     const original = execFileSync('git', ['show', `${BASELINE}:${relative}`], { cwd: root, encoding: 'utf8' }).replaceAll('\r\n', '\n');
     assert.equal(current.split(newBlock).length, 2); assert.equal(current.split(imported).length, 2);
     assert.equal(current.replace(imported, '').replace(newBlock, oldBlock), original);
