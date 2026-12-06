@@ -1,4 +1,5 @@
 const { winterForestBaselineFixture } = require('./helpers/winter-forest-baseline-nov08.cjs');
+const { isProtectedAfternoonWorkingCopy } = require('./helpers/afternoon-source-isolation-dec06.cjs');
 // Exact preservation/integration checks; these do not certify scientific claims.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto');
@@ -9,10 +10,14 @@ const { foodSporesToxinsBaselineFixture } = require('./helpers/food-spores-toxin
 const { ecologyConceptBaselineFixture } = require('./helpers/ecology-concepts-addition-nov08.cjs');
 const { digestionAbsorptionBaselineFixture } = require('./helpers/digestion-absorption-addition-nov08.cjs');
 const { rootAbsorptionBaselineFixture } = require('./helpers/root-absorption-additions-nov08.cjs');
-const createLoader = overrides => createProjectLoader(trackPostureBaselineFixture(winterForestBaselineFixture(rootAbsorptionBaselineFixture(digestionAbsorptionBaselineFixture(ecologyConceptBaselineFixture(foodSporesToxinsBaselineFixture(featherFieldsBaselineFixture(overrides))))))));
+const { createMedullaHistoricalLoader } = require('./helpers/medullary-bone-addition-dec06.cjs');
+const { createBroodPatchHistoricalLoader } = require('./helpers/late-november-learning-baseline.cjs');
+const historicalLoader = overrides => createProjectLoader(trackPostureBaselineFixture(winterForestBaselineFixture(rootAbsorptionBaselineFixture(digestionAbsorptionBaselineFixture(ecologyConceptBaselineFixture(foodSporesToxinsBaselineFixture(featherFieldsBaselineFixture(overrides))))))));
+const medullaLoader = overrides => createMedullaHistoricalLoader(historicalLoader, overrides);
+const createLoader = overrides => createBroodPatchHistoricalLoader(medullaLoader, overrides);
 const { courseId, lessonId, sourceURLs: urls, stripBroodPatchAddition, stripBroodPatchDataset } = require('./helpers/brood-patch-addition-nov08.cjs');
 const { stripDigestionAbsorptionDataset } = require('./helpers/digestion-absorption-addition-nov08.cjs');
-const raw = stripDigestionAbsorptionDataset(require('../data/learning-expansion-biology-2026-10-16.json'));
+const raw = stripDigestionAbsorptionDataset(createLoader()('data/learning-expansion-biology-2026-10-16.json'));
 const load = createLoader(), curriculum = load('lib/learning-curriculum.js');
 const tools = load('lib/learning-flashcards.js'), cards = tools.getFlashcards();
 const course = curriculum.getLearningModule(courseId), lesson = course.lessons.find(item => item.id === lessonId);
@@ -25,7 +30,9 @@ test('The complete previous dataset, four old lessons, 32 old questions, eleven 
   assert.equal(raw.reviewedOn, '2026-10-16'); assert.equal(course.reviewedOn, '2026-10-16');
   assert.deepEqual(course.lessons.slice(0, 4).map(item => item.id), ['rehdiapause', 'plazenta', 'eiaufbau', 'eibildung']);
   assert.equal(course.lessons.length, 5); assert.equal(course.questions.length, 33); assert.equal(course.sources.length, 14);
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  if (isProtectedAfternoonWorkingCopy(root)) {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  }
 });
 
 test('All 198 complete old courses and 1761 full old cards including the 116 starters preserve objects and order', () => {

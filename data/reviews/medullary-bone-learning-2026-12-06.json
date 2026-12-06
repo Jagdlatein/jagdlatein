@@ -1,0 +1,117 @@
+{
+  "state": "NARROW_MEDULLARY_BONE_SOURCE_REVIEW",
+  "reviewedOn": "2026-12-06",
+  "baselineCommit": "4f5f6205328a297ce78586ffcc50a075d679e3b4",
+  "moduleId": "wissen-ausbau-biologie-fortpflanzung-2026",
+  "lessonId": "medulla",
+  "scope": "Nur die zusätzliche121-Wörter-Lektion Calcium fürs Ei, ihre eigene Vierantwortfrage und die daraus erzeugte Karte. Keine vollständige Neuprüfung bestehender Kurse und keine amtliche Prüfungsabdeckung.",
+  "wordCount": 121,
+  "approvedCandidateSha256": "94c7ee391c3090fedbbc54d41c4cda910da272c12053d77ae86a2a9daee16059",
+  "claims": [
+    {
+      "claim": "Im Huhnmodell bildet sich medullärer Knochen vor und während der Legephase im Knocheninneren und dient als mobilisierbare Calciumreserve für die Eischalenbildung.",
+      "sourceUrls": [
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+        "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+      ],
+      "sourceRoles": {
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+        "https://link.springer.com/article/10.1186/s12862-019-1402-7": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+      }
+    },
+    {
+      "claim": "Die Calciumreserve im Knochen, der Bluttransport und die Schalendrüse als Bildungsort der Schale sind verschiedene Stationen.",
+      "sourceUrls": [
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+      ],
+      "sourceRoles": {
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+      }
+    },
+    {
+      "claim": "Medullärer Knochen wird im Legezyklus umgebaut; Beobachtungen am Legehuhn stützen Abbau während der Schalenbildung und erneuten Aufbau in anderen Phasen, ohne allgemeine Mengen- oder Tageszeitregel.",
+      "sourceUrls": [
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+      ],
+      "sourceRoles": {
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+        "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+      }
+    },
+    {
+      "claim": "Medullärer Knochen ist Knochengewebe; die vergleichend beobachtete Verteilung variiert und begründet keine gleichen Mengen oder Knochenorte bei sämtlichen Wildvögeln.",
+      "sourceUrls": [
+        "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content"
+      ],
+      "sourceRoles": {
+        "https://link.springer.com/article/10.1186/s12862-019-1402-7": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+        "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+      "title": "Rapid alterations of avian medullary bone material during the daily egg-laying cycle",
+      "organization": "Max Planck Institute of Colloids and Interfaces; Charité; Hebrew University of Jerusalem",
+      "actuallyRead": "Original PDF downloaded HTTP200; abstract, Introduction, Materials and methods/Samples, Results, Discussion and Figure4 caption read; original PDF page2 also visually inspected.",
+      "sections": "PDF pp1–3 / printed109–111; Results and Discussion pp4–6 / printed112–114; Figure4 caption p7 / printed115; Discussion ending p8 / printed116.",
+      "readOn": "2026-12-06",
+      "supports": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+      "exclude": "The Discussion explicitly describes a five-femur tomography subsample, substantial variation and inability to perform significance testing on that comparison. Treat the architecture/mineral observations as limited model evidence. No precise remodeling values, robust causal inference, statistical replication claim, or night/hour rule is proposed. The timing language in its Introduction is not generalized against the different dark-period description in the 2023 review.",
+      "role": "Original laying-hen material study plus physiological context"
+    },
+    {
+      "url": "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+      "title": "Systemic distribution of medullary bone in the avian skeleton: ground truthing criteria for the identification of reproductive tissues in extinct Avemetatarsalia",
+      "organization": "North Carolina State University; North Carolina Museum of Natural Sciences; μCT work at Duke University",
+      "actuallyRead": "Publisher full text: Abstract, Background, Results/Intraspecific variability/Interspecific variability, Discussion on pneumaticity and reproductive biology, Conclusions, Material & Methods/Biological sample/Methods.",
+      "sections": "Publisher lines45–57,85–105,114–139,228–263,282–319 in the retrieved view; stable section headings are the authoritative locator.",
+      "readOn": "2026-12-06",
+      "supports": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+      "exclude": "Independent μCT/histological comparison of selected female bird specimens. Its original data support internal structure/distribution limits; the eggshell-calcium role in Background is physiological context, not a new calcium-flux experiment.",
+      "role": "Independent original comparative tissue/distribution study"
+    },
+    {
+      "url": "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full",
+      "title": "Physiological regulation of calcium and phosphorus utilization in laying hens",
+      "organization": "Department of Poultry Science, University of Georgia",
+      "actuallyRead": "Publisher full text, abstract and sections2 Egg formation,3 Bone development and remodeling,5 Calcium homeostasis and transport.",
+      "sections": "Section3 is the main locator; publisher retrieved lines347–354 and366–376.",
+      "readOn": "2026-12-06",
+      "supports": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen.",
+      "exclude": "Independent-author physiological review focused on laying hens. It cites K2014 and other original work; not a third new experiment. No feeding, treatment, quantities or universal wild-bird extrapolation proposed.",
+      "role": "Independent-author physiological review, not a third original experiment"
+    }
+  ],
+  "independentReview": {
+    "rootReadExactSourcesAndWords": true,
+    "reviewerReadExactSourcesAndWords": true,
+    "exactCandidateSha256": "94c7ee391c3090fedbbc54d41c4cda910da272c12053d77ae86a2a9daee16059",
+    "reviewedOn": "2026-12-06",
+    "sourcePdfSha256": "aba51812af6bbfc89854a0c5a3725ef36f7fcb725876931f634116f7cc5ff5b5",
+    "originalPdfVisuallyInspected": true
+  },
+  "sourceLimits": "Kerschnitzki2014 untersucht Legehennen; die Diskussion nennt fünf Femora im Tomographie-Teilvergleich, hohe Variation und fehlende Signifikanztestbarkeit. Keine allgemeinen exakten Umbauwerte oder robuste Kausal-/Replikationsbehauptung. Canoville2019 liefert unabhängige vergleichende Originaldaten zur Gewebeverteilung, keine erneute Calciumflussmessung. Sinclair-Black2023 ist eine Übersicht und zitiert2014; keine dritte Originalmessreihe. Unterschiedliche Tageszeitbeschreibungen werden nicht zu einer Nacht-, Stunden- oder allgemeinen Tagesrhythmusregel vereinheitlicht.",
+  "preserved": "Alle bisherigen fünf Lektionen,33Fragen,14Quellen, alten Evidenzen und Kartenobjekte mit ihrer relativen Reihenfolge bleiben exakt. Kurs- und Datasetdatum2026-10-16 bleiben gleich; drei neue Quellen ausschließlich lessonIds:[medulla]. Biologischer gemeinsamer CH/AT/DE-Kurs, keine neue Kategorie.",
+  "contentLimits": [
+    "Huhn als Lehrmodell direkt sichtbar; Bildung vor und während der Legephase.",
+    "Artvariation direkt im dritten Absatz; keine gleichen Mengen oder Knochenorte für alle Wildvögel.",
+    "Keine Nacht-/Stundenregel, Fütterungs-, Diagnose-, Therapie- oder Versuchsanleitung.",
+    "Keine neue Foto-, Video- oder Diagrammdatei und keine CC-BY-NC-ND-Abbildung übernommen.",
+    "Eigene Papierübung zu Speicher, Transport und Bildungsort; kein Foto-Beweisauftrag.",
+    "Struktur- und Integrationstests sind keine fachliche Zertifizierung."
+  ],
+  "media": {
+    "newPhotosVideosOrCopiedFigures": false,
+    "newDiagramAsset": false,
+    "ownPaperExercise": true
+  },
+  "dataFile": "data/learning-expansion-biology-2026-10-16.json"
+}

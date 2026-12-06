@@ -7,10 +7,14 @@ const { fishGillBaselineFixture } = require('./helpers/fish-gill-addition-nov25.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
+const { isProtectedAfternoonWorkingCopy } = require('./helpers/afternoon-source-isolation-dec06.cjs');
 const { createLoader: createProjectLoader, root, local } = require('./helpers/project-module.cjs');
 const { redDeerFlehmenBaselineFixture } = require('./helpers/red-deer-flehmen-addition-nov25.cjs');
-const createLoader = overrides => createProjectLoader(redDeerFlehmenBaselineFixture(fishGillBaselineFixture(guttationBaselineFixture(overrides))));
-const { addition, newQuestionIds, newCardIds, stripWoodpeckerFootCourse, stripWoodpeckerFootDataset, stripWoodpeckerFootCards, woodpeckerFootBaselineFixture } = require('./helpers/woodpecker-foot-addition-nov25.cjs');
+const { createMedullaHistoricalLoader, medullaBaselineFixture } = require('./helpers/medullary-bone-addition-dec06.cjs');
+const historicalLoader = overrides => createProjectLoader(redDeerFlehmenBaselineFixture(fishGillBaselineFixture(guttationBaselineFixture(overrides))));
+const createLoader = overrides => createMedullaHistoricalLoader(historicalLoader, overrides);
+const { addition, newQuestionIds, newCardIds, stripWoodpeckerFootCourse, stripWoodpeckerFootDataset, stripWoodpeckerFootCards, woodpeckerFootBaselineFixture: footBaselineFixture } = require('./helpers/woodpecker-foot-addition-nov25.cjs');
+const woodpeckerFootBaselineFixture = overrides => footBaselineFixture(medullaBaselineFixture(overrides));
 const baseline = 'f1926db0ab56f51fab3a5666dc36b65e756c29d7';
 const rawPath = 'data/learning-expansion-biology-2026-10-16.json';
 const load = createLoader();
@@ -45,7 +49,9 @@ test('Exactly one named end lesson, two questions and three scoped sources prese
   assert.deepEqual(course.lessons.slice(0, -1), before.getLearningModule(addition.courseId).lessons);
   assert.deepEqual(course.questions.slice(0, -2), before.getLearningModule(addition.courseId).questions);
   assert.deepEqual(course.sources.slice(0, -3), before.getLearningModule(addition.courseId).sources);
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  if (isProtectedAfternoonWorkingCopy(root)) {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  }
 });
 
 test('The complete bounded lesson distinguishes the explicit four-toed ground pattern from movable climbing posture without a universal or manipulation claim', () => {

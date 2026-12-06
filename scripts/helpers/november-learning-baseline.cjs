@@ -13,9 +13,10 @@ const { winterForestBaselineFixture } = require('./winter-forest-baseline-nov08.
 const { avianNictitatingBaselineFixture } = require('./avian-nictitating-addition-nov01.cjs');
 const { cootSwimmingLobesBaselineFixture } = require('./coot-swimming-lobes-addition-nov01.cjs');
 const { trackPostureBaselineFixture } = require('./track-posture-addition-nov15.cjs');
+const { medullaBaselineFixture } = require('./medullary-bone-addition-dec06.cjs');
 
 function novemberLearningBaselineFixture(overrides = {}) {
-  return [alulaBaselineFixture, featherFieldsBaselineFixture, broodPatchBaselineFixture,
+  return [medullaBaselineFixture, alulaBaselineFixture, featherFieldsBaselineFixture, broodPatchBaselineFixture,
     lenticelBaselineFixture, digestionAbsorptionBaselineFixture, rootAbsorptionBaselineFixture,
     foodSporesToxinsBaselineFixture, ecologyConceptBaselineFixture, winterForestBaselineFixture,
     avianNictitatingBaselineFixture, cootSwimmingLobesBaselineFixture, trackPostureBaselineFixture]

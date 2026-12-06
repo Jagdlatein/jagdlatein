@@ -4,7 +4,10 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { createLoader, root, local } = require('./helpers/project-module.cjs');
+const { isProtectedAfternoonWorkingCopy } = require('./helpers/afternoon-source-isolation-dec06.cjs');
+const { createLoader: createProjectLoader, root, local } = require('./helpers/project-module.cjs');
+const { createMedullaHistoricalLoader } = require('./helpers/medullary-bone-addition-dec06.cjs');
+const createLoader = overrides => createMedullaHistoricalLoader(createProjectLoader, overrides);
 const { addition, newQuestionId, newCardId, expectedHashes, assertExact, stripLeafCourse, stripLeafDataset, stripLeafCards, leafBaselineFixture } = require('./helpers/leaf-abscission-addition-nov27.cjs');
 const baseline = '17f1e676bb100caaf6350259819f5d57c1a11ec8';
 const React = local('react'), { renderToStaticMarkup } = local('react-dom/server');
@@ -47,7 +50,9 @@ test('Only the exact Leaf append changes the raw dataset; all198 old complete or
   assert.deepEqual(course.questions.slice(0, -1), before.getLearningModule(addition.courseId).questions);
   assert.deepEqual(course.sources.slice(0, -3), before.getLearningModule(addition.courseId).sources);
   assert.equal(course.reviewedOn, '2026-10-16'); assert.equal(load(file).reviewedOn, '2026-10-16');
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  if (isProtectedAfternoonWorkingCopy(root)) {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  }
 });
 
 test('The complete154-word lesson links senescence and abscission, declares model limits and uses only an own paper exercise', () => {

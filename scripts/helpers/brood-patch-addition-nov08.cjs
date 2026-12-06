@@ -1,5 +1,6 @@
 // Historical fixtures remove only this exact, independently tested appendix.
 const assert = require('node:assert/strict');
+const { medullaBaselineFixture } = require('./medullary-bone-addition-dec06.cjs');
 const courseId = 'wissen-ausbau-biologie-fortpflanzung-2026';
 const lessonId = 'brutfleck', questionId = 'brutfleck-waermeweg';
 const sourceURLs = [
@@ -26,6 +27,7 @@ function stripBroodPatchDataset(dataset) {
     evidence: dataset.evidence.filter(item => !(item.moduleId === courseId && item.lessonId === lessonId)) };
 }
 function broodPatchBaselineFixture(overrides = {}) {
+  overrides = medullaBaselineFixture(overrides);
   const key = '../data/learning-expansion-biology-2026-10-16.json';
   const dataset = Object.hasOwn(overrides, key) ? overrides[key] : require('../../data/learning-expansion-biology-2026-10-16.json');
   return { ...overrides, [key]: stripBroodPatchDataset(dataset) };

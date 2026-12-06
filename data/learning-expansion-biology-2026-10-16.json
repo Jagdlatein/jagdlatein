@@ -2457,6 +2457,36 @@
             "brutfleck"
           ],
           "supports": "Nur der Original-Glossareintrag brood patch tatsächlich gelesen: ergänzende Begriffsbestätigung für unbefiederte, gefäßversorgte Brust-/Bauchhaut, Wärmeübergang und artabhängige Ausbildung. Kein vollständiger Abgleich des übrigen Glossars, keine eigene neue Versuchsmessung."
+        },
+        {
+          "label": "Kerschnitzki et al.2014: Rapid alterations of avian medullary bone material",
+          "url": "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+          "organization": "Max Planck Institute of Colloids and Interfaces; Charité; Hebrew University of Jerusalem",
+          "supports": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+          "checkedOn": "2026-12-06",
+          "lessonIds": [
+            "medulla"
+          ]
+        },
+        {
+          "label": "Canoville et al.2019: Systemic distribution of medullary bone in the avian skeleton",
+          "url": "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+          "organization": "North Carolina State University; North Carolina Museum of Natural Sciences; μCT work at Duke University",
+          "supports": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+          "checkedOn": "2026-12-06",
+          "lessonIds": [
+            "medulla"
+          ]
+        },
+        {
+          "label": "Sinclair-Black et al.2023: Calcium and phosphorus utilization in laying hens",
+          "url": "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full",
+          "organization": "Department of Poultry Science, University of Georgia",
+          "supports": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen.",
+          "checkedOn": "2026-12-06",
+          "lessonIds": [
+            "medulla"
+          ]
         }
       ],
       "lessons": [
@@ -2511,6 +2541,19 @@
           ],
           "takeaway": "Ein gefäßreicher, unbefiederter Brutfleck erleichtert bei vielen brütenden Vögeln den Wärmeübergang vom Elternvogel zum Ei.",
           "exercise": "Erkläre Brutfleck und Eischale als getrennte Strukturen. Zeige den Wärmeweg an einer eigenen beschrifteten Skizze, ohne Tiere oder Nester aufzusuchen."
+        },
+        {
+          "id": "medulla",
+          "title": "Calcium fürs Ei",
+          "flashcardExpansion": true,
+          "paragraphs": [
+            "Beim Huhn als Lehrmodell bildet sich vor und während der Legephase im Inneren bestimmter Knochen ein besonderes Gewebe: medullärer Knochen. Es dient als rasch verfügbarer Calciumspeicher für die Eischalenbildung. Das Calcium gelangt über das Blut zur Schalendrüse. Knochen als Speicher und Schalendrüse als Bildungsort der Schale sind damit verschiedene Stationen.",
+            "Der Speicher wird umgebaut. Untersuchungen an Legehennen zeigen, dass medulläre Knochenstrukturen während der Schalenbildung abgebaut werden; zwischen solchen Phasen kann wieder mineralisiertes Gewebe entstehen. Medullärer Knochen ist selbst Knochengewebe, nicht einfach weiches Knochenmark und keine luftgefüllte Höhle.",
+            "Dieses Hühnerbeispiel wird nicht auf alle Wildvögel gleich übertragen. Eine vergleichende Untersuchung verschiedener Vogelarten zeigt Unterschiede in der Verteilung des Gewebes. Daraus werden hier weder gleiche Mengen noch gleiche Knochenorte für sämtliche Arten abgeleitet."
+          ],
+          "takeaway": "Medullärer Knochen kann bei Legehennen Calcium für die Eischalenbildung bereitstellen; die Schale entsteht in der Schalendrüse.",
+          "exercise": "Eigene Papierübung: Ordne medullärer Knochen → Blut → Schalendrüse den Begriffen Speicher, Transport und Bildungsort zu. Beschreibe den Weg in eigenen Worten.",
+          "reviewedOn": "2026-12-06"
         }
       ],
       "questions": [
@@ -2942,6 +2985,19 @@
           ],
           "answer": 0,
           "explain": "Der Brutfleck gehört zur Haut des Altvogels. Gefäßversorgung und verminderte Befiederung erleichtern beim Kontakt den Wärmeübergang zum Ei. Die Ausbildung ist artabhängig; daraus folgt kein allgemeiner Geschlechts- oder Brutstadiennachweis."
+        },
+        {
+          "id": "medulla-calciumspeicher",
+          "lessonId": "medulla",
+          "q": "Welche Aufgabe hat medullärer Knochen bei einer Legehenne?",
+          "options": [
+            "Ein rasch verfügbarer Calciumspeicher für die Eischalenbildung.",
+            "Die Bildung des Eiklars im Knocheninneren.",
+            "Die Erzeugung der Eischale anstelle der Schalendrüse.",
+            "Die Speicherung von Atemluft als Luftsack."
+          ],
+          "answer": 0,
+          "explain": "Medullärer Knochen stellt bei Legehennen Calcium für die Schalenbildung bereit und wird während des Legezyklus umgebaut. Die Schale entsteht in der Schalendrüse. Das Huhn begründet keine gleichen Mengen oder gleichen Knochenorte bei allen Wildvögeln."
         }
       ]
     },
@@ -5055,6 +5111,58 @@
             "https://bdml.stanford.edu/twiki/pub/Main/PerchingPapers/BockAndMiller.pdf": "Druckseiten15–18 beschreiben Krallen und Schwanzstütze sowie ihr Zusammenwirken. Die historische Kraftzerlegung und vergleichende Evolutionsdeutung werden nicht als Produktbehauptung übernommen.",
             "https://www.bto.org/learn/about-birds/bird-families/picidae-woodpeckers": "Der Fussabsatz verbindet die kletternden Füsse mit zusätzlicher Stütze durch den steifen Schwanz. Pauschale All-Aussagen werden nicht übernommen.",
             "https://www.vogelwarte.ch/de/entdecken/spechte/": "Anatomie erklärt kräftige Zehen, Krallen und Stützschwanz zusammen; die Grauspecht-Beschriftung veranschaulicht die Funktionen. Die Wendehals-Ausnahme bleibt Grund für die sichtbare Grenze gegen eine All-Arten-Regel."
+          }
+        }
+      ]
+    },
+    {
+      "moduleId": "wissen-ausbau-biologie-fortpflanzung-2026",
+      "lessonId": "medulla",
+      "claims": [
+        {
+          "claim": "Im Huhnmodell bildet sich medullärer Knochen vor und während der Legephase im Knocheninneren und dient als mobilisierbare Calciumreserve für die Eischalenbildung.",
+          "sourceUrls": [
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+            "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+          ],
+          "sourceRoles": {
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+            "https://link.springer.com/article/10.1186/s12862-019-1402-7": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+          }
+        },
+        {
+          "claim": "Die Calciumreserve im Knochen, der Bluttransport und die Schalendrüse als Bildungsort der Schale sind verschiedene Stationen.",
+          "sourceUrls": [
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+          ],
+          "sourceRoles": {
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+          }
+        },
+        {
+          "claim": "Medullärer Knochen wird im Legezyklus umgebaut; Beobachtungen am Legehuhn stützen Abbau während der Schalenbildung und erneuten Aufbau in anderen Phasen, ohne allgemeine Mengen- oder Tageszeitregel.",
+          "sourceUrls": [
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full"
+          ],
+          "sourceRoles": {
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen.",
+            "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1112499/full": "Unabhängig verfasste physiologische Übersicht zur Legehenne: Abschnitte2 Ei-Bildung,3 Knochenentwicklung und Umbau sowie5 Calciumhomöostase und Transport tatsächlich gelesen. Ordnet Calciumreserve, Umbau, Bluttransport und Schalendrüse ein. Zitiert unter anderem Kerschnitzki2014 und liefert keine dritte Originalmessreihe; keine Mengen-, Fütterungs-, Therapie- oder allgemeine Nachtregel übernommen."
+          }
+        },
+        {
+          "claim": "Medullärer Knochen ist Knochengewebe; die vergleichend beobachtete Verteilung variiert und begründet keine gleichen Mengen oder Knochenorte bei sämtlichen Wildvögeln.",
+          "sourceUrls": [
+            "https://link.springer.com/article/10.1186/s12862-019-1402-7",
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content"
+          ],
+          "sourceRoles": {
+            "https://link.springer.com/article/10.1186/s12862-019-1402-7": "Unabhängige Originalarbeit: Background, Results zur inner- und zwischenartlichen Variation sowie Material & Methods tatsächlich gelesen. Eigene vergleichende Gewebe-/Verteilungsdaten begrenzen die Übertragung gleicher Knochenorte auf verschiedene Vogelarten. Die Calciumfunktion im Background ist fachlicher Kontext, keine neue Calciumflussmessung oder Wiederholung des Legehennenversuchs.",
+            "https://pure.mpg.de/rest/items/item_2078445/component/file_2079123/content": "Originalarbeit am Legehuhn: Abstract, Einleitung, Methoden, Ergebnisse und Diskussion tatsächlich gelesen. Interne medulläre Knochenstrukturen und Mineralumbau als enger Modellbefund; physiologischer Hintergrund zur Calciumreserve. Tomographie-Teilvergleich mit fünf Femora, hoher Variation und ohne Signifikanztestbarkeit. Keine exakten Umbauwerte, Nacht-/Stundenregel oder Wildvogelpauschale; keine unabhängige Replikationsbehauptung und keine Abbildung übernommen."
           }
         }
       ]

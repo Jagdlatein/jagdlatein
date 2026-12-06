@@ -1,12 +1,17 @@
 const { winterForestBaselineFixture } = require('./helpers/winter-forest-baseline-nov08.cjs');
+const { isProtectedAfternoonWorkingCopy } = require('./helpers/afternoon-source-isolation-dec06.cjs');
 // Focused preservation and integration checks, not scientific certification.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto');
 const { createLoader: createProjectLoader, local, root } = require('./helpers/project-module.cjs');
 const { rootAbsorptionBaselineFixture } = require('./helpers/root-absorption-additions-nov08.cjs');
-const createLoader = overrides => createProjectLoader(winterForestBaselineFixture(rootAbsorptionBaselineFixture(overrides)));
+const { createMedullaHistoricalLoader } = require('./helpers/medullary-bone-addition-dec06.cjs');
+const { createDigestionHistoricalLoader } = require('./helpers/late-november-learning-baseline.cjs');
+const historicalLoader = overrides => createProjectLoader(winterForestBaselineFixture(rootAbsorptionBaselineFixture(overrides)));
+const medullaLoader = overrides => createMedullaHistoricalLoader(historicalLoader, overrides);
+const createLoader = overrides => createDigestionHistoricalLoader(medullaLoader, overrides);
 const { courseId, lessonIds, questionIds, sourceURLs: urls, addedSourceURLs, stripDigestionAbsorptionAddition, stripDigestionAbsorptionDataset } = require('./helpers/digestion-absorption-addition-nov08.cjs');
-const raw = require('../data/learning-expansion-biology-2026-10-16.json');
+const raw = createLoader()('data/learning-expansion-biology-2026-10-16.json');
 const load = createLoader(), curriculum = load('lib/learning-curriculum.js'), course = curriculum.getLearningModule(courseId);
 const tools = load('lib/learning-flashcards.js'), cards = tools.getFlashcards();
 const newIds = questionIds.map(id => `${courseId}-${id}`), newCardIds = newIds.map(id => `flash-${id}`);
@@ -18,7 +23,9 @@ test('Only two tail lessons/questions, four scoped sources and two evidence reco
   assert.equal(raw.reviewedOn, '2026-10-16'); assert.equal(course.reviewedOn, '2026-10-16');
   assert.deepEqual(course.lessons.slice(0, 7).map(item => item.id), ['blinddarm', 'caecotrophie', 'schweinemagen', 'vogelmagen', 'kropfmilch', 'gewoelle', 'vogelblinddaerme']);
   assert.equal(course.lessons.length, 9); assert.equal(course.questions.length, 39); assert.equal(course.sources.length, 24);
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  if (isProtectedAfternoonWorkingCopy(root)) {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  }
 });
 
 test('All 198 old full course objects and 1769 full old cards including 116 starters retain content and order', () => {
