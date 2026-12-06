@@ -75,7 +75,7 @@ function context(email=MOD,gen=generation(email),access={}){
       catch(error){return{data:null,error};}}
   };
   const cache=new Map();const sandbox=vm.createContext({process:{env},Buffer,Date,URL,Response,Request,Headers,
-    TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,atob,AbortSignal,console,
+    TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,atob,AbortSignal,setTimeout,clearTimeout,console,
     fetch:async()=>{throw Error('Moderator tests must not contact any provider');}});
   function load(relative){
     const filename=path.join(root,relative);if(cache.has(filename))return cache.get(filename).exports;

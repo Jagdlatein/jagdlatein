@@ -39,10 +39,25 @@ function LegalArticle({ article, headingRef }) {
   </article>;
 }
 
-function LegalCatalogQuestion({ question, article, index }) {
-  const [selectedId, setSelectedId] = useState(null);
+function LegalCatalogQuestion({ question, article, index, canInteract }) {
+  const [answer, setAnswer] = useState(null);
+  const mounted = useRef(false);
+  const questionKey = JSON.stringify([question, article]);
+  const currentQuestion = useRef(null);
+  if (currentQuestion.current?.key !== questionKey) currentQuestion.current = { key: questionKey, selectedId: null };
+  const round = currentQuestion.current;
+  const selectedId = answer?.round === round ? answer.id : null;
   const answered = selectedId !== null;
   const orderedOptions = answerOrder(question.options, question.id).map(position => question.options[position]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  function choose(id) {
+    if (!mounted.current || currentQuestion.current !== round || round.selectedId !== null || !canInteract() || !question.options.some(option => option.id === id)) return;
+    round.selectedId = id;
+    setAnswer({ round, id });
+  }
 
   return <details className={styles.question}>
     <summary>{index + 1}. {question.prompt}</summary>
@@ -54,14 +69,14 @@ function LegalCatalogQuestion({ question, article, index }) {
         const feedbackStyle = showCorrect ? quizStyles.answerCorrect : selected ? quizStyles.answerWrong : "";
         return <button key={option.id} type="button" className={[quizStyles.answerOption, feedbackStyle].filter(Boolean).join(" ")}
           aria-pressed={selected} aria-disabled={answered}
-          onClick={() => { if (!answered) setSelectedId(current => current ?? option.id); }}>
+          onClick={() => choose(option.id)}>
           {option.text}
           {showCorrect ? <strong>Richtige Antwort</strong> : selected && <strong>Deine Antwort</strong>}
         </button>;
       })}
     </div>
     <div role="status">{answered && <p>{question.correctIds.includes(selectedId) ? "Richtig gewählt." : "Deine Antwort ist falsch."}</p>}</div>
-    <details>
+    {answered && <details>
       <summary>Lösung anzeigen</summary>
       <p><strong>Richtige Antwort:</strong> {question.options.find(option => question.correctIds.includes(option.id))?.text}</p>
       <p>{question.explanation}</p>
@@ -69,16 +84,16 @@ function LegalCatalogQuestion({ question, article, index }) {
         <p className={styles.scope}>Amtlicher Auszug: {article.officialTextCitation}</p>
         <blockquote className={styles.original} lang={article.officialLanguage || undefined}>{article.officialText}</blockquote>
       </>}
-    </details>
+    </details>}
   </details>;
 }
 
-function LegalQuestionCatalog({ questions, articles }) {
+function LegalQuestionCatalog({ questions, articles, canInteract }) {
   return <section aria-labelledby="law-catalog-heading">
     <h2 id="law-catalog-heading">Rechtsfragen zum Nachlesen ({questions.length})</h2>
-    <p className={styles.hint}>Öffne eine Frage und wähle eine Antwort. Unter «Lösung anzeigen» findest du die Begründung und die genaue Rechtsgrundlage. Die Fragen stammen von Jagdlatein.</p>
+    <p className={styles.hint}>Öffne eine Frage und wähle eine Antwort. Danach findest du unter «Lösung anzeigen» die Begründung und die genaue Rechtsgrundlage. Die Fragen stammen von Jagdlatein.</p>
     {questions.map((question, index) => <LegalCatalogQuestion key={question.id} question={question}
-      article={articles.find(article => article.id === question.articleId)} index={index} />)}
+      article={articles.find(article => article.id === question.articleId)} index={index} canInteract={canInteract} />)}
   </section>;
 }
 
@@ -412,7 +427,7 @@ export default function RegionalLawLearning({ country, name, regionLabel, region
         {selection.view === "wissen" ? article ? <LegalArticle article={article} headingRef={articleHeading} /> : <>
           {selection.article && !article && <p role="status">Diese Gesetzesstelle gehört nicht zur aktuellen Auswahl.</p>}
           <p className={styles.hint}>Wähle {currentTopic ? "die gewünschte Gesetzesstelle" : "dein Thema"} im unteren Menü. Hier erscheint anschließend nur der ausgewählte Inhalt.</p>
-        </> : selection.view === "fragen" ? <LegalQuestionCatalog questions={questionPool} articles={bundle.articles} />
+        </> : selection.view === "fragen" ? <LegalQuestionCatalog questions={questionPool} articles={bundle.articles} canInteract={live} />
           : questionPool.length > 0 && <ResearchQuestionRound key={`${requestKey}:${selection.topic}:${questionPool.map(question => question.id).join(",")}`}
             questions={questionPool} sources={bundle.sources} title={`Rechtsfragen: ${bundle.region.name}`} sectionId="regional-law-practice"
             notice="Eigene Lernfragen zur gewählten Rechtsebene, keine amtlichen Originalprüfungsfragen. Antworten und Erklärungen beziehen sich auf die jeweils angegebene Norm. Beim Verlassen beginnt die Übungsrunde neu." />}

@@ -118,9 +118,8 @@ test('Catalog answers work independently and preserve the separate solution and 
     });
     const catalog = document.querySelector('section[aria-labelledby="law-catalog-heading"]');
     const [question, anotherQuestion] = catalog.querySelectorAll(':scope > details');
-    const solution = question.querySelector(':scope > details');
     assert.equal(question.open, false);
-    assert.equal(solution.open, false);
+    assert.equal(question.querySelector(':scope > details'), null);
 
     question.querySelector(':scope > summary').click();
     assert.equal(question.open, true);
@@ -128,15 +127,15 @@ test('Catalog answers work independently and preserve the separate solution and 
     assert.deepEqual(options.map(option => option.textContent).sort(), ['First option', 'Second option']);
     assert.ok(options.every(option => option.getAttribute('aria-pressed') === 'false' && option.getAttribute('aria-disabled') === 'false'));
     assert.equal(question.querySelector('[role="status"]').textContent, '');
-    assert.equal(solution.open, false);
-    assert.ok([...question.querySelectorAll('p, blockquote')]
-      .filter(node => /Richtige Antwort|Synthetic answer explanation|Synthetic official text/.test(node.textContent))
-      .every(node => node.closest('details') === solution));
+    assert.equal(question.querySelector(':scope > details'), null);
+    assert.doesNotMatch(question.textContent, /Richtige Antwort|Synthetic answer explanation|Synthetic official text/);
 
     const wrong = options.find(option => option.textContent === 'First option');
     const correct = options.find(option => option.textContent === 'Second option');
     wrong.focus();
     await React.act(async () => wrong.click());
+    const solution = question.querySelector(':scope > details');
+    assert.ok(solution);
     assert.equal(document.activeElement, wrong);
     assert.equal(wrong.getAttribute('aria-pressed'), 'true');
     assert.match(wrong.textContent, /Deine Antwort/);
@@ -156,12 +155,14 @@ test('Catalog answers work independently and preserve the separate solution and 
     assert.equal(solution.querySelector('blockquote').textContent, norm.officialText);
 
     anotherQuestion.querySelector(':scope > summary').click();
-    const anotherSolution = anotherQuestion.querySelector(':scope > details');
-    anotherSolution.querySelector(':scope > summary').click();
-    assert.equal(anotherSolution.open, true, 'Manual reveal also works before answering');
+    assert.equal(anotherQuestion.querySelector(':scope > details'), null, 'A separate question withholds its solution until its own answer');
     const anotherCorrect = [...anotherQuestion.querySelectorAll('[role="group"] > button')].find(option => option.textContent === 'Second option');
     assert.equal(anotherCorrect.getAttribute('aria-pressed'), 'false');
     await React.act(async () => anotherCorrect.click());
+    const anotherSolution = anotherQuestion.querySelector(':scope > details');
+    assert.ok(anotherSolution); assert.equal(anotherSolution.open, false);
+    anotherSolution.querySelector(':scope > summary').click();
+    assert.equal(anotherSolution.open, true);
     assert.equal(anotherQuestion.querySelector('[role="status"]').textContent, 'Richtig gewählt.');
     assert.equal(question.querySelector('[role="status"]').textContent, 'Deine Antwort ist falsch.');
   } finally {
