@@ -55,12 +55,17 @@ function sdkDouble(document) {
 async function fixture(t, { configured = true, initial = {} } = {}) {
   const dom = new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>', { url: 'https://example.invalid/mein-revier?ansicht=karte', pretendToBeVisual: true });
   const descriptors = new Map(), network = [], storage = [], geolocation = [], errors = [], observers = [], timers = [], created = [], selections = [], information = [], boundaryActions = [];
+  const preferenceKeys = new Set([ACCOUNT, OTHER].map(id => `jagdlatein:revier-weather-auto:v1:${id}`)), preferenceReads = [];
+  const denyStorage = () => { storage.push('Forbidden storage access'); throw Error('Only isolated opted-out weather preference reads are allowed'); };
+  const weatherStorage = new Proxy({ getItem(key) { if (!preferenceKeys.has(key)) return denyStorage(); const value = '0'; preferenceReads.push({ key, value }); return value; } },
+    { get(target, key) { return key === 'getItem' ? target.getItem : denyStorage(); }, set: denyStorage, deleteProperty: denyStorage, defineProperty: denyStorage, has: denyStorage, ownKeys: denyStorage, getOwnPropertyDescriptor: denyStorage, getPrototypeOf: denyStorage, setPrototypeOf: denyStorage, isExtensible: denyStorage, preventExtensions: denyStorage });
   const sdk = sdkDouble(dom.window.document), googleApi = createLoader()('lib/revier-google-maps.js'); let official = catalogue(ACCOUNT);
   const loader = createLoader({ '../lib/revier-google-maps': { ...googleApi, getRevierGoogleMapsConfig: () => configured ? { apiKey: KEY } : null }, '../hooks/useRevierMapBoundaries': { __esModule: true, default: ({ accountKey }) => { if (official.datasets[0].accountKey !== accountKey) official = catalogue(accountKey); return official; } } });
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () { return this.classList.contains('canvas') ? { left: 0, top: 0, width: 390, height: 640, right: 390, bottom: 640 } : this.tagName === 'FOOTER' ? { left: 0, top: 528, width: 390, height: 112, right: 390, bottom: 640 } : { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }; };
   dom.window.setTimeout = (callback, delay) => { const item = { callback, delay, cleared: false }; timers.push(item); return item; }; dom.window.clearTimeout = item => { if (item) item.cleared = true; };
   const noNetwork = (...args) => { network.push(args); throw Error('No external or internal requests allowed in integration'); }; dom.window.fetch = noNetwork;
-  for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(dom.window, name, { configurable: true, get() { storage.push(name); throw Error('No storage expected'); } });
+  Object.defineProperty(dom.window, 'localStorage', { configurable: true, get: () => weatherStorage, set: denyStorage });
+  Object.defineProperty(dom.window, 'sessionStorage', { configurable: true, get: denyStorage, set: denyStorage });
   Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: { getCurrentPosition() { geolocation.push(true); throw Error('No GPS'); }, watchPosition() { geolocation.push(true); throw Error('No GPS'); } } });
   class ResizeObserverDouble { constructor(callback) { this.callback = callback; this.disconnected = false; observers.push(this); } observe() {} disconnect() { this.disconnected = true; } }
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, SVGElement: dom.window.SVGElement, ResizeObserver: ResizeObserverDouble, IS_REACT_ACT_ENVIRONMENT: true, fetch: noNetwork })) { descriptors.set(name, Object.getOwnPropertyDescriptor(globalThis, name)); Object.defineProperty(globalThis, name, { configurable: true, writable: true, value }); }
@@ -78,8 +83,8 @@ async function fixture(t, { configured = true, initial = {} } = {}) {
   async function unmount() { if (!disposed) { await React.act(async () => root.unmount()); disposed = true; } }
   const point = () => ({ latLng: sdk.coordinate({ lng: 8.004, lat: 47.003 }) });
   const pointer = (name, id) => call(propsOf(googleHost())[name], { pointerId: id, button: 0 });
-  t.after(async () => { try { await unmount(); assert.equal(network.length, 0); assert.equal(storage.length, 0); assert.equal(geolocation.length, 0); assert.ok(observers.every(item => item.disconnected)); assert.ok(sdk.listeners.every(item => item.removed)); assert.equal(errors.filter(value => /unmounted component|not wrapped in act|Cannot update a component/i.test(value)).length, 0); } finally { console.error = oldError; dom.window.close(); for (const [name, descriptor] of descriptors) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; } } });
-  await render(); return { container, window: dom.window, network, storage, geolocation, observers, sdk, official, created, selections, information, boundaryActions, render, call, button, click, scripts, images, googleHost, finish, activate, unmount, point, pointer, get props() { return values; }, get map() { return sdk.maps.at(-1); }, get layer() { return sdk.layers.at(-1); } };
+  t.after(async () => { try { await unmount(); assert.equal(network.length, 0); assert.equal(storage.length, 0); assert.ok(preferenceReads.every(read => preferenceKeys.has(read.key) && read.value === '0')); assert.equal(geolocation.length, 0); assert.ok(observers.every(item => item.disconnected)); assert.ok(sdk.listeners.every(item => item.removed)); assert.equal(errors.filter(value => /unmounted component|not wrapped in act|Cannot update a component/i.test(value)).length, 0); } finally { console.error = oldError; dom.window.close(); for (const [name, descriptor] of descriptors) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; } } });
+  await render(); return { container, window: dom.window, network, storage, preferenceReads, geolocation, observers, sdk, official, created, selections, information, boundaryActions, render, call, button, click, scripts, images, googleHost, finish, activate, unmount, point, pointer, get props() { return values; }, get map() { return sdk.maps.at(-1); }, get layer() { return sdk.layers.at(-1); } };
 }
 
 test('Without configured Google rollout the existing aerial providers work and no Google loader or option appears', async t => {
@@ -90,6 +95,7 @@ test('Without configured Google rollout the existing aerial providers work and n
 
 test('Configured Google is the offered default but no SDK, image or map starts before the explicit coordinate notice is accepted', async t => {
   const h = await fixture(t), consent = h.container.querySelector('[aria-label="Optionaler Kartenhintergrund"]'); assert.match(consent.textContent, /Google Maps.*genauen angezeigten Grenz- und Eintragskoordinaten/); assert.match(consent.textContent, /Namen und Kommentare/);
+  assert.equal(h.preferenceReads.length, 2); assert.ok(h.preferenceReads.every(read => read.key === `jagdlatein:revier-weather-auto:v1:${ACCOUNT}` && read.value === '0'));
   assert.equal(h.scripts().length, 0); assert.equal(h.images().length, 0); assert.equal(h.sdk.maps.length, 0); assert.ok(h.container.querySelector('path.boundary')); assert.equal(h.container.querySelectorAll('iframe,link[rel="preconnect"]').length, 0);
   await h.click('Google Maps · Satellit laden'); assert.equal(h.scripts().length, 1); assert.equal(h.sdk.maps.length, 0); assert.equal(h.images().length, 0); await h.finish(); assert.equal(h.sdk.maps.length, 1); assert.equal(h.container.querySelector('[data-revier-map]').dataset.mapGoogle, 'true');
 });
@@ -106,9 +112,20 @@ test('Google cluster and official boundary selections open a single local panel 
   await h.click('Karteneinträge schliessen'); const official = [...h.layer.features.values()].find(item => item.getProperty('role') === 'official'); await h.call(h.layer.handler('click'), { feature: official }); assert.match(h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]').textContent, /Synthetisches amtliches Grenzobjekt/); assert.equal(h.created.length + h.selections.length, 0); assert.equal(h.container.querySelectorAll('[aria-label="Ausgewählte Karteneinträge"]').length, 0);
 });
 
-test('The Google own-boundary popup changes territory only after its explicit open action', async t => {
-  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); const own = [...h.layer.features.values()].find(item => item.getProperty('role') === 'own'); await h.call(h.layer.handler('click'), { feature: own }); assert.equal(h.selections.length, 0);
+test('Explicit own-boundary inspection through the layer selector changes territory only after its open action', async t => {
+  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); await h.click('Kartenebenen');
+  const select = h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]'); assert.ok(select); select.value = 'own:synthetic-own-other';
+  assert.equal(select.value, 'own:synthetic-own-other'); await h.call(() => select.dispatchEvent(new h.window.Event('change', { bubbles: true }))); assert.equal(h.selections.length, 0);
   await h.click('Dieses Revier öffnen'); assert.deepEqual(h.selections, ['synthetic-own-other']); assert.equal(h.created.length, 0); assert.equal(h.sdk.maps.length, 1);
+});
+
+test('A Google own-boundary SDK tap selects exactly once without an inspection popup or second open button', async t => {
+  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen');
+  const own = [...h.layer.features.values()].find(item => item.getProperty('role') === 'own'); assert.ok(own);
+  await h.call(h.layer.handler('click'), { feature: own }); assert.deepEqual(h.selections, ['synthetic-own-other']);
+  assert.equal(Boolean(h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]')), false);
+  assert.equal([...h.container.querySelectorAll('button')].some(node => node.textContent.trim() === 'Dieses Revier öffnen'), false);
+  assert.equal(h.created.length, 0); assert.equal(h.sdk.maps.length, 1);
 });
 
 test('Google placement prepares a form only after plus and a single tap, blocks duplicate pending clicks and permits a failed retry', async t => {

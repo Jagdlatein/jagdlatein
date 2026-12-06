@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from './AppIcon';
+import RevierObservationSpeciesLabel from './RevierObservationSpeciesLabel';
 import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapWeather from './RevierMapWeather';
 import RevierWindRose from './RevierWindRose';
@@ -80,7 +81,7 @@ function BoundarySources({ source, inline = false }) {
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -930,7 +931,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         const canRemove = typeof entryCallbacks[entryCallbackKey(kind, true)] === 'function';
         const request = entryRequest?.kind === kind && entryRequest.record === record ? entryRequest : null;
         return <article key={`${kind}:${record.id}`}>
-        <strong>{record.name || `${record.species} · ${record.count}`}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>
+        <strong>{kind === 'facility' ? record.name : <><RevierObservationSpeciesLabel label={record.species} portrait={typeof observationSpeciesMatcher === 'function' ? observationSpeciesMatcher(record.species) : null} isCurrent={() => entryActionCurrent('observation', record) && isObservationSpeciesCurrent(record) === true} />{` · ${record.count}`}</>}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>
         {kind === 'observation' && <small>{observedTime ? <time dateTime={record.observedAt}>{observedTime}</time> : 'Zeitpunkt nicht verfügbar'}</small>}
         {record.note && <p>{record.note}</p>}
         {(canEdit || canRemove || request) && <>

@@ -1,5 +1,5 @@
 // Actual ReactDOM/StrictMode in isolated DOMs. Image hrefs are inspected only:
-// no real OSM tiles, browser automation, accounts, providers or storage.
+// no real OSM tiles, browser automation, accounts, providers or storage writes.
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {createLoader,local}=require('./helpers/project-module.cjs');
 const React=local('react');
@@ -14,9 +14,14 @@ function territory(extra={}){return{id:'synthetic-forest',name:'Synthetischer Te
 async function fixture(t,initial={}){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://example.invalid/mein-revier?ansicht=karte',pretendToBeVisual:true});
   const descriptors=new Map(),requests=[],apiRequests=[],created=[],information=[],boundaries=[],observers=[],storage=[],geolocation=[],errors=[];
+  const preferenceKeys=new Set([ACCOUNT,OTHER].map(id=>`jagdlatein:revier-weather-auto:v1:${id}`)),preferenceReads=[];
+  const denyStorage=()=>{storage.push('Forbidden storage access');throw Error('Only isolated opted-out weather preference reads are allowed')};
+  const weatherStorage=new Proxy({getItem(key){if(!preferenceKeys.has(key))return denyStorage();const value='0';preferenceReads.push({key,value});return value}},
+    {get(target,key){return key==='getItem'?target.getItem:denyStorage()},set:denyStorage,deleteProperty:denyStorage,defineProperty:denyStorage,has:denyStorage,ownKeys:denyStorage,getOwnPropertyDescriptor:denyStorage,getPrototypeOf:denyStorage,setPrototypeOf:denyStorage,isExtensible:denyStorage,preventExtensions:denyStorage});
   let rect={left:0,top:0,width:390,height:640},disposed=false,probe;
   dom.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains('canvas')?{...rect,right:rect.left+rect.width,bottom:rect.top+rect.height}:{left:0,top:0,width:0,height:0,right:0,bottom:0}};
-  for(const name of ['localStorage','sessionStorage'])Object.defineProperty(dom.window,name,{configurable:true,get(){storage.push(name);throw Error('No map storage expected')}});
+  Object.defineProperty(dom.window,'localStorage',{configurable:true,get:()=>weatherStorage,set:denyStorage});
+  Object.defineProperty(dom.window,'sessionStorage',{configurable:true,get:denyStorage,set:denyStorage});
   Object.defineProperty(dom.window.navigator,'geolocation',{configurable:true,value:{getCurrentPosition(){geolocation.push(true);throw Error('No automatic geolocation')},watchPosition(){geolocation.push(true);throw Error('No automatic geolocation')}}});
   class ResizeObserverDouble{constructor(callback){this.callback=callback;this.disconnected=false;this.elements=[];observers.push(this)}observe(element){this.elements.push(element)}disconnect(){this.disconnected=true}}
   for(const[name,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,SVGElement:dom.window.SVGElement,ResizeObserver:ResizeObserverDouble,IS_REACT_ACT_ENVIRONMENT:true,fetch:(...args)=>{if(typeof args[0]==='string'&&args[0].startsWith('/api/revier/boundaries?')){const url=new URL(args[0],'https://example.invalid');assert.deepEqual([...url.searchParams.keys()],['country','region','mode']);assert.equal(url.searchParams.get('mode'),'map');assert.equal(args[1].credentials,'same-origin');apiRequests.push(args);return Promise.resolve(Response.json({message:'Synthetic unavailable catalogue'},{status:503}));}requests.push(args);throw Error('No external network in map tests')}})){
@@ -39,12 +44,13 @@ async function fixture(t,initial={}){
   const logout=()=>call(()=>dom.window.dispatchEvent(new dom.window.Event('jagdlatein-logout')));
   async function unmount(){if(!disposed){await React.act(async()=>root.unmount());disposed=true}}
   async function resize(width,height){rect={...rect,width,height};await call(()=>{for(const observer of observers)if(!observer.disconnected)observer.callback()})}
-  t.after(async()=>{try{await unmount();assert.equal(requests.length,0,'No network requests were made');assert.equal(storage.length,0);assert.equal(geolocation.length,0);assert.equal(errors.filter(message=>/unmounted component|not wrapped in act|Cannot update a component/i.test(message)).length,0)}finally{console.error=originalError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
-  await render();return{container,window:dom.window,requests,apiRequests,created,information,boundaries,observers,storage,geolocation,errors,render,button,click,call,images,hrefs,surface,canvas,boundaryPath,logout,unmount,resize,get props(){return properties}};
+  t.after(async()=>{try{await unmount();assert.equal(requests.length,0,'No network requests were made');assert.equal(storage.length,0);assert.ok(preferenceReads.every(read=>preferenceKeys.has(read.key)&&read.value==='0'));assert.equal(geolocation.length,0);assert.equal(errors.filter(message=>/unmounted component|not wrapped in act|Cannot update a component/i.test(message)).length,0)}finally{console.error=originalError;dom.window.close();for(const[name,descriptor]of descriptors){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name]}}});
+  await render();return{container,window:dom.window,requests,apiRequests,created,information,boundaries,observers,storage,preferenceReads,geolocation,errors,render,button,click,call,images,hrefs,surface,canvas,boundaryPath,logout,unmount,resize,get props(){return properties}};
 }
 
-test('StrictMode starts with a local boundary only and no provider, storage or geolocation access',async t=>{
+test('StrictMode starts with local boundaries and opted-out weather reads only, without provider, storage writes or geolocation',async t=>{
   const h=await fixture(t);assert.equal(h.images().length,0);assert.ok(h.boundaryPath());assert.match(h.container.textContent,/Grenzkarte · kein Luftbild/);assert.equal(h.created.length,0);
+  assert.equal(h.preferenceReads.length,2);assert.ok(h.preferenceReads.every(read=>read.key===`jagdlatein:revier-weather-auto:v1:${ACCOUNT}`&&read.value==='0'));
   assert.equal(h.container.querySelectorAll('iframe,script[src],link[rel="preload"],link[rel="prefetch"]').length,0);
   assert.equal(h.observers.filter(x=>!x.disconnected).length,1);assert.ok(h.observers.some(x=>x.disconnected),'StrictMode cleaned up its first observer');
 });
