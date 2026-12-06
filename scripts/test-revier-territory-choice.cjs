@@ -26,7 +26,8 @@ async function preview(h, input, name, x = 8) { const text = JSON.stringify({ ty
 
 test('One saved territory has a real additional choice and native change opens only the existing setup route', async t => {
   const h = await ready(t), select = selector(h), option = select.querySelector('option[value=":add"]'); assert.ok(option); assert.equal(option.textContent, '＋ Weiteres Revier'); assert.equal(option.disabled, false); assert.equal(select.disabled, false);
-  assert.deepEqual([...select.options].map(node => node.value), ['', 'wald', ADD]); const host = h.container.querySelector('[data-revier-map]');
+  const quick = select.querySelector('option[value=":choose"]'); assert.ok(quick); assert.equal(quick.textContent, 'Anderes Revier wählen'); assert.equal(quick.disabled, false);
+  assert.deepEqual([...select.options].map(node => node.value).filter(value => value !== ':choose'), ['', 'wald', ADD]); const host = h.container.querySelector('[data-revier-map]');
   await choose(h); assert.equal(h.navigations.length, 1); assertDestination(h, h.navigations[0]); assert.equal(selector(h).value, 'wald'); assert.equal(selector(h).disabled, true); assert.equal(Boolean(prompt(h)), false); assert.equal(h.container.querySelector('[data-revier-map]') === host, true); assert.equal(puts(h).length, 0);
   await h.act(() => h.navigations[0].resolve(true)); assert.equal(h.container.querySelector('[data-revier-map]') === host, true, 'Acceptance alone does not commit a new page'); assert.equal(selector(h).value, 'wald');
   await h.route(h.navigations[0].href.query); assert.equal(Boolean(h.container.querySelector('[data-revier-map]')), false); assert.equal(selector(h).value, 'wald'); assert.ok(button(h, 'Revier zum Entwurf hinzufügen')); assert.equal(h.container.querySelectorAll('input[maxlength="80"]').length, 2, 'Existing setup keeps both the new-name field and current-name management'); assert.equal(puts(h).length, 0);

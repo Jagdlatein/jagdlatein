@@ -11,6 +11,7 @@ import RevierBoundaryPicker from './RevierBoundaryPicker';
 import RevierBoundaryNotice from './RevierBoundaryNotice';
 import RevierTeam from './RevierTeam';
 import RevierMapCanvas from './RevierMapCanvas';
+import RevierTerritoryChoice from './RevierTerritoryChoice';
 import PageMenu from './PageMenu';
 import useSelectionPageStart from '../hooks/useSelectionPageStart';
 import useRevierPanelViewport from '../hooks/useRevierPanelViewport';
@@ -20,6 +21,7 @@ import { EMPTY_REVIER_SETTINGS, normalizeRevierSettings, importRevierBoundary, i
 import { validateRevierGeometry } from '../lib/revier-geometry';
 import { REVIER_SKETCH_MAX_POINTS } from '../lib/revier-boundary-sketch';
 import { getRevierCoverage, getRevierSources } from '../lib/revier-sources';
+import { normalizeRevierMapBoundaries } from '../lib/revier-map-boundaries';
 import { requestRevierSettings, requestRevierUpdates, downloadRevierFile } from '../lib/revier-client';
 import { summarizeRevierImport, mergeRevierImport } from '../lib/revier-import';
 import styles from '../styles/MeinRevier.module.css';
@@ -33,7 +35,7 @@ export function readRevierSelection(router, settings) {
   if (!router?.isReady) return { ready: false, territory: null, view: 'uebersicht' };
   const view = router.query.ansicht === undefined ? 'karte' : router.query.ansicht;
   const id = router.query.revier === undefined ? settings.activeId : router.query.revier;
-  if (typeof view !== 'string' || !REVIER_VIEWS.some(item => item[0] === view) ||
+  if (typeof view !== 'string' || view !== 'auswahl' && !REVIER_VIEWS.some(item => item[0] === view) ||
       (id !== null && (typeof id !== 'string' || !id || !settings.territories.some(item => item.id === id)))) {
     return { ready: true, invalid: true, territory: null, view: 'uebersicht' };
   }
@@ -46,6 +48,8 @@ const localDate = value => {
 const id = () => crypto.randomUUID();
 // A colon cannot occur in a persisted territory ID.
 const ADD_REVIER_VALUE = ':add';
+const CHOOSE_REVIER_VALUE = ':choose';
+const queryIdentity = value => JSON.stringify(Object.keys(value).filter(key => value[key] !== undefined).sort().map(key => [key, value[key]]));
 const facilityNames = { hochsitz: 'Hochsitz', huette: 'Hütte', wildkammer: 'Wildkammer', sonstiges: 'Einrichtung' };
 const freshPin = () => ({ name: '', species: '', type: 'hochsitz', count: '1', date: '', lat: '', lon: '', note: '' });
 const boundaryAddress = () => typeof window === 'undefined' ? null : window.location ? window.location.pathname + window.location.search + window.location.hash : null;
@@ -85,6 +89,7 @@ export default function MeinRevier() {
   const pinSession = useRef({});
   const currentPinSession = pinSession.current;
   const navigation = useRef(null);
+  const choiceCommit = useRef(null);
   const [navigationPending, setNavigationPending] = useState(false);
   const [switchRequest, setSwitchRequest] = useState(null);
   const switchRef = useRef(null);
@@ -144,7 +149,7 @@ export default function MeinRevier() {
   function invalidateAccount(message = 'Bitte melde dich erneut an.') {
     lifetime.current.generation++; lifetime.current.importTicket++;
     lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); lifetime.current.busy = false;
-    pinSession.current = {}; navigation.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
+    pinSession.current = {}; navigation.current = null; choiceCommit.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
     boundaryPanelRef.current = null; setBoundaryPanel(null);
     mapEntryPanelRef.current = null; setMapEntryPanel(null);
     accountRef.current = { phase: 'signed-out', accountKey: null, revision: 0, delivery: null };
@@ -157,6 +162,7 @@ export default function MeinRevier() {
 
   async function load(initialEffect = false) {
     if (!lifetime.current.mounted || lifetime.current.busy || (!initialEffect && !live())) return;
+    choiceCommit.current = null;
     lifetime.current.controller?.abort();
     lifetime.current.feedController?.abort();
     const generation = ++lifetime.current.generation;
@@ -182,7 +188,7 @@ export default function MeinRevier() {
       invalidateAccount();
     };
     window.addEventListener('jagdlatein-logout', logout);
-    return () => { lifetime.current.mounted = false; lifetime.current.generation++; lifetime.current.importTicket++; lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); window.removeEventListener('jagdlatein-logout', logout); };
+    return () => { lifetime.current.mounted = false; lifetime.current.generation++; lifetime.current.importTicket++; choiceCommit.current = null; lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); window.removeEventListener('jagdlatein-logout', logout); };
   }, []);
   useEffect(() => {
     boundaryMounted.current = boundaryOrigin;
@@ -196,12 +202,26 @@ export default function MeinRevier() {
     };
   }, [boundaryOrigin]);
   useEffect(() => {
+    const job = choiceCommit.current;
+    if (!job) return;
+    if (!live() || job.generation !== renderGeneration || job.accountKey !== account.accountKey || account.phase !== 'ready') { choiceCommit.current = null; return; }
+    if (origin === job.origin) return;
+    // The new default belongs to this actual URL commit, never to an optimistic
+    // draft append or to a late continuation from another route/account.
+    choiceCommit.current = null;
+    if (!selection.ready || selection.invalid || selection.view !== 'karte' || territory?.id !== job.target ||
+        !navigationOriginCurrent() || boundaryPath?.includes('#') || queryIdentity(router.query) !== job.query ||
+        settingsRef.current !== job.settings || navigation.current !== job.navigation && !job.accepted) return;
+    if (settingsRef.current.activeId !== job.target && !change(current => ({ ...current, activeId: job.target }))) return;
+    if (job.created) setNotice('Revier zum Entwurf hinzugefügt. Bitte im Konto speichern.');
+  }, [origin, renderGeneration, selection.ready, selection.invalid, selection.view, territory?.id]);
+  useEffect(() => {
     lifetime.current.importTicket++;
     importPreviewRef.current = null; setImportPreview(null);
     pinSession.current = {}; navigation.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
     pinRef.current = freshPin(); setPin(pinRef.current);
     setEditingPin(null); setError(''); setFeed(null);
-    if (selection.ready) focusSelection(heading.current);
+    if (selection.ready && selection.view !== 'auswahl') focusSelection(heading.current);
   }, [origin]);
   useEffect(() => {
     if (!dirty) return;
@@ -273,13 +293,19 @@ export default function MeinRevier() {
     if (chosen) query.revier = chosen;
     return { pathname: '/mein-revier', query };
   }
-  async function navigate(view, chosen, approvedSwitch = null) {
+  async function navigate(view, chosen, approvedSwitch = null, defaultChoice = null) {
     if (!navigationOriginCurrent() || lifetime.current.busy || navigation.current || switchRef.current && switchOwnedContext(switchRef.current) && switchRef.current !== approvedSwitch) return false;
+    if (choiceCommit.current !== defaultChoice) choiceCommit.current = null;
     const ticket = {}; navigation.current = ticket;
+    if (defaultChoice && choiceCommit.current === defaultChoice) defaultChoice.navigation = ticket;
     setNavigationPending(true);
     const current = () => navigation.current === ticket && navigationOriginCurrent();
-    try { const accepted = await router.push(destination(view, chosen), undefined, { shallow: true, scroll: false }); if (accepted === false && current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return accepted !== false; }
-    catch { if (current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return false; }
+    try {
+      const accepted = await router.push(destination(view, chosen), undefined, { shallow: true, scroll: false });
+      if (defaultChoice && choiceCommit.current === defaultChoice) { defaultChoice.accepted = accepted !== false; if (accepted === false) choiceCommit.current = null; }
+      if (accepted === false && current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return accepted !== false;
+    }
+    catch { if (choiceCommit.current === defaultChoice) choiceCommit.current = null; if (current()) setError('Die Ansicht konnte nicht geöffnet werden. Bitte erneut wählen.'); return false; }
     finally { if (navigation.current === ticket) { navigation.current = null; if (navigationOriginCurrent()) setNavigationPending(false); } }
   }
   function selectorCurrent() {
@@ -298,19 +324,22 @@ export default function MeinRevier() {
     if (!selectorCurrent()) return;
     const value = event.currentTarget?.value ?? event.target?.value;
     if (typeof value !== 'string') return;
-    const adding = value === ADD_REVIER_VALUE, view = adding ? 'einrichten' : selection.view, chosen = adding ? territory?.id ?? null : value;
-    if (adding ? settingsRef.current.territories.length >= 10 : !settingsRef.current.territories.some(item => item.id === value)) return;
+    const adding = value === ADD_REVIER_VALUE, choosing = value === CHOOSE_REVIER_VALUE;
+    const view = choosing ? 'auswahl' : adding ? 'einrichten' : selection.view === 'auswahl' ? 'karte' : selection.view, chosen = adding || choosing ? territory?.id ?? null : value;
+    if (adding ? settingsRef.current.territories.length >= 10 : !choosing && !settingsRef.current.territories.some(item => item.id === value)) return;
     if (chosen === (territory?.id ?? null) && view === selection.view) return;
     const canvas = selectorCanvas(), sketch = canvas?.getAttribute('data-map-sketch-open') === 'true';
     if (mapEntryPanelRef.current || importPreviewRef.current || sketch) {
-      const request = { origin: boundaryOrigin, path: boundaryPath, target: chosen, view, adding, entry: mapEntryPanelRef.current, preview: importPreviewRef.current, session: pinSession.current, canvas, sketch, sketchNode: sketch ? canvas.querySelector('svg[aria-label^="Eigene Grenzskizze"]') : null };
+      const request = { origin: boundaryOrigin, path: boundaryPath, target: chosen, view, adding, choosing, entry: mapEntryPanelRef.current, preview: importPreviewRef.current, session: pinSession.current, canvas, sketch, sketchNode: sketch ? canvas.querySelector('svg[aria-label^="Eigene Grenzskizze"]') : null };
       switchRef.current = request; setSwitchRequest(request);
     } else { switchRef.current = null; setSwitchRequest(null); return navigate(view, chosen); }
   }
   function confirmTerritorySwitch(request) {
-    if (!switchContext(request) || (request.adding
+    if (!switchContext(request) || (request.choosing
+      ? request.view !== 'auswahl' || request.target !== (territory?.id ?? null)
+      : request.adding
       ? request.view !== 'einrichten' || request.target !== (territory?.id ?? null) || settingsRef.current.territories.length >= 10
-      : request.view !== selection.view || !settingsRef.current.territories.some(item => item.id === request.target)) || request.target === (territory?.id ?? null) && request.view === selection.view) return;
+      : request.view !== (selection.view === 'auswahl' ? 'karte' : selection.view) || !settingsRef.current.territories.some(item => item.id === request.target)) || request.target === (territory?.id ?? null) && request.view === selection.view) return;
     // A refused navigation retains both the open tool and its unaccepted input.
     // Only the committed URL's existing origin effect retires those sessions.
     return navigate(request.view, request.target, request);
@@ -318,6 +347,38 @@ export default function MeinRevier() {
   function cancelTerritorySwitch(request) {
     if (!selectorCurrent() || switchRef.current !== request || request.origin !== boundaryOrigin || request.path !== boundaryPath) return;
     switchRef.current = null; setSwitchRequest(null);
+  }
+  function territoryChoiceCurrent() {
+    if (!navigationOriginCurrent() || lifetime.current.busy || !selection.ready || selection.invalid || selection.view !== 'auswahl') return false;
+    const current = readRevierSelection(router, settingsRef.current);
+    return current.ready && !current.invalid && current.view === 'auswahl' && current.territory?.id === territory?.id;
+  }
+  async function chooseOfficialTerritory({ dataset, entry, country, region, name } = {}) {
+    if (!territoryChoiceCurrent() || navigation.current || switchOwnedContext(switchRef.current)) return false;
+    if (!entry || !Array.isArray(dataset?.entries) || !dataset.entries.includes(entry)) throw new Error('Diese Revierauswahl ist nicht mehr aktuell. Bitte erneut wählen.');
+    const checked = normalizeRevierMapBoundaries(dataset, { country, region, accountKey: accountRef.current.accountKey });
+    const selected = checked?.entries.find(item => item.id === entry.id);
+    if (!checked?.available || !selected || selected.kind !== 'territory' || selected.status !== 'ready' || !selected.boundary || !selected.boundarySource) throw new Error('Diese Reviergrenze konnte nicht vollständig geprüft werden. Bitte erneut abrufen.');
+    const matches = settingsRef.current.territories.filter(item => item.country === country && item.region === region &&
+      item.boundarySource?.sourceId === selected.boundarySource.sourceId && item.boundarySource?.featureId === selected.id);
+    if (matches.length > 1) throw new Error('Du hast mehrere eigene Kopien dieses Reviers. Wähle die gewünschte Kopie oben bei «Revier».');
+    let target = matches[0]?.id, created = false;
+    if (!target) {
+      if (settingsRef.current.territories.length >= 10) throw new Error('Es sind bereits zehn eigene Reviere vorhanden. Wähle eines davon oben bei «Revier» oder verwalte deine Reviere in den Einstellungen.');
+      const label = name === undefined ? selected.name : name;
+      if (typeof label !== 'string' || !label.trim() || label.trim().length > 80 || /[\u0000-\u001f\u007f]/.test(label)) throw new Error('Bitte gib für deine Revierkopie einen Namen mit höchstens 80 Zeichen ein.');
+      target = id();
+      const next = { id: target, name: label.trim(), country, region, boundary: selected.boundary,
+        boundarySource: selected.boundarySource, facilities: [], observations: [] };
+      // Keep the current default until the explicit new ?revier= URL commits.
+      // In particular, a refused push must not change a bare map's contents.
+      if (!change(current => ({ ...current, territories: [...current.territories, next] }))) throw new Error('Das Revier passt nicht in den aktuellen Entwurf. Die bestehenden Reviere bleiben erhalten.');
+      created = true;
+    }
+    const job = { token: {}, origin, accountKey: accountRef.current.accountKey, generation: renderGeneration,
+      target, created, settings: settingsRef.current, query: queryIdentity(destination('karte', target).query), accepted: false };
+    choiceCommit.current = job;
+    return navigate('karte', target, null, job);
   }
   function addTerritory(event) {
     event.preventDefault(); if (!navigationOriginCurrent() || !canEdit() || navigation.current || territory && selection.view !== 'einrichten') return;
@@ -445,9 +506,9 @@ export default function MeinRevier() {
     } catch { return false; }
   }
   const locked = busy || account.phase !== 'ready';
-  const mapMode = account.phase === 'ready' && selection.ready && !selection.invalid && territory && selection.view === 'karte';
+  const mapMode = account.phase === 'ready' && selection.ready && !selection.invalid && (selection.view === 'auswahl' || territory && selection.view === 'karte');
   const panelViewportStyle = useRevierPanelViewport(!!mapMode);
-  const selectionHeaderHeight = useRevierSelectionHeader(heading, !!mapMode);
+  const selectionHeaderHeight = useRevierSelectionHeader(heading, !!mapMode && !!territory);
   const selectionPanelStyle = { ...panelViewportStyle, '--revier-selection-header-height': `${selectionHeaderHeight}px` };
   const visibleSwitch = switchOwnedContext(switchRequest);
   useEffect(() => {
@@ -493,10 +554,10 @@ export default function MeinRevier() {
   </form></section>;
   const sourceNotes = <details className={`${styles.card} ${styles.details}`}><summary>Quellen und Grenzen</summary><p>Amtliche Meldungsquellen werden zunächst für ausgewählte Regionen eingebunden. Ein technischer Abruf ist keine vollständige rechtliche Inhaltsprüfung. Quellenänderungen sind keine automatisch bestätigten Rechtsänderungen. Eine allgemeine Jagdzeit bestätigt weder persönliche Berechtigung noch sämtliche örtlichen Bedingungen.</p><ul><li><a href="https://developers.google.com/maps/documentation/earth/import-data" target="_blank" rel="noopener noreferrer">Google Earth: eigene Geodaten importieren</a></li><li><a href="https://developers.google.com/kml/documentation/kmlreference" target="_blank" rel="noopener noreferrer">KML: Sichtbarkeit und Grenzdarstellung</a></li><li><a href="https://support.google.com/earth/answer/6327779" target="_blank" rel="noopener noreferrer">Google Earth: Aufnahmezeit der Bilder</a></li></ul><p>Google-Earth-Bilder sind keine Livebilder. Der Dateiaustausch ist kein automatischer Abgleich deiner Earth-Projekte. An Google Earth gibst du die Revierdaten durch deinen ausdrücklichen Export und Import weiter. Auf der Revierkarte aktualisiert Jagdlatein die Wetterprognose standardmässig automatisch, sofern du die Automatik auf diesem Gerät nicht ausgeschaltet hast und der Gerätespeicher verfügbar ist. Der gerundete Mittelpunkt des geöffneten Reviers wird über Jagdlateins Server an MET Norway übermittelt. Die Automatik läuft nur in der sichtbaren, verbundenen App und beachtet die Wartezeiten des Wetterdienstes. Du kannst sie unter «Wind & Wetter» jederzeit ausschalten; ein einzelner Abruf bleibt möglich.</p></details>;
   return <LearningToolLayout title="Mein Revier" description="Dein persönlicher Revierbereich mit Karte, Einträgen, amtlichen Quellen und Wissen." icon="compass" headingOnly hideCommunity robots="noindex,nofollow" className={`${styles.page}${mapMode ? ` ${styles.mapPage}` : ''}`}>
-    <div ref={heading} tabIndex={-1} className={mapMode ? styles.mapHeading : undefined} style={mapMode ? selectionPanelStyle : undefined} data-revier-selection-header={mapMode ? '' : undefined}>
+    <div ref={heading} tabIndex={-1} hidden={selection.view === 'auswahl' && !territory} className={mapMode ? styles.mapHeading : undefined} style={mapMode ? selectionPanelStyle : undefined} data-revier-selection-header={mapMode && territory ? '' : undefined}>
       <section className={styles.hero} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
-        {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready || selection.invalid || navigationPending} onChange={selectTerritory}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value={ADD_REVIER_VALUE} disabled={settings.territories.length >= 10}>＋ Weiteres Revier</option></select></label>}
-        {visibleSwitch && <div className={styles.switchPrompt} role="group" aria-label="Offene Eingaben vor Revierwechsel" data-revier-switch-confirm=""><p><strong>{switchRequest.adding ? 'Weiteres Revier einrichten?' : `Zu ${settings.territories.find(item => item.id === switchRequest.target)?.name || 'deinem gewählten Revier'} wechseln?`}</strong> Offene Eingaben wurden noch nicht übernommen. Bereits übernommene Entwürfe bleiben erhalten.</p><button type="button" disabled={locked || navigationPending} onClick={() => confirmTerritorySwitch(switchRequest)}>Offene Eingaben verwerfen und wechseln</button><button type="button" disabled={locked || navigationPending} onClick={() => cancelTerritorySwitch(switchRequest)}>Hier bleiben</button></div>}
+        {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready || selection.invalid || navigationPending} onChange={selectTerritory}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value={CHOOSE_REVIER_VALUE}>Anderes Revier wählen</option><option value={ADD_REVIER_VALUE} disabled={settings.territories.length >= 10}>＋ Weiteres Revier</option></select></label>}
+        {visibleSwitch && <div className={styles.switchPrompt} role="group" aria-label="Offene Eingaben vor Revierwechsel" data-revier-switch-confirm=""><p><strong>{switchRequest.choosing ? 'Anderes Revier wählen?' : switchRequest.adding ? 'Weiteres Revier einrichten?' : `Zu ${settings.territories.find(item => item.id === switchRequest.target)?.name || 'deinem gewählten Revier'} wechseln?`}</strong> Offene Eingaben wurden noch nicht übernommen. Bereits übernommene Entwürfe bleiben erhalten.</p><button type="button" disabled={locked || navigationPending} onClick={() => confirmTerritorySwitch(switchRequest)}>Offene Eingaben verwerfen und wechseln</button><button type="button" disabled={locked || navigationPending} onClick={() => cancelTerritorySwitch(switchRequest)}>Hier bleiben</button></div>}
         {territory && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
       </section>
     </div>
@@ -507,7 +568,8 @@ export default function MeinRevier() {
     {dirty && (mapMode ? <button type="button" className={styles.mapSave} aria-label="Im Konto speichern" title={busy ? 'Wird gespeichert …' : 'Änderungen speichern'} aria-busy={busy} disabled={locked} onClick={() => { if (!boundaryActive() || locked || boundaryPanelRef.current || mapEntryPanelRef.current || switchOwnedContext(switchRef.current) || navigation.current) return; const canvas = heading.current?.parentElement?.querySelector('[data-revier-map]'); if (!canvas || canvas.getAttribute('data-map-tools-open') === 'true') return; void save(); }}><MapActionIcon /><span className={styles.screenReader}>Ungespeicherter Entwurf · {busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</span></button> : <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>)}
     </div>
     {account.phase === 'loading' ? <p role="status">Dein Revierbereich wird geladen …</p> : account.phase !== 'ready' ? <section className={styles.card}><h2>Dein Revierbereich</h2><p>Deine Revierdaten wurden noch nicht geladen. Eine leere Ansicht bestätigt keine Löschung und keine Speicherung.</p><div className={styles.actions}><button type="button" className={styles.button} onClick={() => load()}>Erneut laden</button>{account.phase === 'signed-out' && <Link className={`${styles.button} ${styles.secondary}`} href="/login?next=%2Fmein-revier">Anmelden</Link>}</div></section> : !selection.ready ? <p role="status">Die Ansicht wird vorbereitet …</p> : selection.invalid ? <section className={styles.card}><h2>Auswahl prüfen</h2><p>Diese Ansicht oder dieses Revier ist in deinem Konto nicht verfügbar.</p><Link className={styles.button} href="/mein-revier" shallow>Zur Revierkarte</Link></section> : <>
-      {(!territory || selection.view === 'einrichten') && <section className={styles.card}><h2>{territory ? 'Weiteres Revier' : 'Revier einrichten'}</h2><p>Deine Revierregion ist unabhängig von deinem Prüfungsziel. Eigene Gebiete sind in allen Kantonen und Bundesländern auswählbar; geprüfte amtliche Daten stehen bislang nur teilweise bereit.</p><form className={styles.form} onSubmit={addTerritory}>
+      {selection.view === 'auswahl' && <aside className={styles.territoryChoice} style={selectionPanelStyle} data-revier-choice-page="" aria-label="Revier wählen"><RevierTerritoryChoice territory={territory} territories={settings.territories} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} isCurrent={territoryChoiceCurrent} onChoose={chooseOfficialTerritory} onCancel={() => { if (territoryChoiceCurrent() && !navigation.current) return navigate('karte', territory?.id ?? null); return false; }} onCreate={() => { if (territoryChoiceCurrent() && !navigation.current) return navigate('einrichten', territory?.id ?? null); return false; }} onSessionInvalid={message => { if (territoryChoiceCurrent()) invalidateAccount(message); }} /></aside>}
+      {selection.view !== 'auswahl' && (!territory || selection.view === 'einrichten') && <section className={styles.card}><h2>{territory ? 'Weiteres Revier' : 'Revier einrichten'}</h2><p>Deine Revierregion ist unabhängig von deinem Prüfungsziel. Eigene Gebiete sind in allen Kantonen und Bundesländern auswählbar; geprüfte amtliche Daten stehen bislang nur teilweise bereit.</p><form className={styles.form} onSubmit={addTerritory}>
         <label className={styles.field}>Reviername<input value={newArea.name} maxLength={80} required disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, name: event.target.value }; areaRef.current = next; setNewArea(next); } }} placeholder="Zum Beispiel Waldrevier" /></label>
         <div className={styles.row}><label className={styles.field}>Land<select required value={newArea.country} disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, country: event.target.value, region: '' }; areaRef.current = next; setNewArea(next); } }}><option value="">Land wählen</option>{examCountries.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label><label className={styles.field}>{selectedCountry?.regionLabel || 'Kanton / Bundesland'}<select required value={newArea.region} disabled={locked || !selectedCountry} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, region: event.target.value }; areaRef.current = next; setNewArea(next); } }}><option value="">Region wählen</option>{selectedCountry?.regions.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label></div>
         <button className={styles.button} disabled={locked || settings.territories.length >= 10} type="submit">Revier zum Entwurf hinzufügen</button>
