@@ -66,7 +66,8 @@ function ui({ href = base, ready = true, initialProps = {} } = {}) {
   };
 }
 const question = s => text(s.find(node => node.type === 'h2' && node.props.id === 'lernkarten-frage'));
-const reveal = s => s.button('Antwort zeigen');
+const answerButton = s => { const group = s.find(node => node.props?.['aria-label'] === 'Antwort wählen'); assert.ok(group, 'Current answer choices'); return group.props.children[0]; };
+const answer = s => s.click(text(answerButton(s)).trim());
 const article = s => s.find(node => node.type === 'article');
 
 test('Independent: unready explicit card is withheld while local persistence restores independently', async () => {
@@ -74,7 +75,7 @@ test('Independent: unready explicit card is withheld while local persistence res
 });
 
 for (const result of ['false', 'reject']) test(`Independent: category push ${result} preserves the committed card and hidden/revealed answer`, async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const before = s.writes; s.choose('hundewesen'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); assert.doesNotMatch(text(s.tree), /Prüffrage Hund/); if (result === 'false') await s.accept(0, false); else await s.reject(0); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); assert.equal(s.writes, before); assert.ok(s.find(node => node.props?.role === 'alert' || node.props?.role === 'status' && /nicht|fehl|erneut/i.test(text(node))), 'navigation failure is visible'); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); const before = s.writes; s.choose('hundewesen'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); assert.doesNotMatch(text(s.tree), /Prüffrage Hund/); if (result === 'false') await s.accept(0, false); else await s.reject(0); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); assert.equal(s.writes, before); assert.ok(s.find(node => node.props?.role === 'alert' || node.props?.role === 'status' && /nicht|fehl|erneut/i.test(text(node))), 'navigation failure is visible'); } finally { s.cleanup(); }
 });
 
 test('Independent: successful promise alone cannot adopt another card before the actual URL commit', async () => {
@@ -82,7 +83,7 @@ test('Independent: successful promise alone cannot adopt another card before the
 });
 
 test('Independent: URL commit before route acceptance withholds destructive rating callbacks', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; s.choose('hundewesen'); await s.settle(); await s.commit(0); assert.equal(question(s), 'Prüffrage Hund?'); oldRating(); s.render(); await s.settle(); const currentReveal = reveal(s); currentReveal.props.onClick(); s.render(); await s.settle(); const rating = s.find(node => node.type === 'button' && text(node).trim() === 'Gewusst'); rating?.props.onClick(); s.render(); await s.settle(); assert.equal(s.writes, before); await s.accept(0); assert.equal(question(s), 'Prüffrage Hund?'); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; s.choose('hundewesen'); await s.settle(); await s.commit(0); assert.equal(question(s), 'Prüffrage Hund?'); oldRating(); s.render(); await s.settle(); const currentAnswer = answerButton(s); currentAnswer.props.onClick(); s.render(); await s.settle(); const rating = s.find(node => node.type === 'button' && text(node).trim() === 'Gewusst'); rating?.props.onClick(); s.render(); await s.settle(); assert.equal(s.writes, before); await s.accept(0); assert.equal(question(s), 'Prüffrage Hund?'); } finally { s.cleanup(); }
 });
 
 test('Independent: browser history restores exact card and query/hash without additional navigation or rating', async () => {
@@ -99,22 +100,22 @@ test('Independent: requested unloaded card waits rather than rendering first loa
   const s = ui({ href: '/lernen/lernkarten?kategorie=all&modus=alle&karte=test-hund', initialProps: { cards: cards.slice(0, 2), incomplete: true, loading: true } }); try { await s.settle(); assert.equal(article(s), undefined); s.setProps({ cards, incomplete: false, loading: false }); await s.settle(); assert.equal(question(s), 'Prüffrage Hund?'); } finally { s.cleanup(); }
 });
 
-test('Independent: raw hash or query changes invalidate stale reveal/rating before the next render', async () => {
+test('Independent: raw hash or query changes invalidate stale answer/rating before the next render', async () => {
   for (const suffix of ['#anderer-kontext', '&hinweis=anderer-kontext']) {
-    const s = ui(); try { await s.settle(); const oldReveal = reveal(s).props.onClick; s.raw(base + suffix); oldReveal(); s.render(); await s.settle(); assert.doesNotMatch(text(s.tree), /Erklärung Reh/); s.click('Antwort zeigen'); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; s.raw(base + suffix + (suffix.startsWith('#') ? '-neu' : '&weiter=neu')); oldRating(); s.render(); await s.settle(); assert.equal(s.writes, before); assert.equal(s.calls.length, 0); } finally { s.cleanup(); }
+    const s = ui(); try { await s.settle(); const oldAnswer = answerButton(s).props.onClick; s.raw(base + suffix); oldAnswer(); s.render(); await s.settle(); assert.doesNotMatch(text(s.tree), /Erklärung Reh/); answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; s.raw(base + suffix + (suffix.startsWith('#') ? '-neu' : '&weiter=neu')); oldRating(); s.render(); await s.settle(); assert.equal(s.writes, before); assert.equal(s.calls.length, 0); } finally { s.cleanup(); }
   }
 });
 
 test('Independent: semantic replacement of a same-ID card closes old answer and rejects old choices/ratings', async () => {
-  const s = ui(); try { await s.settle(); const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; s.click('Antwort zeigen'); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; const revised = { ...cards[0], question: 'Überarbeitete Prüffrage Reh?', answer: 'Neue Antwort', choices: ['Neue Antwort', 'Zweite Antwort', 'Dritte Antwort', 'Vierte Antwort'], explanation: 'Überarbeitete Erklärung.' }; s.setProps({ cards: [revised, ...cards.slice(1)] }); await s.settle(); assert.equal(question(s), revised.question); assert.doesNotMatch(text(s.tree), /Überarbeitete Erklärung/); oldChoice(); oldRating(); s.render(); await s.settle(); assert.doesNotMatch(text(s.tree), /Überarbeitete Erklärung/); assert.equal(s.writes, before); assert.equal(s.calls.length, 0); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick, before = s.writes; const revised = { ...cards[0], question: 'Überarbeitete Prüffrage Reh?', answer: 'Neue Antwort', choices: ['Neue Antwort', 'Zweite Antwort', 'Dritte Antwort', 'Vierte Antwort'], explanation: 'Überarbeitete Erklärung.' }; s.setProps({ cards: [revised, ...cards.slice(1)] }); await s.settle(); assert.equal(question(s), revised.question); assert.doesNotMatch(text(s.tree), /Überarbeitete Erklärung/); oldChoice(); oldRating(); s.render(); await s.settle(); assert.doesNotMatch(text(s.tree), /Überarbeitete Erklärung/); assert.equal(s.writes, before); assert.equal(s.calls.length, 0); } finally { s.cleanup(); }
 });
 
 test('Independent: equivalent catalog objects preserve revealed answer and its current rating action', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const rating = s.button('Gewusst').props.onClick, before = s.writes; s.setProps({ cards: cards.map(card => ({ ...card, choices: [...card.choices], sources: [] })) }); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); rating(); s.render(); await s.settle(); assert.ok(s.writes > before); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); const rating = s.button('Gewusst').props.onClick, before = s.writes; s.setProps({ cards: cards.map(card => ({ ...card, choices: [...card.choices], sources: [] })) }); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); rating(); s.render(); await s.settle(); assert.ok(s.writes > before); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); } finally { s.cleanup(); }
 });
 
 test('Independent: retained handlers and queued focus callbacks are inert after real effect cleanup', async () => {
-  const s = ui(); try { await s.settle(); const oldReveal = reveal(s).props.onClick, oldNext = s.button('Weiter ohne Bewertung').props.onClick; const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; s.click('Antwort zeigen'); await s.settle(); const oldRating = s.button('Gewusst').props.onClick; const chooser = s.find(node => node.type === 'select' && node.props['aria-label'] === 'Kategorie'); const oldCategory = chooser?.props.onChange; const before = { writes: s.writes, calls: s.calls.length, focuses: s.focuses.length }; s.unmount(); oldReveal(); oldNext(); oldChoice(); oldRating(); oldCategory?.({ target: { value: 'hundewesen' } }); s.flushFrames(); await tick(); assert.equal(s.writes, before.writes); assert.equal(s.calls.length, before.calls); assert.equal(s.focuses.length, before.focuses); assert.equal(s.lateWrites, 0, 'handlers return before setState after cleanup'); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); const oldAnswer = answerButton(s).props.onClick, oldNext = s.button('Weiter ohne Bewertung').props.onClick; const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick; const chooser = s.find(node => node.type === 'select' && node.props['aria-label'] === 'Kategorie'); const oldCategory = chooser?.props.onChange; const before = { writes: s.writes, calls: s.calls.length, focuses: s.focuses.length }; s.unmount(); oldAnswer(); oldNext(); oldChoice(); oldRating(); oldCategory?.({ target: { value: 'hundewesen' } }); s.flushFrames(); await tick(); assert.equal(s.writes, before.writes); assert.equal(s.calls.length, before.calls); assert.equal(s.focuses.length, before.focuses); assert.equal(s.lateWrites, 0, 'handlers return before setState after cleanup'); } finally { s.cleanup(); }
 });
 
 test('Independent: delayed search uses replace and leaves the committed card visible until commit', async () => {
@@ -135,11 +136,11 @@ test('Independent: four neutral answer options reveal feedback only after an exp
 });
 
 test('Independent: explicit next is a pending push; failed next does not reset the committed card answer', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); s.click('Weiter ohne Bewertung'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); s.click('Weiter ohne Bewertung'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
 });
 
 test('Independent: a local rating cannot silently display another pending card under the old card URL', async () => {
-  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh' }); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const rating = s.button('Gewusst').props.onClick; rating(); s.render(); await s.settle(); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); const writes = s.writes; rating(); s.render(); await s.settle(); assert.equal(s.writes, writes, 'retained rating is not applied twice'); } finally { s.cleanup(); }
+  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh' }); try { await s.settle(); answer(s); await s.settle(); const rating = s.button('Gewusst').props.onClick; rating(); s.render(); await s.settle(); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); const writes = s.writes; rating(); s.render(); await s.settle(); assert.equal(s.writes, writes, 'retained rating is not applied twice'); } finally { s.cleanup(); }
 });
 
 test('Independent: contradictory ready query/asPath never exposes an unrelated card', async () => {
@@ -161,15 +162,15 @@ test('Independent: History cancels an unsent search draft and restores the commi
 });
 
 test('Independent: choosing the current category preserves the revealed answer without a new history step', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const before = s.writes; s.choose('wildkunde'); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); assert.equal(s.calls.length, 0); assert.equal(s.writes, before); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); const before = s.writes; s.choose('wildkunde'); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); assert.equal(s.calls.length, 0); assert.equal(s.writes, before); } finally { s.cleanup(); }
 });
 
 test('Independent: rating the final open card enters the empty state only after its committed URL step', async () => {
-  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh', initialProps: { cards: [cards[0]] } }); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); s.click('Gewusst'); await s.settle(); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); await s.complete(0); assert.ok(!article(s)); assert.match(text(s.tree), /Für jetzt ist deine Auswahl wiederholt/); assert.doesNotMatch(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
+  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh', initialProps: { cards: [cards[0]] } }); try { await s.settle(); answer(s); await s.settle(); s.click('Gewusst'); await s.settle(); assert.equal(question(s), 'Prüffrage Reh?'); assert.equal(s.calls.length, 1); assert.equal(s.calls[0].kind, 'push'); await s.complete(0); assert.ok(!article(s)); assert.match(text(s.tree), /Für jetzt ist deine Auswahl wiederholt/); assert.doesNotMatch(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
 });
 
 test('Independent: an already captured focus callback remains inert even if cancellation loses the race', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const before = s.focuses.length; s.unmount(); s.flushStaleFrames(); assert.equal(s.focuses.length, before); assert.equal(s.lateWrites, 0); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); const before = s.focuses.length; s.unmount(); s.flushStaleFrames(); assert.equal(s.focuses.length, before); assert.equal(s.lateWrites, 0); } finally { s.cleanup(); }
 });
 
 test('Independent: a later external same-page link to a previously owned URL restores its navigation intent', async () => {
@@ -181,7 +182,7 @@ test('Independent: native History can start a current choice without waiting for
 });
 
 test('Independent: after a failed rated-card advance, the remaining open card is reachable without rating twice', async () => {
-  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh' }); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); s.click('Gewusst'); await s.settle(); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); const writes = s.writes; s.click('Weiter ohne Bewertung'); await s.settle(); assert.equal(s.calls.length, 2); await s.complete(1); assert.equal(question(s), 'Prüffrage Gams?'); assert.equal(s.writes, writes, 'retrying navigation does not rate again'); } finally { s.cleanup(); }
+  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh' }); try { await s.settle(); answer(s); await s.settle(); s.click('Gewusst'); await s.settle(); await s.accept(0, false); assert.equal(question(s), 'Prüffrage Reh?'); const writes = s.writes; s.click('Weiter ohne Bewertung'); await s.settle(); assert.equal(s.calls.length, 2); await s.complete(1); assert.equal(question(s), 'Prüffrage Gams?'); assert.equal(s.writes, writes, 'retrying navigation does not rate again'); } finally { s.cleanup(); }
 });
 
 test('Independent: a course URL cannot render unscoped or obsolete scoped props while the page catches up', async () => {
@@ -193,7 +194,7 @@ test('Independent: a failed category remains retryable by selecting that categor
 });
 
 test('Independent: choosing the still-current category after failure adds no redundant history step', async () => {
-  const s = ui(); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); s.choose('hundewesen'); await s.settle(); await s.reject(0); s.choose('wildkunde'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); answer(s); await s.settle(); s.choose('hundewesen'); await s.settle(); await s.reject(0); s.choose('wildkunde'); await s.settle(); assert.equal(s.calls.length, 1); assert.equal(question(s), 'Prüffrage Reh?'); assert.match(text(s.tree), /Erklärung Reh/); } finally { s.cleanup(); }
 });
 
 test('Independent: printing a pending search uses the flushed selection in its destination and return snapshot', async () => {
@@ -213,11 +214,11 @@ test('Independent: an obsolete failed request leaves no error after the queued c
 });
 
 test('Independent: newly loaded open cards remain reachable after completing the partial seed', async () => {
-  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh', initialProps: { cards: [cards[0]], incomplete: true, loading: true } }); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); s.click('Gewusst'); await s.settle(); await s.complete(0); assert.ok(!article(s)); const writes = s.writes; s.setProps({ cards: cards.slice(0, 2), incomplete: false, loading: false }); await s.settle(); assert.equal(question(s), 'Prüffrage Gams?'); assert.doesNotMatch(text(s.tree), /Erklärung Gams/); assert.equal(s.writes, writes); assert.equal(s.calls.length, 1, 'finishing the load does not add an artificial history entry'); } finally { s.cleanup(); }
+  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh', initialProps: { cards: [cards[0]], incomplete: true, loading: true } }); try { await s.settle(); answer(s); await s.settle(); s.click('Gewusst'); await s.settle(); await s.complete(0); assert.ok(!article(s)); const writes = s.writes; s.setProps({ cards: cards.slice(0, 2), incomplete: false, loading: false }); await s.settle(); assert.equal(question(s), 'Prüffrage Gams?'); assert.doesNotMatch(text(s.tree), /Erklärung Gams/); assert.equal(s.writes, writes); assert.equal(s.calls.length, 1, 'finishing the load does not add an artificial history entry'); } finally { s.cleanup(); }
 });
 
 test('Independent: different object-key order preserves the same card content and current answer round', async () => {
   const reverseKeys = value => Array.isArray(value) ? value.map(reverseKeys) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, reverseKeys(item)])) : value;
   const fixture = { ...cards[0], image: { src: '/isolated-test-photo.png', width: 100, height: 100, alt: 'Isolierter Bildplatzhalter', author: 'Testautor', creditUrl: 'https://example.invalid/test' }, sources: [{ label: 'Isolierte Testquelle', url: 'https://example.invalid/source' }] };
-  const s = ui({ initialProps: { cards: [fixture, cards[1]] } }); try { await s.settle(); s.click('Antwort zeigen'); await s.settle(); const rating = s.button('Gewusst').props.onClick; s.setProps({ cards: [reverseKeys(fixture), reverseKeys(cards[1])] }); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); const writes = s.writes; rating(); s.render(); await s.settle(); assert.ok(s.writes > writes); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); } finally { s.cleanup(); }
+  const s = ui({ initialProps: { cards: [fixture, cards[1]] } }); try { await s.settle(); answer(s); await s.settle(); const rating = s.button('Gewusst').props.onClick; s.setProps({ cards: [reverseKeys(fixture), reverseKeys(cards[1])] }); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); const writes = s.writes; rating(); s.render(); await s.settle(); assert.ok(s.writes > writes); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); } finally { s.cleanup(); }
 });

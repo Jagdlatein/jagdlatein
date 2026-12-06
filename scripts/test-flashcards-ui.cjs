@@ -252,15 +252,17 @@ test('A card with options checks a single answer, focuses feedback and records o
   } finally { s.cleanup(); }
 });
 
-test('Intentional reveal skips the quiz choice and malformed options retain the flashcard flow', async () => {
+test('Options require a choice while malformed options retain the flashcard flow', async () => {
   const valid = { ...cards[0], choices: ['Andere Art', 'Beispielart'] };
   const duplicate = { ...cards[1], choices: ['Zweite Antwort', ' Zweite Antwort ', 'Andere Antwort'] };
   const s = setup({ studyCards: [valid, duplicate] });
   try {
     s.flush();
-    s.click('Antwort zeigen');
-    assert.match(words(s.tree), /Auflösung|Richtige Antwort/);
-    assert.doesNotMatch(words(s.tree), /Richtig beantwortet|Das ist noch nicht richtig|Deine Antwort/);
+    assert.equal(find(s.tree, node => node.type === 'button' && words(node).trim() === 'Antwort zeigen'), null);
+    assert.doesNotMatch(words(s.tree), /Auflösung|Richtige Antwort|Gewusst|Freiwillige Selbsteinschätzung/);
+    s.click('Beispielart');
+    assert.match(words(s.tree), /Richtig beantwortet|Richtige Antwort/);
+    assert.doesNotMatch(words(s.tree), /Auflösung|Das ist noch nicht richtig|Deine Antwort/);
     s.click('Weiter ohne Bewertung');
     await s.settle();
     assert.equal(find(s.tree, node => node.props?.['aria-label'] === 'Antwort wählen'), null);

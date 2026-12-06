@@ -35,11 +35,13 @@ async function fixture(href = base, extraProps = {}) {
   const answer = () => { const node = host.querySelector('#lernkarten-antwort'); return node ? { hidden: node.hidden, text: node.textContent } : null; };
   const button = label => { const node = [...dom.window.document.querySelectorAll('button')].find(item => item.textContent.trim() === label); assert.ok(node, label); return node; };
   const click = async label => { const node = button(label); assert.equal(node.disabled, false, label); await React.act(async () => { node.click(); await tick(); }); };
+  const answerButton = () => { const node = host.querySelector('[aria-label="Antwort wählen"] button'); assert.ok(node, 'Current answer choice'); return node; };
+  const chooseAnswer = async () => { const node = answerButton(); assert.equal(node.disabled, false); await React.act(async () => { node.click(); await tick(); }); };
   const setBrowser = href => dom.window.history.pushState({}, '', href);
   const setRouter = href => { router.asPath = href; router.query = query(href); dom.window.document.getElementById('jl-page-menu').setAttribute('data-page-menu-route', new URL(href, 'https://isolated.invalid').pathname + new URL(href, 'https://isolated.invalid').search); };
   const complete = async index => { const request = calls[index]; assert.ok(request); await React.act(async () => { setBrowser(request.href); setRouter(request.href); request.task.resolve(true); emit('routeChangeComplete', request.href); await tick(); }); await render(); };
   const history = async href => { await React.act(async () => { setBrowser(href); setRouter(href); dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate')); await tick(); }); await render(); };
-  return { dom, host, router, writes, calls, question, answer, button, click, render, setBrowser, setRouter, emit, complete, history, nativeHandler, timers,
+  return { dom, host, router, writes, calls, question, answer, button, click, answerButton, chooseAnswer, render, setBrowser, setRouter, emit, complete, history, nativeHandler, timers,
     async chooseCategory(value) { const select = host.querySelector('select[aria-label="Kategorie"]'); await React.act(async () => { if (select) { select.value = value; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); } else { const button = host.querySelector(`button[data-menu-choice="${value}"]`); assert.ok(button); assert.equal(button.disabled, false); button.click(); } await tick(); }); },
     async changeMode() { const mode = dom.window.document.querySelector('input[type="checkbox"]'); assert.ok(mode); await React.act(async () => { mode.click(); await tick(); }); },
     async browserFirst(href, nextStarted = false) { await React.act(async () => { if (nextStarted) emit('routeChangeStart', href, { shallow: true }); setBrowser(href); dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate')); await tick(); }); await render(); },
@@ -55,6 +57,59 @@ async function fixture(href = base, extraProps = {}) {
 
 const target = '/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-hund';
 const blind = s => assert.deepEqual(s.answer(), { hidden: true, text: '' });
+
+for (const correct of [true, false]) test(`Four native choices withhold explanation and rating until a ${correct ? 'correct' : 'wrong'} answer is chosen`, async () => {
+  const s = await fixture(base, { cards: [{ ...cards[0], sources: [{ label: 'Isolierte Quellenangabe', url: 'https://example.invalid/source' }] }, ...cards.slice(1)] });
+  try {
+    const group = () => s.host.querySelector('[aria-label="Antwort wählen"]');
+    const options = () => [...group().querySelectorAll('button')];
+    blind(s);
+    assert.equal(options().length, 4);
+    assert.ok(options().every(node => node.getAttribute('aria-pressed') === 'false' && !node.disabled));
+    assert.equal(s.host.querySelector('.correctChoice,.wrongChoice,.rating,.sources'), null);
+    assert.equal([...s.host.querySelectorAll('button')].some(node => /Antwort zeigen|Antwort ausblenden|Gewusst|Noch üben/.test(node.textContent)), false);
+    assert.doesNotMatch(s.host.textContent, /Reh: isolierte Erklärung|Richtige Antwort|Auflösung|Isolierte Quellenangabe/);
+    const chosen = s.button(correct ? cards[0].answer : 'Isolierte Alternative B');
+    const staleOther = nativeHandler(s.button(correct ? 'Isolierte Alternative B' : cards[0].answer), 'onClick');
+    const duplicate = nativeHandler(chosen, 'onClick'), writes = s.writes.length;
+    await React.act(async () => { chosen.click(); staleOther(); duplicate(); await tick(); });
+    assert.equal(s.answer().hidden, false);
+    assert.ok(s.answer().text.includes(cards[0].explanation));
+    assert.equal(s.host.querySelector('.feedbackTitle').textContent, correct ? 'Richtig beantwortet' : 'Das ist noch nicht richtig');
+    assert.equal(s.dom.window.document.activeElement, s.host.querySelector('.feedbackTitle'));
+    assert.equal(group().querySelectorAll('[aria-pressed="true"]').length, 1);
+    assert.equal(group().querySelector('[aria-pressed="true"] span').textContent, correct ? cards[0].answer : 'Isolierte Alternative B');
+    assert.ok(options().every(node => node.disabled));
+    assert.equal(s.host.querySelector('.correctChoice span').textContent, cards[0].answer);
+    assert.equal(s.host.querySelectorAll('.wrongChoice').length, correct ? 0 : 1);
+    assert.equal(s.button('Gewusst').disabled, false);
+    assert.equal(s.writes.length, writes, 'An answer is separate from the optional local self-rating');
+    assert.equal(s.host.querySelector('.sources').open, false);
+    assert.ok(s.host.textContent.includes('Isolierte Quellenangabe'));
+    await s.click('Weiter ohne Bewertung'); await s.complete(0);
+    assert.equal(s.question(), cards[1].question); blind(s);
+    assert.equal(group().querySelectorAll('[aria-pressed="true"]').length, 0);
+    await React.act(async () => { staleOther(); duplicate(); await tick(); });
+    blind(s); assert.equal(s.writes.length, writes); assert.equal(s.calls.length, 1);
+  } finally { await s.cleanup(); }
+});
+
+test('Native text cards can still reveal and hide; a retained reveal cannot open a successor four-choice card', async () => {
+  const legacy = { ...cards[0] }; delete legacy.choices;
+  const props = { cards: [legacy, ...cards.slice(1)] }, s = await fixture(base, props);
+  try {
+    blind(s); assert.equal(s.host.querySelector('[aria-label="Antwort wählen"]'), null);
+    const reveal = nativeHandler(s.button('Antwort zeigen'), 'onClick');
+    await s.click('Antwort zeigen'); assert.equal(s.answer().hidden, false);
+    assert.ok(s.answer().text.includes(legacy.explanation));
+    await s.click('Antwort ausblenden'); blind(s);
+    props.cards = cards; await s.render();
+    assert.equal(s.host.querySelectorAll('[aria-label="Antwort wählen"] button').length, 4);
+    const writes = s.writes.length;
+    await React.act(async () => { reveal(); await tick(); });
+    blind(s); assert.equal(s.host.querySelector('.rating'), null); assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
 
 test('Full origin identity includes all query values and browser hash; invalid fields can still have a repairable origin', async () => {
   const s = await fixture();
@@ -72,19 +127,19 @@ test('Full origin identity includes all query values and browser hash; invalid f
 test('Native category, mode, card and browser-history commits keep each newly selected question blind', async () => {
   const s = await fixture();
   try {
-    blind(s); await s.click('Antwort zeigen'); assert.equal(s.answer().hidden, false);
+    blind(s); await s.chooseAnswer(); assert.equal(s.answer().hidden, false);
     await s.chooseCategory('hundewesen'); assert.equal(s.calls[0].kind, 'push'); assert.equal(s.question(), 'Reh: isolierte Frage?'); assert.equal(s.answer().hidden, false);
     await s.complete(0); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s);
-    await s.click('Antwort zeigen'); await s.history(base); assert.equal(s.question(), 'Reh: isolierte Frage?'); blind(s);
-    await s.click('Antwort zeigen'); const writes = s.writes.length; await s.changeMode(); assert.equal(s.answer().hidden, false); await s.complete(1); assert.equal(s.question(), 'Reh: isolierte Frage?'); blind(s);
-    await s.click('Antwort zeigen'); await s.click('Weiter ohne Bewertung'); await s.complete(2); assert.equal(s.question(), 'Gams: isolierte Frage?'); blind(s); assert.equal(s.writes.length, writes);
+    await s.chooseAnswer(); await s.history(base); assert.equal(s.question(), 'Reh: isolierte Frage?'); blind(s);
+    await s.chooseAnswer(); const writes = s.writes.length; await s.changeMode(); assert.equal(s.answer().hidden, false); await s.complete(1); assert.equal(s.question(), 'Reh: isolierte Frage?'); blind(s);
+    await s.chooseAnswer(); await s.click('Weiter ohne Bewertung'); await s.complete(2); assert.equal(s.question(), 'Gams: isolierte Frage?'); blind(s); assert.equal(s.writes.length, writes);
   } finally { await s.cleanup(); }
 });
 
 for (const outcome of ['false', 'reject']) test(`A ${outcome} category push under its unchanged confirmed address preserves the deliberate answer`, async () => {
   const s = await fixture();
   try {
-    await s.click('Antwort zeigen'); const answer = s.answer(), writes = s.writes.length; await s.chooseCategory('hundewesen');
+    await s.chooseAnswer(); const answer = s.answer(), writes = s.writes.length; await s.chooseCategory('hundewesen');
     if (outcome === 'false') await s.accept(0, false); else await s.reject(0);
     assert.equal(s.router.asPath, base); assert.equal(s.question(), 'Reh: isolierte Frage?'); assert.deepEqual(s.answer(), answer); assert.equal(s.writes.length, writes); assert.match(s.host.textContent, /konnte nicht geöffnet werden/);
   } finally { await s.cleanup(); }
@@ -93,7 +148,7 @@ for (const outcome of ['false', 'reject']) test(`A ${outcome} category push unde
 for (const nextStarted of [false, true]) test(`Browser-first history withholds old content and actions${nextStarted ? ' after Next route start too' : ''}`, async () => {
   const s = await fixture();
   try {
-    await s.click('Antwort zeigen'); const oldRate = nativeHandler(s.button('Gewusst'), 'onClick'), oldNext = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick');
+    await s.chooseAnswer(); const oldRate = nativeHandler(s.button('Gewusst'), 'onClick'), oldNext = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick');
     const oldCategory = nativeHandler(s.host.querySelector('select'), 'onChange'), writes = s.writes.length;
     await s.browserFirst(target, nextStarted); assert.equal(s.question(), null); assert.equal(s.answer(), null); assert.equal(s.host.querySelector('fieldset').disabled, true);
     await React.act(async () => { oldRate(); oldNext(); oldCategory({ target: { value: 'wildkunde' } }); await tick(); });
@@ -105,7 +160,7 @@ for (const nextStarted of [false, true]) test(`Browser-first history withholds o
 test('Router-first adoption also withholds the new card until the browser adopts the exact URL', async () => {
   const s = await fixture();
   try {
-    await s.click('Antwort zeigen'); const writes = s.writes.length; s.setRouter(target); await s.render(); assert.equal(s.question(), null); assert.equal(s.answer(), null);
+    await s.chooseAnswer(); const writes = s.writes.length; s.setRouter(target); await s.render(); assert.equal(s.question(), null); assert.equal(s.answer(), null);
     s.setBrowser(target); await s.render(); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); assert.equal(s.writes.length, writes); assert.equal(s.calls.length, 0);
   } finally { await s.cleanup(); }
 });
@@ -113,7 +168,7 @@ test('Router-first adoption also withholds the new card until the browser adopts
 test('A raw/query mismatch in an otherwise unchanged foreign query field cannot reveal or rate a card', async () => {
   const s = await fixture(base + '&ref=ursprung');
   try {
-    const reveal = nativeHandler(s.button('Antwort zeigen'), 'onClick'), writes = s.writes.length; s.router.query.ref = 'anderer-wert'; await s.render(); assert.equal(s.question(), null);
+    const reveal = nativeHandler(s.answerButton(), 'onClick'), writes = s.writes.length; s.router.query.ref = 'anderer-wert'; await s.render(); assert.equal(s.question(), null);
     await React.act(async () => { reveal(); await tick(); }); assert.equal(s.answer(), null); assert.equal(s.writes.length, writes);
     s.router.query.ref = 'ursprung'; await s.render(); assert.equal(s.question(), 'Reh: isolierte Frage?'); blind(s);
   } finally { await s.cleanup(); }
@@ -161,15 +216,15 @@ for (const adoptRouterToo of [false, true]) test(`A pending accepted request can
 test('An owned browser-first target may finish when its matching router really catches up', async () => {
   const s = await fixture();
   try {
-    await s.click('Antwort zeigen'); const writes = s.writes.length; await s.chooseCategory('hundewesen'); const href = s.calls[0].href; s.setBrowser(href); await s.render(); assert.equal(s.question(), null);
-    await s.accept(0); assert.equal(s.question(), null); s.setRouter(href); await s.render(); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); assert.equal(s.button('Antwort zeigen').disabled, false); assert.equal(s.writes.length, writes);
+    await s.chooseAnswer(); const writes = s.writes.length; await s.chooseCategory('hundewesen'); const href = s.calls[0].href; s.setBrowser(href); await s.render(); assert.equal(s.question(), null);
+    await s.accept(0); assert.equal(s.question(), null); s.setRouter(href); await s.render(); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); assert.equal(s.answerButton().disabled, false); assert.equal(s.writes.length, writes);
   } finally { await s.cleanup(); }
 });
 
 test('A rejected mixed-phase rating navigation keeps its already recorded rating and duplicate-action guard on rollback', async () => {
   const href = base.replace('&modus=alle', ''), s = await fixture(href);
   try {
-    await s.click('Antwort zeigen'); await s.click('Gewusst'); assert.equal(s.calls.length, 1); const writes = s.writes.length;
+    await s.chooseAnswer(); await s.click('Gewusst'); assert.equal(s.calls.length, 1); const writes = s.writes.length;
     s.setBrowser(s.calls[0].href); await s.render(); assert.equal(s.question(), null); await s.accept(0, false);
     s.setBrowser(href); await s.render(); assert.equal(s.question(), 'Reh: isolierte Frage?'); assert.equal(s.answer().hidden, false); assert.equal(s.button('Gewusst').disabled, true);
     await React.act(async () => { nativeHandler(s.button('Gewusst'), 'onClick')(); await tick(); }); assert.equal(s.writes.length, writes); assert.equal(s.calls.length, 1);
@@ -180,9 +235,9 @@ test('A rejected mixed-phase rating navigation keeps its already recorded rating
 test('Actual unmount blocks captured native answer, rating, next, category, search and form callbacks', async () => {
   const s = await fixture();
   try {
-    const reveal = nativeHandler(s.button('Antwort zeigen'), 'onClick'), category = nativeHandler(s.host.querySelector('select'), 'onChange');
+    const reveal = nativeHandler(s.answerButton(), 'onClick'), category = nativeHandler(s.host.querySelector('select'), 'onChange');
     const search = nativeHandler(s.dom.window.document.querySelector('input[type="search"]'), 'onChange'), submit = nativeHandler(s.dom.window.document.querySelector('form'), 'onSubmit');
-    await s.click('Antwort zeigen'); const rate = nativeHandler(s.button('Gewusst'), 'onClick'), next = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick'), writes = s.writes.length;
+    await s.chooseAnswer(); const rate = nativeHandler(s.button('Gewusst'), 'onClick'), next = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick'), writes = s.writes.length;
     await s.unmount(); await React.act(async () => { reveal(); rate(); next(); category({ target: { value: 'hundewesen' } }); search({ target: { value: 'Hund' } }); submit({ preventDefault() {} }); await tick(); });
     assert.equal(s.calls.length, 0); assert.equal(s.writes.length, writes); assert.equal(s.timers.size, 0);
   } finally { await s.cleanup(); }

@@ -313,9 +313,8 @@ export default function LearningFlashcards({ cards = [], categories = [], select
     syncRef.current.flush();
   }
   function toggleAnswer() {
-    if (!live() || syncRef.current.busy() || !current || active.current !== current.id || round.current !== cardKey) return;
+    if (choices || !live() || syncRef.current.busy() || !current || active.current !== current.id || round.current !== cardKey) return;
     const alreadyShown = answerRef.current?.key === cardKey;
-    if (choices && alreadyShown) return;
     setOpenAnswer(alreadyShown ? null : { key: cardKey, choice: null });
   }
   function chooseAnswer(choice) {
@@ -397,7 +396,7 @@ export default function LearningFlashcards({ cards = [], categories = [], select
             </button>;
           })}
         </div>}
-        {(!choices || !answerShown) && <button type="button" onClick={toggleAnswer} disabled={!canInteract} className={choices || answerShown ? styles.secondary : styles.primary} aria-expanded={answerShown} aria-controls="lernkarten-antwort">{answerShown ? "Antwort ausblenden" : "Antwort zeigen"}</button>}
+        {!choices && <button type="button" onClick={toggleAnswer} disabled={!canInteract} className={answerShown ? styles.secondary : styles.primary} aria-expanded={answerShown} aria-controls="lernkarten-antwort">{answerShown ? "Antwort ausblenden" : "Antwort zeigen"}</button>}
         <div id="lernkarten-antwort" hidden={!answerShown}>
           {answerShown && <>
             {choices && <h3 className={styles.feedbackTitle} ref={feedbackRef} tabIndex={-1}>{selectedChoice === null ? "Auflösung" : selectedChoice === current.answer ? "Richtig beantwortet" : "Das ist noch nicht richtig"}</h3>}
