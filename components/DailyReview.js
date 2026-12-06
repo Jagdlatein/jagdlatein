@@ -51,7 +51,8 @@ export default function DailyReview({ pool: suppliedPool, catalog }) {
   const [working, setWorking] = useState(false), [navigationError, setNavigationError] = useState("");
   const currentSelection = useRef(selectionKey); currentSelection.current = selectionKey;
   const isViewCurrent = () => {
-    if (!mounted.current || view.current !== origin) return false;
+    // The ref is detached during the commit, before passive unmount cleanup.
+    if (!mounted.current || typeof window !== "undefined" && content.current?.isConnected !== true || view.current !== origin) return false;
     const liveKey = JSON.stringify([router.isReady === true, router.asPath, router.query, browserAddress()]);
     if (liveKey !== viewKey || !reviewAddressMatches(router)) { view.current = { key: liveKey }; return false; }
     return true;
