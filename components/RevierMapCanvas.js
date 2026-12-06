@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from './AppIcon';
 import RevierObservationSpeciesLabel from './RevierObservationSpeciesLabel';
+import RevierCoordinateCopy from './RevierCoordinateCopy';
 import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapWeather from './RevierMapWeather';
 import RevierWindRose from './RevierWindRose';
@@ -81,7 +82,7 @@ function BoundarySources({ source, inline = false }) {
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -934,6 +935,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         <strong>{kind === 'facility' ? record.name : <><RevierObservationSpeciesLabel label={record.species} portrait={typeof observationSpeciesMatcher === 'function' ? observationSpeciesMatcher(record.species) : null} isCurrent={() => entryActionCurrent('observation', record) && isObservationSpeciesCurrent(record) === true} />{` · ${record.count}`}</>}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>
         {kind === 'observation' && <small>{observedTime ? <time dateTime={record.observedAt}>{observedTime}</time> : 'Zeitpunkt nicht verfügbar'}</small>}
         {record.note && <p>{record.note}</p>}
+        <RevierCoordinateCopy record={record} scopeKey={entryScope} disabled={disabled || visible.pending} isCurrent={() => entryActionCurrent(kind, record) && isCoordinateCopyCurrent(kind, record) === true} actionsClassName={styles.entryActions} textClassName={styles.panelNote} />
         {(canEdit || canRemove || request) && <>
           <div className={styles.entryActions}>
             {canEdit && <button type="button" aria-label={`${label} bearbeiten`} disabled={disabled || visible.pending} onClick={() => void runEntryAction(kind, record)}><Glyph name="draw" size={18} />Bearbeiten</button>}
