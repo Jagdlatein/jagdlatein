@@ -217,7 +217,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       next.baseline = createRevierTouchBaseline(view, measured.heading, rect, values.length === 1 ? panPair(points[0]) : points);
       if (!next.baseline || !cameraCurrent(ticket, captured)) return false;
       ticket.touch = next; ticket.dragging = false; ticket.touchPublicationSuppressed = false;
-      ticket.touchSuppressed = next.multi; suppressPlace.current = next.multi;
+      ticket.touchSuppressed = next.multi; suppressPlace.current = next.multi; ticket.boundaryClickSuppressed = next.multi;
       interaction(false);
       return true;
     }
@@ -349,8 +349,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       if (!active()) return;
       try { restyle(ticket, ticket.map.getZoom()); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
     });
-    listen(ticket.map, 'dragstart', () => { if (active()) { ticket.dragging = true; suppressPlace.current = true; } });
-    listen(ticket.map, 'heading_changed', () => { if (active()) { suppressPlace.current = true; reportOrientation(ticket, captured); } });
+    listen(ticket.map, 'dragstart', () => { if (active()) { ticket.dragging = true; suppressPlace.current = true; ticket.boundaryClickSuppressed = true; } });
+    listen(ticket.map, 'heading_changed', () => { if (active()) { suppressPlace.current = true; ticket.boundaryClickSuppressed = true; reportOrientation(ticket, captured); } });
     const capability = () => {
       if (!active() || ticket.touchPublicationSuppressed) return;
       ticket.settingCamera = true;
@@ -387,7 +387,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
         return;
       }
       const item = ticket.lookup.get(id);
-      if (item?.kind === 'boundary') latest.current.onBoundary?.(item.key);
+      if (item?.kind === 'boundary' && !ticket.boundaryClickSuppressed) latest.current.onBoundary?.(item.key);
       else if (item?.kind === 'marker') latest.current.onMarker?.(item.key);
     });
   }
@@ -417,7 +417,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     listenForCamera(ticket, captured); restyle(ticket, ticket.map.getZoom()); reportOrientation(ticket, captured);
   }
   useEffect(() => {
-    const ticket = { map: null, layer: null, lookup: new Map(), listeners: [], dragging: false, started: false }; generation.current = ticket; job.current = ticket;
+    const ticket = { map: null, layer: null, lookup: new Map(), listeners: [], dragging: false, boundaryClickSuppressed: false, started: false }; generation.current = ticket; job.current = ticket;
     const logout = () => { if (generation.current !== ticket || identity.current !== origin) return; loggedOut.current = true; dispose(); setPhase({ origin, status: 'closed' }); };
     function dispose() {
       const capturedHost = ticket.host;
@@ -501,10 +501,10 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
   }, [origin, camera, disabled]);
   const status = phase.origin === origin ? phase.status : 'loading';
   return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%', touchAction: 'none' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
-    onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !cameraCurrent(ticket, camera) || event.button > 0) return; if (!pointers.current.size && !touching(ticket) && !ticket.touch?.count) { suppressPlace.current = false; ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; } pointers.current.add(event.pointerId); if (pointers.current.size > 1) { suppressPlace.current = true; ticket.touchSuppressed = true; } }}
+    onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !cameraCurrent(ticket, camera) || event.button > 0) return; if (!pointers.current.size && !touching(ticket) && !ticket.touch?.count) { suppressPlace.current = false; ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; ticket.boundaryClickSuppressed = false; } pointers.current.add(event.pointerId); if (pointers.current.size > 1) { suppressPlace.current = true; ticket.touchSuppressed = true; ticket.boundaryClickSuppressed = true; } }}
     onPointerMoveCapture={event => { const ticket = job.current; if (event.pointerType && event.pointerType !== 'touch') return; if (ticket && current(ticket) && touching(ticket) && (ticket.touch.mode !== 'pan' || ticket.touch.changed || ticket.touch.cancelled || ticket.touch.multi)) { event.preventDefault?.(); event.stopPropagation?.(); event.nativeEvent?.stopImmediatePropagation?.(); } }}
     onPointerUpCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera)) { const state = ticket.touch; if (touching(ticket) && state.pointerId === event.pointerId && event.pointerType && event.pointerType !== 'touch') return; if (event.pointerType === 'touch' && state?.mode === 'pan' && state.pointerId === event.pointerId && pointers.current.has(event.pointerId) && state.baseline && !state.changed && !state.cancelled && !state.multi && Math.hypot(event.clientX - state.rect.left - state.baseline.points[0][0], event.clientY - state.rect.top - state.baseline.points[0][1]) < 6) state.releaseCandidate = true; pointers.current.delete(event.pointerId); } }}
-    onPointerCancelCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
-    onLostPointerCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; } }}
+    onPointerCancelCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; ticket.boundaryClickSuppressed = true; } }}
+    onLostPointerCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; ticket.boundaryClickSuppressed = true; } }}
   />{status !== 'ready' && <p role={status === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', left: 20, right: 90, top: 115, padding: 14, background: '#fffefa', color: '#193e35', borderRadius: 12 }}>{status === 'error' ? 'Google Maps konnte nicht geladen werden. Wähle in den Ebenen einen anderen Hintergrund oder lade Google Maps erneut.' : status === 'closed' ? 'Kartenansicht geschlossen.' : 'Google Maps wird geladen …'}</p>}</>;
 }

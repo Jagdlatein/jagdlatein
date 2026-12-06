@@ -36,7 +36,7 @@ const boundaryKindLabel = (kind, entry) => entry?.boundarySource?.sourceId === '
   ? entry.category : kind === 'special-area' ? 'Schongebiet' : 'Banngebiet';
 const uniqueBoundarySources = values => [...new Map(values.filter(Boolean).map(value => [value.sourceId, value])).values()];
 const googleConfiguration = getRevierGoogleMapsConfig();
-const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading: 0, orientationKnown: false, rotationSupported: false, map: false, background: null, backgroundTicket: null, backgroundEpoch: 0, permissionDismissed: false, layerPanel: false, infoPanel: false, placeOpen: false, location: null, weatherOpen: false, weatherTime: null, weatherFocus: false, facilities: true, observations: true, others: true, official: true, placing: false, sketch: null, sketchError: '', selected: null, facilityAction: null, selectedBoundary: null, boundaryTicket: null, boundaryName: null, boundaryError: '', tileError: false, pending: false, placeError: false });
+const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading: 0, orientationKnown: false, rotationSupported: false, map: false, background: null, backgroundTicket: null, backgroundEpoch: 0, permissionDismissed: false, layerPanel: false, infoPanel: false, placeOpen: false, location: null, weatherOpen: false, weatherTime: null, weatherFocus: false, facilities: true, observations: true, others: true, official: true, placing: false, sketch: null, sketchError: '', selected: null, facilityAction: null, selectedBoundary: null, boundaryTicket: null, boundaryName: null, boundaryError: '', boundaryTap: null, tileError: false, pending: false, placeError: false });
 function Glyph({ name, size = 24 }) {
   const shapes = {
     plus: <path d="M12 4v16M4 12h16" />, minus: <path d="M4 12h16" />,
@@ -128,6 +128,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const previous = stateRef.current.origin === origin ? stateRef.current : emptyState(origin);
     const next = { ...transform(previous), origin };
     if (next.selectedBoundary !== previous.selectedBoundary || next.boundaryTicket !== previous.boundaryTicket) next.boundaryName = null;
+    if (['view', 'cameraIntent', 'heading', 'map', 'background', 'layerPanel', 'infoPanel', 'placeOpen', 'weatherOpen', 'placing', 'sketch', 'selected', 'selectedBoundary'].some(key => !Object.is(previous[key], next[key]))) next.boundaryTap = null;
     // A retained panel/marker handler must not discard an in-progress sketch.
     if (previous.sketch?.owner === sketchOwner.current && next.sketch === previous.sketch &&
         ['layerPanel', 'infoPanel', 'placeOpen', 'weatherOpen', 'placing', 'selected', 'selectedBoundary'].some(key => next[key])) return;
@@ -151,6 +152,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (!stateRef.current.pending) return;
     choice.current++;
     const next = { ...stateRef.current, pending: false };
+    if (next.boundaryTap?.ticket === job && !next.boundaryTap.error) next.boundaryTap = null;
     stateRef.current = next; setState(next);
   }
   function drawingNow() { return stateRef.current.origin === origin && stateRef.current.sketch?.owner === sketchOwner.current; }
@@ -376,7 +378,24 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     update(previous => ({ ...previous, map: true, background: item.id, heading: 0, orientationKnown: false, rotationSupported: false, backgroundTicket: {}, backgroundEpoch: previous.backgroundEpoch + 1, permissionDismissed: false, tileError: false, layerPanel: false, selected: null, selectedBoundary: null }));
     return true;
   }
-  function chooseBoundary(item, keyboard = false) { if (active() && choice.current === choiceVersion && cameraIdentity.current === cameraToken && shownLinesRef.current === shownLines && shownLines.includes(item) && !stateRef.current.pending && !stateRef.current.placing && !drawingNow() && (keyboard || !dragged.current)) update(previous => ({ ...previous, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false })); }
+  function boundaryTapCurrent(item, expectedChoice = choiceVersion) {
+    const state = stateRef.current.origin === origin ? stateRef.current : visible;
+    return active() && choice.current === expectedChoice && cameraIdentity.current === cameraToken &&
+      shownLinesRef.current === shownLines && shownLines.includes(item) &&
+      (item.own ? state.others : state.official) && !state.placing && !state.layerPanel && !state.infoPanel &&
+      !state.placeOpen && !state.weatherOpen && !state.selected && !state.selectedBoundary && !drawingNow();
+  }
+  function chooseBoundary(item, keyboard = false) {
+    if (!boundaryTapCurrent(item) || operation.current || stateRef.current.pending || !keyboard && dragged.current) return;
+    const selected = officialChoice(item);
+    if (item.own && typeof onSelectTerritory === 'function' || selected && typeof onChooseTerritory === 'function') {
+      void openTappedBoundary(item, selected);
+      return;
+    }
+    // Protected objects and embeddings without a selection callback stay
+    // inspectable. A selectable territory never opens this information panel.
+    update(previous => ({ ...previous, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false }));
+  }
   function selectBoundaryFromMenu(key) {
     const state = stateRef.current;
     if (!active() || choice.current !== choiceVersion || cameraIdentity.current !== cameraToken || shownLinesRef.current !== shownLines ||
@@ -411,6 +430,24 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const source = dataset && getRevierBoundarySourceById(dataset.source.id);
     return entry && source && source.country === dataset.source.country && source.region === dataset.source.region
       ? { dataset, entry, country: source.country, region: source.region } : null;
+  }
+  async function openTappedBoundary(item, selected) {
+    const callback = item.own ? onSelectTerritory : onChooseTerritory;
+    if (!boundaryTapCurrent(item) || operation.current || stateRef.current.pending || typeof callback !== 'function' ||
+        (item.own ? boundaryActions.current.onSelectTerritory !== callback : boundaryActions.current.onChooseTerritory !== callback || officialChoice(item)?.entry !== selected?.entry)) return;
+    const job = {}; operation.current = job;
+    const tap = { ticket: job, name: item.name, error: '' };
+    update(previous => ({ ...previous, pending: true, boundaryTap: tap, boundaryError: '' }));
+    const jobChoice = choice.current;
+    const currentJob = () => boundaryTapCurrent(item, jobChoice) && operation.current === job && stateRef.current.boundaryTap?.ticket === job &&
+      (item.own ? boundaryActions.current.onSelectTerritory === callback : boundaryActions.current.onChooseTerritory === callback && officialChoice(item)?.entry === selected.entry);
+    try {
+      const name = selected?.entry.name.length > 80 ? `Revier ${selected.country}-${selected.region} ${selected.entry.id}` : undefined;
+      const accepted = await callback(item.own ? item.id : { ...selected, ...(name ? { name } : {}) });
+      if (currentJob()) update(previous => ({ ...previous, boundaryTap: accepted === true ? null : { ...tap, error: 'Das Revier konnte nicht geöffnet werden. Bitte erneut antippen.' } }));
+    } catch (problem) {
+      if (currentJob()) update(previous => ({ ...previous, boundaryTap: { ...tap, error: problem instanceof Error && problem.message ? problem.message : 'Das Revier konnte nicht geöffnet werden. Bitte erneut antippen.' } }));
+    } finally { finishOperation(job); }
   }
   function closeBoundarySelection() {
     if (!selectedBoundary || !boundarySelectionCurrent(selectedBoundary, visible.boundaryTicket) || operation.current || stateRef.current.pending) return;
@@ -730,6 +767,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </svg>}
       {!externalPanelOpen && locationPositionVisible && <div className={styles.locationPoint} role="img" aria-label={`Dein einmalig bestimmter Standort, gemeldete Genauigkeit ${Math.ceil(visible.location.accuracy)} Meter`} style={{ left: `${locationPosition[0] / viewport.width * 100}%`, top: `${locationPosition[1] / viewport.height * 100}%` }} />}
     </div>
+    {!externalPanelOpen && !panelOpen && visible.boundaryTap && <p className={styles.tapStatus} role={visible.boundaryTap.error ? 'alert' : 'status'} data-revier-map-selection-status="">{visible.boundaryTap.error || `Revier ${visible.boundaryTap.name} wird geöffnet …`}</p>}
     <div className={styles.quickTools} aria-label="Revierinformationen">
       <button ref={weatherButton} type="button" className={styles.weatherControl} title={`Wind & Wetter · ${weatherDescription}`} aria-label="Wind & Wetter" aria-description={weatherDescription} aria-expanded={visible.weatherOpen} data-revier-map-weather-control="" data-weather-phase={weather.phase} data-weather-automatic={weather.automatic ? 'true' : 'false'} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={openWeather}><AppIcon name="wind" size={21} /><small aria-hidden="true">{weatherEntry ? `${formatRevierWeatherNumber(weatherEntry.temperature)}°C` : weather.phase === 'loading' ? '…' : '–'}</small><i className={styles.weatherDot} aria-hidden="true" /></button>
     </div>
