@@ -20,7 +20,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -31,7 +31,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
   if (job.current && latest.current?.disabled && !disabled) job.current.resumePosition = true;
   if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent || cameraIdentity.current.disabled !== disabled) cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled };
   const camera = cameraIdentity.current;
-  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, weather, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, weather, measurement, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   function alive(ticket) {
     try { return !loggedOut.current && generation.current === ticket && identity.current === origin && pathNow() === origin.path && latest.current.isCurrent() === true; } catch { return false; }
@@ -118,9 +118,9 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     if (touching(ticket)) { ticket.drawPending = true; return; }
     // Invalidate old Data click handlers before changing the catalogue.
     ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.lookup = new Map();
-    const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers, latest.current.weather);
+    const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers, latest.current.weather, latest.current.measurement);
     ticket.layer.addGeoJson(value.geojson); ticket.lookup = value.lookup;
-    ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers; ticket.weather = latest.current.weather;
+    ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers; ticket.weather = latest.current.weather; ticket.measurement = latest.current.measurement;
     ticket.drawPending = false;
   }
   function cancelTouch(ticket) {
@@ -375,7 +375,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
     });
     listen(ticket.layer, 'click', event => {
-      if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather) return;
+      if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather || ticket.measurement !== latest.current.measurement) return;
       const id = event.feature.getId();
       if (ticket.layer.getFeatureById(id) !== event.feature || !clickActive()) return;
       event.stop?.();
@@ -459,6 +459,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
         ticket.layer = new maps.Data({ map: ticket.map });
         ticket.styleForFeature = feature => {
           const role = feature.getProperty('role'), point = ['facility', 'camera', 'observation', 'cluster'].includes(role);
+          if (role === 'measurement') return { clickable: false, strokeColor: '#f9dc75', strokeWeight: 4, strokeOpacity: 1, zIndex: 10 };
+          if (role === 'measurement-point') return { clickable: false, zIndex: 11, icon: { path: maps.SymbolPath.CIRCLE, scale: 7, fillColor: '#f9dc75', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } };
           // The geographic forecast position is a neutral, noninteractive dot.
           // Direction belongs to the separately labelled forecast wind rose.
           if (role === 'weather') {
@@ -489,11 +491,17 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       const oldWeather = ticket.layer.getFeatureById('weather');
       if (oldWeather) ticket.layer.remove(oldWeather);
     }
+    if (alive(ticket) && ticket.layer && ticket.measurement !== measurement && (!measurement || !touching(ticket))) {
+      for (const id of ['m0', 'm1', 'ml']) {
+        const oldPoint = ticket.layer.getFeatureById(id);
+        if (oldPoint) ticket.layer.remove(oldPoint);
+      }
+    }
     if (!current(ticket)) { ticket.dragging = false; pointers.current.clear(); suppressPlace.current = true; return; }
     ticket.start();
     if (!ticket.map) return;
     try { draw(ticket); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
-  }, [origin, boundaries, markers, weather, disabled]);
+  }, [origin, boundaries, markers, weather, measurement, disabled]);
   useEffect(() => {
     const ticket = job.current;
     if (!ticket || !current(ticket) || !ticket.map) return;
