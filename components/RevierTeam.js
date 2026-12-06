@@ -6,14 +6,16 @@ import { downloadRevierFile } from "../lib/revier-client";
 import RevierTeamInfo from "./RevierTeamInfo";
 import RevierBoundaryNotice from "./RevierBoundaryNotice";
 import { mergeRevierBoundary } from "../lib/revier-import";
+import AppIcon from "./AppIcon";
+import { REVIER_FACILITY_TYPES, facilityLabels, getRevierFacilityIcon } from "../lib/revier-entry-types";
 
 const fieldStyle = { display: "grid", gap: 6, marginBottom: 14 };
 const inputStyle = { width: "100%", boxSizing: "border-box", minHeight: 44, padding: "10px 12px", border: "1px solid #b8ae99", borderRadius: 10, background: "#fffdf7", color: "#243a2c", font: "inherit" };
 const buttonStyle = { minHeight: 44, padding: "10px 16px", border: "1px solid #284a35", borderRadius: 12, background: "#284a35", color: "white", font: "inherit", cursor: "pointer" };
 const rowStyle = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 12 };
 const roleNames = { owner: "Leitung", editor: "Bearbeiten", viewer: "Lesen" };
-const facilityNames = { hochsitz: "Hochsitz", huette: "Hütte", wildkammer: "Wildkammer", sonstiges: "Sonstiges" };
-const facilitySymbols = { hochsitz: "▣", huette: "⌂", wildkammer: "❄", sonstiges: "●" };
+const facilityNames = facilityLabels;
+const facilitySymbols = { hochsitz: "▣", huette: "⌂", wildkammer: "❄", wildkamera: "📷", sonstiges: "●" };
 const emptyState = () => ({ accountKey: "", teams: [], team: null });
 const alwaysCurrent = () => true;
 function localDateInput(value = new Date().toISOString()) {
@@ -147,17 +149,22 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
 
   function beginEntry(territoryId, collection, item = null) {
     if (!current(origin) || busyRef.current || !team || !["owner", "editor"].includes(team.role)) return;
-    const session = {}; entrySession.current = session;
+    const session = { confirmDelete: false }; entrySession.current = session;
+    const observedAtInput = localDateInput(item?.observedAt);
     setEntry({ territoryId, collection, id: item?.id || null, name: item?.name || "", type: item?.type || "hochsitz", species: item?.species || "",
-      count: String(item?.count || 1), observedAt: localDateInput(item?.observedAt), longitude: item ? String(item.position[0]) : "",
+      count: String(item?.count || 1), observedAt: observedAtInput, originalDateInput: observedAtInput, longitude: item ? String(item.position[0]) : "",
       latitude: item ? String(item.position[1]) : "", note: item?.note || "", originalObservedAt: item?.observedAt || null, origin, session, confirmDelete: false });
   }
   function changeEntry(key, value) {
-    if (current(origin) && !busyRef.current && entry && entrySession.current === entry.session) setEntry(previous => previous && previous.origin === origin && previous.session === entry.session ? { ...previous, [key]: value } : previous);
+    if (current(origin) && !busyRef.current && entry && entrySession.current === entry.session) {
+      // Revoking deletion must take effect before React commits the checkbox.
+      if (key === "confirmDelete") entrySession.current.confirmDelete = value === true;
+      setEntry(previous => previous && previous.origin === origin && previous.session === entry.session ? { ...previous, [key]: value } : previous);
+    }
   }
   function saveEntry(removing = false) {
     if (!current(origin) || busyRef.current || !entry || entry.origin !== origin || entrySession.current !== entry.session || !team || !["owner", "editor"].includes(team.role)) return;
-    if (removing && (!entry.id || !entry.confirmDelete)) return;
+    if (removing && (!entry.id || !entry.confirmDelete || entrySession.current.confirmDelete !== true)) return;
     if (!removing && (!entry.longitude.trim() || !entry.latitude.trim())) { setError("Bitte Längen- und Breitengrad eintragen."); return; }
     let record;
     try {
@@ -165,9 +172,12 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
       const position = [Number(entry.longitude), Number(entry.latitude)];
       if (entry.collection === "facilities") record = { id, name: entry.name, type: entry.type, position, note: entry.note };
       else {
-        const date = new Date(entry.observedAt);
-        if (!Number.isFinite(date.getTime()) || localDateInput(date.toISOString()) !== entry.observedAt) throw new Error("Bitte einen gültigen Zeitpunkt auswählen.");
-        const observedAt = entry.originalObservedAt && localDateInput(entry.originalObservedAt) === entry.observedAt ? entry.originalObservedAt : date.toISOString();
+        let observedAt = entry.originalObservedAt;
+        if (!entry.originalObservedAt || entry.observedAt !== entry.originalDateInput) {
+          const date = new Date(entry.observedAt);
+          if (!Number.isFinite(date.getTime()) || localDateInput(date.toISOString()) !== entry.observedAt) throw new Error("Bitte einen gültigen Zeitpunkt auswählen.");
+          observedAt = date.toISOString();
+        }
         record = { id, species: entry.species, count: Number(entry.count), observedAt, position, note: entry.note };
       }
     } catch (failure) { setError(failure.message || "Bitte Eintrag prüfen."); return; }
@@ -222,7 +232,7 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
               <p>{territory.facilities.length} Einrichtungen · {territory.observations.length} Sichtungen</p>
               <RevierTeamInfo key={`${team.id}:${team.revision}:${territory.id}`} territory={territory} accountKey={accountKey}
                 scopeKey={`${team.id}:${team.revision}:${territory.id}`} isCurrent={() => current(origin)} />
-              {territory.facilities.length > 0 && <details><summary>Einrichtungen</summary><ul>{territory.facilities.map(item => <li key={item.id} style={{ marginBottom: 12 }}><strong>{facilitySymbols[item.type]} {item.name}</strong> · {facilityNames[item.type]}{item.note ? ` · ${item.note}` : ""}
+              {territory.facilities.length > 0 && <details><summary>Einrichtungen</summary><ul>{territory.facilities.map(item => <li key={item.id} style={{ marginBottom: 12 }}><strong><AppIcon name={getRevierFacilityIcon(item.type)} size={18} /> {item.name}</strong> · {facilityNames[item.type]}{item.note ? ` · ${item.note}` : ""}
                 {["owner", "editor"].includes(team.role) && <div><button type="button" style={buttonStyle} disabled={busy} onClick={() => beginEntry(territory.id, "facilities", item)}>Einrichtung bearbeiten</button></div>}
               </li>)}</ul></details>}
               {territory.observations.length > 0 && <details><summary>Sichtungen</summary><ul>{territory.observations.map(item => <li key={item.id} style={{ marginBottom: 12 }}>{item.species} · Anzahl {item.count} · {new Date(item.observedAt).toLocaleString("de-CH")}{item.note ? ` · ${item.note}` : ""}
@@ -239,7 +249,7 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
                   <h4>{entry.collection === "facilities" ? "Einrichtung" : "Sichtung"} {entry.id ? "bearbeiten" : "ergänzen"}</h4>
                   {entry.collection === "facilities" ? <>
                     <label style={fieldStyle}>Name<input style={inputStyle} value={entry.name} maxLength={80} required disabled={busy} onChange={event => changeEntry("name", event.target.value)} /></label>
-                    <label style={fieldStyle}>Symbol<select style={inputStyle} value={entry.type} disabled={busy} onChange={event => changeEntry("type", event.target.value)}>{Object.entries(facilityNames).map(([type, title]) => <option key={type} value={type}>{facilitySymbols[type]} {title}</option>)}</select></label>
+                    <label style={fieldStyle}>Symbol<select style={inputStyle} value={entry.type} disabled={busy} onChange={event => changeEntry("type", event.target.value)}>{REVIER_FACILITY_TYPES.map(({ id: type, label: title }) => <option key={type} value={type}>{facilitySymbols[type]} {title}</option>)}</select></label>
                   </> : <>
                     <label style={fieldStyle}>Wildart<input style={inputStyle} value={entry.species} maxLength={80} required disabled={busy} onChange={event => changeEntry("species", event.target.value)} /></label>
                     <label style={fieldStyle}>Anzahl<input style={inputStyle} type="number" min="1" max="10000" step="1" value={entry.count} required disabled={busy} onChange={event => changeEntry("count", event.target.value)} /></label>
