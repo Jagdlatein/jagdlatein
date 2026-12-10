@@ -12,7 +12,7 @@ import HomeKnowledgeNavigation from "../components/HomeKnowledgeNavigation";
 import JagdakademiePromotion from "../components/JagdakademiePromotion";
 import RevierMomentEntry from "../components/RevierMomentEntry";
 import { getRevierMoment, getRevierMomentPreview } from "../lib/revier-moment-server";
-import { CommunityInvite } from "../components/Community";
+import CommunityInvite from "../components/CommunityInvite";
 import { getInitialJagdNews } from "../lib/jagd-news-server";
 import { clearOfflineLearning } from "../lib/offline-learning";
 import { clearReviewHistory } from "../lib/daily-review";

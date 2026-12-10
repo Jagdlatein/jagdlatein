@@ -31,7 +31,7 @@ test('Home passes only the explicit public teaser, without answer fields or an e
     '../lib/account-access': { readRequestAccountSession: () => null },
     '../lib/jagd-news-server': { getInitialJagdNews: () => ({ items: [], sources: [] }) },
     '../lib/revier-moment-server': { getRevierMoment: () => moment, getRevierMomentPreview: server.getRevierMomentPreview },
-    '../components/HomeNews': () => null, '../components/Community': {}, '../lib/offline-learning': {}, '../lib/daily-review': {}, '@capacitor/core': {}, '@capacitor/push-notifications': {},
+    '../components/HomeNews': () => null, '../components/CommunityInvite': () => null, '../lib/offline-learning': {}, '../lib/daily-review': {}, '@capacitor/core': {}, '@capacitor/push-notifications': {},
   });
   const { props } = await page.getServerSideProps({ req: {} });
   assert.deepEqual(props.revierMoment, { dateKey: moment.dateKey, displayDate: moment.displayDate, prompt: moment.question.prompt, topicTitle: moment.topic.title });

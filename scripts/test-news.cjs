@@ -189,7 +189,7 @@ test('Homepage renders dated saved news without waiting for or invoking external
     'next/head': () => null, 'next/link': () => null,
     '../lib/account-access': { readRequestAccountSession: req => req.testSession || null },
     '../lib/jagd-news-server': { getInitialJagdNews: () => seed, getJagdNews: () => { throw new Error('Homepage must not request live feeds'); } },
-    '../components/AppIcon': () => null, '../components/HomeNews': () => null, '../components/Community': {},
+    '../components/AppIcon': () => null, '../components/HomeNews': () => null, '../components/CommunityInvite': () => null,
     '../lib/offline-learning': {}, '../lib/daily-review': {}, '@capacitor/core': {}, '@capacitor/push-notifications': {},
   });
   const signedOut = await page.getServerSideProps({ req: {} });

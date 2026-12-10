@@ -30,7 +30,7 @@ test('The actual signed-out homepage starts with its text heading and keeps the 
     '../lib/revier-moment-server': { getRevierMoment: () => null, getRevierMomentPreview: () => null },
     '@capacitor/core': { Capacitor: { isNativePlatform: () => false } }, '@capacitor/push-notifications': { PushNotifications: {} },
     '../components/HomeKnowledgeNavigation': Empty, '../components/RevierMomentEntry': Empty,
-    '../components/Community': { CommunityInvite: Empty }, '../components/HomeNews': Empty, '../components/JagdakademiePromotion': Empty,
+    '../components/CommunityInvite': Empty, '../components/HomeNews': Empty, '../components/JagdakademiePromotion': Empty,
   })('pages/index.js').default;
   const html = renderToStaticMarkup(React.createElement(Home));
   assert.doesNotMatch(html, /<img\b[^>]*src="\/branding\//);
