@@ -130,11 +130,11 @@ test('Actual Main receives a sketch only as a topmost import preview; explicit a
   noSideEffects(h,calls);
   await h.click('Import übernehmen · vorhandene Einträge behalten');assert.equal(detail.open,false);assert.equal(h.container.querySelector('[aria-label="Importvorschau"]'),null);assert.match(h.container.textContent,/Ungespeicherter Entwurf/);
   const active=h.sdk.layers.at(-1).features.get('b0');assert.ok(active);assert.deepEqual(active.data.geometry,closed(TRIANGLE));assert.deepEqual(area,before,'Original account response is not mutated');
-  // Explicit adoption replaces the existing map owner, just as a file import
-  // does. Only its eleven already configured same-origin catalogue GETs may recur.
-  const refresh=h.requests.slice(calls),sources=createLoader()('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(refresh.length,11);
-  assert.deepEqual(refresh.map(item=>{const url=new URL(item.url,'https://example.invalid');assert.equal(url.origin,'https://example.invalid');assert.equal(url.pathname,'/api/revier/boundaries');assert.deepEqual([...url.searchParams.keys()],['country','region','mode']);assert.equal(url.searchParams.get('mode'),'map');assert.ok(!item.options.method||item.options.method==='GET');assert.equal(item.options.credentials,'same-origin');assert.equal(item.options.cache,'no-store');assert.equal(item.options.body,undefined);return[url.searchParams.get('country'),url.searchParams.get('region')]}),sources.map(source=>[source.country,source.region]));
-  const layer=h.sdk.layers.at(-1),cluster=layer.features.get('p0');assert.equal(cluster.getProperty('role'),'cluster');const click=layer.listeners.find(item=>item.name==='click'&&!item.removed);assert.ok(click);await h.act(()=>click.handler({feature:cluster}));const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.match(selected.textContent,/PRIVATE_FACILITY_NOTE/);assert.match(selected.textContent,/PRIVATE_SIGHTING_NOTE/);noSideEffects(h,calls+11);
+  // Adoption replaces the map owner, but the chosen BL fixture has no released
+  // catalogue. It must not fall back to fetching unrelated DACH regions.
+  const refresh=h.requests.slice(calls),source=createLoader()('lib/revier-boundary-sources.js').getRevierBoundarySource(area.country,area.region);assert.equal(source,null);
+  assert.equal(refresh.length,0,'An unsupported selected region must not request foreign catalogues');
+  const layer=h.sdk.layers.at(-1),cluster=layer.features.get('p0');assert.equal(cluster.getProperty('role'),'cluster');const click=layer.listeners.find(item=>item.name==='click'&&!item.removed);assert.ok(click);await h.act(()=>click.handler({feature:cluster}));const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.match(selected.textContent,/PRIVATE_FACILITY_NOTE/);assert.match(selected.textContent,/PRIVATE_SIGHTING_NOTE/);noSideEffects(h,calls);
 });
 
 test('Actual Main cancels a sketch preview without replacing the original boundary or attribution',async t=>{
