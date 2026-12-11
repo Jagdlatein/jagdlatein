@@ -29,11 +29,11 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const identity = useRef(null), signature = [scopeKey, accountKey, sourceId, expectedPath, currentRevision];
   if (!identity.current || signature.some((value, index) => !Object.is(value, identity.current.signature[index]))) identity.current = { signature };
   const scope = identity.current, mounted = useRef(null), parent = useRef(isCurrent), blocked = useRef(disabled), signedOut = useRef(false), lastAccount = useRef(accountKey), operation = useRef(null);
-  const visibleUI = ui?.owner === scope ? ui : { query: '', pending: false, error: '' };
-  const { query, pending, error } = visibleUI;
+  const visibleUI = ui?.owner === scope ? ui : { query: '', pending: false, error: '', searchOpen: false };
+  const { query, pending, error, searchOpen } = visibleUI;
   const queryValue = useRef(query), queryOwner = useRef({}); queryValue.current = query;
   const currentQueryOwner = queryOwner.current;
-  function updateUI(transform) { setUi(previous => ({ ...transform(previous?.owner === scope ? previous : { query: '', pending: false, error: '' }), owner: scope })); }
+  function updateUI(transform) { setUi(previous => ({ ...transform(previous?.owner === scope ? previous : { query: '', pending: false, error: '', searchOpen: false }), owner: scope })); }
   function setQuery(value) { updateUI(previous => ({ ...previous, query: value })); }
   function setPending(value) { updateUI(previous => ({ ...previous, pending: value })); }
   function setError(value) { updateUI(previous => ({ ...previous, error: value })); }
@@ -72,7 +72,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     if (container) container.scrollTop = 0;
     target?.focus({ preventScroll: true });
   }
-  useEffect(() => { if (active()) toTop(visibleLongForm ? nameInput.current : heading.current); }, [scope, visibleLongForm?.session]);
+  useLayoutEffect(() => {
+    if (searchOpen && !visibleLongForm && active() && searchPanel.current?.open) searchInput.current?.focus({ preventScroll: true });
+  }, [scope, searchOpen, visibleLongForm?.session]);
+  useEffect(() => { if (active() && (visibleLongForm || !searchOpen)) toTop(visibleLongForm ? nameInput.current : heading.current); }, [scope, visibleLongForm?.session]);
   useEffect(() => { if (error && alive()) toTop(errorNode.current); }, [error]);
   function changeSource(event) {
     if (!active() || operation.current || longRef.current?.owner === scope) return;
@@ -85,6 +88,11 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     if (!active() || operation.current || longRef.current?.owner === scope) return;
     const value = event.currentTarget?.value ?? event.target?.value;
     if (typeof value === 'string' && value.length <= 120 && value !== queryValue.current) { queryOwner.current = {}; queryValue.current = value; setQuery(value); }
+  }
+  function toggleSearch(event) {
+    if (!active() || event.currentTarget !== searchPanel.current || event.target !== event.currentTarget) return;
+    const open = event.currentTarget.open === true;
+    if (open !== searchOpen) updateUI(previous => ({ ...previous, searchOpen: open }));
   }
   async function perform(callback, selection = null) {
     if (!active() || operation.current || typeof callback !== 'function' || selection && !currentEntry(selection.dataset, selection.entry)) return;
@@ -137,7 +145,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   }
   if (!parentActive() || !validAccount(accountKey) || signedOut.current) return null;
   const needle = searchable(query.trim()), entries = dataset?.entries.filter(entry => entry.kind === 'territory' && (!needle || searchable(entry.name).includes(needle) || entry.id.includes(needle))) || [];
-  return <section ref={root} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="">
+  return <section ref={root} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
     <header><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>Revier wählen</h2>
       {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{getExamProfileDetails(item)?.region.name || item.region}{getRevierBoundarySource(item.country, item.region) ? '' : ' · noch keine Grenzdaten'}</option>)}</optgroup>)}</select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
@@ -150,13 +158,14 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       <div className={styles.actions}><button type="submit" disabled={locked}>Revier öffnen</button><button type="button" disabled={locked} onClick={backToList}>Zur Revierliste</button></div>
     </form> : <>
       <div className={styles.mapArea}>
-      {previewTerritory && readyToLoad ? <RevierMapCanvas territory={previewTerritory} accountKey={accountKey} scopeKey={scope} routePath={expectedPath}
-        disabled={locked} isCurrent={active} autoOpenConfiguredMap selectionPreview boundaryCatalogue={previewCatalogue} boundaryCatalogueOrigin={scope}
-        onChooseTerritory={chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /> : <p className={styles.empty}>Wähle deinen Kanton oder dein Bundesland. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
+      {previewTerritory && readyToLoad ? <div className={styles.mapPreview} inert={searchOpen ? true : undefined} aria-hidden={searchOpen ? true : undefined}><RevierMapCanvas territory={previewTerritory} accountKey={accountKey} scopeKey={scope} routePath={expectedPath}
+        disabled={locked} externalPanelOpen={searchOpen === true} isCurrent={active} autoOpenConfiguredMap selectionPreview boundaryCatalogue={previewCatalogue} boundaryCatalogueOrigin={scope}
+        onChooseTerritory={chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /></div> : <p className={styles.empty}>Wähle deinen Kanton oder dein Bundesland. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
       {!source && chosenRegion && <p className={styles.loading} role="status">Für {getExamProfileDetails(profile)?.region.name || chosenRegion.region} sind noch keine amtlichen Reviergrenzen eingebunden.</p>}
-      <details ref={searchPanel} className={styles.searchPanel} onToggle={event => { if (active() && event.currentTarget === searchPanel.current && event.target === event.currentTarget && event.currentTarget.open) searchInput.current?.focus({ preventScroll: true }); }}>
+      <details ref={searchPanel} className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <label>Revier suchen<input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder="Name oder Nummer" autoComplete="off" /></label>
+      {source && <p className={styles.searchLimit}>{getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.</p>}
       {!source && chosenRegion && <p>Für diese Region sind noch keine amtlichen Reviergrenzen eingebunden. Du kannst ein eigenes Revier einrichten.</p>}
       {dataset && !entries.length && <p role="status">Kein Revier mit diesem Namen gefunden.</p>}
       {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(entry => {
