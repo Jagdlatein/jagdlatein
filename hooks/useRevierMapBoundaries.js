@@ -7,11 +7,12 @@ import { getRevierMapBoundaryLimits } from '../lib/revier-boundary-limits';
 // The eleven previous source envelopes are unchanged. The separately reviewed
 // Groß-Gerau source adds only 87 objects / 6000 points / 1MiB decoded and wire /
 // 4M operations. These narrow limits also apply in its reader and normalizer.
-// Another source requires a new explicit aggregate-budget review.
-export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 12,
-  bytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.bytes + 1024 * 1024, wireBytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes + 1024 * 1024,
-  features: 10 * REVIER_MAP_BOUNDARY_LIMITS.features + 503 + 87, positions: 10 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000 + 6000,
-  operations: 11 * REVIER_MAP_BOUNDARY_LIMITS.operations + 4000000 });
+// Chemnitz adds exactly 20 objects / 10000 original positions / 1MiB decoded
+// and wire / 4M operations. All twelve existing source budgets stay unchanged.
+export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 13,
+  bytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.bytes + 2 * 1024 * 1024, wireBytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes + 2 * 1024 * 1024,
+  features: 10 * REVIER_MAP_BOUNDARY_LIMITS.features + 503 + 87 + 20, positions: 10 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000 + 6000 + 10000,
+  operations: 11 * REVIER_MAP_BOUNDARY_LIMITS.operations + 2 * 4000000 });
 const initial = (origin, scope) => ({ origin, scope, phase: 'idle', data: null, datasets: [], failures: [], error: '' });
 const unavailable = 'Die amtlichen Reviergrenzen sind gerade nicht verfügbar.';
 const tooLarge = 'Die Reviergrenzen überschreiten die Darstellungsgrenze.';

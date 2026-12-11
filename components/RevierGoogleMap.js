@@ -5,7 +5,7 @@ import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMaps
 import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
 
-const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', facility: '#2b6955', camera: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
+const colours = { active: '#f9dc75', own: '#fffdf4', official: '#54e7df', protected: '#ff7c9b', reference: '#b5c2cc', facility: '#2b6955', camera: '#2b6955', observation: '#537b9b', cluster: '#edbf55' };
 // Static, centred vector marks: roughly 30–32 px including their white outline.
 // Only the existing display role selects a path; private marker data stays local.
 const markerPaths = Object.freeze({

@@ -1,7 +1,18 @@
-// One explicitly synthetic drawing per new source for isolated map UI tests.
+// Pinned public identities with explicitly synthetic drawings for isolated map UI tests.
 // The real German parser deliberately requires its full pinned catalogue;
 // its transport, original identities and completeness are tested separately.
 function germanFixtureCatalog(source, geometry, fetchedAt) {
+  if (source.id === 'de-sn-chemnitz-jagdbezirke-20260917') {
+    const { createLoader } = require('./project-module.cjs');
+    const identities = createLoader()('lib/revier-chemnitz-catalogue.js').CHEMNITZ_CATALOGUE;
+    // All 20 exact original identities, each with deliberately valid dummy geometry.
+    // 19 territory identities and one separate reference-area; not protected land.
+    // Original-source tests retain the actual 16-ready/4-unsupported geometries.
+    return { source, fetchedAt, entries: identities.map(({ id, name, kind }) => ({
+      id, name, kind, boundary: geometry, status: 'ready',
+      message: 'Synthetic SN UI drawing using the exact original public identity' })),
+      completeness: { numberMatched: 20, numberReturned: 20, featureCount: 20, complete: true, territories: 19, protectedAreas: 0, referenceAreas: 1, ready: 20, unsupported: 0 } };
+  }
   if (source.id === 'de-he-gross-gerau-jagdbezirke-20260914') {
     const { createLoader } = require('./project-module.cjs');
     const identities = createLoader()('lib/revier-hessen-catalogue.js').HESSEN_GG_CATALOGUE;

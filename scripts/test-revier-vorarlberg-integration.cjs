@@ -41,17 +41,18 @@ test('Registry identifies dated Vorarlberg objects, CC BY4 and partial coverage 
 
 test('Only the exact reviewed Vorarlberg source receives 503 objects and 311000 positions; all seven older sources retain their caps',()=>{
  const a=ready(),limits=a.load('lib/revier-boundary-limits.js'),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;
- assert.equal(sources.length,12);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
- for(const s of sources.filter(s=>s.id!=='de-he-gross-gerau-jagdbezirke-20260914')){const value=limits.getRevierMapBoundaryLimits(s.id);assert.ok(Object.isFrozen(value));assert.equal(value.features,s.id===SOURCE?503:500);assert.equal(value.positions,s.id===SOURCE?311000:250000);assert.equal(value.bytes,8388608);assert.equal(value.operations,12000000);}
+ assert.equal(sources.length,13);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
+ for(const s of sources.filter(s=>s.id!=='de-he-gross-gerau-jagdbezirke-20260914'&&s.id!=='de-sn-chemnitz-jagdbezirke-20260917')){const value=limits.getRevierMapBoundaryLimits(s.id);assert.ok(Object.isFrozen(value));assert.equal(value.features,s.id===SOURCE?503:500);assert.equal(value.positions,s.id===SOURCE?311000:250000);assert.equal(value.bytes,8388608);assert.equal(value.operations,12000000);}
  assert.deepEqual(limits.getRevierMapBoundaryLimits('de-he-gross-gerau-jagdbezirke-20260914'),{bytes:1048576,wireBytes:1048576,features:87,positions:6000,operations:4000000});
+ assert.deepEqual(limits.getRevierMapBoundaryLimits('de-sn-chemnitz-jagdbezirke-20260917'),{bytes:1048576,wireBytes:1048576,features:20,positions:10000,operations:4000000});
  for(const id of [null,undefined,'AT:V','at-v-jagdreviere-20260421',{}])assert.equal(limits.getRevierMapBoundaryLimits(id),limits.REVIER_MAP_BOUNDARY_LIMITS);
  const geometry=a.load('lib/revier-geometry.js').REVIER_GEOMETRY_LIMITS;assert.equal(geometry.positions,8192);assert.equal(geometry.rings,64);assert.equal(geometry.polygons,32);
 });
 
 test('Eleven-source aggregate and Google drawing budgets reserve exactly their source envelopes plus eleven own shapes',()=>{
  const a=ready(),all=a.load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,google=a.load('lib/revier-google-maps.js').REVIER_GOOGLE_BOUNDARY_LIMITS;
- assert.ok(Object.isFrozen(all));assert.equal(all.sources,12);assert.equal(all.features,5590);assert.equal(all.positions,2817000);assert.equal(all.bytes,11*8388608+1048576);assert.equal(all.wireBytes,11*3145728+1048576);assert.equal(all.operations,11*12000000+4000000);
- assert.deepEqual(google,{features:5601,positions:2907112});assert.ok(Object.isFrozen(google));
+ assert.ok(Object.isFrozen(all));assert.equal(all.sources,13);assert.equal(all.features,5610);assert.equal(all.positions,2827000);assert.equal(all.bytes,11*8388608+2*1048576);assert.equal(all.wireBytes,11*3145728+2*1048576);assert.equal(all.operations,11*12000000+2*4000000);
+ assert.deepEqual(google,{features:5621,positions:2917112});assert.ok(Object.isFrozen(google));
 });
 
 test('Shared parser dispatch retains duplicate business IDs and names separately under original feature IDs with every coordinate unchanged',()=>{
