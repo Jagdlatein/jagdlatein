@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
 import { normalizeRevierMapBoundaries, REVIER_MAP_BOUNDARY_LIMITS } from '../lib/revier-map-boundaries';
 import { REVIER_BOUNDARY_TRANSPORT_HEADER, REVIER_BOUNDARY_STREAM_TRANSPORT } from '../lib/revier-boundary-transport';
+import { getRevierMapBoundaryLimits } from '../lib/revier-boundary-limits';
 
-// Eleven separately reviewed catalogues, never a provider scan. Ten retain the
-// original budgets; Vorarlberg adds exactly 503 objects / 311000 points.
+// The eleven previous source envelopes are unchanged. The separately reviewed
+// Groß-Gerau source adds only 87 objects / 6000 points / 1MiB decoded and wire /
+// 4M operations. These narrow limits also apply in its reader and normalizer.
 // Another source requires a new explicit aggregate-budget review.
-export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 11,
-  bytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.bytes, wireBytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes,
-  features: 10 * REVIER_MAP_BOUNDARY_LIMITS.features + 503, positions: 10 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000,
-  operations: 11 * REVIER_MAP_BOUNDARY_LIMITS.operations });
+export const REVIER_ALL_MAP_BOUNDARY_LIMITS = Object.freeze({ sources: 12,
+  bytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.bytes + 1024 * 1024, wireBytes: 11 * REVIER_MAP_BOUNDARY_LIMITS.wireBytes + 1024 * 1024,
+  features: 10 * REVIER_MAP_BOUNDARY_LIMITS.features + 503 + 87, positions: 10 * REVIER_MAP_BOUNDARY_LIMITS.positions + 311000 + 6000,
+  operations: 11 * REVIER_MAP_BOUNDARY_LIMITS.operations + 4000000 });
 const initial = (origin, scope) => ({ origin, scope, phase: 'idle', data: null, datasets: [], failures: [], error: '' });
 const unavailable = 'Die amtlichen Reviergrenzen sind gerade nicht verfügbar.';
 const tooLarge = 'Die Reviergrenzen überschreiten die Darstellungsgrenze.';
@@ -88,11 +90,12 @@ export default function useRevierMapBoundaries({ territory, accountKey, origin, 
           }
           if (!response.ok) throw Error(unavailable);
           if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw Error('Die Reviergrenzen konnten nicht vollständig geprüft werden.');
-          const wireLimit = REVIER_MAP_BOUNDARY_LIMITS.wireBytes || REVIER_MAP_BOUNDARY_LIMITS.bytes;
+          const sourceLimits = getRevierMapBoundaryLimits(source.id);
+          const wireLimit = sourceLimits.wireBytes || sourceLimits.bytes;
           const streamed = response.headers.get(REVIER_BOUNDARY_TRANSPORT_HEADER) === REVIER_BOUNDARY_STREAM_TRANSPORT;
           const encoded = (response.headers.get('content-encoding') || '').trim().toLowerCase();
-          const decodedLimit = streamed || encoded === 'gzip' ? REVIER_MAP_BOUNDARY_LIMITS.bytes : wireLimit;
-          const declaredLimit = streamed && (!encoded || encoded === 'identity') ? REVIER_MAP_BOUNDARY_LIMITS.bytes : wireLimit;
+          const decodedLimit = streamed || encoded === 'gzip' ? sourceLimits.bytes : wireLimit;
+          const declaredLimit = streamed && (!encoded || encoded === 'identity') ? sourceLimits.bytes : wireLimit;
           const declared = response.headers.get('content-length');
           if (declared && (!/^\d+$/.test(declared) || Number(declared) > declaredLimit)) throw Error(tooLarge);
           const reader = response.body?.getReader(); request.reader = reader;

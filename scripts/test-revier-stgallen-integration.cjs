@@ -39,7 +39,7 @@ async function readyCanvas(t){const a=synthetic(),overview={type:'Polygon',coord
  await h.render({disabled:false});await h.finish();for(let i=0;i<4;i++)await h.act();return{a,h};}
 
 test('SG is the eleventh source while all ten previous complete source profiles remain exactly unchanged',()=>{
- const a=ready(),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(sources.length,11);assert.equal(sources[10].id,SOURCE);
+ const a=ready(),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(sources.length,12);assert.equal(sources[10].id,SOURCE);
  assert.equal(sha(JSON.stringify(canonical(sources.slice(0,10)))),'b2c42f1549b4bbcddc895043a27205491f0bfd62ea29bf81a70ec093ba6840e5');
  assert.equal(a.source.datasetDate,'2024-08-19');assert.equal(a.source.dateLabel,'Archivstand');assert.equal(a.source.partial,true);assert.equal(a.source.license,'CC BY 4.0');
  assert.equal(a.source.licenseUrl,'https://creativecommons.org/licenses/by/4.0/');assert.match(a.source.attribution,/St\.Gallen.*ANJF.*AREG/);
@@ -112,7 +112,7 @@ test('Google receives every original Valens XY position while private names and 
 test('Eleven-source aggregate reserves remain finite and each source keeps its previously reviewed per-source envelope',()=>{
  const a=ready(),limits=a.load('lib/revier-boundary-limits.js'),all=a.load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,sdk=a.load('lib/revier-google-maps.js').REVIER_GOOGLE_BOUNDARY_LIMITS;
  assert.equal(limits.getRevierMapBoundaryLimits(SOURCE),limits.REVIER_MAP_BOUNDARY_LIMITS);assert.deepEqual(limits.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});
- assert.deepEqual(all,{sources:11,bytes:11*8388608,wireBytes:11*3145728,features:5503,positions:2811000,operations:132000000});assert.deepEqual(sdk,{features:5514,positions:2901112});assert.equal(a.load('lib/revier-geometry.js').REVIER_GEOMETRY_LIMITS.positions,8192);
+ assert.deepEqual(all,{sources:12,bytes:11*8388608+1048576,wireBytes:11*3145728+1048576,features:5590,positions:2817000,operations:136000000});assert.deepEqual(sdk,{features:5601,positions:2907112});assert.equal(a.load('lib/revier-geometry.js').REVIER_GEOMETRY_LIMITS.positions,8192);
 });
 
 test('Actual picker separates all44 other categories without blanket Schongebiet labels and retained special selections never fetch',async t=>{

@@ -178,7 +178,7 @@ test('The former six catalogues and all reserved own shapes retain their isolate
 
 test('Eight released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 11);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 12);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 8) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 4014, positions: 2151112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -195,7 +195,7 @@ test('Eight released catalogues retain the exact Vorarlberg allowance plus eleve
 
 test('Ten released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 11);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 12);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 10) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5014, positions: 2651112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -212,8 +212,8 @@ test('Ten released catalogues retain the exact Vorarlberg allowance plus eleven 
 
 test('Eleven released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 11);
-  const api = createLoader()('lib/revier-google-maps.js');
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 12);
+  const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 11) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5514, positions: 2901112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
   const source = Array.from({ length: 5503 }, (_, index) => ({ key: 'source:bounded:' + index, role: 'official', geometry: polygon() }));
@@ -225,6 +225,23 @@ test('Eleven released catalogues retain the exact Vorarlberg allowance plus elev
   assert.equal(result.geojson.features.filter(feature => feature.properties.role === 'official').length, 5503);
   assert.throws(() => api.createRevierGoogleFeatures([...all, { key: 'overflow', role: 'official', geometry: polygon() }], []), /Zu viele Kartenobjekte/);
   assert.equal(all.length, 5514);
+});
+
+test('Twelve released catalogues retain the exact reviewed HE allowance plus eleven reserved own shapes', () => {
+  const registry = createLoader()('lib/revier-boundary-sources.js');
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 12);
+  const api = createLoader()('lib/revier-google-maps.js');
+  assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5601, positions: 2907112 });
+  assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
+  const source = Array.from({ length: 5590 }, (_, index) => ({ key: 'source:bounded-he:' + index, role: 'official', geometry: polygon() }));
+  const own = Array.from({ length: 10 }, (_, index) => ({ key: 'own:' + index, role: 'own', geometry: polygon() }));
+  const active = { key: 'active', role: 'active', geometry: compound() }, all = [...source, ...own, active];
+  const result = api.createRevierGoogleFeatures(all, []);
+  assert.equal(result.geojson.features.length, 5601); assert.equal(result.lookup.size, 5601);
+  assert.deepEqual(result.geojson.features.at(-1).geometry, active.geometry);
+  assert.equal(result.geojson.features.filter(feature => feature.properties.role === 'official').length, 5590);
+  assert.throws(() => api.createRevierGoogleFeatures([...all, { key: 'overflow', role: 'official', geometry: polygon() }], []), /Zu viele Kartenobjekte/);
+  assert.equal(all.length, 5601);
 });
 
 test('The loader creates only one official async supported 3.67 script with origin auth policy and no private parameters', async t => {

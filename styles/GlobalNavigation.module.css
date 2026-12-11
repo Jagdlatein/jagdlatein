@@ -41,6 +41,7 @@
 .revierNav.mapNav .chatLauncher { top:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 58px); left:12px; width:44px; height:44px; }
 :global(body:has([data-revier-map][data-map-google="true"])) .revierNav.mapNav .chatLauncher { bottom:calc(var(--navigation-panel-bottom,90px) + 108px); }
 :global(body:has([data-revier-map][data-map-panel-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
+:global(body:has([data-revier-search-open="true"])) .revierNav .chatLauncher { visibility:hidden; pointer-events:none; }
 @media (max-width: 620px) {
   .chatLauncher { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-panel-bottom, 90px) + 4px); }
   .nav { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-bottom-inset, 0px) + max(8px, env(safe-area-inset-bottom, 0px))); max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 5px; border-radius: 16px; }

@@ -6,11 +6,18 @@ import { getRevierMapBoundaryLimits } from '../lib/revier-boundary-limits';
 import { getSolothurnBoundaryKind } from '../lib/revier-solothurn-catalogue';
 import { getAargauBoundaryKind } from '../lib/revier-aargau-catalogue';
 import { getStGallenBoundaryKind, getStGallenBoundaryCategory } from '../lib/revier-stgallen-catalogue';
-import { normalizeRevierBoundarySource, getRevierBoundaryNotices, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
+import { normalizeRevierBoundarySource, isRevierBoundaryFeatureId, getRevierBoundaryNotices, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
+import { HESSEN_GG_BOUNDARY_SOURCE_ID, getHessenGrossGerauEntry } from '../lib/revier-hessen-catalogue';
 import styles from '../styles/MeinRevier.module.css';
 
 const alwaysCurrent = () => true;
-const knownEntryKind = (source, entry) => source.id === 'ch-sg-jagdreviere-20240819'
+const knownHessenEntry = entry => {
+  const local = getHessenGrossGerauEntry(entry.id, entry.name);
+  return !!local && entry.kind === 'territory' && local.category === entry.category && local.districtNumber === entry.districtNumber;
+};
+const knownEntryKind = (source, entry) => source.id === HESSEN_GG_BOUNDARY_SOURCE_ID
+  ? knownHessenEntry(entry)
+  : source.id === 'ch-sg-jagdreviere-20240819'
   ? ['territory', 'special-area'].includes(entry.kind) && getStGallenBoundaryKind(entry.id, entry.name) === entry.kind && getStGallenBoundaryCategory(entry.id, entry.name) === entry.category
   : source.id === 'ch-ag-jagdreviere-20190101'
   ? ['territory', 'special-area'].includes(entry.kind) && getAargauBoundaryKind(entry.id, entry.name) === entry.kind
@@ -64,7 +71,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
         const sourceMatches = source && result.source && ['id', 'title', 'url', 'license', 'licenseUrl', 'termsUrl', 'datasetDate', 'country', 'region'].every(field => result.source[field] === source[field]);
         if (result.accountKey !== accountKey || typeof result.available !== 'boolean' ||
           (result.available && !sourceMatches) ||
-          (!id && (!Array.isArray(result.entries) || result.entries.length > getRevierMapBoundaryLimits(source?.id).features || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !/^\d{1,6}$/.test(entry?.id || '') || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !knownEntryKind(source, entry)))) ||
+          (!id && (!Array.isArray(result.entries) || result.entries.length > getRevierMapBoundaryLimits(source?.id).features || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !isRevierBoundaryFeatureId(source?.id, entry?.id) || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !knownEntryKind(source, entry)))) ||
           (id && (!result.available || result.entry?.id !== id || result.entry.kind !== 'territory' || !knownEntryKind(source, result.entry)))) throw new Error('Deine Auswahl oder Anmeldung hat sich geändert.');
         if (id) {
           const boundarySource = normalizeRevierBoundarySource(result.boundarySource, territory);

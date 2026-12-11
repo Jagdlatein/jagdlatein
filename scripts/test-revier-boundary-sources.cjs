@@ -14,9 +14,9 @@ const lu = registry.getRevierBoundarySource('CH', 'LU'), wesel = registry.getRev
 const sourceValue = (source = lu) => ({ sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: stamp, changed: false });
 
 test('Versioned boundary registry keeps fixed original sources and explicit regional coverage', () => {
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 11);
-  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 11);
-  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.map(source => source.region), ['ZH', 'NW', 'LU', 'TG', 'SH', 'SO', 'AG', 'V', 'NI', 'RP', 'SG']);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 12);
+  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 12);
+  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.map(source => source.region), ['ZH', 'NW', 'LU', 'TG', 'SH', 'SO', 'AG', 'V', 'NI', 'RP', 'SG', 'HE']);
   assert.equal(registry.getRevierBoundarySource('CH', 'SO').id, 'ch-so-jagdreviere-20230301');
   assert.equal(registry.getRevierBoundarySource('CH', 'AG').id, 'ch-ag-jagdreviere-20190101');
   assert.equal(registry.getRevierBoundarySource('AT', 'V').id, 'at-v-jagdreviere-20260420');

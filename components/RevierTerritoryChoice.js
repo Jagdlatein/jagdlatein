@@ -164,8 +164,8 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {!source && chosenRegion && <p className={styles.loading} role="status">Für {getExamProfileDetails(profile)?.region.name || chosenRegion.region} sind noch keine amtlichen Reviergrenzen eingebunden.</p>}
       <details ref={searchPanel} className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
-      <label>Revier suchen<input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder="Name oder Nummer" autoComplete="off" /></label>
-      {source && <p className={styles.searchLimit}>{getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.</p>}
+      <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder="Name oder Nummer" autoComplete="off" /></label>
+      {source && <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.</p>}
       {!source && chosenRegion && <p>Für diese Region sind noch keine amtlichen Reviergrenzen eingebunden. Du kannst ein eigenes Revier einrichten.</p>}
       {dataset && !entries.length && <p role="status">Kein Revier mit diesem Namen gefunden.</p>}
       {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(entry => {
