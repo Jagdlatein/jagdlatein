@@ -90,4 +90,7 @@
 .territoryChoice{box-sizing:border-box;position:absolute;z-index:40;top:calc(12px + var(--revier-selection-header-height,0px));left:12px;right:12px;height:calc(var(--revier-panel-height,100svh) - var(--revier-selection-header-height,0px) - 112px);min-height:0;overflow:hidden;overscroll-behavior:contain;padding:0;background:#fffefa;border-radius:14px}.mapPage:has([data-revier-choice-page]) .mapNotices{display:none}.mapPage:has([data-revier-choice-page]){min-height:calc(100svh - 88px)}
 .mapPage:has([data-revier-search-open="true"]) .mapHeading{visibility:hidden}
 @media(max-width:899px){.territoryChoice{position:fixed;inset:calc(var(--revier-panel-top,0px) + var(--revier-selection-header-height,0px)) 0 var(--revier-panel-bottom,88px);height:auto;border-radius:0}}
+.mapPage:has([data-revier-region-choice-map]) .mapHeading{visibility:hidden}
+.territoryChoice:has([data-revier-region-choice-map]){top:12px;height:calc(var(--revier-panel-height,100svh) - 112px)}
+@media(max-width:899px){.territoryChoice:has([data-revier-region-choice-map]){inset:var(--revier-panel-top,0px) 0 var(--revier-panel-bottom,88px);height:auto}}
 @media(min-width:900px){.boundaryTools[open],.mapEntryPanel{top:calc(12px + var(--revier-selection-header-height,0px));max-height:calc(100% - 76px - var(--revier-selection-header-height,0px))}}
