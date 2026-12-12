@@ -177,7 +177,7 @@ for(const field of ['name','category'])test(`St.Gallen ${field} forgery rejects 
 });
 
 test('A region without a released source has no invented geometry or automatic source request',async t=>{
- const h=await preview(t,{data:null,phase:'unavailable',initial:{territory:{id:':region:CH:BE',name:'Bern',country:'CH',region:'BE',boundary:null,facilities:[],observations:[]}}});
+ const h=await preview(t,{data:null,phase:'unavailable',initial:{territory:{id:':region:CH:UR',name:'Uri',country:'CH',region:'UR',boundary:null,facilities:[],observations:[]}}});
  assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(weatherCalls(h).length,0);await h.click('Kartenebenen');assert.match(h.container.textContent,/noch keine amtlichen Reviergeometrien/);assert.equal(h.choices.length,0);
 });
 

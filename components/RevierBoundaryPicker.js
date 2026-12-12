@@ -9,6 +9,7 @@ import { getStGallenBoundaryKind, getStGallenBoundaryCategory } from '../lib/rev
 import { normalizeRevierBoundarySource, isRevierBoundaryFeatureId, getRevierBoundaryNotices, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
 import { HESSEN_GG_BOUNDARY_SOURCE_ID, getHessenGrossGerauEntry } from '../lib/revier-hessen-catalogue';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, CHEMNITZ_CATALOGUE, getChemnitzBoundaryEntry } from '../lib/revier-chemnitz-catalogue';
+import { BERN_BOUNDARY_SOURCE_ID, BERN_CATALOGUE, BERN_SNAPSHOT_FETCHED_AT, getBernBoundaryEntry, getBernBoundaryStatus } from '../lib/revier-bern-catalogue';
 import styles from '../styles/MeinRevier.module.css';
 
 const alwaysCurrent = () => true;
@@ -20,7 +21,25 @@ const knownChemnitzEntry = entry => {
   const local = getChemnitzBoundaryEntry(entry.id, entry.name);
   return !!local && local.kind === entry.kind;
 };
-const knownEntryKind = (source, entry) => source.id === CHEMNITZ_BOUNDARY_SOURCE_ID
+const exactFields = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field));
+const knownBernEntry = entry => {
+  const local = getBernBoundaryEntry(entry.id, entry.name);
+  return !!local && local.kind === entry.kind && entry.status === getBernBoundaryStatus(entry.id, entry.name) &&
+    exactFields(entry, ['id', 'name', 'kind', 'status', 'message']) && typeof entry.message === 'string' &&
+    entry.message.trim() && entry.message.length <= 1000 && !/[\u0000-\u001f\u007f]/.test(entry.message);
+};
+const knownBernCatalogue = (result, source) => {
+  const counts = { numberMatched: 17, numberReturned: 17, featureCount: 17, complete: true, territories: 0, protectedAreas: 0, referenceAreas: 17, ready: 16, unsupported: 1 };
+  return exactFields(result, ['available', 'source', 'fetchedAt', 'completeness', 'entries', 'message', 'accountKey']) &&
+    typeof result.message === 'string' && result.message.trim() && result.message.length <= 1000 && !/[\u0000-\u001f\u007f]/.test(result.message) &&
+    result.available === true && result.fetchedAt === BERN_SNAPSHOT_FETCHED_AT &&
+    exactFields(result.source, Object.keys(source)) && Object.keys(source).every(field => result.source[field] === source[field]) &&
+    exactFields(result.completeness, Object.keys(counts)) && Object.keys(counts).every(field => result.completeness[field] === counts[field]) &&
+    Array.isArray(result.entries) && result.entries.length === BERN_CATALOGUE.length;
+};
+const knownEntryKind = (source, entry) => source.id === BERN_BOUNDARY_SOURCE_ID
+  ? knownBernEntry(entry)
+  : source.id === CHEMNITZ_BOUNDARY_SOURCE_ID
   ? knownChemnitzEntry(entry)
   : source.id === HESSEN_GG_BOUNDARY_SOURCE_ID
   ? knownHessenEntry(entry)
@@ -41,6 +60,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
   const previousAccount = useRef(accountKey);
   disabledRef.current = disabled; onSelectRef.current = onSelect;
   const origin = JSON.stringify([territory.id, territory.country, territory.region, accountKey]); current.current = origin;
+  const wildraumSource = getRevierBoundarySource(territory.country, territory.region)?.id === BERN_BOUNDARY_SOURCE_ID;
   function parentActive() {
     try { return typeof isCurrent === 'function' && isCurrent() === true && typeof parentGuard.current === 'function' && parentGuard.current() === true; }
     catch { return false; }
@@ -62,7 +82,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     clear();
   }, [origin]);
   async function request(id = null) {
-    if (!live() || busyRef.current || !accountKey || id && (selectedRef.current !== id || !dataRef.current?.entries.some(entry => entry.id === id && entry.status === 'ready' && entry.kind === 'territory'))) return;
+    if (!live() || busyRef.current || !accountKey || id && (wildraumSource || selectedRef.current !== id || !dataRef.current?.entries.some(entry => entry.id === id && entry.status === 'ready' && entry.kind === 'territory'))) return;
     busyRef.current = true; setBusy(true); setError(''); previewRef.current = null; setPreview(null);
     const job = ++ticket.current, controller = new AbortController(); pending.current = controller;
     let timer;
@@ -78,6 +98,7 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
         const sourceMatches = source && result.source && ['id', 'title', 'url', 'license', 'licenseUrl', 'termsUrl', 'datasetDate', 'country', 'region'].every(field => result.source[field] === source[field]);
         if (result.accountKey !== accountKey || typeof result.available !== 'boolean' ||
           (result.available && !sourceMatches) ||
+          (!id && source?.id === BERN_BOUNDARY_SOURCE_ID && !knownBernCatalogue(result, source)) ||
           (!id && (!Array.isArray(result.entries) || result.entries.length > getRevierMapBoundaryLimits(source?.id).features || source?.id === CHEMNITZ_BOUNDARY_SOURCE_ID && (result.entries.length !== CHEMNITZ_CATALOGUE.length || result.completeness?.featureCount !== 20 || result.completeness?.numberMatched !== 20 || result.completeness?.numberReturned !== 20 || result.completeness?.complete !== true || result.completeness?.territories !== 19 || result.completeness?.referenceAreas !== 1 || result.completeness?.protectedAreas !== 0) || new Set(result.entries.map(entry => entry?.id)).size !== result.entries.length || result.entries.some(entry => !isRevierBoundaryFeatureId(source?.id, entry?.id) || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 160 || /[\u0000-\u001f\u007f]/.test(entry.name) || !['ready', 'unsupported'].includes(entry.status) || !knownEntryKind(source, entry)))) ||
           (id && (!result.available || result.entry?.id !== id || result.entry.kind !== 'territory' || !knownEntryKind(source, result.entry)))) throw new Error('Deine Auswahl oder Anmeldung hat sich geändert.');
         if (id) {
@@ -103,28 +124,29 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     }
   }
   function select(value) {
-    if (!live() || busyRef.current || value && !dataRef.current?.entries.some(entry => entry.id === value && entry.status === 'ready' && entry.kind === 'territory')) return;
+    if (!live() || busyRef.current || wildraumSource || value && !dataRef.current?.entries.some(entry => entry.id === value && entry.status === 'ready' && entry.kind === 'territory')) return;
     ticket.current++; pending.current?.abort(); selectedRef.current = value; previewRef.current = null;
     setSelected(value); setPreview(null); setError('');
   }
   function apply() {
-    if (!live() || busyRef.current || !preview || previewRef.current !== preview || preview.entry.id !== selectedRef.current) return;
+    if (!live() || busyRef.current || wildraumSource || !preview || previewRef.current !== preview || preview.entry.id !== selectedRef.current) return;
     // Consume the exact preview before callbacks; retained buttons and double
     // clicks cannot submit a superseded territory or submit the same copy twice.
     previewRef.current = null; setPreview(null); ticket.current++;
     onSelectRef.current?.(preview.entry.boundary, preview.entry.name, preview.boundarySource);
   }
   if (!parentActive()) return null;
+  const showData = data && (!(wildraumSource || data.source?.id === BERN_BOUNDARY_SOURCE_ID) || data.source?.id === getRevierBoundarySource(territory.country, territory.region)?.id);
   const guide = <RevierSwissBoundaryGuide territory={territory} accountKey={accountKey} disabled={disabled} isCurrent={live} />;
   if (!getRevierBoundarySource(territory.country, territory.region)) return <section className={styles.card} aria-label="Gebietsgrenze und amtliche Karten">{territory.country === 'CH' ? guide : <><h3>Reviergrenze zuweisen</h3><p>Für diese Region ist noch kein nutzbarer amtlicher Revierdatensatz in Jagdlatein eingebunden.</p></>}<p>Eine eigene KML- oder GeoJSON-Gebietsskizze kannst du unten importieren. Der Name allein legt keine Lage oder Grenze fest.</p></section>;
-  return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">Amtliches Revier auswählen</h3>
-    <p>Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.</p>
-    <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : 'Verfügbare Reviere abrufen'}</button>
+  return <section className={styles.card} aria-labelledby="revier-official-picker"><h3 id="revier-official-picker">{wildraumSource ? 'Wildräume Bern' : 'Amtliches Revier auswählen'}</h3>
+    <p>{wildraumSource ? 'Amtliche Wildräume zur grossräumigen Wildbewirtschaftung, keine privaten Pachtreviere. Diese Ebene weist keine Schutzgebietsregeln aus und bestätigt keine Jagdberechtigung.' : 'Verfügbare amtliche Daten für deine ausgewählte Region abrufen. Der Abruf erfolgt ohne Übermittlung deiner Reviergrenze.'}</p>
+    <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy || disabled || signedOut.current} onClick={() => request()}>{busy ? 'Wird geladen …' : wildraumSource ? 'Wildräume abrufen' : 'Verfügbare Reviere abrufen'}</button>
     {error && <p role="alert">{error}</p>}
-    {data && <><p>{data.message}</p>{data.completeness && <p>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.territories} Revierobjekte · {data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? <>{data.completeness.referenceAreas} Referenzfläche · keine Revierübernahme</> : <>{data.completeness.protectedAreas} {data.source.id === 'ch-sg-jagdreviere-20240819' ? 'weitere Gebietsobjekte' : data.entries.some(entry => entry.kind === 'special-area') ? 'gesonderte Schutzflächen' : 'Banngebietsobjekte'}</>} · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} nicht übernommen.</p>}{data.entries.length > 0 && <label className={styles.field}>Revier aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">Revier wählen</option><optgroup label="Reviere">{data.entries.filter(entry => entry.kind === 'territory').map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</optgroup>{data.entries.some(entry => entry.kind !== 'territory') && <optgroup label={data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? 'Referenzflächen · keine Revierübernahme' : data.source.id === 'ch-sg-jagdreviere-20240819' ? 'Weitere Gebiete · keine Revierübernahme' : data.entries.some(entry => entry.kind === 'special-area') ? 'Schutzflächen · keine Revierübernahme' : 'Banngebietsobjekte · keine Revierübernahme'}>{data.entries.filter(entry => entry.kind !== 'territory').map(entry => <option key={entry.id} value={entry.id} disabled>{entry.name} · {data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? 'Referenzfläche' : data.source.id === 'ch-sg-jagdreviere-20240819' ? entry.category : entry.kind === 'federal-ban' ? 'eidgenössisch' : entry.kind === 'cantonal-ban' ? 'kantonal' : 'Schongebiet laut Quelle'}</option>)}</optgroup>}</select></label>}
-      {selected && <button className={styles.button} type="button" disabled={busy || disabled} onClick={() => request(selected)}>Grenze zur Vorschau laden</button>}
+    {showData && <><p>{data.message}</p>{data.completeness && <p>{wildraumSource ? <>{data.completeness.referenceAreas} Wildräume · keine Revierübernahme</> : <>{data.completeness.featureCount} Einträge im abgerufenen Datensatz · {data.completeness.territories} Revierobjekte · {data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? <>{data.completeness.referenceAreas} Referenzfläche · keine Revierübernahme</> : <>{data.completeness.protectedAreas} {data.source.id === 'ch-sg-jagdreviere-20240819' ? 'weitere Gebietsobjekte' : data.entries.some(entry => entry.kind === 'special-area') ? 'gesonderte Schutzflächen' : 'Banngebietsobjekte'}</>}</>} · {data.completeness.ready} Geometrien unterstützt · {data.completeness.unsupported} {wildraumSource ? 'nicht darstellbar' : 'nicht übernommen'}.</p>}{data.entries.length > 0 && <label className={styles.field}>{wildraumSource ? 'Wildraum' : 'Revier'} aus dem Quelldatensatz<select value={selected} disabled={busy || disabled} onChange={event => select(event.target.value)}><option value="">{wildraumSource ? 'Wildraum wählen' : 'Revier wählen'}</option>{!wildraumSource && <optgroup label="Reviere">{data.entries.filter(entry => entry.kind === 'territory').map(entry => <option key={entry.id} value={entry.id} disabled={entry.status !== 'ready'}>{entry.name}{entry.status !== 'ready' ? ' · Geometrie noch nicht unterstützt' : ''}</option>)}</optgroup>}{data.entries.some(entry => entry.kind !== 'territory') && <optgroup label={wildraumSource ? 'Wildräume · keine Revierübernahme' : data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? 'Referenzflächen · keine Revierübernahme' : data.source.id === 'ch-sg-jagdreviere-20240819' ? 'Weitere Gebiete · keine Revierübernahme' : data.entries.some(entry => entry.kind === 'special-area') ? 'Schutzflächen · keine Revierübernahme' : 'Banngebietsobjekte · keine Revierübernahme'}>{data.entries.filter(entry => entry.kind !== 'territory').map(entry => <option key={entry.id} value={entry.id} disabled>{entry.name} · {wildraumSource ? `Wildraum${entry.status === 'unsupported' ? ' · Geometrie nicht darstellbar' : ''}` : data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID ? 'Referenzfläche' : data.source.id === 'ch-sg-jagdreviere-20240819' ? entry.category : entry.kind === 'federal-ban' ? 'eidgenössisch' : entry.kind === 'cantonal-ban' ? 'kantonal' : 'Schongebiet laut Quelle'}</option>)}</optgroup>}</select></label>}
+      {!wildraumSource && selected && <button className={styles.button} type="button" disabled={busy || disabled} onClick={() => request(selected)}>Grenze zur Vorschau laden</button>}
     </>}
-    {preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. {getRevierBoundaryDateLabel(preview.source.id, 'Angegebener Datenstand')}: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>{getRevierBoundaryNotices(preview.boundarySource)?.attribution}</p>{getRevierBoundaryDateNotice(preview.source.id) && <p>{getRevierBoundaryDateNotice(preview.source.id)}</p>}<p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen. Herkunft und Nutzungsbedingungen bleiben bei Weitergabe erhalten.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a> · <a href={preview.source.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p></div>}
+    {!wildraumSource && preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. {getRevierBoundaryDateLabel(preview.source.id, 'Angegebener Datenstand')}: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>{getRevierBoundaryNotices(preview.boundarySource)?.attribution}</p>{getRevierBoundaryDateNotice(preview.source.id) && <p>{getRevierBoundaryDateNotice(preview.source.id)}</p>}<p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen. Herkunft und Nutzungsbedingungen bleiben bei Weitergabe erhalten.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a> · <a href={preview.source.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p></div>}
     {guide}
   </section>;
 }

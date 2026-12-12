@@ -30,9 +30,9 @@ function catalogue(unsupported) {
   assert.equal(parsed.completeness.ready, 1); assert.equal(parsed.completeness.unsupported, unsupported);
   return { ...load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(parsed, { country: 'CH', region: 'SH' }), accountKey: ACCOUNT };
 }
-async function ready(t, unsupported = null) {
+async function ready(t, unsupported = null, singleSource = false) {
   const overview = { type: 'Polygon', coordinates: [[[5,46],[10,46],[10,54],[5,54],[5,46]]] };
-  const h = await fixture(t, { catalogues: true, initial: { disabled: true, showAllAvailableBoundaries: true, territory: territory({ boundary: overview }) } });
+  const h = await fixture(t, { catalogues: true, initial: { disabled: true, showAllAvailableBoundaries: !singleSource, territory: territory({ ...(singleSource ? { region: 'SH' } : {}), boundary: overview }) } });
   if (unsupported !== null) {
     const body = catalogue(unsupported), originalFetch = global.fetch;
     global.fetch = async (url, options) => {
@@ -46,11 +46,11 @@ async function ready(t, unsupported = null) {
   for (let turn = 0; turn < 4; turn++) await h.act();
   return h;
 }
-for (const missing of [1, 2]) test(`The incomplete geometry warning names ${missing} excluded objects outside closed source details`, async t => {
+for (const missing of [1, 2]) test(`The incomplete geometry warning names ${missing + 1} excluded objects outside closed source details`, async t => {
   const h = await ready(t, missing), original = structuredClone(h.props.territory);
   const warning = h.container.querySelector('[aria-label="Grenzabdeckung"]');
   assert.ok(Boolean(warning)); assert.equal(warning.getAttribute('role'), 'status');
-  assert.equal(warning.textContent, `${missing} ${missing === 1 ? 'Grenzobjekt' : 'Grenzobjekte'} nicht darstellbar · Teilabdeckung`);
+  assert.equal(warning.textContent, `${missing + 1} Grenzobjekte nicht darstellbar · Teilabdeckung`);
   assert.equal(Boolean(warning.closest('footer')), true); assert.equal(Boolean(warning.closest('details')), false);
   assert.equal(h.container.querySelector('footer details').open, false);
   assert.equal(Boolean(h.container.querySelector('aside[aria-label="Kartenebenen"]')), false);
@@ -58,9 +58,13 @@ for (const missing of [1, 2]) test(`The incomplete geometry warning names ${miss
   const officialShapes = [...h.sdk.layers.at(-1).features.values()].filter(feature => feature.getProperty('role') === 'official');
   assert.equal(officialShapes.length, 117, 'The overview draws the eleven existing supported originals, all 87 synthetic HE territory drawings and the 19 SN territories, never the separate reference or excluded SH geometries');
 });
-test('Fully supported catalogues do not show a missing-geometry warning', async t => {
-  const h = await ready(t);
+test('A fully supported SH catalogue does not show a missing-geometry warning', async t => {
+  const h = await ready(t, null, true);
   assert.equal(Boolean(h.container.querySelector('[aria-label="Grenzabdeckung"]')), false);
+  const calls = h.requests.filter(item => item.url.startsWith('/api/revier/boundaries?'));
+  assert.equal(calls.length, 1, 'Enabling the prepared map reads only the one fully-supported SH source');
+  assert.ok(calls.every(item => new URL(item.url, 'https://example.invalid').searchParams.get('region') === 'SH'));
+  assert.equal([...h.sdk.layers.at(-1).features.values()].filter(feature => feature.getProperty('role') === 'official').length, 1);
 });
 test('Hiding the official layer immediately hides its warning and enabling it restores the current count', async t => {
   const h = await ready(t, 2), original = structuredClone(h.props.territory);
@@ -73,6 +77,16 @@ test('Hiding the official layer immediately hides its warning and enabling it re
   await h.act(() => propsOf(checkbox).onChange({ target: { checked: true } }));
   for (let turn = 0; turn < 4; turn++) await h.act();
   const warning = h.container.querySelector('[aria-label="Grenzabdeckung"]');
-  assert.ok(Boolean(warning)); assert.match(warning.textContent, /^2 Grenzobjekte /);
+  assert.ok(Boolean(warning)); assert.match(warning.textContent, /^3 Grenzobjekte /);
   assert.deepEqual(h.props.territory, original); assert.equal(h.created.length, 0);
+});
+
+test('All fourteen sources retain Berns one unsupported original when SH is fully supported', async t => {
+  const h = await ready(t, 0);
+  const warning = h.container.querySelector('[aria-label="Grenzabdeckung"]');
+  assert.ok(warning); assert.equal(warning.textContent, '1 Grenzobjekt nicht darstellbar · Teilabdeckung');
+  assert.equal(warning.closest('details'), null);
+  const calls = h.requests.filter(item => item.url.startsWith('/api/revier/boundaries?'));
+  assert.equal(calls.length, 14, 'Enabling the prepared map reads all fourteen sources once');
+  assert.equal(new Set(calls.map(item => new URL(item.url, 'https://example.invalid').searchParams.get('region'))).size, 14);
 });

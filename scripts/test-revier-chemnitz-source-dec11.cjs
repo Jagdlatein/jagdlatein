@@ -17,13 +17,13 @@ function fixtureExports(name,names){const file=path.join(__dirname,name),code=fs
 
 test('Chemnitz adds one dated city source and its own narrow limits while every complete previous source object and envelope stays unchanged',()=>{
  const baseline=JSON.parse(fs.readFileSync(path.join(root,'scripts/fixtures/revier-source-baseline-pre-chemnitz-dec11.json'),'utf8'));
- assert.equal(registry.REVIER_BOUNDARY_SOURCES.length,13);assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(0,12),baseline.sources);
+ assert.equal(registry.REVIER_BOUNDARY_SOURCES.length,14);assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(0,12),baseline.sources);
  for(const old of baseline.sources)assert.deepEqual(limits.getRevierMapBoundaryLimits(old.id),baseline.limitsBySource[old.id]);
  assert.equal(source.id,'de-sn-chemnitz-jagdbezirke-20260917');assert.equal(source.partial,true);assert.equal(source.area,'Stadt Chemnitz');assert.equal(source.datasetDate,'2026-09-17');assert.equal(source.dateLabel,'Metadatenstand');
  assert.equal(source.licenseUrl,'https://www.govdata.de/dl-de/by-2-0');assert.match(source.description,/Keine vollständige Sachsen-Abdeckung/);assert.match(source.description,/Referenzfläche/);assert.match(source.description,/Anbieterprojektion nach WGS84/);
  assert.deepEqual(limits.getRevierMapBoundaryLimits(SOURCE),{bytes:1048576,wireBytes:1048576,features:20,positions:10000,operations:4000000});
  assert.deepEqual(adapter.CHEMNITZ_LIMITS,{features:20,positions:10000,bytes:1048576,countBytes:8192,operations:4000000,timeoutMs:18000});
- assert.deepEqual(load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,{sources:13,bytes:94371840,wireBytes:36700160,features:5610,positions:2827000,operations:140000000});
+ assert.deepEqual(load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS,{sources:14,bytes:96468992,wireBytes:37748736,features:5627,positions:2867000,operations:144000000});
 });
 
 test('All20 original names IDs coordinates and roles survive; four unsupported originals remain unmodified and Zentrum is a separate reference',()=>{
@@ -100,10 +100,10 @@ test('Private adoption export and import keep full coordinates metadata date sou
  const credits=load('lib/revier-map-credits.js').getRevierMapRequiredCredits([item.boundarySource,{...item.boundarySource,changed:true}],new Date(STAMP));assert.equal(credits.length,1);assert.equal(credits[0].sourceId,SOURCE);assert.equal(credits[0].url,source.url);assert.equal(credits[0].licenseUrl,source.licenseUrl);assert.match(credits[0].text,/Stadt Chemnitz.*dl-de\/by-2-0/);assert.doesNotMatch(JSON.stringify(credits),/synthetic-sn|11111111|fetchedAt/);
 });
 
-test('The actual all-source hook loads exactly13 sources including the complete Chemnitz catalogue without save storage or GPS',async t=>{
+test('The actual all-source hook loads exactly14 sources including the complete Chemnitz catalogue without save storage or GPS',async t=>{
  const {fixture}=fixtureExports('test-revier-map-all-boundaries.cjs','fixture'),h=await fixture(t),jobs=h.active(),snBody={...maps.createRevierMapBoundaryResponse(parse(raw()),PROFILE),accountKey:A};
- assert.equal(jobs.length,13);assert.equal(h.requests.length,26);for(const job of jobs){const query=new URL(job.url,'https://example.invalid').searchParams;assert.deepEqual([...query.keys()],['country','region','mode']);if(h.sourceFor(job).id===SOURCE)await h.reply(job,snBody);else await h.reply(job);}
- assert.equal(h.latest.phase,'ready');assert.equal(h.latest.datasets.length,13);assert.equal(h.latest.failures.length,0);const sn=h.latest.datasets.find(x=>x.source.id===SOURCE);assert.equal(sn.entries.length,20);assert.equal(sn.completeness.referenceAreas,1);assert.equal(sn.completeness.protectedAreas,0);
+ assert.equal(jobs.length,14);assert.equal(h.requests.length,28);for(const job of jobs){const query=new URL(job.url,'https://example.invalid').searchParams;assert.deepEqual([...query.keys()],['country','region','mode']);if(h.sourceFor(job).id===SOURCE)await h.reply(job,snBody);else await h.reply(job);}
+ assert.equal(h.latest.phase,'ready');assert.equal(h.latest.datasets.length,14);assert.equal(h.latest.failures.length,0);const sn=h.latest.datasets.find(x=>x.source.id===SOURCE);assert.equal(sn.entries.length,20);assert.equal(sn.completeness.referenceAreas,1);assert.equal(sn.completeness.protectedAreas,0);
 });
 
 test('The selected-region hook loads only SN and rejects late prior-region or prior-account responses and unmount callbacks',async t=>{

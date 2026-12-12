@@ -156,13 +156,13 @@ test('A retained map selection cannot adopt the former region after a new region
 test('A region without released boundaries shows its coverage gap without fetching or reviving the previous retry', async t => {
   const h = await fixture(t); await h.reply(h.requests.at(-1), { message: 'Synthetic unavailable catalogue' }, 503);
   const retry = nativeProps(exactButton(h.container, 'Erneut laden')).onClick;
-  const region = h.container.querySelector('select[aria-label="Region wählen"]'), missing = 'region:CH:BE';
+  const region = h.container.querySelector('select[aria-label="Region wählen"]'), missing = 'region:CH:UR';
   assert.equal([...region.options].some(option => option.value === missing && !option.disabled), true, 'An unsupported region remains explicitly selectable');
   const requests = h.requests.length;
   await h.act(() => nativeProps(region).onChange({ target: { value: missing } }));
   assert.equal(h.requests.length, requests);
-  assert.ok([...h.container.querySelectorAll('[role="status"]')].some(node => /Bern/.test(node.textContent) && /noch keine amtlichen Reviergrenzen/.test(node.textContent)));
-  const frame = previewFrames.at(-1); assert.equal(frame.territory.country, 'CH'); assert.equal(frame.territory.region, 'BE');
+  assert.ok([...h.container.querySelectorAll('[role="status"]')].some(node => /Uri/.test(node.textContent) && /noch keine amtlichen Reviergrenzen/.test(node.textContent)));
+  const frame = previewFrames.at(-1); assert.equal(frame.territory.country, 'CH'); assert.equal(frame.territory.region, 'UR');
   assert.equal(frame.boundaryCatalogue.phase, 'unavailable'); assert.equal(frame.boundaryCatalogue.data, null); assert.deepEqual(frame.boundaryCatalogue.datasets, []);
   await h.act(retry); assert.equal(h.requests.length, requests); assert.equal(privateActions(h), 0);
   assert.equal([...h.container.querySelectorAll('button')].some(node => node.textContent === 'Erneut laden'), false);

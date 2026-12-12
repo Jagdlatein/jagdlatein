@@ -68,7 +68,10 @@ test('Verified boundary service preserves the dated source and unconfirmed legal
   assert.equal(zh.license, 'CC0'); assert.equal(zh.serviceVerified, true);
   assert.match(zh.description, /Schutzgebietsobjekte/); assert.match(zh.description, /nicht bestätigt/);
   assert.equal(zh.url, 'https://geolion.zh.ch/geodatensatz/321');
-  for (const [country, region] of [['CH', 'BE'], ['AT', 'OOE'], ['DE', 'BW']]) {
+  const bern = catalog.getRevierCoverage('CH', 'BE').boundary;
+  assert.equal(bern.status, 'available'); assert.equal(bern.datasetDate, '2026-01-01');
+  assert.match(bern.description, /keine privaten Pachtreviere/);
+  for (const [country, region] of [['CH', 'UR'], ['AT', 'OOE'], ['DE', 'BW']]) {
     const boundary = catalog.getRevierCoverage(country, region).boundary;
     assert.equal(boundary.status, 'unavailable');
     assert.match(boundary.description, /eigene Angabe/);

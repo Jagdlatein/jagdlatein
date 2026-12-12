@@ -178,7 +178,7 @@ test('The former six catalogues and all reserved own shapes retain their isolate
 
 test('Eight released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 8) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 4014, positions: 2151112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -195,7 +195,7 @@ test('Eight released catalogues retain the exact Vorarlberg allowance plus eleve
 
 test('Ten released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 10) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5014, positions: 2651112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -212,7 +212,7 @@ test('Ten released catalogues retain the exact Vorarlberg allowance plus eleven 
 
 test('Eleven released catalogues retain the exact Vorarlberg allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 11) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5514, positions: 2901112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -229,7 +229,7 @@ test('Eleven released catalogues retain the exact Vorarlberg allowance plus elev
 
 test('Twelve released catalogues retain the exact reviewed HE allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
   const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 12) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5601, positions: 2907112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
@@ -246,8 +246,8 @@ test('Twelve released catalogues retain the exact reviewed HE allowance plus ele
 
 test('Thirteen released catalogues retain the exact reviewed HE and SN allowance plus eleven reserved own shapes', () => {
   const registry = createLoader()('lib/revier-boundary-sources.js');
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
-  const api = createLoader()('lib/revier-google-maps.js');
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
+  const api = createLoader({ './revier-boundary-sources': { ...registry, REVIER_BOUNDARY_SOURCES: registry.REVIER_BOUNDARY_SOURCES.slice(0, 13) } })('lib/revier-google-maps.js');
   assert.deepEqual(api.REVIER_GOOGLE_BOUNDARY_LIMITS, { features: 5621, positions: 2917112 });
   assert.ok(Object.isFrozen(api.REVIER_GOOGLE_BOUNDARY_LIMITS));
   const source = Array.from({ length: 5610 }, (_, index) => ({ key: 'source:bounded-he-sn:' + index, role: 'official', geometry: polygon() }));

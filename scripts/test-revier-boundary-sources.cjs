@@ -14,9 +14,9 @@ const lu = registry.getRevierBoundarySource('CH', 'LU'), wesel = registry.getRev
 const sourceValue = (source = lu) => ({ sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: stamp, changed: false });
 
 test('Versioned boundary registry keeps fixed original sources and explicit regional coverage', () => {
-  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 13);
-  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 13);
-  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.map(source => source.region), ['ZH', 'NW', 'LU', 'TG', 'SH', 'SO', 'AG', 'V', 'NI', 'RP', 'SG', 'HE', 'SN']);
+  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length, 14);
+  assert.equal(new Set(registry.REVIER_BOUNDARY_SOURCES.map(source => source.id)).size, 14);
+  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.map(source => source.region), ['ZH', 'NW', 'LU', 'TG', 'SH', 'SO', 'AG', 'V', 'NI', 'RP', 'SG', 'HE', 'SN', 'BE']);
   assert.equal(registry.getRevierBoundarySource('CH', 'SO').id, 'ch-so-jagdreviere-20230301');
   assert.equal(registry.getRevierBoundarySource('CH', 'AG').id, 'ch-ag-jagdreviere-20190101');
   assert.equal(registry.getRevierBoundarySource('AT', 'V').id, 'at-v-jagdreviere-20260420');
@@ -25,8 +25,11 @@ test('Versioned boundary registry keeps fixed original sources and explicit regi
     assert.equal(new URL(source.licenseUrl).protocol, 'https:'); assert.equal(new URL(source.termsUrl).protocol, 'https:');
     assert.strictEqual(registry.getRevierBoundarySourceById(source.id), source);
   }
+  const baseline = require('./fixtures/revier-source-baseline-pre-bern-dec12.json');
+  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(0,13), baseline.sources);
+  assert.equal(registry.getRevierBoundarySource('CH','BE').id, 'ch-be-wildraeume-20260101');
   assert.equal(wesel.area, 'Kreis Wesel'); assert.equal(wesel.partial, true); assert.match(wesel.description, /Keine vollständige Abdeckung/);
-  for (const [country, region] of [['CH','BE'], ['DE','BW'], ['AT','T'], ['DE',['NW']], ['https://evil.invalid','LU']]) assert.equal(registry.getRevierBoundarySource(country, region), null);
+  for (const [country, region] of [['CH','BL'], ['DE','BW'], ['AT','T'], ['DE',['NW']], ['https://evil.invalid','LU']]) assert.equal(registry.getRevierBoundarySource(country, region), null);
 });
 
 test('Provenance accepts exact five-field known-source records and cannot store arbitrary links', () => {

@@ -151,5 +151,5 @@ test('The SG official map link uses only the reviewed public address and hides d
 });
 test('An old SG official map click is blocked after territory replacement and actual unmount',async t=>{
   const h=await ready(t,{initial:{territory:privateTerritory({region:'SG'})}}),calls=h.requests.length,link=h.container.querySelector('a.officialMapLink'),old=propsOf(link).onClick;let prevented=0;
-  await h.render({territory:privateTerritory({id:'new-canton',region:'BE'})},()=>old({preventDefault(){prevented++}}));assert.equal(prevented,1);assert.equal(h.container.querySelector('a.officialMapLink'),null);await h.unmount();await h.act(()=>old({preventDefault(){prevented++}}));assert.equal(prevented,2);noSideEffects(h,calls);
+  await h.render({territory:privateTerritory({id:'new-canton',region:'UR'})},()=>old({preventDefault(){prevented++}}));assert.equal(prevented,1);assert.equal(h.container.querySelector('a.officialMapLink'),null);await h.unmount();await h.act(()=>old({preventDefault(){prevented++}}));assert.equal(prevented,2);noSideEffects(h,calls);
 });

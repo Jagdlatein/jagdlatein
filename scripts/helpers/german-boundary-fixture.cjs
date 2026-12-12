@@ -36,4 +36,17 @@ function stGallenFixtureCatalog(source, geometry, fetchedAt) {
     boundary: geometry, status: 'ready', message: 'Synthetic SG drawing using one original identity' }],
     completeness: { numberMatched: 1, numberReturned: 1, featureCount: 1, complete: true, territories: 1, protectedAreas: 0, ready: 1, unsupported: 0 } };
 }
-module.exports = { germanFixtureCatalog, stGallenFixtureCatalog };
+// Bern drawings below are SYNTHETIC UI doubles, never original provider geometry.
+// Actual original-source tests independently retain all36370 points and16/1 status.
+function bernFixtureCatalog(source, geometry) {
+  if (source.id !== 'ch-be-wildraeume-20260101') return null;
+  const { createLoader } = require('./project-module.cjs');
+  const { BERN_CATALOGUE, BERN_SNAPSHOT_FETCHED_AT } = createLoader()('lib/revier-bern-catalogue.js');
+  return { source, fetchedAt: BERN_SNAPSHOT_FETCHED_AT,
+    entries: BERN_CATALOGUE.map(({ id, name }) => ({ id, name, kind: 'reference-area',
+      boundary: id === '2' ? null : geometry, status: id === '2' ? 'unsupported' : 'ready',
+      message: 'Synthetic Bern management-area UI drawing; not original source geometry' })),
+    completeness: { numberMatched:17,numberReturned:17,featureCount:17,complete:true,
+      territories:0,protectedAreas:0,referenceAreas:17,ready:16,unsupported:1 } };
+}
+module.exports = { germanFixtureCatalog, stGallenFixtureCatalog, bernFixtureCatalog };
