@@ -1,0 +1,111 @@
+{
+  "state": "NARROW_BEECH_SUN_SHADE_SOURCE_REVIEW",
+  "reviewedOn": "2026-12-12",
+  "baselineCommit": "e0d606c65d8905561de970d51c321a8c03aacca3",
+  "moduleId": "wissen-ausbau-oekologie-blattfunktion-2026",
+  "lessonId": "sonnen-schattenblaetter",
+  "scope": "Nur der neue Rotbuchen-Anhang, seine eigene Vier-Antworten-Frage und die daraus abgeleitete Karte. Keine vollständige fachliche Neuprüfung bestehender Kurse oder der DACH-Prüfungsabdeckung.",
+  "wordCount": 99,
+  "claims": [
+    {
+      "claim": "Lichtbedingungen während der Entwicklung beeinflussen den Blattbau; Sonnen-/Schattenblätter können dieselbe Art betreffen.",
+      "sourceUrls": [
+        "https://www.lwf.bayern.de/a117-40",
+        "https://www.spektrum.de/lexikon/biologie/lichtblaetter/39237",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x"
+      ],
+      "sourceRoles": {
+        "https://www.lwf.bayern.de/a117-40": "Originaler Fachbericht der LWF/TUM: Abschnitt Schattenblätter, Sonnenblätter auf der Originalwebseite und gedruckte PDF-Seite 42 tatsächlich gelesen, PDF-Seite zusätzlich visuell geprüft. Anatomische Einordnung mit Verweisen auf Schütt 1992 und Engler 1935; kein neues Histologieexperiment des Projekts B71 und keine experimentelle Replikation. Beschränkt auf Entwicklungslicht, Rotbuchenvergleich und stärkeres Palisadengewebe; keine Freistellungs-, Nährstoff- oder Calciumempfehlung.",
+        "https://www.spektrum.de/lexikon/biologie/lichtblaetter/39237": "Unabhängiges redaktionelles Botaniklexikon: vollständigen kurzen Originaleintrag Lichtblätter und die Bildunterschrift textlich gelesen. Entwicklungslicht und stärkeres Palisadenparenchym im Buchenbeispiel; keine Abbildung oder fremdes Foto übernommen. Keine Primärstudie und keine experimentelle Replikation.",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x": "Unabhängiger ökologischer Fachreview: frei lesbarer Originalvolltext, relevante Absätze in VI Morphology zu Palisadenzellen, Blattdicke und Sonnen-/Schattenblättern am selben Fagus-sylvatica-Baum tatsächlich gelesen. Synthese mit Verweisen unter anderem auf Aussenac und Ducrey 1977; diese zugrunde liegende Arbeit nicht als selbst gelesen ausgegeben. Keine neue experimentelle Replikation, keine Messwerte oder Bestandsprognose übernommen."
+      }
+    },
+    {
+      "claim": "Im Rotbuchenvergleich ist das Palisadengewebe von Sonnenblättern meist stärker ausgeprägt; Schattenblätter besitzen weniger, Sonnenblätter sind tendenziell dicker.",
+      "sourceUrls": [
+        "https://www.lwf.bayern.de/a117-40",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x",
+        "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf",
+        "https://www.spektrum.de/lexikon/biologie/lichtblaetter/39237"
+      ],
+      "sourceRoles": {
+        "https://www.lwf.bayern.de/a117-40": "Originaler Fachbericht der LWF/TUM: Abschnitt Schattenblätter, Sonnenblätter auf der Originalwebseite und gedruckte PDF-Seite 42 tatsächlich gelesen, PDF-Seite zusätzlich visuell geprüft. Anatomische Einordnung mit Verweisen auf Schütt 1992 und Engler 1935; kein neues Histologieexperiment des Projekts B71 und keine experimentelle Replikation. Beschränkt auf Entwicklungslicht, Rotbuchenvergleich und stärkeres Palisadengewebe; keine Freistellungs-, Nährstoff- oder Calciumempfehlung.",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x": "Unabhängiger ökologischer Fachreview: frei lesbarer Originalvolltext, relevante Absätze in VI Morphology zu Palisadenzellen, Blattdicke und Sonnen-/Schattenblättern am selben Fagus-sylvatica-Baum tatsächlich gelesen. Synthese mit Verweisen unter anderem auf Aussenac und Ducrey 1977; diese zugrunde liegende Arbeit nicht als selbst gelesen ausgegeben. Keine neue experimentelle Replikation, keine Messwerte oder Bestandsprognose übernommen.",
+        "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf": "Unabhängiger Hochschullehrtext: Abschnitt 5.5.2(a), gedruckte Seiten 5-8 und 5-9 (physische PDF-Seiten 84 und 85) tatsächlich gelesen, Seite 84 zusätzlich visuell geprüft. Allgemeiner innerer Blattbau, häufig längliche Palisadenzellen und unterschiedliche Ausprägung bei Sonnen- und Schattenblättern. Kein eigener Rotbuchenversuch, keine feste Schichtenzahl, keine Zahlenwerte und kein vollständiges Lesen aller PDF-Seiten behauptet.",
+        "https://www.spektrum.de/lexikon/biologie/lichtblaetter/39237": "Unabhängiges redaktionelles Botaniklexikon: vollständigen kurzen Originaleintrag Lichtblätter und die Bildunterschrift textlich gelesen. Entwicklungslicht und stärkeres Palisadenparenchym im Buchenbeispiel; keine Abbildung oder fremdes Foto übernommen. Keine Primärstudie und keine experimentelle Replikation."
+      }
+    },
+    {
+      "claim": "Palisadengewebe liegt im Blattinneren und besitzt im verwendeten Grundbau häufig längliche Zellen.",
+      "sourceUrls": [
+        "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x"
+      ],
+      "sourceRoles": {
+        "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf": "Unabhängiger Hochschullehrtext: Abschnitt 5.5.2(a), gedruckte Seiten 5-8 und 5-9 (physische PDF-Seiten 84 und 85) tatsächlich gelesen, Seite 84 zusätzlich visuell geprüft. Allgemeiner innerer Blattbau, häufig längliche Palisadenzellen und unterschiedliche Ausprägung bei Sonnen- und Schattenblättern. Kein eigener Rotbuchenversuch, keine feste Schichtenzahl, keine Zahlenwerte und kein vollständiges Lesen aller PDF-Seiten behauptet.",
+        "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x": "Unabhängiger ökologischer Fachreview: frei lesbarer Originalvolltext, relevante Absätze in VI Morphology zu Palisadenzellen, Blattdicke und Sonnen-/Schattenblättern am selben Fagus-sylvatica-Baum tatsächlich gelesen. Synthese mit Verweisen unter anderem auf Aussenac und Ducrey 1977; diese zugrunde liegende Arbeit nicht als selbst gelesen ausgegeben. Keine neue experimentelle Replikation, keine Messwerte oder Bestandsprognose übernommen."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.lwf.bayern.de/a117-40",
+      "title": "Ettl, Weis, Gugler und Göttlein (2018): Junge Buchen auf Femel- und Kahlflächen, LWF aktuell 117 / 2|2018",
+      "organization": "Bayerische Landesanstalt für Wald und Forstwirtschaft / Technische Universität München",
+      "actuallyRead": "Originalwebseite Abschnitt Schattenblätter,Sonnenblätter; Original-PDF gedruckte Seite42, physische Seite3. PDFseite zusätzlich visuell gelesen. Anatomischer Absatz bezieht sich auf Schütt1992/Engler1935; wird nicht als neues Histologieexperiment des ProjektsB71 dargestellt.",
+      "readOn": "2026-12-12",
+      "supports": "Originaler Fachbericht der LWF/TUM: Abschnitt Schattenblätter, Sonnenblätter auf der Originalwebseite und gedruckte PDF-Seite 42 tatsächlich gelesen, PDF-Seite zusätzlich visuell geprüft. Anatomische Einordnung mit Verweisen auf Schütt 1992 und Engler 1935; kein neues Histologieexperiment des Projekts B71 und keine experimentelle Replikation. Beschränkt auf Entwicklungslicht, Rotbuchenvergleich und stärkeres Palisadengewebe; keine Freistellungs-, Nährstoff- oder Calciumempfehlung.",
+      "role": "Fachberichtseinordnung mit benannten älteren anatomischen Referenzen",
+      "exclude": "Keine festen Schichtenzahlen, Messwerte, Quoten, allgemeine Regel für alle Pflanzenarten, forstliche Behandlungsempfehlung oder anatomische Diagnose aus einem Foto. Keine fremde Abbildung übernommen."
+    },
+    {
+      "url": "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf",
+      "title": "Jürgen R. Hoppe (Version2.1.2,04.01.2013): Allgemeine Botanik, Morphologie und Anatomie der höheren Pflanzen",
+      "organization": "Universität Ulm, Institut für Systematische Botanik und Ökologie",
+      "actuallyRead": "Abschnitt5.5.2(a), gedruckte Seiten5-8/5-9, physische Seiten84/85, vollständig relevante Absätze gelesen. Physische Seite84 zusätzlich visuell geprüft. Nicht alle156PDFseiten als gelesen behauptet.",
+      "readOn": "2026-12-12",
+      "supports": "Unabhängiger Hochschullehrtext: Abschnitt 5.5.2(a), gedruckte Seiten 5-8 und 5-9 (physische PDF-Seiten 84 und 85) tatsächlich gelesen, Seite 84 zusätzlich visuell geprüft. Allgemeiner innerer Blattbau, häufig längliche Palisadenzellen und unterschiedliche Ausprägung bei Sonnen- und Schattenblättern. Kein eigener Rotbuchenversuch, keine feste Schichtenzahl, keine Zahlenwerte und kein vollständiges Lesen aller PDF-Seiten behauptet.",
+      "role": "Unabhängiger allgemeiner Hochschullehrtext",
+      "exclude": "Keine festen Schichtenzahlen, Messwerte, Quoten, allgemeine Regel für alle Pflanzenarten, forstliche Behandlungsempfehlung oder anatomische Diagnose aus einem Foto. Keine fremde Abbildung übernommen."
+    },
+    {
+      "url": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x",
+      "title": "Packham, Thomas, Atkinson und Degen (2012): Biological Flora of the British Isles: Fagus sylvatica",
+      "organization": "University of Wolverhampton / Keele University / Catholic University of Louvain; Journal of Ecology",
+      "actuallyRead": "Original frei zugänglicher Volltext, relevante Absätze zu palisade cells/leaf thickness und sun/shade leaves borne on the same tree tatsächlich gelesen (Webzeilen332–343; ergänzend411). Kein vollständiges Lesen aller3000Webzeilen behauptet. Review verweist u.a. auf Aussenac&Ducrey1977; dessen Originalarbeit nicht als selbst gelesen ausgegeben.",
+      "readOn": "2026-12-12",
+      "supports": "Unabhängiger ökologischer Fachreview: frei lesbarer Originalvolltext, relevante Absätze in VI Morphology zu Palisadenzellen, Blattdicke und Sonnen-/Schattenblättern am selben Fagus-sylvatica-Baum tatsächlich gelesen. Synthese mit Verweisen unter anderem auf Aussenac und Ducrey 1977; diese zugrunde liegende Arbeit nicht als selbst gelesen ausgegeben. Keine neue experimentelle Replikation, keine Messwerte oder Bestandsprognose übernommen.",
+      "role": "Unabhängiger Fachreview, keine experimentelle Replikation",
+      "exclude": "Keine festen Schichtenzahlen, Messwerte, Quoten, allgemeine Regel für alle Pflanzenarten, forstliche Behandlungsempfehlung oder anatomische Diagnose aus einem Foto. Keine fremde Abbildung übernommen."
+    },
+    {
+      "url": "https://www.spektrum.de/lexikon/biologie/lichtblaetter/39237",
+      "title": "Lichtblätter, Lexikon der Biologie (Copyright1999)",
+      "organization": "Spektrum Akademischer Verlag, redaktionelles Botaniklexikon",
+      "actuallyRead": "Vollständiger kurzer Originaleintrag samt Bildunterschrift textlich gelesen; klare Entwicklungslichtwirkung am Buchenbeispiel, stärkeres Palisadenparenchym und dünnere Schattenblätter. Keine Abbildung übernommen.",
+      "readOn": "2026-12-12",
+      "supports": "Unabhängiges redaktionelles Botaniklexikon: vollständigen kurzen Originaleintrag Lichtblätter und die Bildunterschrift textlich gelesen. Entwicklungslicht und stärkeres Palisadenparenchym im Buchenbeispiel; keine Abbildung oder fremdes Foto übernommen. Keine Primärstudie und keine experimentelle Replikation.",
+      "role": "Unabhängiges redaktionelles Botaniklexikon",
+      "exclude": "Keine festen Schichtenzahlen, Messwerte, Quoten, allgemeine Regel für alle Pflanzenarten, forstliche Behandlungsempfehlung oder anatomische Diagnose aus einem Foto. Keine fremde Abbildung übernommen."
+    }
+  ],
+  "sourceLimits": "LWF-Fachbericht, Ulmer Hochschullehrtext, Packham-Fachreview und Spektrum-Lexikon sind getrennt verfasste fachliche Einordnungen. Sie werden nicht als neue Versuche oder unabhängige experimentelle Replikationen ausgegeben. Die anatomischen Primärreferenzen der Autoren wurden nicht zusätzlich als selbst gelesen behauptet. Nur die genau bezeichneten relevanten Volltextabschnitte wurden geprüft.",
+  "visibleLimits": [
+    "Auf das Rotbuchenbeispiel begrenzen; keine Regel für jede Pflanzenart.",
+    "Keine festen Schichtenzahlen, Dicken, Blattflächen, Pigmentmengen oder Photosynthesequotienten übertragen.",
+    "Keine Aussage,dass ein kurzer momentaner Schattenfall einen vorhandenen Blatttyp umwandelt.",
+    "Ein Foto allein zeigt den inneren Gewebeaufbau nicht zuverlässig; Lernaufgabe nutzt beschriftete Schemata.",
+    "Keine forstliche Freistellungs-/Hiebempfehlung und keine Calciumdiagnose ableiten."
+  ],
+  "preserved": "Alle acht bisherigen Lektionen, 39 Fragen, 22 Quellen, ihre Reihenfolge und Prüfdaten bleiben vollständig erhalten. Der Kurs und der Datensatz behalten 16. Oktober 2026; nur die neue Lektion und ihre neuen Quellen tragen 12. Dezember 2026. Keine neue Kategorie, Route, Fotos, Videos oder Zeichnungen.",
+  "media": {
+    "newPhotosVideosOrCopiedFigures": false,
+    "newDiagram": false,
+    "sourcePdfPagesResearchOnly": true
+  },
+  "editorialReview": {
+    "rootReadExactSourcesAndWords": true,
+    "researchDraftSha256": "c783201712d1de558c4cc27fe48fa57e3caa9961c3c1520221932ed2efa8e7d3",
+    "independentFinalReview": "separate release evidence; no final review result claimed by this record"
+  }
+}

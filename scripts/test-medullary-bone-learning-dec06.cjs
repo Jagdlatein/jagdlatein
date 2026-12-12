@@ -7,7 +7,8 @@ const { createLoader: createProjectLoader, root, local } = require('./helpers/pr
 const { baselineCommit, addition, expectedHashes, newQuestionId, newCardId, hash, assertExact,
   stripMedullaCourse, stripMedullaDataset, stripMedullaCards, approvedLearningFixture,
   medullaBaselineFixture, createMedullaHistoricalLoader } = require('./helpers/medullary-bone-addition-dec06.cjs');
-const createLoader = overrides => createProjectLoader(approvedLearningFixture(overrides));
+const { beechBaselineFixture } = require('./helpers/beech-sun-shade-addition-dec12.cjs');
+const createLoader = overrides => createProjectLoader(beechBaselineFixture(approvedLearningFixture(overrides)));
 const React = local('react'), { renderToStaticMarkup } = local('react-dom/server');
 const image = ({ priority, fill, ...props }) => React.createElement('img', props);
 const load = createLoader({ 'next/image': image });
@@ -201,7 +202,7 @@ test('Only exact named new objects can be projected; reordered, orphaned, change
 });
 
 test('Historical compatibility is explicit and identical for imports/direct JSON while the normal loader retains the new full lesson', () => {
-  const historical = createMedullaHistoricalLoader(createProjectLoader), oldRaw = historical(dataFile);
+  const historical = createMedullaHistoricalLoader(createProjectLoader, beechBaselineFixture()), oldRaw = historical(dataFile);
   assert.deepEqual(oldRaw, old(dataFile));
   assert.deepEqual(historical('lib/learning-curriculum.js').learningModules, before.learningModules);
   assert.deepEqual(createLoader(medullaBaselineFixture())('lib/learning-curriculum.js').learningModules, before.learningModules);

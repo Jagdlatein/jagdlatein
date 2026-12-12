@@ -1,6 +1,7 @@
 // Remove only the exact separately reviewed Leaf appendix from historical views.
 // Constants were frozen from dataset9e8873a9..., never calculated from live input.
 const assert = require('node:assert/strict');
+const { stripBeechCourse, stripBeechDataset, stripBeechCards } = require('./beech-sun-shade-addition-dec12.cjs');
 const { createHash } = require('node:crypto');
 const expectedHashes = Object.freeze({
   rawLesson: 'f10e6e3bf6e14d523b885e7b349aa3f3106e7e4100c2524d6d83340dbe60d1bf',
@@ -26,6 +27,7 @@ const assertExact = (value, expected, label) => assert.equal(createHash('sha256'
 const leafQuestion = value => value?.lessonId === addition.lessonId || [addition.questionId, newQuestionId].includes(value?.id);
 
 function stripLeafCourse(course) {
+  course = stripBeechCourse(course);
   if (course?.id !== addition.courseId) return course;
   const named = course.lessons.filter(value => value.id === addition.lessonId);
   if (!named.length) {
@@ -51,6 +53,7 @@ function stripLeafCourse(course) {
 }
 
 function stripLeafDataset(data) {
+  data = stripBeechDataset(data);
   if (!data?.modules?.some(value => value.id === addition.courseId)) return data;
   const course = data.modules.find(value => value.id === addition.courseId);
   const records = data.evidence.filter(value => value.moduleId === addition.courseId && value.lessonId === addition.lessonId);
@@ -66,6 +69,7 @@ function stripLeafDataset(data) {
 }
 
 function stripLeafCards(cards) {
+  cards = stripBeechCards(cards);
   const named = cards.filter(value => value.id === newCardId || value.moduleId === addition.courseId && value.lessonId === addition.lessonId);
   if (!named.length) return cards;
   assert.equal(named.length, 1);

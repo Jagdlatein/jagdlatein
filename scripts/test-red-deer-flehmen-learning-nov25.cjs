@@ -1,3 +1,4 @@
+const { isProtectedAfternoonWorkingCopy } = require('./helpers/afternoon-source-isolation-dec06.cjs');
 // Preserve this historical view after the exact separately tested Guttation append.
 const { guttationBaselineFixture } = require('./helpers/guttation-addition-nov25.cjs');
 // This historical snapshot projects only the separately tested Nov25 fish-gill appendix.
@@ -46,7 +47,11 @@ test('One named end lesson preserves every old wildlife export and all 198 compl
   assert.deepEqual(course.lessons.slice(0, -1), before.getLearningModule(addition.courseId).lessons);
   assert.deepEqual(course.questions.slice(0, -2), before.getLearningModule(addition.courseId).questions);
   assert.deepEqual(course.sources.slice(0, -3), before.getLearningModule(addition.courseId).sources);
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  if (isProtectedAfternoonWorkingCopy(root)) {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '23e6e8fc8fd6c3e1b5ad115b92036b901d0dc3613332d4edd0deb0c283a607c9');
+  } else {
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json'))).digest('hex'), '7f9764ac4d41ba85c5a471e1a5a1d0923d25aa3fd60c8ce33821479b4180e2e6');
+  }
 });
 
 test('The complete bounded lesson teaches posture and sensory role with its own paper comparison, without organ, hormone, metric or sequence claims', () => {

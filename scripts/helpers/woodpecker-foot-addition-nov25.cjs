@@ -1,6 +1,7 @@
 // Project only the named, dated appendix for historical fixtures. Positive
 // whole-object preservation is checked against the published f1926db baseline.
 const assert = require('node:assert/strict');
+const { stripMedullaCourse, stripMedullaDataset, stripMedullaCards } = require('./medullary-bone-addition-dec06.cjs');
 const addition = Object.freeze({
   courseId: 'wissen-ausbau-biologie-vogelkoerper-2026', lessonId: 'spechtfuss-kletterhaltung', date: '2026-11-25',
   questionIds: ['spechtfuss-grundschema', 'spechtfuss-bewegliche-haltung'],
@@ -11,6 +12,7 @@ const addition = Object.freeze({
   ],
 });
 function stripWoodpeckerFootCourse(course) {
+  course = stripMedullaCourse(course);
   if (course?.id !== addition.courseId || !course.lessons.some(item => item.id === addition.lessonId)) return course;
   assert.equal(course.lessons.length, 11); assert.equal(course.questions.length, 42); assert.equal(course.sources.length, 28);
   const lesson = course.lessons.at(-1);
@@ -24,6 +26,7 @@ function stripWoodpeckerFootCourse(course) {
   return { ...course, lessons: course.lessons.slice(0, -1), questions: course.questions.slice(0, -2), sources: course.sources.slice(0, -3) };
 }
 function stripWoodpeckerFootDataset(dataset) {
+  dataset = stripMedullaDataset(dataset);
   if (!dataset?.modules?.some(course => course.id === addition.courseId && course.lessons.some(lesson => lesson.id === addition.lessonId))) return dataset;
   const records = dataset.evidence.filter(item => item.moduleId === addition.courseId && item.lessonId === addition.lessonId);
   assert.equal(records.length, 1); assert.equal(dataset.evidence.at(-1), records[0]); assert.equal(records[0].claims.length, 3);
@@ -40,6 +43,7 @@ function woodpeckerFootBaselineFixture(overrides = {}) {
 const newQuestionIds = addition.questionIds.map(id => `${addition.courseId}-${id}`);
 const newCardIds = newQuestionIds.map(id => `flash-${id}`);
 function stripWoodpeckerFootCards(cards) {
+  cards = stripMedullaCards(cards);
   const extra = cards.filter(card => newCardIds.includes(card.id));
   if (!extra.length) return cards;
   assert.deepEqual(extra.map(card => card.id), newCardIds);

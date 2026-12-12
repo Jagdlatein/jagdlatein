@@ -48,7 +48,17 @@ async function fixture(t,{hook=false,...initial}={}){
   class Observer{constructor(callback){this.callback=callback;this.closed=false;observers.push(this)}observe(){}disconnect(){this.closed=true}}
   assign('ResizeObserver',Observer);
   let storage=0,geolocation=0;
-  for(const name of ['localStorage','sessionStorage'])Object.defineProperty(dom.window,name,{configurable:true,get(){storage++;throw Error('No map storage')}});
+  Object.defineProperty(dom.window,'sessionStorage',{configurable:true,get(){storage++;throw Error('No map storage')}});
+  // This boundary-only fixture explicitly disables the current weather default.
+  // Exactly one account-scoped preference key may be read; every other storage
+  // access/write still increments the original forbidden-access counter.
+  Object.defineProperty(dom.window,'localStorage',{configurable:true,get(){return new Proxy({
+    getItem(key){if(key!=='jagdlatein:revier-weather-auto:v1:'+props.accountKey){storage++;throw Error('Unexpected preference read')}return '0'},
+  },{get(target,key){if(key!=='getItem'){storage++;throw Error('No map storage')}return target.getItem},
+    set(){storage++;throw Error('No map storage')},deleteProperty(){storage++;throw Error('No map storage')},
+    defineProperty(){storage++;throw Error('No map storage')},setPrototypeOf(){storage++;throw Error('No map storage')},
+    preventExtensions(){storage++;throw Error('No map storage')},
+  })}});
   Object.defineProperty(dom.window.navigator,'geolocation',{configurable:true,value:{getCurrentPosition(){geolocation++;throw Error('No geolocation')},watchPosition(){geolocation++;throw Error('No geolocation')}}});
   dom.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains('canvas')?{...rect,right:rect.left+rect.width,bottom:rect.top+rect.height}:{left:0,top:0,width:0,height:0,right:0,bottom:0}};
   assign('fetch',(url,options={})=>{assert.ok(typeof url==='string'&&url.startsWith('/api/revier/boundaries?'),'only the own authenticated boundary API may be called');assert.ok(!options.method||options.method==='GET','no save/adoption request');const job={url,options,...deferred()};requests.push(job);return job.promise});
@@ -80,6 +90,14 @@ async function fixture(t,{hook=false,...initial}={}){
   t.after(async()=>{try{await unmount();await act(()=>{for(const job of requests)if(!job.settled){job.settled=true;job.reject(Object.assign(Error('Isolated request cleanup'),{name:'AbortError'}))}});assert.equal(storage,0);assert.equal(geolocation,0);assert.equal(errors.filter(x=>/not wrapped in act|unmounted component|Cannot update a component/i.test(x)).length,0)}finally{console.error=originalError;dom.window.close();for(const[key,descriptor]of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key]}}});
   await render();return{container,window:dom.window,requests,activeRequests,pending,button,click,reply,respond,change,act,waitFor,render,paths,findPath,currentBoundary,setPath,logout,unmount,sessions,selected,created,
     setGuard:value=>{guard=value},get props(){return props},get latest(){return latest}};
+}
+
+// Direct SVG activation now intentionally opens a selectable territory at once.
+// These two inspection/session tests use the real explicit layer-menu path.
+async function inspectOwnNeighbour(h){
+  await h.click('Kartenebenen');
+  const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok(select,'explicit boundary inspection select');
+  await h.act(()=>nativeProps(select).onChange({target:{value:'own:near'}}));
 }
 
 test('Hook automatically loads one complete own-API catalogue using only country, region and map mode',async t=>{
@@ -121,22 +139,24 @@ test('Official ban objects are identified separately and cannot become the activ
 });
 
 test('Own-neighbour information waits for explicit guarded selection and never changes the active boundary optimistically',async t=>{
-  const h=await fixture(t);await h.reply(h.pending());const before=h.currentBoundary();
+  const h=await fixture(t);await h.reply(h.pending());const originalBoundary=structuredClone(h.props.territory.boundary);
+  await inspectOwnNeighbour(h);const before=h.currentBoundary();
   await h.act(()=>h.findPath('EIGENES-NACHBARREVIER').dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
   assert.equal(h.selected.length,0);assert.equal(h.currentBoundary(),before);assert.match(h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]').textContent,/Weiteres eigenes Revier/);
   const oldOpen=nativeProps(h.button('Dieses Revier öffnen')).onClick;
   await h.click('Dieses Revier öffnen');assert.deepEqual(h.selected,['near']);assert.equal(h.currentBoundary(),before);
   h.setPath(ROUTE+'&changed=1');await h.act(()=>oldOpen());assert.deepEqual(h.selected,['near'],'a raw route change blocks a retained selection before another render');
+  assert.deepEqual(h.props.territory.boundary,originalBoundary,'Explicit menu inspection may move the camera but never changes the active original geometry');
   assert.equal(h.created.length,0);
 });
 
 test('Closing or hiding a boundary panel makes its retained Open action inactive in the same current route',async t=>{
   const h=await fixture(t);await h.reply(h.pending());
-  await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());const open=nativeProps(h.button('Dieses Revier öffnen')).onClick;
+  await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());const open=nativeProps(h.button('Dieses Revier öffnen')).onClick;
   await h.click('Reviergrenze schliessen');await h.act(()=>open());assert.equal(h.selected.length,0,'a closed selection must not navigate through its old control');
-  await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>open());assert.equal(h.selected.length,0,'an earlier panel cannot adopt a new selection of the same ID');const second=nativeProps(h.button('Dieses Revier öffnen')).onClick;
+  await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>open());assert.equal(h.selected.length,0,'an earlier panel cannot adopt a new selection of the same ID');const second=nativeProps(h.button('Dieses Revier öffnen')).onClick;
   await h.click('Kartenebenen');await h.change('Weitere eigene Reviere',false);await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden own-boundary layer must not navigate through its old control');
-  await h.change('Weitere eigene Reviere',true);await h.click('Kartenebenen schliessen');await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden then re-enabled layer does not revive a previous selection session');
+  await h.change('Weitere eigene Reviere',true);await h.click('Kartenebenen schliessen');await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden then re-enabled layer does not revive a previous selection session');
 });
 
 test('Turning the official layer off aborts its request; a late response cannot restore it and turning it on fetches one fresh catalogue',async t=>{
