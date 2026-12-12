@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { unpackFlashcards } from "../lib/flashcard-payload";
 import { fetchFlashcardDeck } from "../lib/flashcard-fetch";
 
@@ -8,6 +8,13 @@ export default function useFlashcardDeck({ deck, cards = EMPTY_LIST, categories 
   const [complete, setComplete] = useState(null);
   const [error, setError] = useState(null);
   const [revision, setRevision] = useState(0);
+  const mounted = useRef(true);
+  const reloadContext = useRef(null);
+  reloadContext.current = { initial, error, remote, totalCount, revision };
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   useEffect(() => {
     if (!remote) return;
     const controller = new AbortController();
@@ -32,7 +39,11 @@ export default function useFlashcardDeck({ deck, cards = EMPTY_LIST, categories 
     totalCount: full?.cards.length || totalCount || initial.cards.length,
     incomplete: remote && !full, loading: remote && !full && !loadError, loadError,
     onReload: () => {
-      if (error?.initial === initial && error.refresh) window.location.reload();
+      const current = reloadContext.current;
+      if (!mounted.current || !remote || !error || error.initial !== initial
+        || current.initial !== initial || current.error !== error || current.remote !== remote
+        || !Object.is(current.totalCount, totalCount) || current.revision !== revision) return;
+      if (error.refresh) window.location.reload();
       else setRevision(value => value + 1);
     },
   };

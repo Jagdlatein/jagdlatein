@@ -11,7 +11,7 @@ import useFlashcardDeck from "../../components/useFlashcardDeck";
 import { getFlashcardPageData } from "../../lib/flashcard-page-data";
 import { getPaidPageProps } from "../../lib/account-access";
 import { flashcardSelectionQuery, readFlashcardSelection } from "../../lib/flashcard-selection";
-import { readFlashcardNavigation } from "../../lib/flashcard-navigation";
+import { flashcardOrigin, flashcardPrintRouteIsReady, readFlashcardNavigation } from "../../lib/flashcard-navigation";
 import styles from "../../styles/LearningFlashcards.module.css";
 
 export async function getServerSideProps(context) {
@@ -49,6 +49,16 @@ function SourceReference({ source }) {
 export default function PrintableFlashcards(props) {
   const { cards, categories, selection, incomplete, loading, loadError, onReload } = useFlashcardDeck(props);
   const router = useRouter();
+  const routerRef = useRef(router);
+  const reloadOrigin = flashcardOrigin(router);
+  const reloadOriginRef = useRef(reloadOrigin);
+  routerRef.current = router;
+  reloadOriginRef.current = reloadOrigin;
+  function reloadCards() {
+    if (!flashcardPrintRouteIsReady(routerRef.current, categories, selection) || reloadOriginRef.current !== reloadOrigin
+      || flashcardOrigin(routerRef.current) !== reloadOrigin) return;
+    onReload();
+  }
   const [category, setCategory] = useState(() => !selection && categories.some(item => item.id === (router.query?.kategorie || router.query?.category)) ? (router.query.kategorie || router.query.category) : "all");
   const [query, setQuery] = useState(() => typeof router.query?.q === "string" ? router.query.q.slice(0, 160) : "");
   const printHeading = useRef(null), requestedFocus = useRef(false);
@@ -81,7 +91,7 @@ export default function PrintableFlashcards(props) {
     <div className={styles.printToolbar}>
       <button type="button" className={styles.primary} onClick={() => window.print()} disabled={!filtered.length || incomplete}><AppIcon name="book" size={22} />{incomplete ? "Druckauswahl wird geladen" : `${filtered.length} ${filtered.length === 1 ? "Karte" : "Karten"} drucken`}</button>
     </div>
-    <div className={styles.printInstructions}><p>Auf A4 im Hochformat und einseitig drucken. Jedes Frage-Antwort-Paar an der Außenkante ausschneiden und an der Mittellinie falten. So bleibt die Frage vorn und die Antwort hinten.</p><p>Du kannst im Druckdialog auch „Als PDF speichern“ wählen. {incomplete ? "Der vollständige Kartenbestand wird vor dem Drucken geladen." : `Die Auswahl enthält ${filtered.length} ${filtered.length === 1 ? "Karte" : "Karten"}.`}</p>{incomplete && <p role="status">{loadError || (loading ? "Druckauswahl wird geladen …" : "Die Auswahl ist noch unvollständig.")}{loadError && <button type="button" className={styles.textButton} onClick={onReload}>Erneut laden</button>}</p>}</div>
+    <div className={styles.printInstructions}><p>Auf A4 im Hochformat und einseitig drucken. Jedes Frage-Antwort-Paar an der Außenkante ausschneiden und an der Mittellinie falten. So bleibt die Frage vorn und die Antwort hinten.</p><p>Du kannst im Druckdialog auch „Als PDF speichern“ wählen. {incomplete ? "Der vollständige Kartenbestand wird vor dem Drucken geladen." : `Die Auswahl enthält ${filtered.length} ${filtered.length === 1 ? "Karte" : "Karten"}.`}</p>{incomplete && <p role="status">{loadError || (loading ? "Druckauswahl wird geladen …" : "Die Auswahl ist noch unvollständig.")}{loadError && <button type="button" className={styles.textButton} onClick={reloadCards}>Erneut laden</button>}</p>}</div>
     <PageMenu title="Weitere Lernkarten"><nav className={styles.exportLinks} aria-label="Zurück zu den digitalen Lernkarten"><Link href={{ pathname: "/lernen/lernkarten", query: backQuery }}><AppIcon name="arrow-left" size={20} />Digital wiederholen</Link><a href="/lernen/lernkarten/jagdlatein-lernkarten.pdf" download><AppIcon name="download" size={20} />Starterset als PDF</a></nav></PageMenu>
     <div className={styles.printHeading}><h2 ref={printHeading} tabIndex={-1}>Jagdlatein-Lernkarten · {selectedCategory}</h2><p>Einseitig drucken · außen ausschneiden · Mittellinie falten · jagdlatein.de</p></div>
     {!incomplete && filtered.length ? <div className={styles.printList}>{filtered.map((card, index) => <article className={styles.printPair} key={card.id}>
