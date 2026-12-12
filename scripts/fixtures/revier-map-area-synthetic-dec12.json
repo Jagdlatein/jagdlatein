@@ -1,0 +1,541 @@
+{
+  "notice": "Synthetic mathematical control shapes only, not official or surveyed data. Same13 original shapes; NEW RFC7946 coordinate-linear sphere reference ledger. Independent80-digit Decimal antiderivative on the original IEEE754 coordinates; not great-circle-edge or Google-renderer area.",
+  "radiusMetres": 6371000,
+  "edgeModel": "RFC7946 linear longitude/latitude interpolation, no antimeridian wrapping",
+  "fixtures": [
+    {
+      "id": "synthetic-dach-square",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47.01
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 843165.1144581503
+    },
+    {
+      "id": "synthetic-reversed-outer",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8.01,
+              47.01
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 843165.1144581503
+    },
+    {
+      "id": "synthetic-hole-same-orientation",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47.01
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8,
+              47
+            ]
+          ],
+          [
+            [
+              8.002,
+              47.002
+            ],
+            [
+              8.006,
+              47.002
+            ],
+            [
+              8.006,
+              47.006
+            ],
+            [
+              8.002,
+              47.006
+            ],
+            [
+              8.002,
+              47.002
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 708256.1706220763
+    },
+    {
+      "id": "synthetic-hole-reversed",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47.01
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8,
+              47
+            ]
+          ],
+          [
+            [
+              8.002,
+              47.002
+            ],
+            [
+              8.002,
+              47.006
+            ],
+            [
+              8.006,
+              47.006
+            ],
+            [
+              8.006,
+              47.002
+            ],
+            [
+              8.002,
+              47.002
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 708256.1706220763
+    },
+    {
+      "id": "synthetic-concave-L",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47.004
+            ],
+            [
+              8.004,
+              47.004
+            ],
+            [
+              8.004,
+              47.01
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 539637.0374894333
+    },
+    {
+      "id": "synthetic-disjoint-multipart",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                8,
+                47
+              ],
+              [
+                8.01,
+                47
+              ],
+              [
+                8.01,
+                47.01
+              ],
+              [
+                8,
+                47.01
+              ],
+              [
+                8,
+                47
+              ]
+            ]
+          ],
+          [
+            [
+              [
+                8.02,
+                47.02
+              ],
+              [
+                8.025,
+                47.02
+              ],
+              [
+                8.025,
+                47.025000000000006
+              ],
+              [
+                8.02,
+                47.025000000000006
+              ],
+              [
+                8.02,
+                47.02
+              ]
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 1053887.3295485317
+    },
+    {
+      "id": "synthetic-island-in-hole",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                8,
+                47
+              ],
+              [
+                8.01,
+                47
+              ],
+              [
+                8.01,
+                47.01
+              ],
+              [
+                8,
+                47.01
+              ],
+              [
+                8,
+                47
+              ]
+            ],
+            [
+              [
+                8.002,
+                47.002
+              ],
+              [
+                8.006,
+                47.002
+              ],
+              [
+                8.006,
+                47.006
+              ],
+              [
+                8.002,
+                47.006
+              ],
+              [
+                8.002,
+                47.002
+              ]
+            ]
+          ],
+          [
+            [
+              [
+                8.003,
+                47.003
+              ],
+              [
+                8.004,
+                47.003
+              ],
+              [
+                8.004,
+                47.004
+              ],
+              [
+                8.003,
+                47.004
+              ],
+              [
+                8.003,
+                47.003
+              ]
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 716688.058530548
+    },
+    {
+      "id": "synthetic-tiny-square",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.000001,
+              47
+            ],
+            [
+              8.000001,
+              47.000001
+            ],
+            [
+              8,
+              47.000001
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 0.008432440204023882
+    },
+    {
+      "id": "synthetic-thin-triangle",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.05,
+              47
+            ],
+            [
+              8.03,
+              47.00000001
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 2.1081102519285455
+    },
+    {
+      "id": "synthetic-consecutive-duplicate",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47
+            ],
+            [
+              8.01,
+              47.01
+            ],
+            [
+              8,
+              47.01
+            ],
+            [
+              8,
+              47
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 843165.1144581503
+    },
+    {
+      "id": "synthetic-altitude-ignored",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              47,
+              1200
+            ],
+            [
+              8.01,
+              47,
+              1200
+            ],
+            [
+              8.01,
+              47.01,
+              1200
+            ],
+            [
+              8,
+              47.01,
+              1200
+            ],
+            [
+              8,
+              47,
+              1200
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 843165.1144581503
+    },
+    {
+      "id": "synthetic-high-DACH-square",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              14,
+              55.9
+            ],
+            [
+              14.01,
+              55.9
+            ],
+            [
+              14.01,
+              55.91
+            ],
+            [
+              14,
+              55.91
+            ],
+            [
+              14,
+              55.9
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 693102.1782593552
+    },
+    {
+      "id": "synthetic-west-CH-square",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              5.95,
+              46.2
+            ],
+            [
+              5.96,
+              46.2
+            ],
+            [
+              5.96,
+              46.21
+            ],
+            [
+              5.95,
+              46.21
+            ],
+            [
+              5.95,
+              46.2
+            ]
+          ]
+        ]
+      },
+      "squareMetres": 855709.5135380174
+    }
+  ]
+}

@@ -25,6 +25,7 @@ import { REVIER_SKETCH_MAX_POINTS, appendRevierSketchPoint, undoRevierSketchPoin
 import { getRevierBounds } from '../lib/revier-core';
 import { facilityLabels, getRevierFacilityIcon } from '../lib/revier-entry-types';
 import { getRevierMapDistance, formatRevierMapDistance } from '../lib/revier-map-measure';
+import { getRevierMapArea, formatRevierMapArea } from '../lib/revier-map-area';
 import { getRevierMapBackgrounds, getRevierMapTileUrl } from '../lib/revier-map-backgrounds';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { normalizeRevierMapBoundaries } from '../lib/revier-map-boundaries';
@@ -443,6 +444,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     update(previous => ({ ...previous, view: regionalFit, cameraIntent: {}, heading: 0, tileError: false, selected: null, selectedBoundary: null }));
   }
   const boundaryActions = useRef(null); boundaryActions.current = { onSelectTerritory, onChooseTerritory };
+  const areaLabel = useMemo(() => selectionPreview || externalPanelOpen || !(visible.layerPanel || visible.infoPanel) ? null : formatRevierMapArea(getRevierMapArea(territory.boundary)), [territory.boundary, boundaryKey, selectionPreview, externalPanelOpen, visible.layerPanel, visible.infoPanel]);
   const hasStGallen = officialDatasets.some(data => data.source.id === 'ch-sg-jagdreviere-20240819');
   const hasChemnitz = officialDatasets.some(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID);
   const hasBern = officialDatasets.some(data => data.source.id === BERN_BOUNDARY_SOURCE_ID);
@@ -953,6 +955,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     {!externalPanelOpen && !permissionOpen && !panelOpen && !visible.placing && !sketch && !measure && !territory.boundary && swissRegion?.code === 'SG' && <a className={styles.officialMapLink} href={swissRegion.mapUrl} target="_blank" rel="noopener noreferrer" onClick={event => { if (!active() || sketchOwner.current !== sketchScope || choice.current !== choiceVersion) event.preventDefault(); }}>Amtliche Jagdkarte öffnen ↗</a>}
     {!externalPanelOpen && visible.layerPanel && <aside className={styles.panel} aria-label="Kartenebenen"><div className={styles.panelTitle}><strong>Karte & Revier</strong><button type="button" aria-label="Kartenebenen schliessen" onClick={() => update(previous => ({ ...previous, layerPanel: false }))}><Glyph name="close" size={18} /></button></div>
       <section className={styles.layerSection} aria-label="Revierwerkzeuge"><h3>Revier</h3><p className={styles.layerCurrent}>{territory.name}</p>
+      {areaLabel && <p className={styles.panelNote} data-revier-map-area="">Fläche · {areaLabel}</p>}
       <p className={styles.panelNote} role="status">{official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'ready' ? `${officialDatasets.length} Quellen · ${territoryCount}${areaCount} · ${officialCounts.unsupported} ohne unterstützte Geometrie.` : official.phase === 'error' ? official.error : 'Für diese Region sind noch keine amtlichen Reviergeometrien eingebunden.'} Keine vollständige DACH-Abdeckung; Grenzen sind nicht als rechtlich aktuell bestätigt.</p>
       {boundaryMenuGroups.length > 0 && <label>Revier anzeigen<select aria-label="Reviergrenze auf der Karte wählen" value="" disabled={visible.pending} onChange={event => selectBoundaryFromMenu(event.target.value)}><option value="">Revier oder Gebiet wählen</option>{boundaryMenuGroups.map(group => <optgroup key={group.key} label={group.label}>{group.entries.map(item => <option key={item.key} value={item.key}>{item.name}{item.own ? ' · eigen' : ` · Objekt ${item.id} · ${item.kind === 'territory' ? 'amtlich' : boundaryKindLabel(item.kind, item)}`}</option>)}</optgroup>)}</select></label>}
         <div className={styles.layerActions}>
@@ -1042,6 +1045,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       {requiredCredits.some(credit => credit.sourceId === 'ch-ag-jagdreviere-20190101') && <span className={styles.coverageWarning} role="status" aria-label="Aargauer Pachtperiode">Aargau: Grenzen 2019–2026 · ab 2027 geänderte Grenzen</span>}
       {requiredCredits.some(credit => credit.sourceId === 'ch-sg-jagdreviere-20240819') && <span className={styles.coverageWarning} role="status" aria-label="St. Galler Grenzstand">SG · Archiv 2024-08-19 · Produktprofil 2016–2024 · 10–25 m · heutige Pachtgrenzen nicht bestätigt.</span>}
       {legendSources.map(source => <BoundarySources key={source.id} source={source} inline />)}
+      {areaLabel && <div className={styles.sourceDetails} data-revier-area-sources=""><p>Sphärische Näherung aus den gespeicherten GeoJSON-Linien: zwischen den Eckpunkten linear in Längen- und Breitengrad. Keine amtliche, vermessene oder Geländefläche. Eine genaue Übereinstimmung mit der Darstellung des Kartenanbieters wird nicht zugesichert.</p><a href="https://www.rfc-editor.org/rfc/rfc7946#section-3.1.1" target="_blank" rel="noopener noreferrer">GeoJSON · gespeicherte Linien</a><a href="https://arxiv.org/pdf/2303.14555v3" target="_blank" rel="noopener noreferrer">Chern / Ishida · Kugelfläche und Linienintegral · arXiv v3, 2025</a></div>}
       <div className={styles.sourceDetails} data-revier-measure-sources=""><p>Messmodell: ungefähre Grosskreisentfernung auf einer Kugel. Keine Gelände-, Weg- oder vermessene Grenzstrecke.</p><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html" target="_blank" rel="noopener noreferrer">NASA · Earth Fact Sheet: Modellradius</a><a href="https://www.movable-type.co.uk/scripts/latlong.html" target="_blank" rel="noopener noreferrer">Movable Type · Grosskreisformel</a></div>
       </div></details></div>
     </footer>
