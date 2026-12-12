@@ -11,6 +11,7 @@ import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
 const alwaysCurrent = () => true;
+const useHeaderLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const browserPath = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 const validAccount = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const sources = REVIER_BOUNDARY_SOURCES.filter(source => getRevierBoundarySource(source.country, source.region)?.id === source.id);
@@ -25,6 +26,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const [sourceId, setSourceId] = useState(() => regions.find(item => item.country === territory?.country && item.region === territory?.region)?.value || '');
   const [armedScope, setArmedScope] = useState(null);
   const [ui, setUi] = useState(null), [longForm, setLongForm] = useState(null);
+  const [measuredHeader, setMeasuredHeader] = useState(null);
   const initialPath = useRef(browserPath()), expectedPath = routePath === undefined ? initialPath.current : routePath;
   const revision = useRef({}), currentRevision = revision.current;
   const identity = useRef(null), signature = [scopeKey, accountKey, sourceId, expectedPath, currentRevision];
@@ -40,7 +42,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   function setError(value) { updateUI(previous => ({ ...previous, error: value })); }
   if (lastAccount.current !== accountKey) { lastAccount.current = accountKey; signedOut.current = false; }
   parent.current = isCurrent; blocked.current = disabled;
-  const heading = useRef(null), root = useRef(null), nameInput = useRef(null), errorNode = useRef(null), searchPanel = useRef(null), searchInput = useRef(null), longRef = useRef(longForm); longRef.current = longForm;
+  const heading = useRef(null), root = useRef(null), choiceHeader = useRef(null), nameInput = useRef(null), errorNode = useRef(null), searchPanel = useRef(null), searchInput = useRef(null), longRef = useRef(longForm); longRef.current = longForm;
   function parentActive() { try { return isCurrent() === true && parent.current() === true; } catch { return false; } }
   function alive() {
     try { return validAccount(accountKey) && mounted.current === scope && identity.current === scope && revision.current === currentRevision && !signedOut.current && browserPath() === expectedPath && parentActive(); }
@@ -74,6 +76,24 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     if (container) container.scrollTop = 0;
     target?.focus({ preventScroll: true });
   }
+  const headerVisible = parentActive() && validAccount(accountKey) && !signedOut.current;
+  useHeaderLayoutEffect(() => {
+    const element = choiceHeader.current;
+    if (!headerVisible || !active() || !element) return;
+    let live = true;
+    const current = () => live && active() && choiceHeader.current === element;
+    const measure = () => {
+      if (!current()) return;
+      const height = element.getBoundingClientRect().height;
+      if (!Number.isFinite(height) || height <= 0 || height > 4096) return;
+      const reserve = Math.ceil(height);
+      setMeasuredHeader(previous => !current() || previous?.owner === scope && previous.height === reserve ? previous : { owner: scope, height: reserve });
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(element); window.addEventListener('resize', measure);
+    return () => { live = false; observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, [scope, disabled, headerVisible]);
   useLayoutEffect(() => {
     if (searchOpen && !visibleLongForm && active() && searchPanel.current?.open) searchInput.current?.focus({ preventScroll: true });
   }, [scope, searchOpen, visibleLongForm?.session]);
@@ -145,10 +165,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     if (!active() || operation.current || !visibleLongForm || longRef.current?.session !== visibleLongForm.session) return;
     longRef.current = null; setLongForm(null); setError('');
   }
-  if (!parentActive() || !validAccount(accountKey) || signedOut.current) return null;
+  if (!headerVisible) return null;
   const needle = searchable(query.trim()), entries = dataset?.entries.filter(entry => entry.kind === 'territory' && (!needle || searchable(entry.name).includes(needle) || searchable(entry.id).includes(needle))) || [];
-  return <section ref={root} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
-    <header><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : 'Revier wählen'}</h2>
+  return <section ref={root} style={measuredHeader?.owner === scope ? { '--revier-preview-header-height': `${measuredHeader.height}px` } : undefined} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
+    <header ref={choiceHeader}><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : 'Revier wählen'}</h2>
       {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{getExamProfileDetails(item)?.region.name || item.region}{item.value === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume' : ''}{getRevierBoundarySource(item.country, item.region) ? '' : ' · noch keine Grenzdaten'}</option>)}</optgroup>)}</select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
     {error && <p ref={errorNode} tabIndex={-1} role="alert" className={styles.error}>{error}</p>}

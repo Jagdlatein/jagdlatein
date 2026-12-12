@@ -47,6 +47,9 @@
  .workspace[data-map-panel-open=true] :is(.panel,.infoBody,aside[data-revier-map-weather]){position:fixed;inset:calc(var(--revier-panel-top,0px) + var(--revier-selection-header-height,0px)) 0 var(--revier-panel-bottom,88px);width:auto;max-width:none;height:auto;max-height:none;min-height:0;margin:0;border:0;border-radius:0;padding:0 18px 18px;background:#fffefa;box-shadow:none;overflow:auto;overscroll-behavior:contain;scroll-padding-block:80px 24px;z-index:20}
  .workspace :is(.panelTitle,aside[data-revier-map-weather]>header){position:sticky;top:0;z-index:2;background:#fffefa;min-height:44px;padding-block:18px 12px}
  .workspace :is(.panel,.infoBody,aside[data-revier-map-weather]) :is(input,select,textarea,button){scroll-margin-block:80px 24px}
+ /* Region preview tools start below their own measured selector row, so their
+    close button cannot hit the separate parent-selection close button. */
+ .workspace[data-map-selection-preview=true][data-map-panel-open=true] :is(.panel,.infoBody){top:calc(var(--revier-panel-top,0px) + var(--revier-preview-header-height,0px))}
 }
 @media print{.sketchOverlay,.sketchTools{display:none}}
 
