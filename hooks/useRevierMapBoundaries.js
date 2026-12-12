@@ -1,3 +1,4 @@
+import useRevierKaerntenMapBoundaries from './useRevierKaerntenMapBoundaries';
 import { useEffect, useRef, useState } from 'react';
 import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
 import { normalizeRevierMapBoundaries, REVIER_MAP_BOUNDARY_LIMITS } from '../lib/revier-map-boundaries';
@@ -23,7 +24,7 @@ function cancel(value) { try { Promise.resolve(value?.cancel()).catch(() => {});
 
 // Requests contain released source jurisdictions only, never a private shape,
 // pin, viewport, GPS fix or account identifier. Existing API authentication applies.
-export default function useRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid, allAvailable = false }) {
+function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid, allAvailable = false }) {
   const identity = useRef(null), signature = [origin, accountKey, territory.country, territory.region, allAvailable];
   if (!identity.current || signature.some((value, i) => !Object.is(value, identity.current.signature[i]))) identity.current = { signature };
   const scope = identity.current;
@@ -166,4 +167,12 @@ export default function useRevierMapBoundaries({ territory, accountKey, origin, 
   }, [scope, enabled]);
   const visible = state.scope === scope ? state : initial(origin, scope);
   return { origin: visible.origin, phase: visible.phase, data: visible.data, datasets: visible.datasets, failures: visible.failures, error: visible.error, reload: load };
+}
+
+// K remains an explicit regional bounded job, never a fifteenth all-source fetch.
+export default function useRevierMapBoundaries(options) {
+  const kaernten = options.territory.country === 'AT' && options.territory.region === 'K';
+  const legacy = useLegacyRevierMapBoundaries({ ...options, enabled: options.enabled === true && !kaernten });
+  const selected = useRevierKaerntenMapBoundaries({ ...options, enabled: options.enabled === true && kaernten });
+  return kaernten ? selected : legacy;
 }

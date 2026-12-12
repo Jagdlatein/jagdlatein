@@ -1,3 +1,4 @@
+import RevierKaerntenBoundaryPicker from './RevierKaerntenBoundaryPicker';
 import { useEffect, useRef, useState } from 'react';
 import RevierSwissBoundaryGuide from './RevierSwissBoundaryGuide';
 import { importRevierBoundary } from '../lib/revier-core';
@@ -51,7 +52,7 @@ const knownEntryKind = (source, entry) => source.id === BERN_BOUNDARY_SOURCE_ID
   ? ['territory', 'special-area'].includes(entry.kind) && getSolothurnBoundaryKind(entry.id, entry.name) === entry.kind
   : (source.region === 'LU' ? ['territory', 'federal-ban', 'cantonal-ban'] : ['territory']).includes(entry.kind);
 
-export default function RevierBoundaryPicker({ territory, accountKey, onSelect, disabled = false, isCurrent = alwaysCurrent }) {
+function LegacyRevierBoundaryPicker({ territory, accountKey, onSelect, disabled = false, isCurrent = alwaysCurrent }) {
   const [data, setData] = useState(null), [selected, setSelected] = useState(''), [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mounted = useRef(false), signedOut = useRef(false), current = useRef(''), pending = useRef(null), ticket = useRef(0), busyRef = useRef(false);
@@ -149,4 +150,10 @@ export default function RevierBoundaryPicker({ territory, accountKey, onSelect, 
     {!wildraumSource && preview && <div className={styles.status}><h4>{preview.entry.name}</h4><p>Quelle: {preview.source.title}. {getRevierBoundaryDateLabel(preview.source.id, 'Angegebener Datenstand')}: {preview.source.datasetDate}. Abruf: {new Date(preview.fetchedAt).toLocaleString('de-CH')}. Lizenz: {preview.source.license}.</p><p>{getRevierBoundaryNotices(preview.boundarySource)?.attribution}</p>{getRevierBoundaryDateNotice(preview.source.id) && <p>{getRevierBoundaryDateNotice(preview.source.id)}</p>}<p>Die Grenze wird als eigene Kopie zum Entwurf übernommen. Der datierte Quelldatensatz ist nicht als aktuelles Revierverzeichnis bestätigt. Neuere Revierverzeichnisse und örtliche Änderungen können abweichen. Herkunft und Nutzungsbedingungen bleiben bei Weitergabe erhalten.</p><button className={styles.button} type="button" disabled={disabled} onClick={apply}>Zur Importvorschau übernehmen</button><p><a href={preview.source.url} target="_blank" rel="noopener noreferrer">Datensatz und Herkunft</a> · <a href={preview.source.licenseUrl} target="_blank" rel="noopener noreferrer">Lizenznachweis</a> · <a href={preview.source.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p></div>}
     {guide}
   </section>;
+}
+
+// Separate children keep hook ordering stable across regional changes.
+export default function RevierBoundaryPicker(props) {
+  return props.territory.country === 'AT' && props.territory.region === 'K'
+    ? <RevierKaerntenBoundaryPicker {...props} /> : <LegacyRevierBoundaryPicker {...props} />;
 }

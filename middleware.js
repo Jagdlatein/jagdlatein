@@ -125,6 +125,9 @@ export async function middleware(req) {
     return NextResponse.next();
   }
 
+  // This exact route owns a fresh admin SSR check for every request, including anonymous requests.
+  if (pathname === '/admin/revier-kaernten-vorschau') return NextResponse.next();
+
   // Session prüfen
   const token = req.cookies.get(JL_ACCOUNT_COOKIE)?.value;
   const session = await readAccountSessionEdge(token);

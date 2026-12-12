@@ -126,7 +126,13 @@ function pickerHarness() {
   const load = createLoader({ react: hooks }), Component = load('components/RevierBoundaryPicker.js').default;
   let props = { territory: { id: 'wald', country: 'CH', region: 'ZH' }, accountKey: key, onSelect: (...args) => chosen.push(args) };
   const source = load('lib/revier-boundaries-server.js').REVIER_BOUNDARY_SOURCE;
-  const render = () => { cursor = 0; dirty = false; tree = Component(props); };
+  const render = () => {
+    cursor = 0; dirty = false; tree = Component(props);
+    if (typeof tree?.type === 'function') {
+      assert.equal(tree.type.name, 'LegacyRevierBoundaryPicker', 'Only the real legacy picker child is unwrapped');
+      tree = tree.type(tree.props);
+    }
+  };
   const flush = () => { let count = 0; do { if (++count > 20) throw Error('Unstable renderer'); render(); while (queue.length) queue.shift()(); } while (dirty); };
   const nodes = (type, pred = () => true) => walk(tree, n => n.type === type && pred(n));
   const button = text => { const b = nodes('button', n => words(n).includes(text)); assert.equal(b.length, 1, text); return b[0]; };

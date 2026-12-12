@@ -23,9 +23,12 @@ export default function useRevierKaerntenMapBoundaries({territory,accountKey,ori
   }
   const owner=identity.current;latest.current={owner,isCurrent,onSessionInvalid};
   const [state,setState]=useState(()=>initial(owner));
-  const live=()=>{try{return identity.current===owner&&latest.current.owner===owner&&owner.valid&&owner.mounted&&owner.enabled&&!owner.signedOut&&
-    blockedAccount.current!==accountKey&&UUID.test(owner.accountKey||'')&&owner.rawAddress===address()&&(owner.routePath===undefined||owner.routePath===path())&&
-    owner.parent()===true&&latest.current.isCurrent()===true;}catch{return false;}};
+  const live=()=>{
+    if(identity.current!==owner||latest.current.owner!==owner||!owner.valid||!owner.mounted||!owner.enabled||owner.signedOut||blockedAccount.current===accountKey)return false;
+    try{if(UUID.test(owner.accountKey||'')&&owner.rawAddress===address()&&(owner.routePath===undefined||owner.routePath===path())&&owner.parent()===true&&latest.current.isCurrent()===true)return true;}catch{}
+    // An observed route/parent mismatch retires this owner even after a return.
+    owner.valid=false;owner.job?.abort();return false;
+  };
   function publish(value){if(!live())return false;setState({...value,owner,origin});return true;}
   function reload(){if(!live()||owner.job)return Promise.resolve(false);owner.valid=false;revision.current++;render(value=>value+1);return Promise.resolve(true);}
   useEffect(()=>{

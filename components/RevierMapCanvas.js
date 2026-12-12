@@ -17,6 +17,7 @@ import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoun
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
+import { getKaerntenCameraEnvelope } from '../lib/revier-kaernten-camera';
 import { isKaerntenGehege } from '../lib/revier-kaernten-entry';
 import { BERN_BOUNDARY_SOURCE_ID, getBernBoundaryEntry } from '../lib/revier-bern-catalogue';
 import { getExamProfileDetails } from '../lib/exam-profile';
@@ -143,7 +144,14 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     return { data, datasets: data ? [data] : [], failures: [], phase: invalid ? 'error' : data ? 'ready' : ['idle', 'loading', 'unavailable', 'error', 'blocked'].includes(boundaryCatalogue?.phase) ? boundaryCatalogue.phase : 'unavailable',
       error: invalid ? 'Die Reviergrenzen konnten nicht vollständig geprüft werden.' : boundaryCatalogue?.error || '' };
   }, [externalKaerntenData, externalCatalogue, boundaryCatalogueOrigin, boundaryCatalogue?.origin, boundaryCatalogue?.data, boundaryCatalogue?.phase, boundaryCatalogue?.error, territory.country, territory.region, accountKey]);
-  const previewBounds = useMemo(() => selectionPreview && externalBoundaries?.data ? externalBoundaries.data.entries.filter(item => item.status === 'ready').map(item => getRevierBounds(item.boundary)).filter(Boolean) : [], [selectionPreview, externalBoundaries?.data]);
+  const previewBounds = useMemo(() => {
+    if (!selectionPreview || !externalBoundaries?.data) return [];
+    if (externalBoundaries.data.source.id === KAERNTEN_SOURCE.id) {
+      const box = getKaerntenCameraEnvelope(externalBoundaries.data, { country: territory.country, region: territory.region, accountKey });
+      return box ? [box] : [];
+    }
+    return externalBoundaries.data.entries.filter(item => item.status === 'ready').map(item => getRevierBounds(item.boundary)).filter(Boolean);
+  }, [selectionPreview, externalBoundaries?.data, territory.country, territory.region, accountKey]);
   const previewFrame = useRef(null);
   if (previewFrame.current?.origin !== origin) previewFrame.current = { origin, bounds: null };
   // Frame a newly loaded region once, before a manual camera action. Reloads
@@ -436,9 +444,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   // jurisdiction. Other saved private territories never widen this target.
   const regionalDatasets = useMemo(() => officialDatasets.filter(data => data.source.country === territory.country && data.source.region === territory.region), [officialDatasets, territory.country, territory.region]);
   const regionalFit = useMemo(() => {
-    const bounds = regionalDatasets.flatMap(data => data.entries).filter(item => item.status === 'ready').map(item => getRevierBounds(item.boundary)).filter(Boolean);
+    const bounds = [];
+    for (const data of regionalDatasets) {
+      if (data.source.id === KAERNTEN_SOURCE.id) {
+        const box = getKaerntenCameraEnvelope(data, { country: territory.country, region: territory.region, accountKey });
+        if (!box) return null;
+        bounds.push(box);
+      } else bounds.push(...data.entries.filter(item => item.status === 'ready').map(item => getRevierBounds(item.boundary)).filter(Boolean));
+    }
     return bounds.length ? fitRevierMapBounds(bounds, cameraDimensions, 72) : null;
-  }, [regionalDatasets, cameraDimensions]);
+  }, [regionalDatasets, cameraDimensions, territory.country, territory.region, accountKey]);
   const regionalFrame = useRef(null); regionalFrame.current = { origin, datasets: regionalDatasets, fit: regionalFit, phase: official.phase };
   function showRegion() {
     const current = stateRef.current.origin === origin ? stateRef.current : visible, latest = regionalFrame.current;
