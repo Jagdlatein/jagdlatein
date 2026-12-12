@@ -528,7 +528,18 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (selection.view === 'karte') {
       const panel = { origin: boundaryOrigin, ticket: {}, session: pinSession.current };
       mapEntryPanelRef.current = panel; setMapEntryPanel(panel);
-    } else document.getElementById('revier-pin-title')?.focus({ preventScroll: true });
+    } else {
+      const target = document.getElementById('revier-pin-title'), session = pinSession.current;
+      const current = () => navigationOriginCurrent() && canEdit() && !navigation.current && !choiceCommit.current &&
+        !switchOwnedContext(switchRef.current) && pinSession.current === session && selection.view === 'einrichtungen' &&
+        settingsRef.current.territories.find(item => item.id === territory.id)?.[kind === 'facility' ? 'facilities' : 'observations'].includes(entry);
+      if (current() && target?.isConnected) {
+        target.focus({ preventScroll: true });
+        // The inline editor sits above a possibly long list. Check again after
+        // focus: a synchronous navigation must not scroll the retired editor.
+        if (current() && target.isConnected) target.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+      }
+    }
     return true;
   }
   function removePin(kind, entry) {
