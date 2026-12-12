@@ -68,7 +68,7 @@ test('closed and reopened weather rejects its retained load/select/fit callbacks
 });
 
 test('raw URL change blocks retained load before rerender, and origin replacement aborts its old response',async t=>{
- const h=await fixture(t);await h.open();const oldLoad=propsOf(h.button('Prognose laden')).onClick;h.path(ROUTE+'-other');await h.act(()=>oldLoad());assert.equal(h.jobs.length,0);h.path(ROUTE);await h.act(()=>oldLoad());assert.equal(h.jobs.length,1);const job=h.jobs[0],changed=ROUTE+'-other';h.path(changed);await h.render({routePath:changed},()=>oldLoad());assert.equal(job.options.signal.aborted,true);await h.respond(job);assert.equal(h.jobs.length,1);assert.equal(Boolean(h.point()),false);assert.equal(h.panel(),null);await h.open();assert.doesNotMatch(h.panel().textContent,/-2\s*°C/);
+ const h=await fixture(t);await h.open();const oldLoad=propsOf(h.button('Prognose laden')).onClick;await h.act(()=>{h.path(ROUTE+'-other');oldLoad();assert.equal(h.jobs.length,0);h.path(ROUTE);oldLoad();});assert.equal(h.jobs.length,1);const job=h.jobs[0],changed=ROUTE+'-other';h.path(changed);await h.render({routePath:changed},()=>oldLoad());assert.equal(job.options.signal.aborted,true);await h.respond(job);assert.equal(h.jobs.length,1);assert.equal(Boolean(h.point()),false);assert.equal(h.panel(),null);await h.open();assert.doesNotMatch(h.panel().textContent,/-2\s*°C/);
 });
 
 test('new account and same-point new territory block old callbacks even before passive cleanup',async t=>{
