@@ -1,3 +1,4 @@
+const { stripFrankiaCourse, stripFrankiaDataset, stripFrankiaCards } = require('./black-alder-frankia-addition-dec12.cjs');
 // Remove only the separately reviewed, fully pinned Rotbuche appendix.
 // Frozen from the approved new objects; never derive these hashes from input.
 const assert = require('node:assert/strict');
@@ -28,6 +29,7 @@ const assertExact = (value, expected, label) => assert.equal(createHash('sha256'
 const namedQuestion = value => value?.lessonId === addition.lessonId || [addition.questionId, newQuestionId].includes(value?.id);
 
 function stripBeechCourse(course) {
+  course = stripFrankiaCourse(course);
   if (course?.id !== addition.courseId) return course;
   const named = course.lessons.filter(value => value.id === addition.lessonId);
   if (!named.length) {
@@ -53,6 +55,7 @@ function stripBeechCourse(course) {
 }
 
 function stripBeechDataset(data) {
+  data = stripFrankiaDataset(data);
   if (!data?.modules?.some(value => value.id === addition.courseId)) return data;
   const course = data.modules.find(value => value.id === addition.courseId);
   const records = data.evidence.filter(value => value.moduleId === addition.courseId && value.lessonId === addition.lessonId);
@@ -66,6 +69,7 @@ function stripBeechDataset(data) {
 }
 
 function stripBeechCards(cards) {
+  cards = stripFrankiaCards(cards);
   const named = cards.filter(value => value.id === newCardId || value.moduleId === addition.courseId && value.lessonId === addition.lessonId);
   if (!named.length) return cards;
   assert.equal(named.length, 1); assert.equal(named[0].id, newCardId);

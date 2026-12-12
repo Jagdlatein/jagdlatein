@@ -1,3 +1,4 @@
+const { frankiaBaselineFixture } = require('./helpers/black-alder-frankia-addition-dec12.cjs');
 // Whole-object preservation and actual reader/quiz/export integration.
 // Scientific source reading has separate evidence. No network, accounts or device.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -8,7 +9,7 @@ const { addition, newQuestionId, newCardId, expectedHashes, assertExact, stripBe
 const baseline = 'e0d606c65d8905561de970d51c321a8c03aacca3';
 const React = local('react'), { renderToStaticMarkup } = local('react-dom/server');
 const image = ({ priority, fill, ...props }) => React.createElement('img', props);
-const load = createLoader({ 'next/image': image });
+const load = createLoader(frankiaBaselineFixture({ 'next/image': image }));
 function previousLoader() {
   const cache = new Map();
   return function read(relative) {

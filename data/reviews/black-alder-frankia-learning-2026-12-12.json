@@ -1,0 +1,137 @@
+{
+  "state": "NARROW_BLACK_ALDER_FRANKIA_SOURCE_REVIEW",
+  "reviewedOn": "2026-12-12",
+  "baselineCommit": "46ebf372db39d434e42c4ad7765edfc4a5841ad7",
+  "moduleId": "wissen-ausbau-oekologie-leguminosen-stickstoff-2026",
+  "lessonId": "schwarzerle-frankia",
+  "wordCount": 123,
+  "scope": "Ausschliesslich ein neuer Schwarzerlen-Anhang, eine Vierwahlfrage und eine daraus nativ abgeleitete Karte im bestehenden Stickstoffkurs. Keine vollständige fachliche Neuprüfung des Altbestands oder der DACH-Prüfungsabdeckung.",
+  "candidateV4Sha256": "3f29b82979ac70b51362c829faa46a89e143f052642194d9caaa6e51775ca23d",
+  "sourceLimits": "Originalexperiment und zwei fachliche Einordnungen werden nicht als unabhängige experimentelle Replikation bezeichnet. Nur der mehrfach gestützte Frankia-Basisclaim gelangt in die native Chat-Evidenz. Die Populations-/Bedingungsgrenze ist ausdrücklich Nickel zugeordnet und wird nicht durch unpassende Zusatzbelege künstlich vervielfacht.",
+  "claims": [
+    {
+      "claim": "Schwarzerle / Alnus glutinosa kann Frankia-Wurzelknöllchen mit N2-Fixierung bilden.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+        "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+        "https://uni-goettingen.de/de/11024.html"
+      ],
+      "boundary": "Keine Aussage über alle Erlen, alle Frankia-Stämme oder eine stets ausreichende Versorgung.",
+      "role": "Mehrfach gestützte Basiszuordnung beziehungsweise unveränderter Leguminosenkontext"
+    },
+    {
+      "claim": "Die Partnerzuordnung unterscheidet sich von der bereits gelehrten Leguminosen-Rhizobien-Symbiose.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+        "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+        "https://uni-goettingen.de/de/11024.html"
+      ],
+      "boundary": "Der Schwarzerlenfall ergänzt das vorhandene Prinzip. Keine zusätzlichen Taxonomie-, Wurzelpilz- oder Gewebeaussagen.",
+      "role": "Vergleich mit dem unveränderten vorhandenen Leguminosen-Rhizobien-Lerntext; die drei neuen URLs stützen ausschliesslich die Frankia-Seite der Gegenüberstellung.",
+      "existingCourseContext": {
+        "moduleId": "wissen-ausbau-oekologie-leguminosen-stickstoff-2026",
+        "lessonIds": [
+          "symbiose"
+        ],
+        "sources": "Die neun vollständigen bestehenden Kursquellen bleiben unverändert; keine neue Prüfung dieser Altquellen behauptet."
+      }
+    },
+    {
+      "claim": "Knöllchen allein beziffern keine feste Leistung; Populationen und Untersuchungsbedingungen bleiben relevant.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/"
+      ],
+      "boundary": "Originalkontrollversuch und fachliche Einordnung, keine experimentelle Replikation, Feldrate, Behandlung oder Bewirtschaftungsanweisung.",
+      "role": "Einzelstudiengrenze in Prosa und Review; kein eigenständiger Mehrquellen-Chatclaim"
+    }
+  ],
+  "chatEvidence": [
+    {
+      "claim": "Die Schwarzerle (Alnus glutinosa) kann mit Bakterien der Gattung Frankia stickstofffixierende Wurzelknöllchen bilden.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+        "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+        "https://uni-goettingen.de/de/11024.html"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "Nickel et al. 2001: Effect of Inoculation and Leaf Litter Amendment on Establishment of Nodule-Forming Frankia Populations in Soil",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+      "organization": "ETH Zürich, Paul Scherrer Institut, NJIT/Rutgers; Applied and Environmental Microbiology",
+      "actuallyRead": "Titel, Autoren, Abstract, Einleitung (102–115), Methodik (116–146) mit Rolle der 15N-Messung und Ergebnisse (147–200) einschliesslich Tabelle 1. Nicht als gesamte Volltextlektüre bezeichnet.",
+      "readOn": "2026-12-12",
+      "supports": "Originalexperiment mit Alnus glutinosa: Knöllchenpartner Frankia und N2-Fixierung; Unterschiede zwischen Populationen unter untersuchten Bedingungen. Keine Feldrate, Menge oder Anweisung übertragen.",
+      "exclude": "Keine Feldrate, Laborzahl, universelle Erlen-/Frankia-Regel, stets ausreichende Stickstoffversorgung, Dünge-/Bodenmanagementanweisung, Kohlenstoff-/Sauerstoff-Erweiterung oder Medienübernahme."
+    },
+    {
+      "title": "Rudow et al. 2024: Kurzportraits Baumarten, V1.0.1 / 08.01.2024, Schwarzerle, PDF-Seiten 14–15",
+      "url": "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+      "organization": "Fachstelle Gebirgswaldpflege GWP und ETH Zürich",
+      "actuallyRead": "Aktuelle offizielle Grundlagenseite, Impressum und Schwarzerle auf PDF-Seiten 14–15; lokaler PDF-Download mit HTTP 200 und beide Artenseiten visuell geprüft.",
+      "readOn": "2026-12-12",
+      "supports": "Aktuelle ursprüngliche Fachübersicht: Schwarzerle / Alnus glutinosa und Frankia-Knöllchenbakterien als Mutualismus. Keine Fixierungsmenge und keine unabhängige Experimentwiederholung.",
+      "exclude": "Keine Feldrate, Laborzahl, universelle Erlen-/Frankia-Regel, stets ausreichende Stickstoffversorgung, Dünge-/Bodenmanagementanweisung, Kohlenstoff-/Sauerstoff-Erweiterung oder Medienübernahme."
+    },
+    {
+      "title": "Universität Göttingen, Forstbotanischer Garten: Schwarzerle – Biologie und Ökologie, «Arbeitsteilung mit Bakterien»",
+      "url": "https://uni-goettingen.de/de/11024.html",
+      "organization": "Georg-August-Universität Göttingen, Forstbotanischer Garten und Pflanzengeographisches Arboretum",
+      "actuallyRead": "Gesamte Originalseite (53–71), besonders «Arbeitsteilung mit Bakterien» (66–69); keine Medienübernahme.",
+      "readOn": "2026-12-12",
+      "supports": "Unabhängige institutionelle Facherklärung: Frankia, Wurzelknöllchen und Luftstickstoff. Die universelle Formulierung «immer ausreichend» sowie Feldmengen und Düngevergleich werden ausdrücklich nicht übernommen.",
+      "exclude": "Keine Feldrate, Laborzahl, universelle Erlen-/Frankia-Regel, stets ausreichende Stickstoffversorgung, Dünge-/Bodenmanagementanweisung, Kohlenstoff-/Sauerstoff-Erweiterung oder Medienübernahme."
+    }
+  ],
+  "excludedSources": [
+    {
+      "title": "Hocher et al. 2011, PMC3177269",
+      "reason": "Autor und unabhängiger Reviewer konnten das Original wegen einer Browserchallenge nicht selbst lesen. Root konnte den öffentlichen Originaltext öffnen und las Abstract und Einleitung (129–153). Wegen der fehlenden gemeinsamen Quellenprüfung wird die Quelle nicht als Produktnachweis verwendet. Der einmalige legitime Original-DOI-Fallback (10.1104/pp.111.174151) lieferte dem Autor InternalError. Keine weiteren Abrufe."
+    },
+    {
+      "title": "Altes ETH-Schwarzerle-Einzelportrait V1.0",
+      "reason": "Einmaliger Direktdownload lieferte HTTP 404. Durch die tatsächlich verfügbare aktuelle offizielle Binderquelle V1.0.1 ersetzt; alter Link nicht als funktionierend behauptet."
+    },
+    {
+      "title": "Li 1996 / PubMed 1993",
+      "reason": "Nicht abgerufen; die bereits bekannten Blocker werden nicht wiederholt."
+    }
+  ],
+  "media": {
+    "newPhotosVideosOrCopiedFigures": false,
+    "newDiagram": false,
+    "existingSchwarzerlePortraitAndPhotoUnchanged": true,
+    "ethLicence": "CC BY-NC-SA4.0: nur Fakten in eigenem Wortlaut, kein geschütztes Medium oder Originalabsatz übernommen."
+  },
+  "preservation": {
+    "existingFourLessons32QuestionsNineSourcesAndCourseDateUnchanged": true,
+    "datasetDateUnchanged": true,
+    "noNewCourseRouteGuideCategoryOrPortraitChange": true,
+    "positiveWholeObjectChecksRequiredFor198OldCourses1807Cards116Starters": true,
+    "canonicalAfternoonOnly": true
+  },
+  "question": {
+    "id": "schwarzerle-frankia-q1",
+    "preparedId": "wissen-ausbau-oekologie-leguminosen-stickstoff-2026-schwarzerle-frankia-q1",
+    "fourAnswers": 4,
+    "answerIndex": 1,
+    "standaloneStem": true,
+    "nativeFlashcardOnly": true
+  },
+  "independentFactualReviews": [
+    {
+      "path": "work/frankia-dec12-independent-fact-review/independent-v2-addendum.json",
+      "sha256": "2172edc9ccdcab9e9e93b29247fcfe0bda494a873c50e33e98b04f00d6b3f0b2"
+    },
+    {
+      "path": "work/frankia-dec12-independent-fact-review/independent-v3-addendum.json",
+      "sha256": "2b64734c04826e9fdbb58fdf686af3e361c633050fa2d3f15b574bf42651c061"
+    },
+    {
+      "path": "work/frankia-dec12-independent-fact-review/independent-v4-addendum.json",
+      "sha256": "acd5e6ba4c50416c71457270a5ae27d22664be646fbe163d12f48fd782934882"
+    }
+  ],
+  "implementationReview": "External proposal; final product/factual binding, tests, build and actual delivery recorded separately. No physical device or full-app certification."
+}

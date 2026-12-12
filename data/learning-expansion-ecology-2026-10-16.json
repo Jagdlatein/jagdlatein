@@ -1615,6 +1615,36 @@
           "url": "https://openstax.org/books/biology-2e/pages/46-3-biogeochemical-cycles",
           "organization": "OpenStax, Rice University",
           "supports": "Ammonifikation, Nitrifikation und Denitrifikation als unterschiedliche mikrobielle Umsetzungen; keine Übernahme globaler Mengen oder der Abbildung als Lehrmedium."
+        },
+        {
+          "label": "Nickel et al. 2001: Effect of Inoculation and Leaf Litter Amendment on Establishment of Nodule-Forming Frankia Populations in Soil",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+          "organization": "ETH Zürich, Paul Scherrer Institut, NJIT/Rutgers; Applied and Environmental Microbiology",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "schwarzerle-frankia"
+          ],
+          "supports": "Originalexperiment mit Alnus glutinosa: Knöllchenpartner Frankia und N2-Fixierung; Unterschiede zwischen Populationen unter untersuchten Bedingungen. Keine Feldrate, Menge oder Anweisung übertragen. Tatsächlich gelesen: Titel, Autoren, Abstract, Einleitung (102–115), Methodik (116–146) mit Rolle der 15N-Messung und Ergebnisse (147–200) einschliesslich Tabelle 1. Nicht als gesamte Volltextlektüre bezeichnet."
+        },
+        {
+          "label": "Rudow et al. 2024: Kurzportraits Baumarten, V1.0.1 / 08.01.2024, Schwarzerle, PDF-Seiten 14–15",
+          "url": "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+          "organization": "Fachstelle Gebirgswaldpflege GWP und ETH Zürich",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "schwarzerle-frankia"
+          ],
+          "supports": "Aktuelle ursprüngliche Fachübersicht: Schwarzerle / Alnus glutinosa und Frankia-Knöllchenbakterien als Mutualismus. Keine Fixierungsmenge und keine unabhängige Experimentwiederholung. Tatsächlich gelesen: Aktuelle offizielle Grundlagenseite, Impressum und Schwarzerle auf PDF-Seiten 14–15; lokaler PDF-Download mit HTTP 200 und beide Artenseiten visuell geprüft."
+        },
+        {
+          "label": "Universität Göttingen, Forstbotanischer Garten: Schwarzerle – Biologie und Ökologie, «Arbeitsteilung mit Bakterien»",
+          "url": "https://uni-goettingen.de/de/11024.html",
+          "organization": "Georg-August-Universität Göttingen, Forstbotanischer Garten und Pflanzengeographisches Arboretum",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "schwarzerle-frankia"
+          ],
+          "supports": "Unabhängige institutionelle Facherklärung: Frankia, Wurzelknöllchen und Luftstickstoff. Die universelle Formulierung «immer ausreichend» sowie Feldmengen und Düngevergleich werden ausdrücklich nicht übernommen. Tatsächlich gelesen: Gesamte Originalseite (53–71), besonders «Arbeitsteilung mit Bakterien» (66–69); keine Medienübernahme."
         }
       ],
       "lessons": [
@@ -1661,6 +1691,18 @@
           ],
           "takeaway": "Für den verbleibenden Vorrat zählen neben der Fixierung auch Abfuhr, Rückstände, Umsetzung und Verluste.",
           "exercise": "Erkläre, warum die gesamte Fixierungsleistung nicht als sofort verfügbare N-Menge der Folgepflanze gelten darf."
+        },
+        {
+          "id": "schwarzerle-frankia",
+          "title": "Schwarzerle: Frankia als Knöllchenpartner",
+          "reviewedOn": "2026-12-12",
+          "paragraphs": [
+            "Die Schwarzerle (Alnus glutinosa) kann an ihren Wurzeln Knöllchen mit Bakterien der Gattung Frankia bilden. Die Bakterien können molekularen Luftstickstoff N2 fixieren, also in gebundene Stickstoffverbindungen überführen. Diese biologische Umwandlung ist etwas anderes als die Aufnahme von bereits vorhandenem Nitrat aus dem Boden. Die Schwarzerle erweitert damit das zuvor an Klee und Erbse erklärte Knöllchenprinzip.",
+            "Der Vergleich der Partner ist wichtig: Bei geeigneten Leguminosen sind es Rhizobien, bei dieser Erlensymbiose Frankia. Ein Knöllchen allein nennt jedoch keine feste Fixierungsmenge. Welche Frankia-Population beteiligt ist und welche Bedingungen vorliegen, kann die Leistung beeinflussen. Der Originalversuch von Nickel und Kollegen an Schwarzerlen untersuchte diese Unterschiede unter kontrollierten Bedingungen; seine Ergebnisse sind keine allgemeine Mengenangabe für jedes Revier. Aus dem Fund folgt auch keine Düngungs- oder Bewirtschaftungsempfehlung."
+          ],
+          "takeaway": "Schwarzerle und Frankia: Knöllchensymbiose mit N2-Fixierung, ohne feste Leistungszahl.",
+          "exercise": "Vergleiche Schwarzerle und Klee: Welche Bakterienpartner werden zugeordnet, und welche Menge lässt sich aus einem Knöllchen allein nicht ableiten?",
+          "flashcardExpansion": true
         }
       ],
       "questions": [
@@ -2079,6 +2121,19 @@
           ],
           "answer": 1,
           "explain": "Eine Bilanz allein beschreibt weder den Zeitpunkt der Freisetzung noch die tatsächliche Pflanzenaufnahme."
+        },
+        {
+          "id": "schwarzerle-frankia-q1",
+          "lessonId": "schwarzerle-frankia",
+          "q": "Mit welchen Bakterien kann die Schwarzerle stickstofffixierende Wurzelknöllchen bilden?",
+          "options": [
+            "Rhizobien als typische Partner wie bei Klee.",
+            "Frankia-Bakterien als mikrobielle Partner.",
+            "Nitrifizierende Bakterien mit der Aufgabe, Luftstickstoff zu fixieren.",
+            "Die Baumwurzel fixiert N2 ohne Mikroorganismen."
+          ],
+          "answer": 1,
+          "explain": "Die Schwarzerle kann mit Frankia-Bakterien Wurzelknöllchen bilden. Diese Partner können N2 fixieren; ein Knöllchen allein beziffert keine feste Fixierungsmenge."
         }
       ]
     },
@@ -4364,6 +4419,25 @@
           "sourceRoles": {
             "https://www.uni-ulm.de/fileadmin/website_uni_ulm/nawi.inst.240/allgemeine/allgemeine_botanik_hoppe_v2.1.2.pdf": "Unabhängiger Hochschullehrtext: Abschnitt 5.5.2(a), gedruckte Seiten 5-8 und 5-9 (physische PDF-Seiten 84 und 85) tatsächlich gelesen, Seite 84 zusätzlich visuell geprüft. Allgemeiner innerer Blattbau, häufig längliche Palisadenzellen und unterschiedliche Ausprägung bei Sonnen- und Schattenblättern. Kein eigener Rotbuchenversuch, keine feste Schichtenzahl, keine Zahlenwerte und kein vollständiges Lesen aller PDF-Seiten behauptet.",
             "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2745.2012.02017.x": "Unabhängiger ökologischer Fachreview: frei lesbarer Originalvolltext, relevante Absätze in VI Morphology zu Palisadenzellen, Blattdicke und Sonnen-/Schattenblättern am selben Fagus-sylvatica-Baum tatsächlich gelesen. Synthese mit Verweisen unter anderem auf Aussenac und Ducrey 1977; diese zugrunde liegende Arbeit nicht als selbst gelesen ausgegeben. Keine neue experimentelle Replikation, keine Messwerte oder Bestandsprognose übernommen."
+          }
+        }
+      ]
+    },
+    {
+      "moduleId": "wissen-ausbau-oekologie-leguminosen-stickstoff-2026",
+      "lessonId": "schwarzerle-frankia",
+      "claims": [
+        {
+          "claim": "Die Schwarzerle (Alnus glutinosa) kann mit Bakterien der Gattung Frankia stickstofffixierende Wurzelknöllchen bilden.",
+          "sourceUrls": [
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/",
+            "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14",
+            "https://uni-goettingen.de/de/11024.html"
+          ],
+          "sourceRoles": {
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC92913/": "Originalexperiment mit Alnus glutinosa: Knöllchenpartner Frankia und N2-Fixierung; Unterschiede zwischen Populationen unter untersuchten Bedingungen. Keine Feldrate, Menge oder Anweisung übertragen. Tatsächlich gelesen: Titel, Autoren, Abstract, Einleitung (102–115), Methodik (116–146) mit Rolle der 15N-Messung und Ergebnisse (147–200) einschliesslich Tabelle 1. Nicht als gesamte Volltextlektüre bezeichnet.",
+            "https://ethz.ch/content/dam/ethz/special-interest/usys/ites/forest-ecology-dam/documents/Dendrologie/Grundlagen_Webseite_80er/baumarten_kurzportraits_1.0.1_binder_d_red.pdf#page=14": "Aktuelle ursprüngliche Fachübersicht: Schwarzerle / Alnus glutinosa und Frankia-Knöllchenbakterien als Mutualismus. Keine Fixierungsmenge und keine unabhängige Experimentwiederholung. Tatsächlich gelesen: Aktuelle offizielle Grundlagenseite, Impressum und Schwarzerle auf PDF-Seiten 14–15; lokaler PDF-Download mit HTTP 200 und beide Artenseiten visuell geprüft.",
+            "https://uni-goettingen.de/de/11024.html": "Unabhängige institutionelle Facherklärung: Frankia, Wurzelknöllchen und Luftstickstoff. Die universelle Formulierung «immer ausreichend» sowie Feldmengen und Düngevergleich werden ausdrücklich nicht übernommen. Tatsächlich gelesen: Gesamte Originalseite (53–71), besonders «Arbeitsteilung mit Bakterien» (66–69); keine Medienübernahme."
           }
         }
       ]
