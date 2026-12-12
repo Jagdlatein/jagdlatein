@@ -4,6 +4,7 @@ const { guttationBaselineFixture } = require('./helpers/guttation-addition-nov25
 const { fishGillBaselineFixture } = require('./helpers/fish-gill-addition-nov25.cjs');
 // Source reading is documented separately. These isolated regression checks
 // verify preservation and the real learning/quiz/card/print/offline adapters.
+const { stripOwlCombDataset } = require('./helpers/owl-comb-addition-dec12.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
 const { createLoader: createProjectLoader, local, root } = require('./helpers/project-module.cjs');
@@ -27,7 +28,7 @@ const createLoader = overrides => createProjectLoader([
 const { courseId, lessonId, questionIds, sourceURLs, stripAlulaAddition, stripAlulaDataset, alulaBaselineFixture } = require('./helpers/alula-addition-nov15.cjs');
 const revision = 'c5a015713b2fc7181af09f1dfca23bc57be53730';
 const rawPath = 'data/learning-expansion-wildlife-dogs-2026-10-16.json';
-const raw = JSON.parse(fs.readFileSync(path.join(root, rawPath), 'utf8'));
+const raw = stripOwlCombDataset(JSON.parse(fs.readFileSync(path.join(root, rawPath), 'utf8')));
 function historicalLoader() {
   const cache = new Map(), swc = local('next/dist/build/swc');
   function historic(relative) {

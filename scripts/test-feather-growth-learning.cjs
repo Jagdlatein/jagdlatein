@@ -1,3 +1,6 @@
+const { createBroodPatchHistoricalLoader, lateNovemberBaselineFixture } = require('./helpers/late-november-learning-baseline.cjs');
+const { novemberLearningBaselineFixture } = require('./helpers/november-learning-baseline.cjs');
+const { avianCecaBaselineFixture } = require('./helpers/avian-ceca-addition-oct29.cjs');
 const { practiceKnowledgeBaselineFixture } = require('./helpers/practice-knowledge-additions-oct29.cjs');
 const { linkedExamBaselineFixture } = require('./helpers/linked-exam-additions-oct29.cjs');
 const { sensesBaselineFixture } = require('./helpers/senses-learning-additions-oct29.cjs');
@@ -12,9 +15,10 @@ const { fishLateralLineBaselineFixture } = require('./helpers/fish-lateral-line-
 const test = require('node:test'), assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { createLoader: createProjectLoader, local } = require('./helpers/project-module.cjs');
-const createLoader = overrides => createProjectLoader(practiceKnowledgeBaselineFixture(linkedExamBaselineFixture(sensesBaselineFixture(dogLearningProcessesBaselineFixture(overrides)))));
+const createSnapshotLoader = overrides => createProjectLoader(practiceKnowledgeBaselineFixture(linkedExamBaselineFixture(sensesBaselineFixture(dogLearningProcessesBaselineFixture(overrides)))));
+const createLoader = overrides => createBroodPatchHistoricalLoader(createSnapshotLoader, overrides);
 const raw = stripFlightFeatherDataset(require('../data/learning-expansion-wildlife-dogs-2026-10-16.json'));
-const load = createLoader(plantEnergyBaselineFixture(adiposeBaselineFixture(flightFeatherBaselineFixture(firearmTermsBaselineFixture(digestiveIgnitionBaselineFixture(fishLateralLineBaselineFixture())))))), courseId = 'wissen-ausbau-federaufbau-funktion-2026', lessonId = 'federwachstum';
+const load = createLoader(plantEnergyBaselineFixture(adiposeBaselineFixture(flightFeatherBaselineFixture(firearmTermsBaselineFixture(digestiveIgnitionBaselineFixture(avianCecaBaselineFixture(novemberLearningBaselineFixture(lateNovemberBaselineFixture(fishLateralLineBaselineFixture()))))))))), courseId = 'wissen-ausbau-federaufbau-funktion-2026', lessonId = 'federwachstum';
 const questionId = 'federwachstum-blutversorgung', cardId = `flash-${courseId}-${questionId}`;
 const bto = 'https://www.bto.org/sites/default/files/moult-in-birds-web.pdf';
 const fsu = 'https://micro.magnet.fsu.edu/primer/techniques/fluorescence/gallery/downfeathers.html';

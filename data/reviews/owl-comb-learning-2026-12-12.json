@@ -1,0 +1,157 @@
+{
+  "state": "NARROW_OWL_COMB_SOURCE_REVIEW",
+  "reviewedOn": "2026-12-12",
+  "baselineCommit": "d61cac106fda579f89c1f2848b03be51a173830c",
+  "moduleId": "wissen-ausbau-federaufbau-funktion-2026",
+  "lessonId": "eulenkamm",
+  "wordCount": 112,
+  "scope": "Ein neuer Anhang im bestehenden Federkurs, eine Vier-Antwort-Frage und eine nativ abgeleitete Karte. Keine vollständige fachliche Neuprüfung des Altbestands oder der gesamten DACH-Prüfungsabdeckung.",
+  "candidateSha256": "666564a0f328e46aeeaec41e305bebc67c64baa11d5f8104f291f8fcbea6bd56",
+  "sourceLimits": "Die anatomische Morphometrie von Bachmann und Wagner, der separate Windkanalversuch von Geyer und Kollegen und das Cornell-Lehrposter sind keine drei unabhängigen akustischen Wiederholungen. Nur die konkret mehrfach gestützten Bauebenen und die Unterscheidung der Gefiedermerkmale gelangen in die native Chat-Evidenz. Der kleine, zwischen zwei Präparaten nicht einheitliche akustische Befund wird ausdrücklich Geyer zugeordnet und bleibt mit Grenzen im sichtbaren Lerntext.",
+  "claims": [
+    {
+      "claim": "Die Kammstrukturen an der Flügelvorderkante der Schleiereule werden von Federästen gebildet.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/",
+        "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf"
+      ],
+      "boundary": "Enge mehrfach gestützte Bauebenen-Zuordnung; keine Funktions- oder Messleistungsbehauptung.",
+      "role": "Mehrfach gestützte enge Anatomie beziehungsweise fachliche Einordnung"
+    },
+    {
+      "claim": "Kammartiger Vorderrand, fransige Ränder und samtige Oberfläche sind verschiedene Gefiedermerkmale im Zusammenhang mit geräuscharmem Eulenflug.",
+      "sourceUrls": [
+        "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf",
+        "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf"
+      ],
+      "boundary": "Anatomische Unterscheidung und fachliche Einordnung, keine universelle Lautlosigkeit oder Stärke eines Effekts.",
+      "role": "Mehrfach gestützte enge Anatomie beziehungsweise fachliche Einordnung"
+    },
+    {
+      "claim": "Geyer und Kollegen fanden einen kleinen, von Anstellung und Präparat abhängigen Kammbeitrag; die zwei untersuchten Flügel reagierten nicht in allen Vergleichen gleich.",
+      "sourceUrls": [
+        "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf"
+      ],
+      "boundary": "Nur die genannten präparierten Schleiereulenflügel unter untersuchten Windkanalbedingungen; keine universelle Lautlosigkeit, feste Wirkung jeder Art oder Flugsituation oder Feld-/Jagderfolgsgarantie.",
+      "role": "Ausdrücklich zugeordnete Einzelstudiengrenze im sichtbaren Lerntext; kein eigenständiger Mehrquellen-Chatclaim"
+    }
+  ],
+  "chatEvidence": [
+    {
+      "claim": "Die Kammstrukturen an der Flügelvorderkante der Schleiereule werden von Federästen gebildet.",
+      "sourceUrls": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/",
+        "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf"
+      ]
+    },
+    {
+      "claim": "Kammartiger Vorderrand, fransige Ränder und samtige Oberfläche sind verschiedene Gefiedermerkmale im Zusammenhang mit geräuscharmem Eulenflug.",
+      "sourceUrls": [
+        "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf",
+        "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "Bachmann und Wagner (2011): The three-dimensional shape of serrations at barn owl wings",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/",
+      "organization": "TU Darmstadt und RWTH Aachen; Journal of Anatomy",
+      "actuallyRead": "Titel/Autoren/Abstract; Introduction (78–88); Feather material und Methode (89–119); Results und Fig.-2-Legende (120–177); Discussion/Functional aspects und Einschränkungen (279–304). Kein Anspruch auf vollständige tabellarische Detailprüfung.",
+      "readOn": "2026-12-12",
+      "supports": "Eigene anatomische 3D-Morphometrie an damaliger Tyto alba pratincola, also amerikanischen Schleiereulen. Federastspitzen/Aussenfahne/äusserste Handschwinge; keine eigene universelle Akustikmessung oder pauschale DACH-Artenleistungsregel.",
+      "exclude": "Keine Winkel-, Längen-, Prozent- oder Schallwerte, kein Tierleistungsrang, keine Schallminderung als eigenes Experiment dieses Papers."
+    },
+    {
+      "title": "Geyer, Claus, Sarradj und Markus (2016): Silent Owl Flight – The Effect of the Leading Edge Comb on the Gliding Flight Noise",
+      "url": "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf",
+      "organization": "Brandenburgische Technische Universität Cottbus-Senftenberg; AIAA 2016-3017",
+      "actuallyRead": "Original-Konferenzpaper, 12 PDF-Seiten: Abstract/Introduction S.1–4; II.A Prepared Wings und eigene Mikroskopie S.4; II.D akustische Messmethodik S.7; III.B Flight Noise Measurements S.8–9; Schluss S.10–11. S.4,8,11 zusätzlich lokal gerendert und tatsächlich visuell gelesen.",
+      "readOn": "2026-12-12",
+      "supports": "Unabhängige Arbeitsgruppe: eigene mikroskopische Betrachtung des Kamms als Federäste sowie Vorher-/Nachher-Windkanaluntersuchung an zwei präparierten Schleiereulenflügeln. Akustischer Befund klein, von Anstellwinkel und Präparat abhängig; keine Wiederholung der 2011er 3D-Morphometrie.",
+      "exclude": "Kein universeller Freiland- oder Jagderfolg, keine feste Lautlosigkeitsgarantie, keine Laborwerte, keine Alula-Funktionserweiterung und kein Medienimport."
+    },
+    {
+      "title": "Cornell Lab of Ornithology / Bird Academy: The Wonderful World of Owls, Posterdatei Juli 2024, PDF-Seite 1",
+      "url": "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf",
+      "organization": "Cornell Lab of Ornithology / Bird Academy; Illustrationen Liz Wahid, 2022 Bartels Science Illustrator",
+      "actuallyRead": "Originalposter PDF-Seite1, Quiet Flight (kammartiger Vorderrand, fransiger Hinterrand, samtige Oberfläche) und verantwortliche Gestaltung; Poster lokal HTTP200 geladen, Text extrahiert und Seite1 tatsächlich visuell geprüft. Artenmasse und Hör-/Augendetails werden nicht übernommen.",
+      "readOn": "2026-12-12",
+      "supports": "Eigenständig verfasste fachliche Einordnung der drei zu trennenden Gefiedermerkmale. Keine Morphometrie, keine eigene unabhängige Wiederholung der Windkanalstudie; keine gleichmässige Wirkung aller Eulenarten behauptet.",
+      "exclude": "Keine Illustration/Fotografie/Originalabsätze übernehmen. Die plakative Zusage, man höre die Eule nicht, und der pauschale Strömungsmechanismus werden nicht wörtlich oder uneingeschränkt übertragen."
+    }
+  ],
+  "existingContext": {
+    "fullCurriculumCanonicalRead": true,
+    "all198CourseHeadingsRecorded": true,
+    "glossarySpeciesAndQuestionCorpusSearchedInImmutableGit": true,
+    "keywordHitsFile": "canonical-keyword-hits.txt",
+    "existingRelatedSections": [
+      "feinbau",
+      "schwingen",
+      "alula",
+      "gesichtsschleier in separate Vogelkörper course",
+      "caecotrophie/blinddarm in separate Verdauungsvergleich course"
+    ],
+    "existingLegacyQuestion": {
+      "id": "DE-wk-uhu-schwingen-97",
+      "q": "Wodurch fliegt der Uhu besonders geräuscharm?",
+      "correct": "Besonderer Aufbau der Schwingenfedern",
+      "explanation": "Spezielle Schwingenstruktur dämpft Fluggeräusche.",
+      "newDepth": "Existing question names a general wing-feather adaptation, but no lesson explains the comb, its feather-branch level or the limited experimental evidence. The proposed question asks the anatomical construction, not the same general why-question."
+    },
+    "notNew": "Keine neue Erklärung von Federohren/Gesichtsschleier, Caecotrophie oder Alula. Allgemeiner Federbau und Schwingenansatz bleiben Voraussetzung."
+  },
+  "experimentalBoundary": {
+    "morphometryStudyNotAcousticReplication": true,
+    "functionalStudyOnlySourceIndex": 1,
+    "lessonExplicitlyAttributesAuthorsAndPreparedWings": true,
+    "twoSpecimensNotAllComparisonsAgree": true,
+    "noNumericLaboratoryResultsTransferred": true,
+    "noClaimAllOwlsOrAbsoluteSilence": true,
+    "posterNotExperimentOrPerformanceProof": true
+  },
+  "media": {
+    "newPhotosVideosOrCopiedFigures": false,
+    "newDiagram": false,
+    "sourcePdfsAndRendersOnlyForReview": true
+  },
+  "excludedSources": [
+    {
+      "url": "https://academic.oup.com/biolinnean/article/135/1/84/6446340",
+      "reason": "One original publisher open returned InternalError. Search excerpts are not called a read full original. Not used as product evidence."
+    },
+    {
+      "url": "https://escholarship.org/uc/item/2b35r9pd",
+      "reason": "Official original repository landing returned robot challenge; not bypassed or retried."
+    },
+    {
+      "url": "https://www.dropbox.com/scl/fi/y4kn5xtixnsckuysjnllw/LePiane-2021-Quiet-flight-the-leading-edge-comb-and-their-ecological-correlates-in-owls-Strigiformes.pdf?dl=1&rlkey=pa6exz3nlb5en8bu7v4yx5c5k",
+      "reason": "Author lab officially links this public original PDF. Standard download open returned InternalError; no additional variants attempted."
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7671161/",
+      "reason": "Original independent review open returned browser challenge; one legitimate publisher fallback also InternalError. Excluded, no loops."
+    },
+    {
+      "url": "https://www.zoologicalmuseum.nl/en/european-owl-special/",
+      "reason": "Read, but uses barbules where the original morphology papers identify barbs. Its detailed leading-edge mechanism is not needed or used. No reproduction of its photos or broad functionality claims."
+    }
+  ],
+  "preservation": {
+    "oldCourseDate": "2026-10-16",
+    "oldDatasetDate": "2026-10-16",
+    "newLessonDate": "2026-12-12",
+    "oldLessons": 11,
+    "oldQuestions": 27,
+    "oldSources": 17,
+    "oldCourses": 198,
+    "oldCards": 1808,
+    "oldStarterCards": 116,
+    "newLessons": 1,
+    "newQuestions": 1,
+    "nativeCards": 1,
+    "newLessonScopedSources": 3,
+    "newRouteCategoryGuideOrPortrait": false
+  }
+}

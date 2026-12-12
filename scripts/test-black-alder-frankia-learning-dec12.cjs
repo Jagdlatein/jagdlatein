@@ -1,5 +1,6 @@
 // Whole-object preservation and actual reader/quiz/export integration.
 // Scientific source reading has separate evidence. No network, accounts or device.
+const { owlCombBaselineFixture } = require('./helpers/owl-comb-addition-dec12.cjs');
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -8,7 +9,7 @@ const { addition, newQuestionId, newCardId, expectedHashes, assertExact, stripFr
 const baseline = '46ebf372db39d434e42c4ad7765edfc4a5841ad7';
 const React = local('react'), { renderToStaticMarkup } = local('react-dom/server');
 const image = ({ priority, fill, ...props }) => React.createElement('img', props);
-const load = createLoader({ 'next/image': image });
+const load = createLoader(owlCombBaselineFixture({ 'next/image': image }));
 function previousLoader() {
   const cache = new Map();
   return function read(relative) {
@@ -174,6 +175,7 @@ test('Historical compatibility delegates through the pinned Frankia appendix whi
   const helperFile='scripts/helpers/beech-sun-shade-addition-dec12.cjs',testFile='scripts/test-beech-sun-shade-learning-dec12.cjs';
   const original=file=>execFileSync('git',['show',baseline+':'+file],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n');
   let helper=fs.readFileSync(path.join(root,helperFile),'utf8').replace(/\r\n/g,'\n');
+  helper=helper.replace("const { owlCombBaselineFixture } = require('./owl-comb-addition-dec12.cjs');\n",'').replace("  overrides = owlCombBaselineFixture(overrides);\n",'');
   helper=helper.replace("const { stripFrankiaCourse, stripFrankiaDataset, stripFrankiaCards } = require('./black-alder-frankia-addition-dec12.cjs');\n",'');
   for(const [name,input] of [['stripFrankiaCourse','course'],['stripFrankiaDataset','data'],['stripFrankiaCards','cards']]) helper=helper.replace('  '+input+' = '+name+'('+input+');\n','');
   assert.equal(helper,original(helperFile));

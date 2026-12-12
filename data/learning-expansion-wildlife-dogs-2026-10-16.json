@@ -500,6 +500,36 @@
             "alula"
           ],
           "supports": "Scientific Reports 10, 7905, DOI 10.1038/s41598-020-63181-7: Originalabstract über PubMed sowie Originalvolltext beim Publisher, besonders Abstract, Einleitung und Methoden, für den Quellenabgleich tatsächlich gelesen. Alula am Daumen in Handgelenksnähe; eigene Modellflügel-Windkanalversuche und Vergleich mit Präparaten stützen die enge Auftriebsfunktion bei langsamem, stark angestelltem Flug. Eigenständige Untersuchung, keine identische Wiederholung von Lee 2015. Kein Zahlenvergleich und keine Optimalaussage für alle Arten."
+        },
+        {
+          "label": "Bachmann und Wagner (2011): The three-dimensional shape of serrations at barn owl wings",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/",
+          "organization": "TU Darmstadt und RWTH Aachen; Journal of Anatomy",
+          "supports": "Eigene anatomische 3D-Morphometrie an damaliger Tyto alba pratincola, also amerikanischen Schleiereulen. Federastspitzen/Aussenfahne/äusserste Handschwinge; keine eigene universelle Akustikmessung oder pauschale DACH-Artenleistungsregel.",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "eulenkamm"
+          ]
+        },
+        {
+          "label": "Geyer, Claus, Sarradj und Markus (2016): Silent Owl Flight – The Effect of the Leading Edge Comb on the Gliding Flight Noise",
+          "url": "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf",
+          "organization": "Brandenburgische Technische Universität Cottbus-Senftenberg; AIAA 2016-3017",
+          "supports": "Unabhängige Arbeitsgruppe: eigene mikroskopische Betrachtung des Kamms als Federäste sowie Vorher-/Nachher-Windkanaluntersuchung an zwei präparierten Schleiereulenflügeln. Akustischer Befund klein, von Anstellwinkel und Präparat abhängig; keine Wiederholung der 2011er 3D-Morphometrie.",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "eulenkamm"
+          ]
+        },
+        {
+          "label": "Cornell Lab of Ornithology / Bird Academy: The Wonderful World of Owls, Posterdatei Juli 2024, PDF-Seite 1",
+          "url": "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf",
+          "organization": "Cornell Lab of Ornithology / Bird Academy; Illustrationen Liz Wahid, 2022 Bartels Science Illustrator",
+          "supports": "Eigenständig verfasste fachliche Einordnung der drei zu trennenden Gefiedermerkmale. Keine Morphometrie, keine eigene unabhängige Wiederholung der Windkanalstudie; keine gleichmässige Wirkung aller Eulenarten behauptet.",
+          "checkedOn": "2026-12-12",
+          "lessonIds": [
+            "eulenkamm"
+          ]
         }
       ],
       "lessons": [
@@ -633,6 +663,18 @@
           ],
           "takeaway": "Die Alula sitzt am Daumen nahe der Flügelvorderkante und kann bei langsamem, stark angestelltem Flug den Auftrieb unterstützen.",
           "exercise": "Beschrifte in einem eigenen Begriffsschema Daumenfittich, Hand- und Armschwingen sowie Steuerfedern. Erkläre Ort und Funktionsbeitrag getrennt; bewerte keine Flugleistung aus einem entfernten Film."
+        },
+        {
+          "id": "eulenkamm",
+          "title": "Eulenschwingen: Kamm aus Federästen",
+          "reviewedOn": "2026-12-12",
+          "paragraphs": [
+            "An der Flügelvorderkante einer Schleiereule kann ein kammartiger Federrand liegen. Seine Zähnchen sind keine zusätzlichen ganzen Federn. Bachmann und Wagner beschrieben an amerikanischen Schleiereulen, wie Spitzen einzelner Federäste an der Aussenfahne der äussersten Handschwinge frei abstehen und sich nach oben biegen. Das verfeinert den Aufbau aus Schaft, Ästen und Strahlen.",
+            "Den Kamm unterscheidest du von fransigen Hinterrändern und der samtigen Federoberfläche. Diese Merkmale werden mit geräuscharmem Flug verbunden. Geyer und Kollegen untersuchten präparierte Schleiereulenflügel im Windkanal. Ihre Ergebnisse deuten auf einen kleinen geräuschmindernden Kammbeitrag bei stark angestellten Flügeln hin; die beiden Flügel reagierten nicht in allen Vergleichen gleich. Daraus folgt weder völlige Lautlosigkeit noch eine feste Wirkung für jede Art und Flugsituation."
+          ],
+          "takeaway": "Der Kammrand besteht aus Federastspitzen; Kamm, Fransen und samtige Oberfläche sind verschiedene Gefiedermerkmale.",
+          "exercise": "Beschrifte Schaft, Federast und frei abstehende Astspitze in einer eigenen Lernskizze. Trenne einen Präparatbefund von einer Aussage über das Fluggeräusch eines lebenden Vogels.",
+          "flashcardExpansion": true
         }
       ],
       "questions": [
@@ -986,6 +1028,19 @@
           ],
           "answer": 3,
           "explain": "Die Alula kann beim langsamen Flug und hoher Flügelanstellung den Auftrieb unterstützen und Strömungsabriss hinauszögern. Die Wirkung ist von Art und Flugsituation abhängig; daraus folgt keine Garantie einer sicheren Landung."
+        },
+        {
+          "id": "eulenkamm-baustufe",
+          "lessonId": "eulenkamm",
+          "q": "Woraus besteht der kammartige Vorderrand an den äusseren Schwingen einer Schleiereule?",
+          "options": [
+            "Aus frei abstehenden Spitzen einzelner Federäste.",
+            "Aus einer Zackenreihe des durchgehenden Federschafts.",
+            "Aus zusätzlichen ganzen Federn zwischen den Handschwingen.",
+            "Aus den Häkchen, die benachbarte Federäste miteinander verbinden."
+          ],
+          "answer": 0,
+          "explain": "Die Kammzähnchen gehören zu frei abstehenden Spitzen von Federästen an der Aussenfahne. Der Federschaft, eine ganze zusätzliche Feder und die Verbindungshäkchen sind andere Baustufen."
         }
       ]
     },
@@ -2860,6 +2915,34 @@
             "https://academy.allaboutbirds.org/feathers-article/": "Vorhandener unverändert datierter Kursbeleg: Feather Anatomy, Tail feathers sowie Down und Feather structure tatsächlich gelesen; Schwanzfedern unterstützen Steuerung, lockere Dunen halten körpernahe Luft fest. Keine universellen Federzahlen übernommen.",
             "https://www.bto.org/sites/default/files/moult-in-birds-web.pdf": "Vorhandener unverändert datierter Kursbeleg: gedruckte S. 13 Rectrices ordnet die Federgruppe dem Schwanz zu; S. 15 Streamlining and insulation erklärt körpernahe Luft und Beitrag der Dunen zur Isolation. Kein eigenständiger Beleg für jede einzelne Richtungsbewegung.",
             "https://www.sciencelearn.org.nz/resources/308-feathers-and-flight": "Vorhandener unverändert datierter unabhängiger Kursbeleg: Abschnitt Rectrices erklärt den Steuerbeitrag des Schwanzes. Dieser Teil bestätigt Cornell unabhängig; keine neue experimentelle Messung oder allgemeine Leistungsquote."
+          }
+        }
+      ]
+    },
+    {
+      "moduleId": "wissen-ausbau-federaufbau-funktion-2026",
+      "lessonId": "eulenkamm",
+      "claims": [
+        {
+          "claim": "Die Kammstrukturen an der Flügelvorderkante der Schleiereule werden von Federästen gebildet.",
+          "sourceUrls": [
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/",
+            "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf"
+          ],
+          "sourceRoles": {
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3162239/": "Eigene anatomische 3D-Morphometrie an damaliger Tyto alba pratincola, also amerikanischen Schleiereulen. Federastspitzen/Aussenfahne/äusserste Handschwinge; keine eigene universelle Akustikmessung oder pauschale DACH-Artenleistungsregel.",
+            "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf": "Unabhängige Arbeitsgruppe: eigene mikroskopische Betrachtung des Kamms als Federäste sowie Vorher-/Nachher-Windkanaluntersuchung an zwei präparierten Schleiereulenflügeln. Akustischer Befund klein, von Anstellwinkel und Präparat abhängig; keine Wiederholung der 2011er 3D-Morphometrie."
+          }
+        },
+        {
+          "claim": "Kammartiger Vorderrand, fransige Ränder und samtige Oberfläche sind verschiedene Gefiedermerkmale im Zusammenhang mit geräuscharmem Eulenflug.",
+          "sourceUrls": [
+            "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf",
+            "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf"
+          ],
+          "sourceRoles": {
+            "https://www-docs.b-tu.de/fg-akustik/public/veroeffentlichungen/geyer_owl_aiaa2016.pdf": "Unabhängige Arbeitsgruppe: eigene mikroskopische Betrachtung des Kamms als Federäste sowie Vorher-/Nachher-Windkanaluntersuchung an zwei präparierten Schleiereulenflügeln. Akustischer Befund klein, von Anstellwinkel und Präparat abhängig; keine Wiederholung der 2011er 3D-Morphometrie.",
+            "https://dl.allaboutbirds.org/hubfs/Bird%20Academy/WonderfulWorldOwlsPoster_July%202024.pdf": "Eigenständig verfasste fachliche Einordnung der drei zu trennenden Gefiedermerkmale. Keine Morphometrie, keine eigene unabhängige Wiederholung der Windkanalstudie; keine gleichmässige Wirkung aller Eulenarten behauptet."
           }
         }
       ]

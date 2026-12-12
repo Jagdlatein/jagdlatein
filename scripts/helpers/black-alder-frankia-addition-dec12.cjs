@@ -1,5 +1,6 @@
 // Remove only the separately reviewed, fully pinned Schwarzerle appendix.
 // Frozen from the approved new objects; never derive these hashes from input.
+const { owlCombBaselineFixture } = require('./owl-comb-addition-dec12.cjs');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const expectedHashes = Object.freeze({
@@ -71,6 +72,7 @@ function stripFrankiaCards(cards) {
 }
 
 function frankiaBaselineFixture(overrides = {}) {
+  overrides = owlCombBaselineFixture(overrides);
   const key = '../data/learning-expansion-ecology-2026-10-16.json';
   const data = Object.hasOwn(overrides, key) ? overrides[key] : require('../../data/learning-expansion-ecology-2026-10-16.json');
   return { ...overrides, [key]: stripFrankiaDataset(data) };

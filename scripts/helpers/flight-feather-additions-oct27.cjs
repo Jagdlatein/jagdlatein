@@ -1,5 +1,6 @@
 // Exact editorial appendix projection for historical fixtures. Every unrelated
 // field, object and array order remains part of the original full-object check.
+const { stripFeatherFieldsAddition, stripFeatherFieldsDataset } = require('./feather-fields-additions-nov08.cjs');
 const courseId = 'wissen-ausbau-federaufbau-funktion-2026';
 const lessonIds = ['schwingen', 'steuerfedern'];
 const questionIds = ['schwingen-ansatz', 'schwingen-flugrollen', 'steuerfedern-ort-funktion'];
@@ -11,6 +12,7 @@ function isFlightFeatherEvidence(item) {
   return item.moduleId === courseId && lessonIds.includes(item.lessonId);
 }
 function stripFlightFeatherAddition(module) {
+  module = stripFeatherFieldsAddition(module);
   if (module.id !== courseId) return module;
   return { ...module,
     lessons: module.lessons.filter(item => !lessonIds.includes(item.id)),
@@ -19,6 +21,7 @@ function stripFlightFeatherAddition(module) {
   };
 }
 function stripFlightFeatherDataset(dataset) {
+  dataset = stripFeatherFieldsDataset(dataset);
   return { ...dataset, modules: dataset.modules.map(stripFlightFeatherAddition),
     evidence: dataset.evidence.filter(item => !isFlightFeatherEvidence(item)) };
 }

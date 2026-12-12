@@ -1,5 +1,6 @@
 // Historical fixtures isolate only this explicitly reviewed lesson appendix.
 // Future/unrelated objects remain visible in every positive baseline check.
+const { stripOwlCombCourse, stripOwlCombDataset } = require('./owl-comb-addition-dec12.cjs');
 const courseId = 'wissen-ausbau-federaufbau-funktion-2026';
 const lessonId = 'alula';
 const questionIds = ['alula-lage', 'alula-funktion'];
@@ -10,6 +11,7 @@ const sourceURLs = [
 ];
 const newSource = source => sourceURLs.includes(source.url) && source.checkedOn === '2026-11-15' && JSON.stringify(source.lessonIds) === '["alula"]';
 function stripAlulaAddition(module) {
+  module = stripOwlCombCourse(module);
   if (module?.id !== courseId) return module;
   return { ...module,
     lessons: module.lessons.filter(item => item.id !== lessonId),
@@ -18,6 +20,7 @@ function stripAlulaAddition(module) {
   };
 }
 function stripAlulaDataset(dataset) {
+  dataset = stripOwlCombDataset(dataset);
   return { ...dataset, modules: dataset.modules.map(stripAlulaAddition),
     evidence: dataset.evidence.filter(item => !(item.moduleId === courseId && item.lessonId === lessonId)),
   };

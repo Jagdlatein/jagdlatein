@@ -1,5 +1,6 @@
 // Historical views remove only this exact separately source-reviewed appendix.
 // The live delta suite keeps the whole previous 4f5f620 corpus, including Leaf.
+const { owlCombBaselineFixture } = require('./owl-comb-addition-dec12.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -101,7 +102,7 @@ function approvedLearningFixture(overrides = {}) {
     assert.equal(createHash('sha256').update(bytes).digest('hex'), approvedHash);
     approvedAfternoon = JSON.parse(bytes.toString('utf8'));
   }
-  return { ...overrides, [afternoonKey]: structuredClone(approvedAfternoon) };
+  return owlCombBaselineFixture({ ...overrides, [afternoonKey]: structuredClone(approvedAfternoon) });
 }
 function medullaBaselineFixture(overrides = {}) {
   const dataset = Object.hasOwn(overrides, biologyKey) ? overrides[biologyKey] : require('../../data/learning-expansion-biology-2026-10-16.json');
@@ -116,6 +117,7 @@ function createMedullaHistoricalLoader(buildLoader, overrides = {}) {
     const filename = path.resolve(root, relative);
     if (filename === path.join(root, 'data/learning-expansion-biology-2026-10-16.json')) return fixtures[biologyKey];
     if (filename === path.join(root, 'data/learning-expansion-afternoon-2026-10-16.json')) return fixtures[afternoonKey];
+    if (filename === path.join(root, 'data/learning-expansion-wildlife-dogs-2026-10-16.json')) return fixtures['../data/learning-expansion-wildlife-dogs-2026-10-16.json'];
     return read(relative);
   };
 }
