@@ -206,6 +206,16 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
       && router.isReady !== false && quizView.current === quizOrigin && quizCatalog.current === catalog;
   }
 
+  function openQuizPanel(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!currentQuizAction()) return;
+    cancelSelectionFocus();
+    panelTarget.current = "quiz-heading";
+    setSourcesOpen(false); setQuizOpen(true);
+    setPanelRevision(value => value + 1);
+  }
+
   function mistakeLesson(item) {
     if (!module.questions.includes(item) || typeof item.lessonId !== "string") return null;
     const matches = module.lessons.filter(entry => entry.id === item.lessonId);
@@ -281,7 +291,7 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
               </div>
             </nav>
             {lessonError && <p role="alert">{lessonError}</p>}
-            {lessonQuestions.length > 0 && <button type="button" className={styles.secondaryButton} data-course-lesson-practice={lesson.id} disabled={quizPaused || !runCatalogCurrent || router.isReady === false} aria-label={`${lesson.title}: ${lessonQuestions.length} Fragen üben`} onClick={practiceCurrentLesson}>Lektion üben</button>}
+            {lessonQuestions.length > 0 && <button type="button" className={styles.secondaryButton} data-course-lesson-practice={lesson.id} disabled={quizPaused || !runCatalogCurrent || router.isReady === false} aria-label={`${lesson.title}: ${lessonQuestions.length} ${lessonQuestions.length === 1 ? "Frage" : "Fragen"} üben`} onClick={practiceCurrentLesson}>Lektion üben</button>}
             {videos.length > 0 && <nav aria-label="Videos"><h3>Videos</h3><ul className={styles.sources}>{videos.map(video => <li key={video.id}><Link href={video.href} prefetch={false}>{video.title}</Link></li>)}</ul></nav>}
             <CourseWildlifeLinks links={wildlifeLinks} lessonId={module.lessons[lessonIndex].id} />
             <CourseBreedLinks moduleId={module.id} lessonId={module.lessons[lessonIndex].id} />
@@ -299,10 +309,10 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
               <LessonDiagram diagram={lesson.diagram} />
               <aside className={styles.takeaway}><h3>Merke dir</h3><p>{lesson.takeaway}</p></aside>
               <aside className={styles.exercise}><h3>Zum Nachdenken</h3><p>{lesson.exercise}</p></aside>
-              {flashcards?.lessons?.[lesson.id] > 0 && <p className={styles.lessonCards}><Link href={{ pathname: "/lernen/lernkarten", query: { kurs: module.id, lektion: lesson.id } }} prefetch={false}>Diese Lektion mit {flashcards.lessons[lesson.id]} Lernkarten wiederholen</Link></p>}
+              {flashcards?.lessons?.[lesson.id] > 0 && <p className={styles.lessonCards}><Link href={{ pathname: "/lernen/lernkarten", query: { kurs: module.id, lektion: lesson.id } }} prefetch={false}>Diese Lektion mit {flashcards.lessons[lesson.id]} {flashcards.lessons[lesson.id] === 1 ? "Lernkarte" : "Lernkarten"} wiederholen</Link></p>}
               <div className={styles.actions}>
                 {lessonIndex > 0 && <button type="button" className={styles.secondaryButton} onClick={() => selectLesson(lessonIndex - 1)}>Vorherige Lektion</button>}
-                {lessonIndex + 1 < module.lessons.length ? <button type="button" className={styles.button} onClick={() => selectLesson(lessonIndex + 1)}>Nächste Lektion</button> : <a href="#wissenscheck" onClick={() => setQuizOpen(true)} className={styles.button}>Zum Wissenscheck</a>}
+                {lessonIndex + 1 < module.lessons.length ? <button type="button" className={styles.button} onClick={() => selectLesson(lessonIndex + 1)}>Nächste Lektion</button> : <a href="#wissenscheck" onClick={openQuizPanel} className={styles.button}>Zum Wissenscheck</a>}
               </div>
             </article>
           </div>
