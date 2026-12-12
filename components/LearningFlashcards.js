@@ -15,9 +15,21 @@ import styles from "../styles/LearningFlashcards.module.css";
 
 const EMPTY_REVIEW = { version: 1, cards: {} };
 export const normalizeFlashcardSearch = value => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+function keyboardSearchSpelling(value) {
+  // Expand actual umlauts only. Ordinary words such as "neue" or "Mauer"
+  // keep their letters; the original accent-insensitive search remains valid.
+  return normalizeFlashcardSearch(String(value || "").normalize("NFC").replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue"));
+}
 export function filterFlashcards(cards, category = "all", query = "", selection = null) {
   const terms = normalizeFlashcardSearch(query).split(" ").filter(Boolean);
-  return cards.filter(card => matchesFlashcardSelection(card, selection) && (category === "all" || card.categoryId === category) && terms.every(term => normalizeFlashcardSearch([card.question, card.answer, card.explanation, card.categoryTitle, card.moduleTitle, card.context, card.lessonTitle].join(" ")).includes(term)));
+  const keyboardTerms = keyboardSearchSpelling(query).split(" ").filter(Boolean);
+  return cards.filter(card => {
+    if (!matchesFlashcardSelection(card, selection) || category !== "all" && card.categoryId !== category) return false;
+    if (!terms.length) return true;
+    const text = [card.question, card.answer, card.explanation, card.categoryTitle, card.moduleTitle, card.context, card.lessonTitle].join(" ");
+    const original = normalizeFlashcardSearch(text), keyboard = keyboardSearchSpelling(text);
+    return terms.every((term, index) => original.includes(term) || keyboard.includes(keyboardTerms[index]));
+  });
 }
 export function FlashcardSelectionNotice({ selection, onNavigate }) {
   if (!selection) return null;
