@@ -23,9 +23,18 @@ function localDateInput(value = new Date().toISOString()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 }
 
+function teamAddress() {
+  if (typeof window === "undefined") return null;
+  try {
+    const location = window.location;
+    return location && [location.pathname, location.search, location.hash].every(value => typeof value === "string") ?
+      location.pathname + location.search + location.hash : undefined;
+  } catch { return undefined; }
+}
+
 // Account/group records stay in memory. Invitation secrets use URL fragments,
 // are removed from the address bar and are only redeemed by an explicit action.
-export default function RevierTeam({ accountKey = "", personalSettings = null, isCurrent = alwaysCurrent }) {
+export default function RevierTeam({ accountKey = "", personalSettings = null, routePath, isCurrent = alwaysCurrent }) {
   const [data, setData] = useState(emptyState);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [name, setName] = useState(""), [token, setToken] = useState(""), [displayName, setDisplayName] = useState("");
@@ -39,10 +48,20 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
   const propAccount = useRef(accountKey), personal = useRef(personalSettings);
   const parentGuard = useRef(isCurrent); parentGuard.current = isCurrent;
   propAccount.current = accountKey; personal.current = personalSettings;
-  const origin = useMemo(() => ({}), [accountKey, data.accountKey, data.team?.id, data.team?.revision]);
+  // A local form render must never approve a different browser address.
+  // Only the current invitation lifecycle may advance this exact ticket.
+  const addressScope = useMemo(() => ({ address: routePath === undefined ? teamAddress() : routePath, invitationToken: null, retired: false }), [accountKey, routePath]);
+  const currentAddressScope = useRef(addressScope); currentAddressScope.current = addressScope;
+  const origin = useMemo(() => ({}), [accountKey, data.accountKey, data.team?.id, data.team?.revision, addressScope]);
   const currentOrigin = useRef(origin); currentOrigin.current = origin;
   const team = data.team;
-  const parentActive = () => { try { return typeof isCurrent === "function" && isCurrent() === true && typeof parentGuard.current === "function" && parentGuard.current() === true; } catch { return false; } };
+  const parentContextActive = () => { try { return typeof isCurrent === "function" && isCurrent() === true && typeof parentGuard.current === "function" && parentGuard.current() === true; } catch { return false; } };
+  const addressActive = () => {
+    if (currentAddressScope.current !== addressScope || addressScope.retired) return false;
+    if (typeof addressScope.address !== "string" || teamAddress() !== addressScope.address) { addressScope.retired = true; return false; }
+    return true;
+  };
+  const parentActive = () => addressActive() && parentContextActive();
   const signedHere = Boolean(REVIER_TEAM_UUID_PATTERN.test(accountKey) && accountKey === data.accountKey && parentActive());
   const current = captured => Boolean(lifecycle.current?.alive && currentOrigin.current === captured && signedHere && propAccount.current === accountKey && parentActive());
 
@@ -105,14 +124,22 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
   useEffect(() => {
     const life = { alive: true }; lifecycle.current = life;
     busyRef.current = false; setData(emptyState()); setError(""); setNotice(""); setInvitationLink(""); setShareConfirmed(false); setDeleteConfirmed(false);
-    setName(""); setToken(""); setDisplayName(""); setInviteRole("viewer");
+    setName(""); setToken(addressScope.invitationToken || ""); setDisplayName(""); setInviteRole("viewer");
     setShareId(""); setImportPreview(null); setEntry(null); entrySession.current = null; shareChoice.current = { id: "", confirmed: false }; inviteChoice.current = "viewer"; deletionChoice.current = false;
     request(null, null, true, life);
     if (typeof window !== "undefined") {
       const match = window.location.hash.match(/^#gruppe-einladung=([A-Za-z0-9_-]{43})$/);
-      if (match) {
-        setToken(match[1]);
-        window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#gruppe`);
+      if (match && addressScope.invitationToken === null && parentActive() && lifecycle.current === life && life.alive) {
+        const nextAddress = window.location.pathname + window.location.search + "#gruppe";
+        try {
+          window.history.replaceState(window.history.state, "", nextAddress);
+          // Native replaceState emits no navigation event. Check the exact
+          // result and parent again before accepting this one owned transition.
+          if (currentAddressScope.current === addressScope && !addressScope.retired && lifecycle.current === life && life.alive &&
+              propAccount.current === accountKey && parentContextActive() && teamAddress() === nextAddress) {
+            addressScope.address = nextAddress; addressScope.invitationToken = match[1]; setToken(match[1]);
+          } else addressScope.retired = true;
+        } catch { addressScope.retired = true; }
       }
     }
     const stop = () => {
@@ -123,7 +150,7 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, i
     const logout = () => { stop(); entrySession.current = null; shareChoice.current = { id: "", confirmed: false }; deletionChoice.current = false; setData(emptyState()); setToken(""); setDisplayName(""); setName(""); setInvitationLink(""); setEntry(null); setImportPreview(null); setShareConfirmed(false); setDeleteConfirmed(false); setBusy(false); };
     window.addEventListener("jagdlatein-logout", logout);
     return () => { stop(); window.removeEventListener("jagdlatein-logout", logout); };
-  }, [accountKey]); // All account switches start a new independent lifetime.
+  }, [accountKey, addressScope]); // Confirmed route/account changes start a new independent lifetime.
 
   useEffect(() => { ++fileJob.current; entrySession.current = null; shareChoice.current = { id: shareId, confirmed: false }; deletionChoice.current = false; setImportPreview(null); setEntry(null); setShareConfirmed(false); setDeleteConfirmed(false); }, [team?.id, team?.revision]);
 

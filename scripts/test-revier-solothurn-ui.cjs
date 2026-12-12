@@ -185,10 +185,20 @@ for (const region of ['BE', 'GE']) test(`${region} empty-boundary DOM offers a G
   assert.equal(h.props.territory.boundary, null); assert.equal(h.created.length, 0); assert.equal(h.external.length, 0);
 });
 
-for (const region of ['BE', 'GE']) test(`${region} picker shows its correct hunting system and local sketch import without fetching a lease catalogue`, async t => {
+for (const region of ['BE', 'GE']) test(region === 'BE' ? 'BE picker shows its current Wildraum reference role without automatic lease loading or adoption' : `${region} picker shows its correct hunting system and local sketch import without fetching a lease catalogue`, async t => {
   const h = await picker.fixture(t, { territory: { id: `synthetic-${region}`, country: 'CH', region } });
   const text = h.dom.window.document.body.textContent;
-  assert.match(text, region === 'GE' ? /Regiejagd/ : /Patentjagd/); assert.match(text, /Gebietsskizze.*importieren/);
+  assert.match(text, region === 'GE' ? /Regiejagd/ : /Patentjagd/);
+  if (region === 'BE') {
+    // Bern now has a management reference layer. The separate native empty-
+    // boundary cases above still prove that the local sketch tools can open.
+    assert.match(text, /Wildräume Bern/);
+    assert.match(text, /keine privaten Pachtreviere/);
+    assert.equal(h.button('Wildräume abrufen').disabled, false);
+    const buttons = [...h.dom.window.document.querySelectorAll('button')];
+    assert.equal(buttons.some(node => node.textContent === 'Verfügbare Reviere abrufen'), false);
+    assert.equal(buttons.some(node => /Grenze zur Vorschau|Zur Importvorschau/.test(node.textContent)), false);
+  } else assert.match(text, /Gebietsskizze.*importieren/);
   assert.doesNotMatch(text, /Reviergrenze zuweisen|Amtliches Revier auswählen/);
   assert.equal(h.requests.length, 0); assert.equal(h.selected.length, 0);
 });
