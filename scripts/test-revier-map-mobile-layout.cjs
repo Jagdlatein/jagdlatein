@@ -183,6 +183,37 @@ for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} rail bu
   }
 });
 
+test('The windrose stays on the left, above chat on tall maps and beside it on compact maps', () => {
+  const sheet = name => postcss.parse(fs.readFileSync(path.join(__dirname, '../styles', name + '.module.css'), 'utf8'));
+  const rose = sheet('RevierWindRose'), nav = sheet('GlobalNavigation');
+  const chat = declarations('.revierNav.mapNav .chatLauncher', nav);
+  const regular = declarations('.control', rose);
+  const compact = { ...regular, ...declarations(':global([data-map-compact=true]) .control', rose) };
+  const tall = ':global([data-map-compact=false]) ';
+  const lift = declarations(tall + '.control', rose).transform;
+  assert.equal(lift, declarations(tall + '.locationRaised', rose).transform, 'Location feedback moves with the rose');
+  const shift = /^translateY\(-([\d.]+px)\)$/.exec(lift);
+  assert.ok(shift, 'Only a vertical offset on tall maps');
+  assert.ok(pixels(regular.left) >= 6 && pixels(regular.left) <= 12, 'Leave space for the focus ring at the left edge');
+  assert.equal(compact.transform, undefined);
+  assert.ok(pixels(compact.left) >= pixels(chat.left) + pixels(chat.width) + 8);
+  for (const google of [false, true]) {
+    const control = google ? declarations(':global([data-map-google=true]) .control', rose) : regular;
+    const launcher = google ? declarations(':global(body:has([data-revier-map][data-map-google=true])) .revierNav.mapNav .chatLauncher', nav) : chat;
+    // GlobalHomeButton reserves 8px above the dock where the map workspace ends.
+    const chatTop = pixels(launcher.bottom, { '--navigation-panel-bottom': '8px' }) + pixels(chat.height);
+    const roseBottom = pixels(control.bottom, { '--map-attribution-height': '44px' }) + pixels(shift[1]);
+    assert.ok(roseBottom >= chatTop + 8, 'Even the minimum footer leaves a gap above chat');
+  }
+  for (const width of [300, 320, 360, 390, 768, 1280]) {
+    const cap = pixels(compact['max-width'].replace('50%', width / 2 + 'px'));
+    const compactWidth = Math.min(pixels(compact.width), cap);
+    assert.ok(compactWidth >= pixels(declarations('.control>svg', rose).width));
+    assert.ok(pixels(compact.left) + compactWidth <= width / 2 - 8);
+    assert.ok(pixels(regular.left) + pixels(regular.width) <= width / 2 - 8);
+  }
+});
+
 test('Tiny frames hide conflicting rail groups while the usable compact map has a visible windrose', () => {
   assert.equal(declarations('.workspace[data-map-tiny=true] .tools').display, 'none');
   assert.equal(declarations('.workspace[data-map-tiny=true] .add').display, 'none');
