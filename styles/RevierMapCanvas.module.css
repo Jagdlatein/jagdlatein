@@ -8,7 +8,40 @@
 .markers{position:absolute;inset:0;pointer-events:none}.marker{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:39px;height:39px;border:2px solid #fff;border-radius:14px 14px 14px 3px;color:#fff;background:#2b6955;box-shadow:0 3px 9px #122b3640;pointer-events:auto;font-size:15px;font-weight:800;cursor:pointer}.sighting{background:#537b9b;border-radius:50%}.marker:disabled{opacity:.6}.locationPoint{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;border:3px solid #fff;background:#1676df;box-shadow:0 0 0 8px #2585e52b,0 2px 8px #143d4b55;pointer-events:none}
 .quickTools{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:3}.quickTools button,.tools button,.locate{box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border:1px solid #d9e3d8;border-radius:13px;background:#fffefbf5;box-shadow:0 3px 12px #173c3326;color:#214e40;cursor:pointer}.quickTools button span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}.tools{position:absolute;box-sizing:border-box;top:76px;right:0;width:60px;padding:4px;display:grid;grid-template-columns:44px;grid-auto-rows:44px;align-content:start;gap:8px;max-height:max(0px,calc(var(--map-canvas-height,600px) - 76px - var(--map-tools-bottom,96px)));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;z-index:3}.tools button:disabled,.quickTools button:disabled,.locate:disabled{opacity:.5;cursor:default}
 .quickTools .weatherControl{position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;padding:3px 2px;line-height:1}.weatherControl small{display:block;max-width:100%;font-size:11px;font-weight:800;line-height:14px;white-space:nowrap}.weatherDot{position:absolute;right:3px;top:3px;width:5px;height:5px;border:1px solid #fff;border-radius:50%;background:#80938a}.weatherControl[data-weather-automatic=true] .weatherDot{background:#267849}.weatherControl[data-weather-phase=loading] .weatherDot{background:#ac7716;animation:weatherPulse 1.5s ease-in-out infinite}.weatherControl:is([data-weather-phase=error],[data-weather-phase=expired],[data-weather-phase=blocked]) .weatherDot{background:#a64b27}@keyframes weatherPulse{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.weatherDot{animation:none!important}}
-.tools .fitTarget{display:flex;flex-direction:column;justify-content:center;gap:0;padding:3px 2px;line-height:1}.fitTarget small{display:block;font-size:10px;font-weight:800;line-height:13px;white-space:nowrap}
+.tools .fitTarget,.tools .toolLabel,.workspace .locate {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:2px;
+  padding:2px 0;
+}
+.tools small,.locate small,.add small {
+  display:block;
+  font:750 10px/13px system-ui,sans-serif;
+  white-space:nowrap;
+}
+.tools .fitTarget { background:#edf8f2; border-color:#cbe1d5; color:#10533d; }
+.tools button:disabled,.quickTools button:disabled,.workspace .locate:disabled {
+  opacity:1;
+  background:#ecefeb;
+  border-color:#d2dbd5;
+  color:#596960;
+  box-shadow:none;
+}
+.workspace .add {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:0;
+  gap:0;
+}
+.add small { font-size:12px; line-height:15px; }
+.workspace :is(.tools button,.quickTools button,.locate,.add,.layerAction):enabled:active {
+  background:#144d3c;
+  color:#fff;
+}
 .referenceBoundary{vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:pointer;paint-order:stroke fill;pointer-events:visibleStroke;fill:#7c8996;stroke:#b5c2cc;filter:var(--boundary-line-shadow,drop-shadow(0 1px 1px #000))}
 .mapPermission{position:absolute;box-sizing:border-box;left:12px;right:76px;bottom:calc(var(--map-attribution-height,44px) + 18px);max-width:360px;max-height:calc(100% - var(--map-attribution-height,44px) - 104px);overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #e0e7d8;border-radius:18px;background:#fffefbf7;box-shadow:0 6px 24px #173c3326;z-index:4}.mapPermission strong{font-size:18px;line-height:1.3}.mapPermission p{font-size:14px;line-height:1.5;margin:8px 0 12px;overflow-wrap:anywhere}.permissionActions{display:grid;gap:4px}.permissionActions button,.placingHint button{border:0;border-radius:11px;background:#235b49;color:#fff;min-height:44px;padding:10px 12px;font:inherit;font-weight:750;cursor:pointer;font-size:15px;white-space:normal;overflow-wrap:anywhere}.permissionActions button+button{background:transparent;color:#235b49;min-height:36px;padding:6px;text-decoration:underline}.permissionDetails{font-size:12px;color:#4c6659}.permissionDetails summary{padding:8px 0;cursor:pointer;min-height:36px;box-sizing:border-box}.permissionDetails p{font-size:13px}
 .boundaryHint{position:absolute;left:12px;top:80px;right:76px;max-width:310px;padding:10px 12px;min-height:44px;border:1px solid #e2d79b;border-radius:12px;background:#fff8dff5;color:#43592f;text-align:left;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px #143c321a}
@@ -34,12 +67,70 @@
 @media(min-width:900px){.workspace{border-radius:20px}.mapPermission{max-width:360px}.panel{left:auto;width:380px}.infoBody{left:auto;width:min(500px,calc(100% - 24px))}}
 @media(max-width:360px){.mapPermission{padding:13px}.mapPermission strong{font-size:17px}.quickTools{gap:6px}.boundaryHint{font-size:13px}.locationStatus{left:64px;padding:7px}}
 @media(max-height:650px){.tools{gap:5px}.tools button[aria-label="Karte vergrössern"],.tools button[aria-label="Karte verkleinern"]{display:none}.locationStatus{max-height:58px}.placingHint{padding:12px}}
-@media print{.workspace{height:600px;min-height:0}.quickTools,.tools,.mapPermission,.add,.locate,.locationStatus,.placingHint,.panel{display:none}}
+@media print{.workspace{height:600px;min-height:0}.quickTools,.tools,.mapPermission,.workspace .add,.workspace .locate,.locationStatus,.placingHint,.panel{display:none}}
 .coverageWarning{display:block;margin-bottom:6px;padding:4px 8px;border-radius:6px;background:#fff1d0;color:#684c0e;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .sketchOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}.sketchOverlay polyline,.sketchOverlay path{fill:none;stroke:#ffe492;stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #163c2d)}.sketchOverlay path{stroke-dasharray:5 5;opacity:.7}.sketchOverlay circle{fill:#ffe492;stroke:#214e40;stroke-width:2;vector-effect:non-scaling-stroke}.sketchTools{left:12px;right:76px;max-width:440px;padding:12px}.sketchTools strong{font-size:15px}.sketchTools>span{font-size:12px;line-height:1.4}.sketchTools>div{gap:6px;margin-top:8px}.sketchTools button{font-size:13px;padding:8px 10px}.sketchTools button:disabled{opacity:.5;cursor:default}.sketchTools p{font-size:13px;line-height:1.4;margin:8px 0 0;color:#8b3029}
 .officialMapLink{position:absolute;left:12px;top:136px;right:76px;max-width:310px;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;background:#fffef9eb;color:#214e40;font-size:13px;line-height:1.5;text-underline-offset:3px;z-index:3}.workspace[data-map-short=true] .officialMapLink{display:none}
 .workspace[data-map-google=true] .sketchOverlay{clip-path:inset(0 0 64px)}
-.layerSection{padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #dbe3d6}.layerCurrent{font-size:18px;font-weight:750;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}.layerSection h3,.panel .layerHeading{font-size:16px;line-height:1.4;margin:0 0 10px;color:#234c3e}.layerActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.layerAction{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px;border:1px solid #bfcebc;border-radius:12px;background:#edf3e8;color:#234e3d;font:inherit;font-size:15px;font-weight:750;cursor:pointer}.layerAction svg{flex-shrink:0}.layerAction:disabled{opacity:.5;cursor:default}
+.layerSection{padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #dbe3d6}.layerCurrent{font-size:18px;font-weight:750;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}.layerSection h3,.panel .layerHeading{font-size:16px;line-height:1.4;margin:0 0 10px;color:#234c3e}
+.layerActions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(84px,100%),1fr)); gap:6px; margin-top:10px; }
+.layerAction {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  min-height:64px;
+  padding:10px 3px;
+  border:1px solid #c6dbce;
+  border-radius:12px;
+  background:#edf6f0;
+  color:#184e3f;
+  font:700 13px/1.25 system-ui,sans-serif;
+  cursor:pointer;
+}
+.layerAction svg{flex-shrink:0}.layerAction:disabled{opacity:.5;cursor:default}
+.panel .layerHeading:not(:first-child) { margin-top:18px; }
+.panel label:has(>input[type=checkbox]) { min-height:46px; border-bottom:1px solid #e2eae3; }
+.panel input[type=checkbox] { flex-shrink:0; margin:0; }
+.workspace :is(.panelTitle,aside[data-revier-map-weather]>header)>button {
+  width:44px;
+  height:44px;
+  flex-shrink:0;
+  background:#e7f1eb;
+  color:#174c3d;
+}
+
+/* One compact chooser, with room for all three complete labels. */
+.placingHint[data-revier-placement-mode] {
+  padding:12px;
+  border-color:#c4d7ca;
+  background:#fffefa;
+  color:#153d32;
+  box-shadow:0 5px 22px #122d2540;
+}
+.workspace[data-map-google=true] .placingHint[data-revier-placement-mode] {
+  max-height:calc(var(--map-canvas-height,600px) - 64px - max(100px,var(--revier-selection-header-height,0px)));
+}
+.placingHint .placingModes button { padding:7px 2px; font-weight:650; }
+.workspace[data-map-compact=true][data-map-short=false] .tools {
+  top:64px;
+  max-height:max(0px,calc(var(--map-canvas-height,600px) - 64px - var(--map-tools-bottom,96px)));
+}
+.workspace[data-map-short=true] .placingHint[data-revier-placement-mode] { padding-block:6px; }
+.workspace[data-map-short=true] .placingHint[data-revier-placement-mode] > strong { display:none; }
+.workspace[data-map-short=true] .placingHint .placingModes { margin-top:0; }
+.placingHint .placingModes button[aria-pressed=true] { box-shadow:inset 0 -3px 0 #e8bb52; }
+.placingHint>.placementActions { gap:6px; }
+.placementActions button { flex:1 1 auto; padding:7px 8px; font-size:13px; }
+.placementActions button:last-child { background:#edf2ee; color:#244f40; }
+@media(max-width:419px) {
+  .placingHint[data-revier-placement-mode] { left:8px; right:8px; padding:10px 8px; }
+  .workspace:has([data-revier-placement-mode]) :is(.add,.tools) { visibility:hidden; pointer-events:none; }
+}
+@media(max-width:595px) {
+  .workspace[data-map-short=true]:has(.placingHint) .tools { visibility:hidden; pointer-events:none; }
+}
 .rotationControl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;margin-block:8px}.rotationControl label{grid-column:1/-1;justify-content:space-between}.rotationControl input[type=range]{width:100%;height:44px;margin:0;accent-color:#245c4a;cursor:pointer}.rotationControl output{font-variant-numeric:tabular-nums}
 /* Opaque mobile tool pages use the visible area above navigation, not the
    remaining map frame minus its credits. The camera stays mounted underneath. */

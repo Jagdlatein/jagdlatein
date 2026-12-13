@@ -169,6 +169,48 @@ const hourSelect=h=>h.container.querySelector('select[aria-label="Prognosestunde
 function hourlyForecast(call,base=7){const result=forecast(call,base),first=Date.parse(result.entries[0].time);return{...result,entries:[0,1,2].map(i=>({...result.entries[0],time:new Date(first+i*3600000).toISOString(),temperature:base+i}))}}
 async function manualHours(t){const h=await fixture(t);h.setNow(Date.parse(STAMP));await h.click('Wind & Wetter');await h.click('Prognose laden');const call=weatherCalls(h).at(-1);assert.ok(call);const body=hourlyForecast(call);await h.respond(call,body);assert.equal(hourSelect(h).options.length,3);return{h,body}}
 
+test('Google map receives real entries but no default weather marker, and clears requested markers on pan or timeout', async t => {
+  const { h, body } = await manualHours(t);
+  const w = h.dom.window, schedule = w.setTimeout, cancel = w.clearTimeout, timers = [];
+  w.setTimeout = (fn, ms, ...args) => {
+    if (ms !== 6000) return schedule.call(w, fn, ms, ...args);
+    const timer = { run: () => fn(...args), cleared: false };
+    timers.push(timer);
+    return timer;
+  };
+  w.clearTimeout = timer => {
+    if (timers.includes(timer)) timer.cleared = true;
+    else cancel.call(w, timer);
+  };
+  const seat = () => h.google.markers.find(item => item.role === 'facility');
+  assert.equal(h.google.weather, null);
+  assert.deepEqual(seat().position, [8.501, 47.001]);
+  await h.click('Kartenwetter schliessen');
+  assert.equal(h.google.weather, null);
+  assert.match(exact(h.container, 'Wind & Wetter').title, /7 Grad/);
+  await h.click('Wind & Wetter');
+  await h.click('Prognosepunkt auf der Karte zeigen');
+  assert.deepEqual(h.google.weather.point, [body.point.lon, body.point.lat]);
+  assert.equal(timers.length, 1);
+  const next = { ...h.google.view, center: [h.google.view.center[0] + .001, h.google.view.center[1]] };
+  await h.act(() => h.google.onViewChange(next));
+  assert.ok(Math.abs(h.google.view.center[0] - next.center[0]) < 1e-8);
+  assert.equal(h.google.weather, null);
+  assert.equal(timers[0].cleared, true);
+  await h.click('Wind & Wetter');
+  await h.click('Prognosepunkt auf der Karte zeigen');
+  assert.equal(timers.length, 2);
+  await h.act(timers[0].run);
+  assert.deepEqual(h.google.weather.point, [body.point.lon, body.point.lat]);
+  h.setNow(Date.parse(STAMP) + 6000);
+  await h.act(timers[1].run);
+  assert.equal(h.google.weather, null);
+  assert.deepEqual(seat().position, [8.501, 47.001]);
+  assert.match(exact(h.container, 'Wind & Wetter').title, /7 Grad/);
+  assert.equal(weatherCalls(h).length, 1);
+  assert.equal(h.choices.length + puts(h).length, 0);
+});
+
 test('Presentation-only forecast renders keep current hour and model-point actions usable without another request',async t=>{
  const{h,body}=await manualHours(t),change=propsOf(hourSelect(h)).onChange,before=weatherCalls(h).length;await h.render();await h.act(()=>change({target:{value:body.entries[1].time}}));assert.equal(hourSelect(h).value,body.entries[1].time);assert.match(h.container.querySelector('[aria-label="Wind und Temperatur"]').textContent,/8\s*°C/);
  const fit=propsOf(exact(h.container,'Prognosepunkt auf der Karte zeigen')).onClick;await h.render();await h.act(()=>fit());assert.equal(h.container.querySelector('[aria-label="Wind und Temperatur"]'),null);assert.ok(Math.abs(h.google.view.center[0]-body.point.lon)<1e-9);assert.ok(Math.abs(h.google.view.center[1]-body.point.lat)<1e-9);assert.equal(weatherCalls(h).length,before);assert.equal(h.choices.length+puts(h).length,0);

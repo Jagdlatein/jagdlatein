@@ -33,6 +33,8 @@ export default function AppIcon({ name = "book", size = 24, className, style }) 
     tree: <><path d="m12 2-6 7h3l-5 6h5l-5 4h16l-5-4h5l-5-6h3Z" /><path stroke={accent} d="M12 15v7m-3 0h6" /></>,
     wheat: <><path d="M12 22V7m0 1c-3-1-5-3-5-6 3 0 5 3 5 6Zm0 5c-4 0-7-2-7-6 4 0 7 2 7 6Zm0 6c-4 0-7-2-7-6 4 0 7 2 7 6Z" /><path stroke={accent} d="M12 8c3-1 5-3 5-6-3 0-5 3-5 6Zm0 5c4 0 7-2 7-6-4 0-7 2-7 6Zm0 6c4 0 7-2 7-6-4 0-7 2-7 6Z" /></>,
     compass: <><circle cx="12" cy="12" r="9" /><path stroke={accent} d="m16 8-2 6-6 2 2-6Z" /><path d="M12 3v2m0 14v2M3 12h2m14 0h2" /></>,
+    foldedMap: <><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3Z" /><path stroke={accent} d="M8 3v15m8-12v15" /></>,
+    journal: <><rect x="5" y="3" width="15" height="18" rx="2" /><path d="M3 7h4m-4 5h4m-4 5h4" /><path stroke={accent} d="M11 8h5m-5 4h5m-5 4h3" /></>,
     shield: <><path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6Z" /><path stroke={accent} d="M12 16s-5-3-5-6a2.8 2.8 0 0 1 5-1.5A2.8 2.8 0 0 1 17 10c0 3-5 6-5 6Z" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18" /><path stroke={accent} d="m8 15 3 3 5-5" /></>,
     chart: <><path d="M3 3v18h18" /><path stroke={accent} d="M7 17v-6m5 6V7m5 10V4" /></>,

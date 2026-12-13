@@ -184,10 +184,36 @@ test('The real Canvas explains automatic policy before its checkbox, then refres
   const checkbox = automaticCheckbox(h), panel = checkbox.closest('aside'); assert.ok(panel); assert.equal(checkbox.checked, false);
   const text = panel.textContent, checkboxText = checkbox.closest('label')?.textContent || checkbox.getAttribute('aria-label'); assert.ok(text.indexOf('MET Norway') < text.indexOf(checkboxText), 'Provider and transmission explanation precede the checkbox'); assert.match(text, /Reviername, Konto und genaue Grenze werden nicht mitgesendet/); const explanation = h.dom.window.document.getElementById(checkbox.getAttribute('aria-describedby')); assert.ok(explanation); assert.match(explanation.textContent, /nur in der sichtbar geöffneten, verbundenen App.*Revier- oder Grenzwechsel/); assert.match(explanation.textContent, /Nur der gerundete Mittelpunkt.*MET Norway.*ohne Revierkennungen oder Koordinaten/); assert.ok(explanation.compareDocumentPosition(checkbox) & h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   await h.act(() => checkbox.dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))); assert.equal(h.jobs.length, 1); assert.equal(automaticCheckbox(h).checked, true); await h.respond(h.jobs[0]); await h.click('Kartenwetter schliessen');
-  const map = h.container.querySelector('svg.surface'), viewBox = map.getAttribute('viewBox'); assert.ok(hud(h).querySelector('[data-revier-wind-sector]')); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cy'), '19'); assert.match(h.container.querySelector('[data-revier-wind-point]').textContent, /4\s*°C/);
+  const map = h.container.querySelector('svg.surface'), viewBox = map.getAttribute('viewBox'); assert.ok(hud(h).querySelector('[data-revier-wind-sector]')); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cy'), '19'); assert.equal(h.container.querySelector('[data-revier-wind-point]'), null);
+  assert.match(h.button('Wind & Wetter').querySelector('small').textContent, /4\s*°C/);
   h.setNow(START + 3 * HOUR); await burst(h); assert.equal(h.jobs.length, 2); const replacement = forecast(h.now); replacement.entries[0] = { ...replacement.entries[0], temperature: 12, windDirection: 270 };
-  await h.respond(h.jobs[1], replacement); assert.match(h.container.querySelector('[data-revier-wind-point]').textContent, /12\s*°C/); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cx'), '19'); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cy'), '40'); assert.equal(h.container.querySelector('[data-revier-wind-point] path'), null);
+  await h.respond(h.jobs[1], replacement); assert.equal(h.container.querySelector('[data-revier-wind-point]'), null);
+  assert.match(h.button('Wind & Wetter').querySelector('small').textContent, /12\s*°C/); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cx'), '19'); assert.equal(hud(h).querySelector('[data-revier-wind-origin]').getAttribute('cy'), '40'); assert.equal(h.container.querySelector('[data-revier-wind-point] path'), null);
   assert.equal(map.getAttribute('viewBox'), viewBox); assert.equal(JSON.stringify(h.props.territory), before); assert.equal(h.created.length + h.navigated.length, 0); assert.equal(h.dom.window.location.pathname + h.dom.window.location.search + h.dom.window.location.hash, ROUTE);
+});
+
+test('Replacing the forecast while a marker timer is queued removes it permanently, even at the same point', async t => {
+  const h = await fixture(t, { defaultAutomatic: true }, { canvas: true });
+  await h.click('Nur Grenzen anzeigen');
+  await h.respond(h.jobs[0]);
+  await h.click('Wind & Wetter');
+  await h.click('Prognosepunkt auf der Karte zeigen');
+  const marker = () => h.container.querySelector('[data-revier-wind-point]');
+  assert.match(marker().textContent, /4\s*°C/);
+  // Simulate a backgrounded clock without firing the queued timer.
+  h.setNow(START + 3 * HOUR);
+  await burst(h);
+  assert.equal(h.jobs.length, 2);
+  const replacement = forecast(h.now);
+  replacement.entries[0] = { ...replacement.entries[0], temperature: 12 };
+  await h.respond(h.jobs[1], replacement);
+  assert.match(h.button('Wind & Wetter').querySelector('small').textContent, /12\s*°C/);
+  assert.equal(marker(), null);
+  await h.runDue();
+  await burst(h);
+  assert.equal(marker(), null);
+  assert.equal(h.jobs.length, 2);
+  assert.equal(h.created.length + h.navigated.length, 0);
 });
 
 test('Closing or replacing the actual weather panel cannot lend an old checkbox handler to the current view', async t => {

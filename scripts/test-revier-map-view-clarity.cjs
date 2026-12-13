@@ -24,6 +24,50 @@ async function activate(h, google) {
 }
 const replacement = previous => ({ ...previous, facilities: [{ id: 'new-seat', name: 'Replacement synthetic seat', type: 'hochsitz', position: [8.0025, 47.007], note: 'Synthetic current note' }], observations: [] });
 
+test('Map tools have short visible labels, distinct symbols and one group for the four visibility switches', async t => {
+  const h = await mapFixture(t, { google: true, width: 360, height: 682 }); await activate(h, true);
+  const symbols = new Set();
+  for (const [name, label] of [
+    ['Mein Standort anzeigen', 'GPS'], ['Ort suchen', 'Ort'], ['Kartenebenen', 'Ebenen'],
+    ['Ganzes Revier anzeigen', 'Revier'], ['Region anzeigen', 'Region'],
+    ['Neuen Eintrag auf der Karte anlegen', 'Neu'], ['Karte vergrössern'], ['Karte verkleinern'],
+  ]) {
+    const button = oneButton(h.container, name);
+    if (label) assert.equal(button.querySelector('small')?.textContent, label);
+    const icon = button.querySelector('svg')?.innerHTML;
+    assert.ok(icon && !symbols.has(icon), name);
+    symbols.add(icon);
+  }
+  await h.click('Kartenebenen');
+  const page = layer(h), switches = page.querySelectorAll('input[type=checkbox]');
+  const title = caption => [...page.querySelectorAll('h3')].find(node => node.textContent === caption);
+  assert.equal(switches.length, 4);
+  for (const toggle of switches) {
+    assert.ok(title('Auf der Karte').compareDocumentPosition(toggle) & h.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(title('Hintergrund').compareDocumentPosition(toggle) & h.window.Node.DOCUMENT_POSITION_PRECEDING);
+  }
+});
+
+test('The quick entry chooser focuses the selected mode and returns to Neu on cancel without creating an entry', async t => {
+  const h = await mapFixture(t, { google: true, width: 320, height: 440 }); await activate(h, true);
+  const name = 'Neuen Eintrag auf der Karte anlegen';
+  const add = oneButton(h.container, name);
+  await h.click(name);
+  const group = h.container.querySelector('[role=group][aria-label="Eintrag wählen"]');
+  assert.deepEqual([...group.querySelectorAll('button')].map(button => button.textContent), ['Einrichtung', 'Sichtung', 'Wildkamera']);
+  assert.equal(h.window.document.activeElement, oneButton(group, 'Einrichtung einzeichnen'));
+  for (const mode of ['Wildkamera', 'Sichtung']) {
+    await h.click(mode + ' einzeichnen');
+    assert.equal(group.querySelectorAll('[aria-pressed=true]').length, 1);
+    assert.equal(group.querySelector('[aria-pressed=true]').textContent, mode);
+    assert.match(group.parentElement.querySelector('[role=status]').textContent, new RegExp(mode));
+  }
+  await h.click('Abbrechen');
+  assert.ok(!group.isConnected);
+  assert.equal(h.window.document.activeElement, add);
+  assert.deepEqual(h.created, []);
+});
+
 for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} default map keeps everyday actions while boundary management and drawing belong to the existing layer page`, async t => {
   const h = await mapFixture(t, { google, height: 524, footerHeight: 150, initial: { onSketchBoundary: () => true } }); await activate(h, google);
   assert.equal(buttons(h.container.querySelector('.quickTools'), boundaryLabel).length, 0, 'Boundary management must not occupy the default quick bar');

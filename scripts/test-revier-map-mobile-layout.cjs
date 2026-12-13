@@ -165,12 +165,16 @@ for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} rail bu
   const rail = declarations('.tools'), add = { ...declarations('.add'), ...(google ? declarations('.workspace[data-map-google=true] .add') : {}) };
   const baseVariables = { ...declarations('.workspace'), ...(google ? declarations('.workspace[data-map-google=true]') : {}) };
   const compactRule = declarations('.workspace[data-map-compact=true] .tools');
-  for (const width of [320, 394, 768]) for (const height of [200, 276, 349, 350, 376, 524, 599, 600, 640]) for (const footer of [44, 150, 220]) {
+  const compactPosition = declarations('.workspace[data-map-compact=true][data-map-short=false] .tools');
+  for (const width of [320, 394, 768]) for (const height of [200, 276, 349, 350, 376, 408, 524, 599, 600, 640]) for (const footer of [44, 150, 220]) {
     const compact = height < 600, short = height < 350, count = compact ? short ? 4 : 5 : 7;
     const variables = { ...baseVariables, ...(short ? declarations('.workspace[data-map-short=true]') : {}), ...(google && short ? declarations('.workspace[data-map-google=true][data-map-short=true]') : {}), '--map-canvas-height': height + 'px', '--map-attribution-height': footer + 'px' };
     const gap = pixels(compact ? compactRule.gap : rail.gap), content = pixels(rail.padding) * 2 + count * pixels(rail['grid-auto-rows']) + (count - 1) * gap;
-    const actualRailHeight = Math.max(pixels(rail.padding) * 2, Math.min(content, pixels(rail['max-height'], variables)));
-    const railBottom = pixels(rail.top) + actualRailHeight;
+    const vertical = compact && !short ? compactPosition : rail;
+    const actualRailHeight = Math.max(pixels(rail.padding) * 2, Math.min(content, pixels(vertical['max-height'], variables)));
+    const railBottom = pixels(vertical.top) + actualRailHeight;
+    assert.ok(pixels(vertical.top) >= 64, 'Clear of the top row');
+    if (height === 408) assert.ok(actualRailHeight >= 2 * pixels(rail.padding) + 4 * 44 + 3 * gap, 'Ort, Ebenen, Revier and Region fit with no scrolling');
     const addTop = height + footer - pixels(add.bottom, variables) - pixels(add.height);
     const position = short ? { ...rail, ...declarations('.workspace[data-map-short=true] .tools') } : rail;
     const railRight = width - pixels(position.right), railLeft = railRight - pixels(rail.width);

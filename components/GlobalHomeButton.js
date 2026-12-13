@@ -17,7 +17,7 @@ import styles from "../styles/GlobalNavigation.module.css";
 const HISTORY_KEY = "jl_page_history";
 const CHAT_PATH = "/lernen/jagdlatein-chat";
 const REVIER_DOCK_ITEMS = Object.freeze([
-  ["karte", "Karte", "compass"], ["einrichtungen", "Einträge", "eye"],
+  ["karte", "Karte", "foldedMap"], ["einrichtungen", "Einträge", "journal"],
   ["planung", "Plan", "calendar"], ["gruppe", "Gruppe", "community"],
 ]);
 const REVIER_VIEWS = new Set(["karte", "uebersicht", "einrichtungen", "planung", "gruppe", "wissen", "einrichten"]);
@@ -369,7 +369,7 @@ export default function GlobalHomeButton() {
           menuRef.current.querySelector("summary")?.focus();
         }
       }}>
-        <summary className={styles.button} aria-label="Menü öffnen"><AppIcon name="menu" size={18} />Menü</summary>
+        <summary className={styles.button} aria-label="Menü öffnen"><AppIcon name="menu" size={revierPage ? 22 : 18} />Menü</summary>
         <div className={styles.moreLinks} data-navigation-view role="region" aria-label="Navigation und Auswahl">
           {[
           ...(revierPage ? [<button key="revier-back" type="button" className={`${styles.button} ${styles.menuBack}`} aria-label="Zurück zur vorherigen Seite" disabled={!revierContext}

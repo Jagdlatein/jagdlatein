@@ -55,19 +55,22 @@ test('Decorative weather roses retain the real geometry without duplicating the 
   const h = await roseFixture(t, { wind: from(90), decorative: true, size: 21 }); position(h.rose, 61, 40); assert.equal(h.rose.getAttribute('aria-hidden'), 'true'); assert.equal(h.rose.hasAttribute('aria-label'), false); assert.equal(h.rose.hasAttribute('role'), false); assert.equal(h.rose.getAttribute('width'), '21');
 });
 
-test('Actual SVG map uses a fixed FROM rose, a neutral forecast point and the existing north-reset action', async t => {
-  const h = await weatherFixture(t), before = JSON.stringify(h.props.territory); await h.load(); assert.ok(h.point()); assert.equal(h.point().querySelector('path'), null); assert.match(h.point().getAttribute('aria-label'), /18 km\/h aus N/);
-  await h.click('Kartenwetter schliessen'); position(hud(h), 40, 19); assert.equal(hud(h).closest('svg.surface'), null, 'HUD is outside the rotating map surface');
-  await h.open(); await h.change(model().entries[1].time); await h.click('Kartenwetter schliessen'); position(hud(h), 61, 40); assert.match(h.point().textContent, /4\s*°C/);
-  await h.click('Kartenebenen'); const slider = h.container.querySelector('input[aria-label="Kartendrehung"]'); assert.ok(slider); await h.act(() => propsOf(slider).onChange({ target: { value: '90' } })); await h.click('Kartenebenen schliessen'); position(hud(h), 40, 19); assert.equal(hud(h).dataset.windroseHeading, '90');
+test('Actual SVG map uses a fixed FROM rose, an on-demand forecast point and the existing north-reset action', async t => {
+  const h = await weatherFixture(t), before = JSON.stringify(h.props.territory); await h.load(); assert.equal(h.point(), null);
+  await h.click('Prognosepunkt auf der Karte zeigen'); assert.ok(h.point()); assert.equal(h.point().querySelector('path'), null); assert.match(h.point().getAttribute('aria-label'), /18 km\/h aus N/);
+  position(hud(h), 40, 19); assert.equal(hud(h).closest('svg.surface'), null, 'HUD is outside the rotating map surface');
+  await h.open(); await h.change(model().entries[1].time); assert.equal(h.point(), null); await h.click('Prognosepunkt auf der Karte zeigen'); position(hud(h), 61, 40); assert.match(h.point().textContent, /4\s*°C/);
+  await h.click('Kartenebenen'); assert.equal(h.point(), null); const slider = h.container.querySelector('input[aria-label="Kartendrehung"]'); assert.ok(slider); await h.act(() => propsOf(slider).onChange({ target: { value: '90' } })); await h.click('Kartenebenen schliessen'); position(hud(h), 40, 19); assert.equal(hud(h).dataset.windroseHeading, '90');
   await h.click('Karte nach Norden ausrichten'); position(hud(h), 61, 40); assert.equal(hud(h).dataset.windroseHeading, '0'); assert.equal(h.jobs.length, 1); assert.equal(h.created.length + h.navigated.length, 0); assert.equal(JSON.stringify(h.props.territory), before);
 });
 
 test('Actual cached replacement, calm, missing direction and expiry never leave an old sector or spatial arrow', async t => {
   const h = await weatherFixture(t), calm = model(); calm.entries[0] = { ...calm.entries[0], windSpeed: 0, windDirection: 180 };
-  await h.load(calm); await h.click('Kartenwetter schliessen'); noDirection(hud(h), 'calm'); assert.ok(h.point()); assert.equal(h.point().querySelector('path'), null);
+  await h.load(calm); await h.click('Kartenwetter schliessen'); noDirection(hud(h), 'calm'); assert.equal(h.point(), null);
+  await h.open(); await h.click('Prognosepunkt auf der Karte zeigen'); assert.ok(h.point()); assert.equal(h.point().querySelector('path'), null);
   await h.open(); await h.click('Prognose laden'); await h.click('Kartenwetter schliessen'); noDirection(hud(h), 'unloaded'); assert.equal(Boolean(h.point()), false);
-  await h.respond(h.jobs.at(-1), model({ direction: false })); noDirection(hud(h), 'missing-direction'); assert.ok(h.point());
+  await h.respond(h.jobs.at(-1), model({ direction: false })); noDirection(hud(h), 'missing-direction'); assert.equal(h.point(), null);
+  await h.open(); await h.click('Prognosepunkt auf der Karte zeigen'); assert.ok(h.point());
   await h.open(); await h.click('Prognose laden'); await h.respond(h.jobs.at(-1), model()); await h.click('Kartenwetter schliessen'); assert.ok(sector(hud(h)));
   h.setNow(START + 8 * 3600000); await h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('focus'))); noDirection(hud(h), 'unloaded'); assert.equal(Boolean(h.point()), false); assert.equal(h.container.querySelector('[data-revier-map-weather]'), null); assert.match(h.button('Wind & Wetter').title, /abgelaufen/); assert.equal(h.button('Wind & Wetter').getAttribute('data-weather-phase'), 'expired'); assert.equal(h.jobs.length, 3);
 });

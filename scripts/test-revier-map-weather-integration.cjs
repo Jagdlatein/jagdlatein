@@ -47,8 +47,138 @@ test('actual Canvas stays offline until explicit forecast consent; request has r
  const h=await fixture(t),before=JSON.stringify(h.props.territory);assert.equal(h.jobs.length,0);assert.equal(h.container.querySelectorAll('image,iframe,script[src]').length,0);await h.open();assert.ok(h.panel());assert.equal(h.jobs.length,0);assert.match(h.panel().textContent,/47\.12, 8\.12.*Reviername, Konto und genaue Grenze werden nicht mitgesendet/s);await h.click('Prognose laden');assert.equal(h.jobs.length,1);const job=h.jobs[0];assert.equal(job.options.method,'POST');assert.equal(job.options.credentials,'same-origin');assert.equal(job.options.headers['X-Jagdlatein-Revier-Account'],ACCOUNT);assert.deepEqual(JSON.parse(job.options.body),{lat:47.12,lon:8.12});assert.doesNotMatch(job.url,/PRIVATE|synthetic|47\.12|111111/);await h.respond(job);assert.match(h.panel().textContent,/-2\s*°C/);assert.equal(JSON.stringify(h.props.territory),before);assert.equal(h.created.length+h.navigated.length,0);assert.equal(h.dom.window.location.pathname+h.dom.window.location.search+h.dom.window.location.hash,ROUTE);
 });
 
-test('actual SVG keeps a neutral model point while the panel uses a source-direction rose and genuine hours',async t=>{
- const h=await fixture(t);await h.load();assert.ok(h.point());assert.equal(Boolean(h.point().querySelector('path')),false);assert.equal(h.point().querySelectorAll('circle').length,2);assert.equal(h.panel().querySelector('[data-revier-wind-origin]').getAttribute('cy'),'19');assert.match(h.point().getAttribute('aria-label'),/18 km\/h aus N/);assert.match(h.panel().textContent,/Böen: 28\.8 km\/h/);const times=model().entries.map(e=>e.time);assert.deepEqual([...h.select().options].map(x=>x.value),times);await h.change(times[1]);assert.equal(h.select().value,times[1]);assert.equal(Boolean(h.point().querySelector('path')),false);assert.equal(h.point().querySelectorAll('circle').length,2);assert.match(h.panel().textContent,/Wind aus O/);assert.match(h.panel().textContent,/9\s*km\/h/);assert.equal(h.jobs.length,1);assert.equal(h.created.length+h.navigated.length,0);
+const focusPoint = h => h.click('Prognosepunkt auf der Karte zeigen');
+function neutralPoint(h) {
+  const marker = h.point();
+  assert.ok(marker);
+  assert.equal(marker.querySelector('path'), null);
+  assert.equal(marker.querySelectorAll('circle').length, 2);
+  return marker;
+}
+
+// Capture the actual callback before jsdom's timer wrapper. A queued callback
+// must remain harmless even when invoked after clearTimeout or a replacement.
+function capturePointTimers(h) {
+  const w = h.dom.window, schedule = w.setTimeout, cancel = w.clearTimeout, tasks = [];
+  w.setTimeout = (fn, ms, ...args) => {
+    if (ms !== 6000) return schedule.call(w, fn, ms, ...args);
+    const task = { run: () => fn(...args), cleared: false };
+    tasks.push(task);
+    return task;
+  };
+  w.clearTimeout = handle => {
+    if (tasks.includes(handle)) handle.cleared = true;
+    else cancel.call(w, handle);
+  };
+  return tasks;
+}
+
+test('Only explicit focus shows a point for six seconds, leaving temperature, wind, view and facility intact', async t => {
+  const h = await fixture(t), timers = capturePointTimers(h);
+  await h.load();
+  await h.click('Kartenwetter schliessen');
+  assert.equal(h.point(), null);
+  assert.equal(timers.length, 0);
+  assert.ok(h.button('TEST-HOCHSITZ anzeigen'));
+  await h.open();
+  await focusPoint(h);
+  const marker = neutralPoint(h);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].cleared, false);
+  const position = () => {
+    const { left, top } = h.button('TEST-HOCHSITZ anzeigen').style;
+    assert.match(left, /%$/);
+    assert.match(top, /%$/);
+    return [left, top];
+  };
+  const before = position();
+  h.setNow(START + 5999);
+  await h.render();
+  assert.equal(h.point(), marker);
+  assert.equal(timers.length, 1, 'A normal render cannot extend the six seconds');
+  h.setNow(START + 6000);
+  await h.act(timers[0].run);
+  assert.equal(h.point(), null);
+  assert.deepEqual(position(), before);
+  assert.match(h.button('Wind & Wetter').querySelector('small').textContent, /-2\s*°C/);
+  assert.ok(h.container.querySelector('[data-revier-wind-sector]'));
+  assert.equal(h.jobs.length, 1);
+  assert.equal(h.created.length + h.navigated.length, 0);
+});
+
+test('Reopening weather retires a point and its queued timeout cannot dismiss a new focus of the same forecast', async t => {
+  const h = await fixture(t), timers = capturePointTimers(h);
+  await h.load();
+  await focusPoint(h);
+  neutralPoint(h);
+  h.setNow(START + 2000);
+  await h.open();
+  assert.equal(h.point(), null);
+  assert.equal(timers[0].cleared, true);
+  await focusPoint(h);
+  const current = neutralPoint(h);
+  assert.equal(timers.length, 2);
+  h.setNow(START + 6000);
+  await h.act(timers[0].run);
+  assert.equal(h.point(), current);
+  assert.equal(timers[1].cleared, false);
+  h.setNow(START + 8000);
+  await h.act(timers[1].run);
+  assert.equal(h.point(), null);
+  assert.equal(h.jobs.length, 1);
+});
+
+test('Panning the SVG map withdraws the temporary forecast point without disturbing the facility', async t => {
+  const h = await fixture(t), timers = capturePointTimers(h);
+  await h.load();
+  await focusPoint(h);
+  neutralPoint(h);
+  const before = h.button('TEST-HOCHSITZ anzeigen').style.left;
+  const canvas = h.container.querySelector('.canvas');
+  await h.act(() => propsOf(canvas).onKeyDown({ key: 'ArrowRight', target: canvas, currentTarget: canvas, preventDefault() {} }));
+  assert.notEqual(h.button('TEST-HOCHSITZ anzeigen').style.left, before, 'Panning moves the facility on screen');
+  assert.equal(h.point(), null);
+  assert.equal(timers[0].cleared, true);
+  assert.ok(h.button('TEST-HOCHSITZ anzeigen'));
+  await h.act(timers[0].run);
+  assert.equal(h.point(), null);
+  assert.equal(h.jobs.length, 1);
+  assert.equal(h.created.length + h.navigated.length, 0);
+});
+
+test('Unmount clears the six-second preview and a late callback has no effects', async t => {
+  const h = await fixture(t), timers = capturePointTimers(h);
+  await h.load();
+  await focusPoint(h);
+  neutralPoint(h);
+  await h.unmount();
+  assert.equal(timers[0].cleared, true);
+  await h.act(timers[0].run);
+  assert.equal(h.point(), null);
+  assert.equal(h.jobs.length, 1);
+  assert.equal(h.created.length + h.navigated.length, 0);
+});
+
+test('Actual SVG shows a neutral point on request for either genuine forecast hour and keeps the FROM rose', async t => {
+  const h = await fixture(t);
+  await h.load();
+  assert.equal(h.point(), null);
+  assert.equal(h.panel().querySelector('[data-revier-wind-origin]').getAttribute('cy'), '19');
+  assert.match(h.panel().textContent, /Böen: 28\.8 km\/h/);
+  const times = model().entries.map(e => e.time);
+  assert.deepEqual([...h.select().options].map(x => x.value), times);
+  await focusPoint(h);
+  assert.match(neutralPoint(h).getAttribute('aria-label'), /18 km\/h aus N/);
+  await h.open();
+  await h.change(times[1]);
+  assert.equal(h.select().value, times[1]);
+  assert.equal(h.point(), null);
+  assert.match(h.panel().textContent, /Wind aus O/);
+  assert.match(h.panel().textContent, /9\s*km\/h/);
+  await focusPoint(h);
+  assert.match(neutralPoint(h).getAttribute('aria-label'), /9 km\/h aus O/);
+  assert.equal(h.jobs.length, 1);
+  assert.equal(h.created.length + h.navigated.length, 0);
 });
 
 test('fit leaves the model point unobstructed; reopening restores the selected real hour without requests or navigation',async t=>{
@@ -56,7 +186,24 @@ test('fit leaves the model point unobstructed; reopening restores the selected r
 });
 
 test('old cached payload with no direction or gust stays usable and never invents a north arrow',async t=>{
- const h=await fixture(t);await h.load(model({direction:false}));assert.match(h.panel().textContent,/keine Windrichtung verfügbar/);assert.equal(Boolean(h.point().querySelector('path')),false);assert.equal(h.point().querySelectorAll('circle').length,2);assert.equal(h.panel().querySelectorAll('[data-revier-wind-sector]').length,0);assert.equal(h.point().getAttribute('aria-label').includes('aus N'),false);assert.doesNotMatch(h.panel().textContent,/Böen:/);assert.match(h.panel().textContent,/-2\s*°C/);await h.click('Kartenwetter schliessen');assert.equal(h.panel(),null);const control=h.button('Wind & Wetter');assert.equal(h.container.querySelector('[data-revier-map-weather]'),null);assert.match(control.title,/-2 Grad.*18 Kilometer pro Stunde/);assert.doesNotMatch(control.title,/ aus (?:N|O|S|W)/);assert.equal(h.jobs.length,1);
+  const h = await fixture(t);
+  await h.load(model({direction:false}));
+  assert.match(h.panel().textContent, /keine Windrichtung verfügbar/);
+  assert.equal(h.point(), null);
+  assert.equal(h.panel().querySelectorAll('[data-revier-wind-sector]').length, 0);
+  assert.doesNotMatch(h.panel().textContent, /Böen:/);
+  assert.match(h.panel().textContent, /-2\s*°C/);
+  await h.click('Kartenwetter schliessen');
+  assert.equal(h.panel(), null);
+  assert.equal(h.point(), null);
+  const control = h.button('Wind & Wetter');
+  assert.equal(h.container.querySelector('[data-revier-map-weather]'), null);
+  assert.match(control.title, /-2 Grad.*18 Kilometer pro Stunde/);
+  assert.doesNotMatch(control.title, / aus (?:N|O|S|W)/);
+  await h.open();
+  await focusPoint(h);
+  assert.equal(neutralPoint(h).getAttribute('aria-label').includes('aus N'), false);
+  assert.equal(h.jobs.length, 1);
 });
 
 test('weather, layers, marker details and placing each own one panel, preserving loaded forecast locally',async t=>{
@@ -84,7 +231,25 @@ test('current HTTP401 invalidates the parent once and removes interactive map we
 });
 
 test('foreground clock changes select the next genuine hour and expiry removes marker/values without a new request',async t=>{
- const h=await fixture(t);await h.load();h.setNow(START+2*3600000);await h.act(()=>h.dom.window.dispatchEvent(new h.dom.window.Event('focus')));assert.equal(h.select().value,model().entries[1].time);assert.equal(Boolean(h.point().querySelector('path')),false);assert.equal(h.point().querySelectorAll('circle').length,2);h.setNow(START+8*3600000);await h.act(()=>h.dom.window.document.dispatchEvent(new h.dom.window.Event('visibilitychange')));assert.equal(Boolean(h.point()),false);assert.match(h.panel().textContent,/abgelaufen/);assert.equal(h.select(),null);await h.click('Kartenwetter schliessen');assert.equal(h.container.querySelector('[data-revier-map-weather]'),null);assert.match(h.button('Wind & Wetter').title,/abgelaufen/);assert.equal(h.button('Wind & Wetter').getAttribute('data-weather-phase'),'expired');assert.equal(h.jobs.length,1);
+  const h = await fixture(t);
+  await h.load();
+  h.setNow(START + 2 * 3600000);
+  await h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('focus')));
+  assert.equal(h.select().value, model().entries[1].time);
+  assert.equal(h.point(), null);
+  await focusPoint(h);
+  assert.match(neutralPoint(h).textContent, /4\s*°C/);
+  h.setNow(START + 8 * 3600000);
+  await h.act(() => h.dom.window.document.dispatchEvent(new h.dom.window.Event('visibilitychange')));
+  assert.equal(h.point(), null);
+  await h.open();
+  assert.match(h.panel().textContent, /abgelaufen/);
+  assert.equal(h.select(), null);
+  await h.click('Kartenwetter schliessen');
+  assert.equal(h.container.querySelector('[data-revier-map-weather]'), null);
+  assert.match(h.button('Wind & Wetter').title, /abgelaufen/);
+  assert.equal(h.button('Wind & Wetter').getAttribute('data-weather-phase'), 'expired');
+  assert.equal(h.jobs.length, 1);
 });
 
 test('opening/closing and every retained weather action with no boundary stays offline',async t=>{
