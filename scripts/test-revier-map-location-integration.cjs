@@ -141,6 +141,86 @@ test('Existing native app shells show their web fallback without entering device
   }
 });
 
+test('Legacy Android does not probe for automatic GPS and offers a dismissible place search at the edge of the map', async t => {
+  const h = await fixture(t, { autoLocateGranted:true }, { google:true });
+  h.window.Capacitor = { getPlatform:()=> 'android', isNativePlatform:()=>true };
+  let probes = 0;
+  Object.defineProperty(h.window.navigator, 'permissions', { value:{ query(){ probes++; return Promise.resolve({ state:'granted' }); } } });
+  const notice = () => h.container.querySelector('[data-revier-gps-notice]');
+  await h.click('Google Maps · Satellit laden');
+  assert.equal(probes, 0);
+  assert.equal(notice(), null);
+  const before = structuredClone(h.googleProps.at(-1).view);
+  await h.click(locate);
+  assert.ok(notice().closest('footer'));
+  assert.match(notice().querySelector('[role=status]').textContent, /GPS in dieser App-Version nicht verfügbar/);
+  const staleSearch = propsOf(h.button('Ort eingeben')).onClick;
+  const staleClose = propsOf(h.button('Standorthinweis schliessen')).onClick;
+  await h.click('Standorthinweis schliessen');
+  assert.equal(notice(), null);
+  await h.click(locate);
+  await h.call(() => { staleClose(); staleSearch(); });
+  assert.ok(notice());
+  assert.equal(h.container.querySelector('aside[aria-label="Ortssuche"]'), null);
+  await h.click('Ort eingeben');
+  assert.equal(notice(), null);
+  assert.ok(h.container.querySelector('aside[aria-label="Ortssuche"]'));
+  assert.equal(h.window.document.activeElement.tagName, 'INPUT');
+  await h.click('Ortssuche schliessen');
+  assert.equal(notice(), null);
+  assert.deepEqual(h.googleProps.at(-1).view, before);
+  assert.equal(h.geolocation.length + h.created.length + probes, 0);
+});
+
+test('A dismissed error action cannot reopen search after a temporary disabled state', async t => {
+  const h = await fixture(t, {}, { google:true });
+  await h.click('Google Maps · Satellit laden');
+  await h.click(locate);
+  await h.call(() => h.geolocation[0].error({ code:1 }));
+  const old = propsOf(h.button('Ort eingeben')).onClick;
+  await h.render({ disabled:true });
+  await h.render({ disabled:false });
+  assert.equal(h.container.querySelector('[data-revier-gps-notice]'), null);
+  await h.call(old);
+  assert.equal(h.container.querySelector('aside[aria-label="Ortssuche"]'), null);
+  await h.click(locate);
+  assert.equal(h.geolocation.length, 2);
+  const result = locationSample();
+  await h.call(() => h.geolocation[1].success(result));
+  const {center, zoom} = h.googleProps.at(-1).view;
+  assert.equal(zoom, 16);
+  assert.ok(Math.abs(center[0] - result.coords.longitude) < 1e-9 && Math.abs(center[1] - result.coords.latitude) < 1e-9);
+});
+
+test('An older permission result does not trigger a GPS error after a native shell is detected', async t => {
+  const h = await fixture(t, { autoLocateGranted:true }, { google:true });
+  const pending = deferred(); let probes = 0;
+  Object.defineProperty(h.window.navigator, 'permissions', { value:{ query(){ probes++; return pending.promise; } } });
+  await h.click('Google Maps · Satellit laden');
+  assert.equal(probes, 1);
+  h.window.Capacitor = { getPlatform:()=> 'android', isNativePlatform:()=>true };
+  await h.call(() => pending.resolve({ state:'granted' }));
+  assert.equal(h.container.querySelector('[data-revier-gps-notice]'), null);
+  assert.equal(h.geolocation.length + h.created.length, 0);
+});
+
+test('A menu change retires a GPS notice, and its stale actions cannot affect a different territory', async t => {
+  const h = await fixture(t, {}, { google:true });
+  await h.click('Google Maps · Satellit laden');
+  await h.click(locate);
+  await h.call(() => h.geolocation[0].error({ code:1 }));
+  const old = propsOf(h.button('Ort eingeben')).onClick;
+  await h.click('Kartenebenen');
+  await h.click('Kartenebenen schliessen');
+  assert.equal(h.container.querySelector('[data-revier-gps-notice]'), null);
+  await h.call(old);
+  assert.equal(h.container.querySelector('aside[aria-label="Ortssuche"]'), null);
+  await h.render({ territory:territory({id:'another-area'}) }, old);
+  assert.equal(h.container.querySelector('aside[aria-label="Ortssuche"]'), null);
+  assert.equal(h.geolocation.length, 1);
+  assert.equal(h.created.length, 0);
+});
+
 test('Newer zoom, keyboard pan and fit intents supersede a pending location before passive cleanup',async t=>{
   const h=await fixture(t);await h.click('Nur Grenzen anzeigen');
   for(const intent of ['zoom','pan','fit']){

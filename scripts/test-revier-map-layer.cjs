@@ -173,6 +173,23 @@ test('Hook retry after provider failure recovers without changing region, leakin
   await h.reply(job);assert.equal(h.latest.phase,'ready');assert.equal(h.latest.data.entries.filter(x=>x.status==='ready').length,3);
 });
 
+test('The layers menu leads with actions and keeps technical counts inside the closed sources section', async t => {
+  const h = await fixture(t);
+  await h.reply(h.pending());
+  await h.click('Kartenebenen');
+  const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+  const tools = panel.querySelector('[aria-label="Revierwerkzeuge"]');
+  const details = panel.querySelector('[data-revier-layer-counts]').closest('details');
+  assert.equal(details.open, false);
+  assert.equal(details, panel.lastElementChild);
+  assert.match(details.textContent, /1 Quelle · .*1 ohne unterstützte Geometrie/);
+  assert.doesNotMatch(tools.textContent, /Quellen|ohne unterstützte Geometrie/);
+  assert.equal(tools.querySelectorAll('h3').length, 1);
+  assert.match(tools.querySelector('[role=status]').textContent, /1 nicht darstellbar.*Teilabdeckung.*nicht bestätigt/);
+  assert.ok(tools.querySelector('[aria-label="Grenze und Messung"]').compareDocumentPosition(tools.querySelector('[role=status]')) & 4);
+  assert.equal(h.created.length + h.selected.length, 0);
+});
+
 test('Canvas shows a source error and retry while keeping only its real own boundaries',async t=>{
   const h=await fixture(t);await h.reply(h.pending(),'{"not":"a complete DTO"}');
   assert.equal(h.findPath('MULTI-ORIGINAL'),undefined);assert.ok(h.currentBoundary());await h.click('Kartenebenen');assert.match(h.container.textContent,/nicht vollständig geprüft/);

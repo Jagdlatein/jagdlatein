@@ -23,7 +23,23 @@ async function fixture(t, initial = {}) {
   };
   global.clearTimeout = timer => { if (timers.includes(timer)) timer.cleared = true; else nativeClear(timer); };
   dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 640, width: 390, height: 640 });
-  for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(dom.window, name, { configurable: true, get() { forbidden.push(name); throw Error('No storage'); } });
+  // The map checks the existing weather preference on mount. Only allow that
+  // Boolean read for these two synthetic owners. GPS must never use storage.
+  const weatherKeys = new Set([ACCOUNT, OTHER].map(id => 'jagdlatein:revier-weather-auto:v1:' + id));
+  let opens = 0, reads = 0;
+  function denyStorage() { forbidden.push('storage'); throw Error('Unexpected storage access'); }
+  const store = new Proxy({
+    getItem(key) {
+      if (!weatherKeys.has(key)) return denyStorage();
+      reads++;
+      return '0';
+    },
+  }, {
+    get(target, key) { return key === 'getItem' ? target.getItem : denyStorage(); },
+    set: denyStorage, defineProperty: denyStorage, deleteProperty: denyStorage,
+  });
+  Object.defineProperty(dom.window, 'localStorage', { configurable:true, get() { opens++; return store; } });
+  Object.defineProperty(dom.window, 'sessionStorage', { configurable:true, get:denyStorage });
   Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: {
     getCurrentPosition(success, error, options) { native.push({ success, error, options }); },
     watchPosition() { forbidden.push('watchPosition'); throw Error('No tracking'); },
@@ -70,6 +86,7 @@ async function fixture(t, initial = {}) {
   const unmountNow = () => { if (!disposed) { root.unmount(); disposed = true; } };
   t.after(async () => {
     try { await unmount(); assert.equal(forbidden.length, 0); assert.ok(timers.every(timer => timer.cleared)); assert.ok(observers.every(observer => observer.disconnected));
+      assert.ok(reads > 0); assert.equal(opens, reads, 'No storage access outside the weather preference check');
       assert.equal(errors.filter(message => /not wrapped in act|unmounted component|Cannot update a component/i.test(message)).length, 0);
       assert.equal(dom.window.document.querySelectorAll('script[src],iframe,img').length, 0);
     } finally { console.error = originalError; global.setTimeout = nativeSet; global.clearTimeout = nativeClear; dom.window.close();

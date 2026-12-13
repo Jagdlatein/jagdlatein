@@ -49,7 +49,7 @@ function browserLocationAllowed() {
 
 // One explicit browser request, never watchPosition, persistence or a network
 // call. Native one-shot requests cannot be cancelled; stale callbacks are inert.
-export default function useRevierMapLocation({ accountKey, scopeKey = null, routePath, disabled = false, isCurrent = alwaysCurrent, onPosition } = {}) {
+export default function useRevierMapLocation({ accountKey, scopeKey = null, routePath, disabled = false, hideError = false, isCurrent = alwaysCurrent, onPosition } = {}) {
   const rawPath = pathNow(), expectedPath = routePath === undefined ? rawPath : routePath;
   const signature = [accountKey, scopeKey, rawPath, expectedPath], identity = useRef(null);
   if (!identity.current || signature.some((value, index) => !Object.is(value, identity.current.signature[index]))) identity.current = { signature, revision: 0 };
@@ -146,6 +146,25 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     setState(initial(origin)); return true;
   }
   const selected = state.origin === origin ? state : initial(origin);
+  latest.current.notice = selected.status === 'error' && !hideError ? selected : null;
+  // A notice belongs to the failed attempt. A retained close/search action
+  // must never dismiss a retry, even when its error message is identical.
+  function dismissError() {
+    if (latest.current.notice !== selected || !active() || latest.current.disabled || renderRevision !== origin.revision || operation.current) return false;
+    origin.revision++;
+    setState(initial(origin));
+    return true;
+  }
+  useEffect(() => {
+    if ((disabled || hideError) && selected.status === 'error' && identity.current === origin) {
+      setState(previous => previous === selected ? initial(origin) : previous);
+    }
+  }, [disabled, hideError, origin, selected]);
   const inactivePending = selected.status === 'locating' && (disabled || operation.current?.origin !== origin);
-  return { status: invalid.current ? 'blocked' : inactivePending ? 'idle' : selected.status, error: invalid.current ? login : inactivePending ? '' : selected.error, request, cancel };
+  return {
+    status: invalid.current ? 'blocked' : inactivePending ? 'idle' : selected.status,
+    error: invalid.current ? login : inactivePending ? '' : selected.error,
+    unsupportedApp: selected.error === nativeUnsupported,
+    canRequest: browserLocationAllowed, request, cancel, dismissError,
+  };
 }

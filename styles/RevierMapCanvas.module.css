@@ -91,6 +91,11 @@
 }
 .layerAction svg{flex-shrink:0}.layerAction:disabled{opacity:.5;cursor:default}
 .panel .layerHeading:not(:first-child) { margin-top:18px; }
+.layerSection .layerCurrent { margin:0; font-size:18px; }
+.layerSection [data-revier-map-area] { margin:2px 0 0; color:#475e52; }
+.layerSection label.layerChoice { padding:10px 0 0; }
+.layerChoice select { font-weight:650; padding-inline:10px; }
+.layerStatus { margin:10px 0 0; line-height:1.4; font-size:13px; color:#4b5d51; overflow-wrap:anywhere; }
 .panel label:has(>input[type=checkbox]) { min-height:46px; border-bottom:1px solid #e2eae3; }
 .panel input[type=checkbox] { flex-shrink:0; margin:0; }
 .workspace :is(.panelTitle,aside[data-revier-map-weather]>header)>button {
@@ -120,6 +125,34 @@
 .workspace[data-map-short=true] .placingHint[data-revier-placement-mode] { padding-block:6px; }
 .workspace[data-map-short=true] .placingHint[data-revier-placement-mode] > strong { display:none; }
 .workspace[data-map-short=true] .placingHint .placingModes { margin-top:0; }
+/* Include errors in the measured footer, clear of pins and map controls. */
+.attribution .locationStatus[data-revier-gps-notice] {
+  position:static;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 0;
+  border-bottom:1px solid #dbe3d6;
+  border-radius:0;
+  background:transparent;
+  max-height:none;
+  font-size:13px;
+}
+.locationStatus[data-revier-gps-notice] > span { flex:1; min-width:0; }
+.locationStatus[data-revier-gps-notice] button {
+  display:grid;
+  place-items:center;
+  min-width:44px;
+  min-height:44px;
+  padding:6px 10px;
+  background:#205847;
+  color:white;
+  border-radius:12px;
+  font-weight:700;
+  text-decoration:none;
+  cursor:pointer;
+}
+.locationStatus[data-revier-gps-notice] button:last-child { background:#e7f1eb; color:#174c3d; }
 .placingHint .placingModes button[aria-pressed=true] { box-shadow:inset 0 -3px 0 #e8bb52; }
 .placingHint>.placementActions { gap:6px; }
 .placementActions button { flex:1 1 auto; padding:7px 8px; font-size:13px; }
