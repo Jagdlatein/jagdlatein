@@ -37,3 +37,15 @@
 @media(max-height:500px){.choice>header{padding-block:4px}.choice>header select{font-size:16px}.limit{padding-block:4px;font-size:11px}.choice:has(.searchPanel[open])>header{display:none}}
 
 .loadStatus{flex:0 0 auto;margin:0;padding:8px 12px;font-size:14px;background:#edf4e8}
+
+.choice.searchOpen:has([data-revier-keyboard]),.choice.longForm[data-revier-keyboard] {
+  position:fixed; inset:var(--revier-panel-top,0px) 0 auto;
+  height:var(--revier-panel-height,100svh);
+}
+.searchPanel[open][data-revier-keyboard],.choice.longForm[data-revier-keyboard] {
+  scroll-padding-block:8px; overflow-anchor:none; scroll-behavior:auto;
+}
+.searchPanel[open][data-revier-keyboard]>summary,.choice.longForm[data-revier-keyboard]>header {
+  position:static; padding-block:4px;
+}
+.choice [data-revier-editor] input,.choice.longForm input { font-size:16px; scroll-margin-block:0; }

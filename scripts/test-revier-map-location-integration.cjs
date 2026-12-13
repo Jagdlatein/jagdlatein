@@ -213,6 +213,9 @@ for (const google of [true, false]) test('An explicit legacy Android GPS request
     return blocked;
   };
   assert.equal(await invoke(old,action), false);
+  await h.render();
+  assert.equal(link() === action, true);
+  assert.equal(await invoke(old,action), false, 'A layout render preserves the same live GPS notice');
   await h.click('Standorthinweis schliessen');
   assert.equal(link(), null);
   await h.click(locate);

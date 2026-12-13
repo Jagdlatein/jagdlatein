@@ -94,3 +94,40 @@
 .territoryChoice:has([data-revier-region-choice-map]){top:12px;height:calc(var(--revier-panel-height,100svh) - 112px)}
 @media(max-width:899px){.territoryChoice:has([data-revier-region-choice-map]){inset:var(--revier-panel-top,0px) 0 var(--revier-panel-bottom,88px);height:auto}}
 @media(min-width:900px){.boundaryTools[open],.mapEntryPanel{top:calc(12px + var(--revier-selection-header-height,0px));max-height:calc(100% - 76px - var(--revier-selection-header-height,0px))}}
+
+/* A keyboard can leave less than 200px above the dock. Keep one usable
+   selector row and let the title scroll with the form in that space. */
+.mapPage:has([data-revier-keyboard]) .mapHeading {
+  position:fixed; top:calc(var(--revier-panel-top,0px) + 4px);
+  left:10px; right:10px; width:auto; max-width:360px;
+}
+.mapPage:has([data-revier-keyboard]) .mapHeading .hero { padding:0 10px; border-radius:12px; }
+.mapPage:has([data-revier-keyboard]) .mapHeading .hero label { font-size:0; line-height:0; }
+.mapPage:has([data-revier-keyboard]) .mapHeading .hero select { font-size:16px; height:44px; }
+.mapPage :is(.boundaryTools[open],.mapEntryPanel)[data-revier-keyboard] {
+  position:fixed; inset:calc(var(--revier-panel-top,0px) + 56px) 0 auto;
+  width:auto; max-width:none; height:calc(var(--revier-panel-height,100svh) - 56px);
+  min-height:0; max-height:none; padding:0 14px 12px;
+  overflow:auto; overflow-anchor:none; scroll-padding-block:8px; scroll-behavior:auto;
+}
+.mapPage [data-revier-keyboard] .mapTitle { position:static; padding-block:6px; margin-bottom:6px; }
+.mapPage [data-revier-keyboard] :is(input,select,textarea,button) { scroll-margin-block:0; }
+.mapPage [data-revier-editor] .field :is(input,textarea) { font-size:16px; }
+.mapPage [data-revier-keyboard] .field textarea {
+  min-height:48px; max-height:max(48px,calc(var(--revier-panel-height,100svh) - 74px));
+}
+.mapPage:has([data-revier-keyboard="short"]) {
+  --revier-short-column:min(24vw,160px);
+}
+.mapPage:has([data-revier-keyboard="short"]) .mapHeading {
+  left:4px; right:auto; width:calc(var(--revier-short-column) - 8px);
+  max-height:calc(var(--revier-panel-height,100svh) - 8px);
+}
+.mapPage:has([data-revier-keyboard="short"]) .mapHeading .hero { padding-inline:4px; }
+.mapPage :is(.boundaryTools[open],.mapEntryPanel)[data-revier-keyboard="short"] {
+  inset:var(--revier-panel-top,0px) 0 auto var(--revier-short-column,0px);
+  height:var(--revier-panel-height,100svh); padding-inline:8px;
+}
+.mapPage [data-revier-keyboard="short"] .field textarea {
+  max-height:max(48px,calc(var(--revier-panel-height,100svh) - 16px)); padding-block:4px;
+}

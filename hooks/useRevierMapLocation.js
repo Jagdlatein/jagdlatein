@@ -149,8 +149,11 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
   latest.current.notice = selected.status === 'error' && !hideError ? selected : null;
   // A notice belongs to the failed attempt. A retained close/search action
   // must never dismiss a retry, even when its error message is identical.
+  function isCurrentNotice() {
+    return latest.current.notice === selected && active() && !latest.current.disabled && renderRevision === origin.revision && !operation.current;
+  }
   function dismissError() {
-    if (latest.current.notice !== selected || !active() || latest.current.disabled || renderRevision !== origin.revision || operation.current) return false;
+    if (!isCurrentNotice()) return false;
     origin.revision++;
     setState(initial(origin));
     return true;
@@ -165,6 +168,6 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     status: invalid.current ? 'blocked' : inactivePending ? 'idle' : selected.status,
     error: invalid.current ? login : inactivePending ? '' : selected.error,
     unsupportedApp: selected.error === nativeUnsupported,
-    canRequest: browserLocationAllowed, request, cancel, dismissError,
+    canRequest: browserLocationAllowed, request, cancel, dismissError, isCurrentNotice,
   };
 }
