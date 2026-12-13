@@ -154,8 +154,17 @@ test('Zoom, keyboard pan, pointer drag and fit manipulate one coordinate plane w
 test('Nearby records cluster once and layer switches reveal current entries without duplicate labels',async t=>{
   const h=await fixture(t);assert.equal(h.container.querySelectorAll('button.marker').length,1);await h.click('3 Einträge an diesem Ort anzeigen');
   const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.equal(selected.querySelectorAll('article').length,3);assert.match(selected.textContent,/Synthetische Hütte/);assert.match(selected.textContent,/Synthetischer Sitz/);assert.match(selected.textContent,/Reh · 2/);assert.match(selected.textContent,/Private Testbeobachtung/);
-  await h.click('Kartenebenen');const field=label=>[...h.container.querySelectorAll('[aria-label="Kartenebenen"] label')].find(node=>node.textContent.trim()===label).querySelector('input');assert.equal(h.container.querySelectorAll('[aria-label="Kartenebenen"] input[type="checkbox"]').length,4);await h.call(propsOf(field('Einrichtungen')).onChange,{target:{checked:false}});assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);assert.equal(h.container.querySelectorAll('button.marker').length,1);assert.ok(h.button('Reh anzeigen'));
-  await h.call(propsOf(field('Sichtungen')).onChange,{target:{checked:false}});assert.equal(h.container.querySelectorAll('button.marker').length,0);
+  await h.click('Kartenebenen');
+  const field=(label,count)=>{
+    const matches=[...h.container.querySelectorAll('aside[aria-label="Kartenebenen"] label span[data-revier-layer-label]')].filter(node=>node.textContent.trim()===label);
+    assert.equal(matches.length,1,label);
+    const row=matches[0].closest('label');
+    assert.equal(row.querySelector('[data-revier-layer-count]').textContent.trim(),String(count));
+    return row.querySelector(':scope > input[type="checkbox"]');
+  };
+  assert.equal(h.container.querySelectorAll('[aria-label="Kartenebenen"] input[type="checkbox"]').length,4);
+  await h.call(propsOf(field('Einrichtungen',2)).onChange,{target:{checked:false}});assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);assert.equal(h.container.querySelectorAll('button.marker').length,1);assert.ok(h.button('Reh anzeigen'));
+  await h.call(propsOf(field('Sichtungen',1)).onChange,{target:{checked:false}});assert.equal(h.container.querySelectorAll('button.marker').length,0);
 });
 test('Compound boundaries retain all parts and holes on the same tile projection with source credit',async t=>{
   const boundary={type:'MultiPolygon',coordinates:[[[[8,47],[8.01,47],[8.01,47.01],[8,47.01],[8,47]],[[8.002,47.002],[8.004,47.002],[8.004,47.004],[8.002,47.004],[8.002,47.002]]],[[[8.02,47],[8.03,47],[8.03,47.01],[8.02,47.01],[8.02,47]]]]};

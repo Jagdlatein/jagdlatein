@@ -12,7 +12,7 @@ function territory(extra={}){return{id:'synthetic-forest',name:'Synthetischer Te
   {id:'two',name:'Synthetischer Sitz',type:'hochsitz',position:[8.005,47.005],note:'Privater Kommentar Sitz'},
 ],observations:[{id:'three',species:'Reh',count:2,observedAt:'2026-11-29T07:00:00.000Z',position:[8.005,47.005],note:'Private Testbeobachtung'}],...extra}}
 async function fixture(t,initial={},options={}){
-  const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://example.invalid/mein-revier?ansicht=karte',pretendToBeVisual:true});
+  const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:(options.production?'https://jagdlatein.de':'https://example.invalid')+'/mein-revier?ansicht=karte',pretendToBeVisual:true});
   const descriptors=new Map(),requests=[],apiRequests=[],created=[],information=[],boundaries=[],observers=[],storage=[],geolocation=[],errors=[];let watchCalls=0;
   let rect={left:0,top:0,width:390,height:640},disposed=false,probe;
   dom.window.HTMLElement.prototype.getBoundingClientRect=function(){return this.classList.contains('canvas')?{...rect,right:rect.left+rect.width,bottom:rect.top+rect.height}:{left:0,top:0,width:0,height:0,right:0,bottom:0}};
@@ -190,6 +190,61 @@ test('A dismissed error action cannot reopen search after a temporary disabled s
   const {center, zoom} = h.googleProps.at(-1).view;
   assert.equal(zoom, 16);
   assert.ok(Math.abs(center[0] - result.coords.longitude) < 1e-9 && Math.abs(center[1] - result.coords.latitude) < 1e-9);
+});
+
+for (const google of [true, false]) test('An explicit legacy Android GPS request offers the fixed browser map without private state, Google=' + google, async t => {
+  const h = await fixture(t, {}, { google, production:true });
+  h.window.Capacitor = { getPlatform:()=> 'android', isNativePlatform:()=>true };
+  const link = () => h.container.querySelector('[data-revier-gps-notice] a');
+  await h.click(google ? 'Google Maps · Satellit laden' : 'Nur Grenzen anzeigen');
+  assert.equal(link(), null);
+  await h.click(locate);
+  const action = link();
+  assert.equal(action.href, 'https://www.jagdlatein.de/mein-revier');
+  assert.equal(action.getAttribute('referrerpolicy'), 'no-referrer');
+  assert.match(action.rel, /noreferrer/);
+  assert.match(action.textContent, /GPS im Browser/);
+  assert.equal(action.target, '');
+  assert.equal(h.geolocation.length, 0);
+  const old = propsOf(action).onClick;
+  const invoke = async (callback, currentTarget) => {
+    let blocked = false;
+    await h.call(callback, {currentTarget, preventDefault(){ blocked=true; }});
+    return blocked;
+  };
+  assert.equal(await invoke(old,action), false);
+  await h.click('Standorthinweis schliessen');
+  assert.equal(link(), null);
+  await h.click(locate);
+  assert.equal(await invoke(old,link()), true, 'a previous notice cannot navigate');
+  const current = link(), go = propsOf(current).onClick;
+  await h.logout();
+  assert.equal(await invoke(go,current), true);
+  assert.equal(h.created.length + h.geolocation.length, 0);
+});
+
+for (const precision of [6, 1800]) test('GPS-capable native Android centres the real canvas at the returned precision of ' + precision + ' m', async t => {
+  const h = await fixture(t, {}, {google:true, production:true});
+  h.window.Capacitor = { getPlatform:()=> 'android', isNativePlatform:()=>true };
+  Object.defineProperty(h.window.navigator, 'userAgent', {value:'Mozilla/5.0 (Linux; Android 14; wv) Chrome/133.0 Mobile Safari/537.36 JagdlateinMapLocationV1'});
+  await h.click('Google Maps · Satellit laden');
+  assert.equal(h.geolocation.length,0);
+  await h.click(locate);
+  assert.equal(h.geolocation.length,1);
+  assert.equal(h.geolocation[0].options.enableHighAccuracy,true);
+  await h.call(()=>h.geolocation[0].error({ code:1 }));
+  assert.equal(h.container.querySelector('[data-browser-gps]'),null);
+  assert.match(h.container.querySelector('[data-revier-gps-notice]').textContent,/abgelehnt/);
+  await h.click(locate);
+  const sample=locationSample();
+  sample.coords.accuracy=precision;
+  await h.call(()=>h.geolocation[1].success(sample));
+  const {center,zoom}=h.googleProps.at(-1).view;
+  assert.equal(zoom,16);
+  assert.ok(Math.abs(center[0]-sample.coords.longitude)<1e-8 && Math.abs(center[1]-sample.coords.latitude)<1e-8);
+  assert.ok(h.container.textContent.includes('±'+precision+' m'));
+  assert.equal(h.container.querySelector('[data-revier-gps-notice]'),null);
+  assert.equal(h.created.length,0);
 });
 
 test('An older permission result does not trigger a GPS error after a native shell is detected', async t => {
