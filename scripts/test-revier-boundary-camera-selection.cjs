@@ -4,6 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { createRequire } = require('node:module');
 const { createLoader } = require('./helpers/project-module.cjs');
+const { openLegend, legendPicker } = require('./helpers/revier-legend.cjs');
 const fixtureFile = path.join(__dirname, 'test-revier-google-direct.cjs');
 const fixtureSource = fs.readFileSync(fixtureFile, 'utf8'), fixtureEnd = fixtureSource.indexOf('\nconst placeResult=');
 assert.ok(fixtureEnd > 0 && !fixtureSource.slice(0, fixtureEnd).includes('\ntest('), 'The existing fixture must be read before its test definitions');
@@ -16,7 +17,7 @@ const rectangle = (x, y, size = .01) => ({ type: 'Polygon', coordinates: [[[x,y]
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const camera = h => ({ center: { ...h.sdk.maps.at(-1).center }, zoom: h.sdk.maps.at(-1).zoom });
 const selected = h => h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]');
-const dropdown = h => { const node = h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]'); assert.ok(node); return node; };
+const dropdown = h => { const node = legendPicker(h); assert.ok(node); return node; };
 const change = (h, handler, value) => h.act(() => handler({ target: { value } }));
 const choose = (h, value) => change(h, propsOf(dropdown(h)).onChange, value);
 const hasPolygon = (h, x, y, role = 'official') => [...h.sdk.layers.at(-1).features.values()].some(feature => feature.data.properties.role === role && feature.data.geometry.coordinates[0][0][0] === x && feature.data.geometry.coordinates[0][0][1] === y);
@@ -35,22 +36,22 @@ async function ready(t, { initial = {}, replaceResponse, ...options } = {}) {
 
 test('Choosing a distant official boundary fits it, opens its panel and renders its complete geometry in one current map', async t => {
   const h = await ready(t), original = structuredClone(h.props.territory), before = camera(h), calls = h.requests.length;
-  assert.equal(hasPolygon(h, 6.6, 51.6), false); await h.click('Kartenebenen'); await choose(h, FAR);
+  assert.equal(hasPolygon(h, 6.6, 51.6), false); await openLegend(h); await choose(h, FAR);
   assert.notDeepEqual(camera(h), before); assert.ok(Math.abs(camera(h).center.lng - 6.605) < 1e-8); assert.ok(Math.abs(camera(h).center.lat - 51.605) < 1e-5);
-  assert.equal(hasPolygon(h, 6.6, 51.6), true); assert.match(selected(h).textContent, /Synthetic NW/); assert.equal(!!h.container.querySelector('aside[aria-label="Kartenebenen"]'), false);
+  assert.equal(hasPolygon(h, 6.6, 51.6), true); assert.match(selected(h).textContent, /Synthetic NW/); assert.equal(!!h.container.querySelector('aside[aria-label="Kartenebenen"]'), false); assert.equal(legendPicker(h), null);
   assert.deepEqual(h.props.territory, original); assert.equal(h.requests.length, calls); assert.equal(h.sdk.maps.length, 1); assert.equal(h.created.length, 0);
 });
 
 test('Choosing a nearby already visible boundary narrows the view without changing its polygon or the saved territory', async t => {
   const h = await ready(t, { initial: { territory: territory({ boundary: rectangle(8, 47, .6) }) } }), before = camera(h), original = structuredClone(h.props.territory);
-  assert.equal(hasPolygon(h, 8.2, 47.05), true); await h.click('Kartenebenen'); await choose(h, LU);
+  assert.equal(hasPolygon(h, 8.2, 47.05), true); await openLegend(h); await choose(h, LU);
   assert.ok(camera(h).zoom > before.zoom); assert.equal(hasPolygon(h, 8.2, 47.05), true); assert.match(selected(h).textContent, /Synthetic LU/); assert.deepEqual(h.props.territory, original);
 });
 
 test('Choosing another own boundary only frames its geometry and does not open or adopt that territory', async t => {
   let opened = 0; const own = territory(), other = { id: 'far-own', name: 'Other own forest', country: 'CH', region: 'SG', boundary: rectangle(8.7, 47.2) };
   const h = await ready(t, { initial: { territory: own, territories: [own, other], onSelectTerritory: () => { opened++; return true; } } }), before = camera(h);
-  assert.equal(hasPolygon(h, 8.7, 47.2, 'own'), false); await h.click('Kartenebenen'); await choose(h, 'own:far-own');
+  assert.equal(hasPolygon(h, 8.7, 47.2, 'own'), false); await openLegend(h); await choose(h, 'own:far-own');
   assert.notDeepEqual(camera(h), before); assert.equal(hasPolygon(h, 8.7, 47.2, 'own'), true); assert.match(selected(h).textContent, /Other own forest/); assert.match(selected(h).textContent, /Dieses Revier öffnen/); assert.equal(opened, 0); assert.equal(h.props.territory.id, own.id);
 });
 
@@ -63,7 +64,7 @@ test('A selected ban area is framed as protected geometry and remains unavailabl
     const catalog = load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw, '2026-11-30T00:00:00.000Z', source, { count: 1, objectIdFieldName: 'OBJECTID', objectIds: [100] });
     const body = load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(catalog, { country: 'CH', region: 'LU' }); assert.ok(body); return Response.json({ ...body, accountKey: ACCOUNT });
   } });
-  await h.click('Kartenebenen'); await choose(h, LU); assert.equal(hasPolygon(h, 8.2, 47.05, 'protected'), true); assert.match(selected(h).textContent, /Banngebiet · kein Jagdrevier/); assert.doesNotMatch(selected(h).textContent, /Dieses Revier öffnen/); assert.equal(h.props.territory.region, 'SG');
+  await openLegend(h); await choose(h, LU); assert.equal(hasPolygon(h, 8.2, 47.05, 'protected'), true); assert.match(selected(h).textContent, /Banngebiet · kein Jagdrevier/); assert.doesNotMatch(selected(h).textContent, /Dieses Revier öffnen/); assert.equal(h.props.territory.region, 'SG');
 });
 
 test('An original SO Schongebiet name on synthetic geometry keeps its qualification without becoming a ban claim or territory adoption', async t => {
@@ -77,7 +78,7 @@ test('An original SO Schongebiet name on synthetic geometry keeps its qualificat
     const body = load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(catalog, { country: 'CH', region: 'SO' }); assert.ok(body); return Response.json({ ...body, accountKey: ACCOUNT });
   } });
   const original = structuredClone(h.props.territory), calls = h.requests.length;
-  await h.click('Kartenebenen'); await choose(h, key);
+  await openLegend(h); await choose(h, key);
   assert.equal(hasPolygon(h, 7.6, 47.2, 'protected'), true); assert.match(selected(h).textContent, /Schongebiet Stadt Grenchen/);
   assert.match(selected(h).textContent, /Schongebiet laut Quelldatensatz · keine Revierübernahme/); assert.match(selected(h).textContent, /örtlichen Regeln sind damit nicht bestätigt/);
   assert.doesNotMatch(selected(h).textContent, /Banngebiet · kein Jagdrevier|Dieses Revier öffnen/);
@@ -85,25 +86,25 @@ test('An original SO Schongebiet name on synthetic geometry keeps its qualificat
 });
 
 test('An empty, unknown or non-string menu value changes neither camera nor selection', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const handler = propsOf(dropdown(h)).onChange, before = camera(h);
+  const h = await ready(t); await openLegend(h); const handler = propsOf(dropdown(h)).onChange, before = camera(h);
   for (const value of ['', 'unknown-source', 'own:missing', null, {}, 1]) await change(h, handler, value);
   assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); assert.ok(dropdown(h));
 });
 
-test('A closed and reopened layer panel retires its earlier dropdown action', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange;
-  await h.click('Kartenebenen schliessen'); await h.click('Kartenebenen'); const before = camera(h); await change(h, old, FAR);
+test('A closed and reopened legend retires its earlier dropdown action', async t => {
+  const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
+  await h.click('Kartenlegende schliessen'); await openLegend(h); const before = camera(h); await change(h, old, FAR);
   assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); await choose(h, FAR); assert.equal(hasPolygon(h, 6.6, 51.6), true);
 });
 
 test('A newer Google camera movement retires the earlier dropdown action', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange, map = h.sdk.maps[0];
+  const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange, map = h.sdk.maps[0];
   await h.act(() => { map.center = { lng: 8.03, lat: 47.03 }; map.listeners.find(listener => listener.name === 'idle').handler(); });
   const before = camera(h); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); await choose(h, FAR); assert.equal(hasPolygon(h, 6.6, 51.6), true);
 });
 
 test('A measured canvas resize retires a dropdown computed for the old camera dimensions', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange;
+  const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
   h.window.HTMLElement.prototype.getBoundingClientRect = function () { return this.classList.contains('canvas') ? { left: 0, top: 0, width: 320, height: 430, right: 320, bottom: 430 } : { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }; };
   await h.act(() => h.window.dispatchEvent(new h.window.Event('resize'))); const before = camera(h); await change(h, old, FAR);
   assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); await choose(h, FAR); assert.equal(hasPolygon(h, 6.6, 51.6), true);
@@ -112,7 +113,7 @@ test('A measured canvas resize retires a dropdown computed for the old camera di
 for (const lateRegion of ['TG', 'AG', 'V']) test(`A late ${lateRegion} catalogue retires an earlier dropdown even when its listed object still exists`, async t => {
   const held = deferred();
   const h = await ready(t, { replaceResponse: (url, _request, response) => url.includes('/api/revier/boundaries?') && new URL(url, 'https://example.invalid').searchParams.get('region') === lateRegion ? held.promise.then(() => response) : response });
-  await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 134);
+  await openLegend(h); const old = propsOf(dropdown(h)).onChange; assert.equal(dropdown(h).options.length, 134);
   await h.act(() => held.resolve()); for (let i = 0; i < 3; i++) await h.act(); assert.equal(dropdown(h).options.length, 135);
   const lateSource = createLoader()('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES.find(source => source.region === lateRegion);
   assert.ok([...dropdown(h).options].some(option => option.value === `official:${lateSource.id}:1`));
@@ -120,30 +121,33 @@ for (const lateRegion of ['TG', 'AG', 'V']) test(`A late ${lateRegion} catalogue
 });
 
 test('Hiding official boundaries immediately retires the old source choices without a camera change', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange;
+  const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
+  await h.click('Kartenlegende schliessen'); await h.click('Kartenebenen');
   const input = [...h.container.querySelectorAll('label')].find(node => node.textContent.includes('Amtliche Grenzobjekte, Wildräume und weitere Gebiete')).querySelector('input');
   const before = camera(h); await h.act(() => { propsOf(input).onChange({ target: { checked: false } }); old({ target: { value: FAR } }); });
-  assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); assert.equal(!!h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]'), false);
+  assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); assert.equal(legendPicker(h), null);
+  await h.click('Kartenebenen schliessen'); await openLegend(h); assert.equal(legendPicker(h), null);
+  await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(selected(h), null);
 });
 
 for (const [name, replacement] of [['account', { accountKey: OTHER }], ['profile', { territory: territory({ country: 'DE', region: 'NW' }) }], ['disabled parent', { disabled: true }], ['external panel', { externalPanelOpen: true }], ['parent refusal', { isCurrent: () => false }]]) {
   test(`A ${name} replacement rejects the old dropdown before passive cleanup`, async t => {
-    const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange;
+    const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
     await h.render(replacement, () => old({ target: { value: FAR } }));
     assert.equal(!!selected(h), false); assert.ok(h.sdk.maps.every(map => Math.abs(map.center.lng - 6.605) > .1));
   });
 }
 
 test('A raw URL change, logout and actual unmount each block retained dropdown actions', async t => {
-  const h = await ready(t); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange, before = camera(h);
+  const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange, before = camera(h);
   h.window.history.replaceState(null, '', '/mein-revier?ansicht=karte#other'); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false);
   h.window.history.replaceState(null, '', '/mein-revier?ansicht=karte'); await h.act(() => h.window.dispatchEvent(new h.window.Event('jagdlatein-logout'))); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(h.container.textContent, '');
   await h.unmount(); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(h.container.textContent, '');
 });
 
 test('A newer placement or pending operation cannot be superseded by the old boundary menu', async t => {
-  const pending = deferred(), h = await ready(t, { initial: { onCreateAt: () => pending.promise } }); await h.click('Kartenebenen'); const old = propsOf(dropdown(h)).onChange;
-  await h.click('Kartenebenen schliessen'); await h.click('Neuen Eintrag auf der Karte anlegen'); const before = camera(h); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false);
+  const pending = deferred(), h = await ready(t, { initial: { onCreateAt: () => pending.promise } }); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
+  await h.click('Kartenlegende schliessen'); await h.click('Neuen Eintrag auf der Karte anlegen'); const before = camera(h); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false);
   await h.click('Mittelpunkt wählen'); await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); assert.equal(h.button('Neuen Eintrag auf der Karte anlegen').disabled, true); await h.act(() => pending.resolve(true));
 });
 

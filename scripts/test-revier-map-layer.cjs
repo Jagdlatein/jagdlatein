@@ -1,5 +1,6 @@
 // Real ReactDOM/StrictMode with isolated synthetic account/catalogue fixtures.
 // No browser automation, external images, saved account, DB or messages.
+const {openLegend}=require('./helpers/revier-legend.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {createLoader,local}=require('./helpers/project-module.cjs');
 const {createServer}=require('node:http'),{gzipSync}=require('node:zlib');
@@ -93,10 +94,9 @@ async function fixture(t,{hook=false,...initial}={}){
 }
 
 // Direct SVG activation now intentionally opens a selectable territory at once.
-// These two inspection/session tests use the real explicit layer-menu path.
+// These two inspection/session tests use the real map legend.
 async function inspectOwnNeighbour(h){
-  await h.click('Kartenebenen');
-  const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok(select,'explicit boundary inspection select');
+  const select=await openLegend(h);assert.ok(select,'explicit boundary inspection select');
   await h.act(()=>nativeProps(select).onChange({target:{value:'own:near'}}));
 }
 
@@ -179,6 +179,9 @@ test('The layers menu leads with actions and keeps technical counts inside the c
   await h.click('Kartenebenen');
   const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]');
   const tools = panel.querySelector('[aria-label="Revierwerkzeuge"]');
+  assert.equal(panel.querySelector('select, [role="combobox"]'), null, 'No second territory picker in map layers');
+  assert.equal(h.container.querySelector('select[aria-label="Kartenobjekt ansehen"]'), null, 'The closed legend creates no options');
+  assert.equal(tools.querySelector('[data-revier-map-area]').nextElementSibling, tools.querySelector('[aria-label="Grenze und Messung"]'));
   const details = panel.querySelector('[data-revier-layer-counts]').closest('details');
   assert.equal(details.open, false);
   assert.equal(details, panel.lastElementChild);

@@ -112,9 +112,11 @@ test('Google cluster and official boundary selections open a single local panel 
   await h.click('Karteneinträge schliessen'); const official = [...h.layer.features.values()].find(item => item.getProperty('role') === 'official'); await h.call(h.layer.handler('click'), { feature: official }); assert.match(h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]').textContent, /Synthetisches amtliches Grenzobjekt/); assert.equal(h.created.length + h.selections.length, 0); assert.equal(h.container.querySelectorAll('[aria-label="Ausgewählte Karteneinträge"]').length, 0);
 });
 
-test('Explicit own-boundary inspection through the layer selector changes territory only after its open action', async t => {
-  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); await h.click('Kartenebenen');
-  const select = h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]'); assert.ok(select); select.value = 'own:synthetic-own-other';
+const { openLegend } = require('./helpers/revier-legend.cjs');
+
+test('Explicit own-boundary inspection through the map legend changes territory only after its open action', async t => {
+  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen');
+  const select = await openLegend({ container: h.container, act: h.call }); assert.ok(select); select.value = 'own:synthetic-own-other';
   assert.equal(select.value, 'own:synthetic-own-other'); await h.call(() => select.dispatchEvent(new h.window.Event('change', { bubbles: true }))); assert.equal(h.selections.length, 0);
   await h.click('Dieses Revier öffnen'); assert.deepEqual(h.selections, ['synthetic-own-other']); assert.equal(h.created.length, 0); assert.equal(h.sdk.maps.length, 1);
 });

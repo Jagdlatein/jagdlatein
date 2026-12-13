@@ -4,6 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { createRequire } = require('node:module');
 const { createLoader } = require('./helpers/project-module.cjs');
+const { openLegend } = require('./helpers/revier-legend.cjs');
 
 function prefixFixture(filename, marker, names) {
   const file = path.join(__dirname, filename), source = fs.readFileSync(file, 'utf8'), end = source.indexOf(marker);
@@ -163,10 +164,9 @@ for (const [label, patch] of [
   assert.equal(h.requests.length, 1); assert.equal(h.selected.length, 0);
 });
 
-test('The actual Google-map boundary menu names the SO special area correctly without offering adoption', async t => {
+test('The actual Google-map legend names the SO special area correctly without offering adoption', async t => {
   const { h } = await readyCanvas(t);
-  await h.click('Kartenebenen');
-  const select = h.container.querySelector('select[aria-label="Reviergrenze auf der Karte wählen"]'); assert.ok(select);
+  const select = await openLegend(h); assert.ok(select);
   const option = [...select.options].find(item => item.value.endsWith(':90')); assert.ok(option);
   assert.equal(option.textContent, `${soName} · Objekt 90 · Schongebiet`); assert.doesNotMatch(option.textContent, /Banngebiet/);
   await h.act(() => google.propsOf(select).onChange({ target: { value: option.value } }));

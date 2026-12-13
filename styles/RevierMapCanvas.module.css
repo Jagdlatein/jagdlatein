@@ -93,8 +93,8 @@
 .panel .layerHeading:not(:first-child) { margin-top:18px; }
 .layerSection .layerCurrent { margin:0; font-size:18px; }
 .layerSection [data-revier-map-area] { margin:2px 0 0; color:#475e52; }
-.layerSection label.layerChoice { padding:10px 0 0; }
-.layerChoice select { font-weight:650; padding-inline:10px; }
+.infoBody .legendObject { box-sizing:border-box; width:100%; max-width:100%; min-height:44px; margin-bottom:10px; padding:8px 10px; border:1px solid #b9ccbc; border-radius:9px; background:#fff; color:#193e35; font:inherit; font-weight:650; }
+.legendObject:focus-visible { outline:3px solid #ad7b16; outline-offset:3px; }
 .layerStatus { margin:10px 0 0; line-height:1.4; font-size:13px; color:#4b5d51; overflow-wrap:anywhere; }
 .panel label:has(>input[type=checkbox]) { min-height:46px; border-bottom:1px solid #e2eae3; }
 .panel input[type=checkbox] { flex-shrink:0; margin:0; }

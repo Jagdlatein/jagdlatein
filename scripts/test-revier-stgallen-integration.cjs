@@ -4,6 +4,7 @@
 // customer, actual SDK, GPS, database, notification or persistence is used.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {createHash}=require('node:crypto'),{createRequire}=require('node:module'),{createLoader}=require('./helpers/project-module.cjs');
+const {openLegend}=require('./helpers/revier-legend.cjs');
 const SOURCE='ch-sg-jagdreviere-20240819',PROFILE={country:'CH',region:'SG'},STAMP='2026-12-01T12:25:17.219Z';
 const ACCOUNT='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222';
 const file=path.join(__dirname,'../data/geodata/sg-jagdreviere-20240819.json'),originalBytes=fs.readFileSync(file),snapshot=JSON.parse(originalBytes);
@@ -145,15 +146,15 @@ test('Actual SG Canvas keeps mandatory credit and the compact archive limit visi
  assert.equal(h.props.territory.boundarySource,undefined);assert.equal(h.created.length,0);assert.equal(h.external.length,0);assert.equal(h.location.length,0);assert.equal(h.sdk.geocodes.length,0);
 });
 
-test('Actual Canvas menu finds Valens56 without importing, renaming or changing the own territory',async t=>{
- const{h}=await readyCanvas(t),before=clone(h.props.territory);await h.click('Kartenebenen');const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]'),value='official:'+SOURCE+':56';
+test('Actual Canvas legend finds Valens56 without importing, renaming or changing the own territory',async t=>{
+ const{h}=await readyCanvas(t),before=clone(h.props.territory);const select=await openLegend(h),value='official:'+SOURCE+':56';
  assert.ok([...select.options].some(o=>o.value===value&&o.textContent.includes('Valens')));await h.act(()=>google.propsOf(select).onChange({target:{value}}));const panel=h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]');assert.ok(panel);assert.equal(panel.querySelector('strong').textContent,'Valens');assert.equal(panel.querySelector('details').open,false);
  assert.deepEqual(h.props.territory,before);assert.equal(h.created.length,0);assert.equal(h.external.length,0);assert.equal(h.location.length,0);
 });
 
 test('Canvas inspection uses the exact category for every other SG class and exposes no adoption action',async t=>{
  const{a,h}=await readyCanvas(t);for(const category of ['Autobahn','Nichtjagdgebiet','Kant. Wildasyl','Federwildschongebiet','Nat. Wasservogelschutzgebiet','Eidg. Jagdbanngebiet']){
-  const entry=a.entries.find(e=>e.category===category);await h.click('Kartenebenen');const select=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok([...select.options].some(o=>o.value==='official:'+SOURCE+':'+entry.id&&o.textContent.includes(category)));
+  const entry=a.entries.find(e=>e.category===category);const select=await openLegend(h);assert.ok([...select.options].some(o=>o.value==='official:'+SOURCE+':'+entry.id&&o.textContent.includes(category)));
   await h.act(()=>google.propsOf(select).onChange({target:{value:'official:'+SOURCE+':'+entry.id}}));const panel=h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]');assert.ok(panel);assert.equal(panel.querySelector('strong').textContent,entry.name);assert.ok(panel.querySelector('p').textContent.startsWith(category+' laut Quelldatensatz'));
   assert.match(panel.querySelector('p').textContent,/keine Revierübernahme/);assert.doesNotMatch(panel.querySelector('p').textContent,/Schongebiet laut Quelldatensatz|Banngebiet · kein Jagdrevier/);assert.equal([...panel.querySelectorAll('button')].some(b=>/übernehmen|Importvorschau|Dieses Revier öffnen/.test(b.textContent)),false);
   await h.click('Reviergrenze schliessen');}

@@ -1,6 +1,7 @@
 // Real Main/Canvas/boundary/weather lifetimes in ReactDOM/StrictMode. Only the
 // Google presentation surface, own HTTP, clocks and browser services are doubles.
 // No real account, provider, SDK, tile, GPS, database, message or storage write.
+const {openLegend}=require('./helpers/revier-legend.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {createLoader,local}=require('./helpers/project-module.cjs'),React=local('react');
 const {JSDOM}=require(process.env.JAGDLATEIN_TEST_DOM||path.join(process.env.TEMP||'','jagdlatein-page-menu-dom/node_modules/jsdom'));
@@ -80,7 +81,7 @@ async function fixture(t,{main=false,initial={},value,body=catalogue(),catalogue
  const unmount=async()=>{if(!disposed){await act(()=>root.unmount());disposed=true}};
  t.after(async()=>{try{await unmount();await act(()=>calls.forEach(c=>c.resolve(Response.json({}))));assert.equal(storageWrites.length,0);if(!granted)assert.equal(gps.length,0);assert.equal(errors.filter(s=>/not wrapped in act|unmounted component|Cannot update a component/i.test(s)).length,0)}finally{Date.now=originalNow;console.error=oldError;dom.window.close();for(const[name,d]of descriptors)d?Object.defineProperty(globalThis,name,d):delete globalThis[name]}});
  await render();
- const h={dom,container,calls,googleViews,canvases,choices,ownChoices,invalid,navigations,gps,setNow(value){testNow=value},act,render,click,unmount,router,body,core:loader('lib/revier-core.js'),get props(){return props},get google(){return googleViews.at(-1)},setGuard(v){guard=v},path(raw){dom.window.history.replaceState({},'',raw)},async respond(call,data,status=200){assert.ok(call);await act(()=>call.resolve(Response.json(data,{status})))},async route(query,early){router.query=query;router.asPath=route(query);dom.window.history.replaceState({},'',router.asPath);await render({},early)},async tap(key=keyFor(body)){await click('Kartenebenen');const select=container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok(select,'Explicit layer-menu inspection is available');await act(()=>propsOf(select).onChange({target:{value:key}}))}};
+ const h={dom,container,calls,googleViews,canvases,choices,ownChoices,invalid,navigations,gps,setNow(value){testNow=value},act,render,click,unmount,router,body,core:loader('lib/revier-core.js'),get props(){return props},get google(){return googleViews.at(-1)},setGuard(v){guard=v},path(raw){dom.window.history.replaceState({},'',raw)},async respond(call,data,status=200){assert.ok(call);await act(()=>call.resolve(Response.json(data,{status})))},async route(query,early){router.query=query;router.asPath=route(query);dom.window.history.replaceState({},'',router.asPath);await render({},early)},async tap(key=keyFor(body)){const select=await openLegend(h);assert.ok(select,'Explicit inspection in the legend is available');await act(()=>propsOf(select).onChange({target:{value:key}}))}};
  if(main){const call=calls.filter(x=>x.url==='/api/account/revier'&&!x.options.method).at(-1);await h.respond(call,{settings:value,accountKey:A,revision:3,deliveryReady:false,delivery:{message:'No delivery in tests'}})}
  if(google)assert.ok(h.google);return h;
 }
@@ -97,14 +98,38 @@ async function chooseRegion(h,country,region){
  assert.equal(choice.value,source.id);assert.equal(puts(h).length,0);
 }
 
-test('A Google boundary inspected in the layer menu opens one named choice, then passes its exact validated catalogue entry once',async t=>{
+test('Opening layers keeps the single map selector, with no second choice or account change', async t => {
+ const h = await fixture(t, { main: true });
+ const selector = top(h);
+ assert.equal(selector.value, 'original');
+ await h.click('Kartenebenen');
+ const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ assert.ok(panel.querySelector('[aria-label="Grenze und Messung"]'));
+ assert.equal(panel.querySelector('select, [role="combobox"]'), null);
+ assert.deepEqual([...h.container.querySelectorAll('select')], [selector]);
+ await h.click('Kartenebenen schliessen');
+ assert.equal(top(h), selector);
+ assert.equal(selector.value, 'original');
+ assert.equal(h.navigations.length, 0);
+ assert.equal(puts(h).length, 0);
+ await chooseRegion(h, 'CH', 'ZH');
+ await h.click('Kartenebenen');
+ const preview = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ assert.ok(preview);
+ assert.equal(preview.querySelector('select, [role="combobox"]'), null);
+ assert.ok(h.container.querySelector('select[aria-label="Region wählen"]'));
+ assert.equal(h.navigations.length, 1);
+ assert.equal(puts(h).length, 0);
+});
+
+test('A Google boundary inspected in the legend opens one named choice, then passes its exact validated catalogue entry once',async t=>{
  const task=deferred(),chosen=[],h=await fixture(t,{initial:{onChooseTerritory:p=>{chosen.push(p);return task.promise}}});await h.tap();assert.match(selection(h).textContent,/Synthetic target/);assert.equal(chosen.length,0);const held=propsOf(exact(h.container,'Dieses Revier öffnen')).onClick;await h.act(()=>{held();held()});assert.equal(chosen.length,1);const p=chosen[0];assert.equal(p.country,'CH');assert.equal(p.region,'ZH');assert.equal(p.entry.id,'1');assert.equal(p.dataset.accountKey,A);assert.ok(p.dataset.entries.includes(p.entry));assert.ok(Object.isFrozen(p.entry));assert.deepEqual(p.entry.boundary,h.body.entries[0].boundary);assert.deepEqual(p.entry.boundarySource,h.body.entries[0].boundarySource);await h.act(()=>task.resolve(true));assert.equal(puts(h).length,0);
 });
 
 test('The SVG renderer selects a map boundary directly without loading imagery or requiring a second action',async t=>{
- const h=await fixture(t,{google:false});await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');
+ const h=await fixture(t,{google:false});await h.click('Nur Grenzen anzeigen');
  // Fit the remote source with the accessible selector, then use a real SVG click.
- const select=h.container.querySelector('select[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok(select,JSON.stringify([...h.container.querySelectorAll('select')].map(n=>n.outerHTML))+' '+h.container.textContent);await h.act(()=>propsOf(select).onChange({target:{value:keyFor(h.body)}}));assert.ok(selection(h));await h.click('Reviergrenze schliessen');const line=h.container.querySelector('path[aria-label="Amtliches Grenzobjekt: Synthetic target"]');assert.ok(line);await h.act(()=>line.dispatchEvent(new h.dom.window.MouseEvent('click',{bubbles:true})));assert.equal(selection(h),null,'A map tap has no extra selection window');assert.equal(h.choices.length,1);assert.equal(h.container.querySelectorAll('svg image').length,0);
+ const select=await openLegend(h);assert.ok(select,JSON.stringify([...h.container.querySelectorAll('select')].map(n=>n.outerHTML))+' '+h.container.textContent);await h.act(()=>propsOf(select).onChange({target:{value:keyFor(h.body)}}));assert.ok(selection(h));await h.click('Reviergrenze schliessen');const line=h.container.querySelector('path[aria-label="Amtliches Grenzobjekt: Synthetic target"]');assert.ok(line);await h.act(()=>line.dispatchEvent(new h.dom.window.MouseEvent('click',{bubbles:true})));assert.equal(selection(h),null,'A map tap has no extra selection window');assert.equal(h.choices.length,1);assert.equal(h.container.querySelectorAll('svg image').length,0);
 });
 
 test('An own saved boundary retains its existing selector callback and never copies official geometry',async t=>{const h=await fixture(t);await h.tap('own:saved-two');await h.click('Dieses Revier öffnen');assert.deepEqual(h.ownChoices,['saved-two']);assert.equal(h.choices.length,0);assert.equal(puts(h).length,0)});

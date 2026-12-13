@@ -1,5 +1,6 @@
 // Real Main/Canvas and hooks. Reuse only the existing isolated fixture, without
 // registering its inspection tests. No provider, SDK, account or database access.
+const {openLegend}=require('./helpers/revier-legend.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
 const file=path.join(__dirname,'test-revier-map-territory-choice.cjs'),source=fs.readFileSync(file,'utf8'),end=source.indexOf('\ntest(');
 assert(end>0&&!source.slice(0,end).includes('\ntest('),'Only the isolated fixture may be reused');
@@ -12,7 +13,7 @@ async function frame(h,key=keyFor(h.body)){
  assert(h.google.boundaries.some(n=>n.key===key),'A natural tap needs a drawn feature');
 }
 async function tap(h,key=keyFor(h.body)){await frame(h,key);await h.act(()=>h.google.onBoundary(key))}
-async function svgReady(t){const h=await fixture(t,{google:false});await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');const menu=h.container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert(menu);await h.act(()=>propsOf(menu).onChange({target:{value:keyFor(h.body)}}));assert(selection(h));assert.equal(h.choices.length,0,'Explicit menu inspection stays separate from direct map selection');await h.click('Reviergrenze schliessen');return h}
+async function svgReady(t){const h=await fixture(t,{google:false});await h.click('Nur Grenzen anzeigen');const menu=await openLegend(h);assert(menu);await h.act(()=>propsOf(menu).onChange({target:{value:keyFor(h.body)}}));assert(selection(h));assert.equal(h.choices.length,0,'Explicit legend inspection stays separate from direct map selection');await h.click('Reviergrenze schliessen');return h}
 const svgLine=h=>{const line=h.container.querySelector('path[aria-label="Amtliches Grenzobjekt: Synthetic target"]');assert(line);return line};
 
 test('One Google tap invokes the exact validated territory callback without opening a choice window',async t=>{const job=deferred(),chosen=[],h=await fixture(t,{initial:{onChooseTerritory:entry=>{chosen.push(entry);return job.promise}}});await tap(h);noWindow(h);assert.equal(chosen.length,1);const p=chosen[0];assert.equal(p.country,'CH');assert.equal(p.region,'ZH');assert.equal(p.entry.id,'1');assert(p.dataset.entries.includes(p.entry));assert(Object.isFrozen(p.entry));assert.deepEqual(p.entry.boundary,h.body.entries[0].boundary);assert.equal(p.dataset.accountKey,A);const current=h.google.onBoundary;await h.act(()=>{current(keyFor(h.body));current(keyFor(h.body,'2'))});assert.equal(chosen.length,1,'One pending selection owns the action');await h.act(()=>job.resolve(true));noWindow(h);assert.equal(puts(h).length,0)});

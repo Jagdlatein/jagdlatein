@@ -88,11 +88,12 @@ for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} default
   assert.deepEqual(h.props.territory, original); assert.equal(h.created.length + h.boundaryActions.length + h.selections.length, 0);
 });
 
-test('The existing layer page presents the real territory selector before provider information and keeps the disclosure before every load choice', async t => {
-  const h = await cameraFixture(t, { mode: 'google', vector: true, initial: { onSketchBoundary: () => true } }); await h.open(); const page = layer(h), select = h.menu();
+test('The layer page shows the current territory without a second picker and keeps the disclosure before every load choice', async t => {
+  const h = await cameraFixture(t, { mode: 'google', vector: true, initial: { onSketchBoundary: () => true } }); await h.open(); const page = layer(h), current = page.querySelector('[aria-label="Revierwerkzeuge"] h3');
   const disclosure = [...page.querySelectorAll('p')].find(n => n.textContent.includes('Mit «Laden» erhält'));
-  assert.ok(select); assert.ok(disclosure); assert.ok(page.contains(select));
-  assert.ok(select.compareDocumentPosition(disclosure) & h.window.Node.DOCUMENT_POSITION_FOLLOWING, 'Territory selection is above supplemental provider controls');
+  assert.equal(page.querySelector('select'), null); assert.equal(h.menu(), null);
+  assert.ok(current); assert.equal(current.textContent, h.props.territory.name); assert.ok(disclosure);
+  assert.ok(current.compareDocumentPosition(disclosure) & h.window.Node.DOCUMENT_POSITION_FOLLOWING, 'The current territory is above supplemental provider controls');
   for (const label of [boundaryLabel, drawLabel]) {
     const action = oneButton(page, label); assert.ok(action.compareDocumentPosition(disclosure) & h.window.Node.DOCUMENT_POSITION_FOLLOWING);
   }

@@ -517,7 +517,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const areaCount = [hasBern ? `${wildraeume} ${wildraeume === 1 ? 'Wildraum' : 'Wildräume'}` : '', hasChemnitz ? `${referenceAreas} ${referenceAreas === 1 ? 'Referenzfläche' : 'Referenzflächen'}` : '', hasKaernten ? `${gehege} Gehege · Referenzobjekte ohne Revierübernahme` : '', officialCounts.protectedAreas || !hasChemnitz && !hasBern && !hasKaernten ? otherAreaCount : ''].filter(Boolean).join(' · ');
   const territoryCount = hasBern && officialDatasets.length === 1 ? '' : `${officialCounts.territories} ${hasChemnitz && officialDatasets.length === 1 ? 'Jagdbezirksflächen' : 'Grenzobjekte'} · `;
   const shownLines = useMemo(() => [...(visible.official ? officialLines : []), ...(visible.others ? ownLines : [])], [visible.official, visible.others, officialLines, ownLines]);
-  const boundaryMenuGroups = useMemo(() => {
+  const legendGroups = useMemo(() => {
+    if (!visible.infoPanel || externalPanelOpen) return [];
     const groups = new Map();
     for (const item of shownLines) {
       const source = item.own ? null : getRevierBoundarySourceById(item.boundarySource?.sourceId);
@@ -532,7 +533,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     }
     return [...groups.values()].sort((a,b) => a.rank - b.rank).map(group => ({ ...group,
       entries: [...group.entries].sort((a,b) => (a.kind === 'territory' || a.own ? 0 : 1) - (b.kind === 'territory' || b.own ? 0 : 1)) }));
-  }, [shownLines, territory.country, territory.region]);
+  }, [visible.infoPanel, externalPanelOpen, shownLines, territory.country, territory.region]);
   const drawnLines = useMemo(() => shownLines.filter(item => revierMapBoundsVisible(item.bounds, view, cullingViewport, heading)), [shownLines, view.center[0], view.center[1], view.zoom, cullingViewport, heading]);
   const shownLinesRef = useRef(shownLines); shownLinesRef.current = shownLines;
   function pathFor(boundary) {
@@ -571,16 +572,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     // inspectable. A selectable territory never opens this information panel.
     update(previous => ({ ...previous, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false }));
   }
-  function selectBoundaryFromMenu(key) {
+  function inspectLegendObject(key) {
     const state = stateRef.current;
     if (!active() || choice.current !== choiceVersion || cameraIdentity.current !== cameraToken || shownLinesRef.current !== shownLines ||
-        state.origin !== origin || !state.layerPanel || state.map !== visible.map || state.background !== visible.background || state.pending || state.placing ||
+        state.origin !== origin || !state.infoPanel || state.map !== visible.map || state.background !== visible.background || state.pending || state.placing ||
         state.official !== visible.official || state.others !== visible.others || drawingNow() || typeof key !== 'string') return;
     const item = shownLines.find(line => line.key === key);
     const next = item && fitRevierMapBounds([item.bounds], cameraDimensions, 72);
     if (!next) return;
     clearGesture();
-    update(previous => ({ ...previous, view: next, cameraIntent: {}, heading: 0, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, layerPanel: false, tileError: false }));
+    update(previous => ({ ...previous, view: next, cameraIntent: {}, heading: 0, selectedBoundary: item.key, boundaryTicket: {}, boundaryError: '', selected: null, infoPanel: false, tileError: false }));
   }
   function rotateMap(value, fromMenu = false) {
     const state = stateRef.current;
@@ -1022,7 +1023,6 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     {!externalPanelOpen && visible.layerPanel && <aside className={styles.panel} aria-label="Kartenebenen"><div className={styles.panelTitle}><strong>Karte & Revier</strong><button type="button" aria-label="Kartenebenen schliessen" onClick={() => update(previous => ({ ...previous, layerPanel: false }))}><Glyph name="close" size={18} /></button></div>
       <section className={styles.layerSection} aria-label="Revierwerkzeuge"><h3 className={styles.layerCurrent}>{territory.name}</h3>
       {areaLabel && <p className={styles.panelNote} data-revier-map-area="">Fläche · {areaLabel}</p>}
-      {boundaryMenuGroups.length > 0 && <label className={styles.layerChoice}><span className={styles.screenReader}>Revier anzeigen</span><select aria-label="Reviergrenze auf der Karte wählen" value="" disabled={visible.pending} onChange={event => selectBoundaryFromMenu(event.target.value)}><option value="">Anderes Gebiet ansehen</option>{boundaryMenuGroups.map(group => <optgroup key={group.key} label={group.label}>{group.entries.map(item => <option key={item.key} value={item.key}>{item.name}{item.own ? ' · eigen' : ` · Objekt ${item.id} · ${item.kind === 'territory' ? 'amtlich' : boundaryKindLabel(item.kind, item)}`}</option>)}</optgroup>)}</select></label>}
         <div className={styles.layerActions} role="group" aria-label="Grenze und Messung">
           {!selectionPreview && <button type="button" className={styles.layerAction} title="Reviergrenze verwalten" aria-label="Reviergrenze verwalten" disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={() => { if (layerAction()) { update(previous => ({ ...previous, layerPanel: false, selected: null, selectedBoundary: null, placing: false })); onBoundary?.(); } }}><Glyph name="pin" size={20} /><span>Grenze</span></button>}
           {!selectionPreview && typeof onSketchBoundary === 'function' && <button type="button" className={styles.layerAction} title="Eigene Grenze zeichnen" aria-label="Eigene Grenze zeichnen" aria-pressed={!!sketch} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={() => { if (layerAction()) startSketch(); }}><Glyph name="draw" size={20} /><span>Zeichnen</span></button>}
@@ -1129,6 +1129,12 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <span>{visible.map ? <a href={background.attributionUrl} target="_blank" rel="noopener noreferrer">{background.attribution}</a> : 'Grenzkarte · kein Luftbild'}{attribution && <> · {attribution}</>}{otherCredits.map(value => <span key={value}>{value}</span>)}</span>
       {visible.map && <span>{background.label}{background.nativeResolution && <> · {background.nativeResolution}</>} · {background.dateHint}</span>}
       <span>Gelb: ausgewähltes Revier · Weiss: weitere eigene · Türkis: amtliche Grenzobjekte{(!hasChemnitz && !hasBern && !hasKaernten || officialCounts.protectedAreas > 0) && <> · Rot: {hasStGallen ? 'Bann-, Schon- und Nichtjagdgebiete / weitere Originalflächen' : 'Bann- und Schongebiete'}</>}{hasChemnitz && <> · Blaugrau: Referenzfläche · Rolle nicht näher klassifiziert</>}{hasBern && <> · Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung</>}{hasKaernten && <> · Blaugrau: Gehege · Referenzobjekte ohne Revierübernahme, keine Schutzgebietsausweisung</>}. {!visible.official ? 'Amtliche Ebene ausgeblendet.' : official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'error' ? 'Amtliche Grenzen nicht geladen.' : official.phase === 'ready' ? `${sourceCount}: ${officialCounts.ready}/${officialCounts.featureCount} Geometrien unterstützt, ${officialCounts.unsupported} nicht darstellbar.` : 'Amtliche Grenzen für diese Region noch nicht eingebunden.'} Keine vollständige DACH-Abdeckung. {officialDatasets.map(data => `${data.source.title}: ${getRevierBoundaryDateLabel(data.source.id, 'Stand')} ${data.source.datasetDate}${data.source.partial ? ` · Teilabdeckung ${data.source.area}` : ''}.`).join(' ')}</span>
+      {legendGroups.length > 0 && <select className={styles.legendObject} aria-label="Kartenobjekt ansehen" value="" disabled={disabled || visible.pending} onChange={event => inspectLegendObject(event.target.value)}>
+        <option value="">Kartenobjekt ansehen</option>
+        {legendGroups.map(group => <optgroup key={group.key} label={group.label}>
+          {group.entries.map(item => <option key={item.key} value={item.key}>{item.name}{item.own ? ' · eigen' : ` · Objekt ${item.id} · ${item.kind === 'territory' ? 'amtlich' : boundaryKindLabel(item.kind, item)}`}</option>)}
+        </optgroup>)}
+      </select>}
       <span>{territory.boundary ? territoryFit ? 'Grenze ohne Rechtsbestätigung' : 'Fläche passt nicht vollständig in die Kartenansicht' : 'Noch keine Reviergrenze'}{territory.boundarySource?.changed && ' · eigene Bearbeitung'}{visible.tileError && ' · Kartenbilder teilweise nicht verfügbar'}{visible.map && !googleActive && (!tiles || !tileImages.length) && ' · Für diesen Ausschnitt keine Bildkacheln verfügbar'}</span>
       {modifiedSources.length > 0 && <span data-revier-boundary-changes="">Sichtbare bearbeitete Grenzkopien: {modifiedSources.map(source => source.title).join(' · ')}. Eigene Skizzen, keine amtlichen Grenzänderungen.</span>}
       <span>Mit zwei Fingern zoomen · mit einem Finger verschieben.</span>

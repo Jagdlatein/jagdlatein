@@ -301,7 +301,10 @@ test('The real Google adapter accepts the current layer slider and boundary fit 
   await h.call(propsOf(slider).onChange, { target: { value: '90' } });
   assert.equal(sdkMap.getHeading(), 90, 'A live layer control must reach the actual SDK camera despite the native background being inert');
   assert.equal(h.container.querySelector('.canvas'), frame); assert.equal(frame.hasAttribute('inert'), true);
-  const select = h.menu(); await h.call(propsOf(select).onChange, { target: { value: 'official:' + syntheticSG + ':56' } });
+  assert.equal(h.menu(), null);
+  await h.click('Kartenebenen schliessen');
+  const select = await h.openObjects(); assert.equal(frame.hasAttribute('inert'), true);
+  await h.call(propsOf(select).onChange, { target: { value: 'official:' + syntheticSG + ':56' } });
   assert.ok(h.panel()); assert.equal(h.panel().querySelector('strong').textContent, 'Valens');
   assert.equal(sdkMap.getHeading(), 0); assert.equal(frame.hasAttribute('inert'), true, 'The selected-boundary tool page is still active during the camera fit');
   const selected = cameraBodies(h.props.accountKey).get(syntheticSG).entries.find(entry => entry.id === '56');

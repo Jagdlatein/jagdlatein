@@ -1,5 +1,6 @@
 // Region preview in real ReactDOM/StrictMode. Existing isolated Google/HTTP/
 // browser doubles only; no provider, account, tile, GPS, DB or message access.
+const {openLegend}=require('./helpers/revier-legend.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {createLoader,local}=require('./helpers/project-module.cjs'),React=local('react');
 const {JSDOM}=require(process.env.JAGDLATEIN_TEST_DOM||path.join(process.env.TEMP||'','jagdlatein-page-menu-dom/node_modules/jsdom'));
@@ -69,7 +70,7 @@ async function fixture(t,{main=false,initial={},value=settings(),body=catalogue(
  const unmount=async()=>{if(!disposed){await act(()=>root.unmount());disposed=true}};
  t.after(async()=>{try{await unmount();await act(()=>calls.forEach(c=>c.resolve(Response.json({}))));assert.equal(storageWrites.length,0);if(!granted)assert.equal(gps.length,0);assert.equal(errors.filter(s=>/not wrapped in act|unmounted component|Cannot update a component/i.test(s)).length,0)}finally{Date.now=originalNow;console.error=oldError;dom.window.close();for(const[name,d]of descriptors)d?Object.defineProperty(globalThis,name,d):delete globalThis[name]}});
  await render();
- const h={dom,container,calls,googleViews,canvases,choices,ownChoices,invalid,navigations,gps,setNow(value){testNow=value},act,render,click,unmount,router,body,core:loader('lib/revier-core.js'),get props(){return props},get google(){return googleViews.at(-1)},setGuard(v){guard=v},path(raw){dom.window.history.replaceState({},'',raw)},async respond(call,data,status=200){assert.ok(call);await act(()=>call.resolve(Response.json(data,{status})))},async route(query,early){router.query=query;router.asPath=route(query);dom.window.history.replaceState({},'',router.asPath);await render({},early)},async tap(key=keyFor(body)){await click('Kartenebenen');const select=container.querySelector('[aria-label="Reviergrenze auf der Karte wählen"]');assert.ok(select,'Explicit layer-menu inspection is available');await act(()=>propsOf(select).onChange({target:{value:key}}))}};
+ const h={dom,container,calls,googleViews,canvases,choices,ownChoices,invalid,navigations,gps,setNow(value){testNow=value},act,render,click,unmount,router,body,core:loader('lib/revier-core.js'),get props(){return props},get google(){return googleViews.at(-1)},setGuard(v){guard=v},path(raw){dom.window.history.replaceState({},'',raw)},async respond(call,data,status=200){assert.ok(call);await act(()=>call.resolve(Response.json(data,{status})))},async route(query,early){router.query=query;router.asPath=route(query);dom.window.history.replaceState({},'',router.asPath);await render({},early)},async tap(key=keyFor(body)){const select=await openLegend(h);assert.ok(select,'Explicit inspection in the legend is available');await act(()=>propsOf(select).onChange({target:{value:key}}))}};
  if(main){const call=calls.filter(x=>x.url==='/api/account/revier'&&!x.options.method).at(-1);await h.respond(call,{settings:value,accountKey:A,revision:3,deliveryReady:false,delivery:{message:'No delivery in tests'}})}
  if(google)assert.ok(h.google);return h;
 }
@@ -178,7 +179,9 @@ for(const field of ['name','category'])test(`St.Gallen ${field} forgery rejects 
 
 test('A region without a released source has no invented geometry or automatic source request',async t=>{
  const h=await preview(t,{data:null,phase:'unavailable',initial:{territory:{id:':region:CH:UR',name:'Uri',country:'CH',region:'UR',boundary:null,facilities:[],observations:[]}}});
- assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(weatherCalls(h).length,0);await h.click('Kartenebenen');assert.match(h.container.textContent,/noch keine amtlichen Reviergeometrien/);assert.equal(h.choices.length,0);
+ assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(weatherCalls(h).length,0);await h.click('Kartenebenen');const layers=h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ assert.equal(layers.querySelector('select'),null);
+ assert.match(layers.querySelector('[role="status"]').textContent,/^Für diese Region fehlen amtliche Grenzdaten\. Teilabdeckung/); assert.equal(h.choices.length,0);
 });
 
 test('A preview with no supplied catalogue remains empty rather than starting its own all-region requests',async t=>{
