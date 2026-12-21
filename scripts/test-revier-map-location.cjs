@@ -38,7 +38,7 @@ async function fixture(t, initial = {}) {
   dom.window.addEventListener = (name, callback, options) => { if (/jagdlatein-(logout|account-deleted)/.test(name)) events.push({ name, callback, removed: false }); return add(name, callback, options); };
   dom.window.removeEventListener = (name, callback, options) => { for (const item of events) if (item.name === name && item.callback === callback) item.removed = true; return remove(name, callback, options); };
   const nativeSetTimeout = global.setTimeout, nativeClearTimeout = global.clearTimeout, nativeNow = Date.now;
-  global.setTimeout = (callback, delay, ...args) => { if (delay !== 12000) return nativeSetTimeout(callback, delay, ...args); const timer = { callback, delay, cleared: false, syntheticLocationTimer: true }; timers.push(timer); return timer; };
+  global.setTimeout = (callback, delay, ...args) => { if (delay !== 12000 && delay !== 72000) return nativeSetTimeout(callback, delay, ...args); const timer = { callback, delay, cleared: false, syntheticLocationTimer: true }; timers.push(timer); return timer; };
   global.clearTimeout = timer => { if (timer?.syntheticLocationTimer) timer.cleared = true; else nativeClearTimeout(timer); };
   Date.now = () => now;
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true, fetch: (...args) => { forbidden.push(args); throw Error('No network'); } })) {
@@ -264,6 +264,52 @@ test('The prepared Android branch preserves denial and immediate account/logout/
   await h.click(); const current = h.native[2]; await h.act(() => { h.dom.window.dispatchEvent(new h.dom.window.Event('jagdlatein-logout')); current.success(sample()); }); assert.equal(h.positions.length, 0);
   await h.unmount(); await h.act(() => { old.success(sample()); current.error({ code: 2 }); }); assert.equal(h.positions.length, 0);
 });
+
+for (const [platform, prepare] of [['Android', futureAndroid], ['iOS', futureIOS]]) {
+  test(platform + ' missing an OS location API keeps the app-specific fallback', async t => {
+    const h = await fixture(t); prepare(h);
+    Object.defineProperty(h.dom.window.navigator, 'geolocation', {configurable:true, value:undefined});
+    await h.click();
+    assert.equal(h.api.unsupportedApp,true); assert.match(h.api.error,/Standort im Webbrowser/);
+    assert.equal(h.native.length,0); assert.equal(h.positions.length,0);
+  });
+
+  test(platform + ' accepts a fresh fix after the system prompt without extending GPS acquisition or allowing tracking', async t => {
+    const h = await fixture(t); prepare(h); await h.click();
+    assert.equal(h.native.length, 1);
+    assert.deepEqual(h.native[0].options, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    assert.equal(h.timers[0].delay, 72000);
+    h.setNow(NOW + 16000);
+    await h.act(() => h.native[0].success(sample({ timestamp: NOW + 15900 })));
+    assert.equal(h.api.status, 'ready'); assert.equal(h.positions.length, 1);
+    assert.equal(h.timers[0].cleared, true);
+    await h.act(() => h.timers[0].callback());
+    assert.equal(h.api.status, 'ready');
+  });
+
+  test(platform + ' distinguishes a slow refusal from a timeout and rejects a fix predating the dialog by too long', async t => {
+    const h = await fixture(t); prepare(h); await h.click();
+    h.setNow(NOW + 25000); await h.act(() => h.native[0].error({ code: 1 }));
+    assert.match(h.api.error, /Standortzugriff wurde abgelehnt/);
+    assert.match(h.api.error, platform === 'Android' ? /Berechtigungen/ : /Ortungsdienste/);
+    await h.click(); h.setNow(NOW + 70000);
+    await h.act(() => h.native[1].success(sample({ timestamp: NOW + 25000 })));
+    assert.match(h.api.error, /nicht zuverlässig/); assert.equal(h.positions.length, 0);
+  });
+
+  test(platform + ' still rejects late, cancelled and timed-out results during the permission window', async t => {
+    const h = await fixture(t); prepare(h); await h.click();
+    h.setNow(NOW + 18000); await h.act(() => h.api.cancel());
+    await h.act(() => h.native[0].success(sample({ timestamp: NOW + 18000 })));
+    assert.equal(h.positions.length, 0); assert.equal(h.api.status, 'idle');
+    await h.click(); h.setNow(NOW + 90000);
+    await h.act(() => h.native[1].success(sample({ timestamp: NOW + 90000 })));
+    assert.match(h.api.error, /zu lange gedauert/); assert.equal(h.positions.length, 0);
+    await h.click(); await h.act(() => h.timers.at(-1).callback());
+    await h.act(() => h.native[2].success(sample({ timestamp: NOW + 90000 })));
+    assert.match(h.api.error, /zu lange gedauert/); assert.equal(h.positions.length, 0);
+  });
+}
 
 test('An unknown, contradictory or throwing Capacitor bridge fails closed without native location', async t => {
   const h = await fixture(t);

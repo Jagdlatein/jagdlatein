@@ -3,11 +3,18 @@ import { readWebCoursePlatform } from '../lib/web-course-platform';
 
 const ACCOUNT = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const TIMEOUT = 12000, MAX_AGE = 30000, MAX_LATITUDE = 85.0511287798066;
+// Geolocation's acquisition timeout excludes the OS permission prompt.
+// Bound a missing app callback separately, including time to read the prompt.
+const APP_PERMISSION_WAIT = 60000;
 // Defensive display bound, not an accuracy promise or a browser guarantee.
 const MAX_ACCURACY = 1000000;
 const unavailable = 'Dein Standort ist gerade nicht verfügbar. Versuche es erneut oder wähle den Punkt auf der Karte.';
 const timedOut = 'Die Standortsuche hat zu lange gedauert. Versuche es erneut oder wähle den Punkt auf der Karte.';
 const denied = 'Standortzugriff wurde abgelehnt. Erlaube ihn bei Bedarf in den Browser- oder App-Einstellungen.';
+const appDenied = {
+  android: 'Standortzugriff wurde abgelehnt. Prüfe Apps › Jagdlatein › Berechtigungen › Standort.',
+  ios: 'Standortzugriff wurde abgelehnt. Prüfe Datenschutz & Sicherheit › Ortungsdienste › Jagdlatein.',
+};
 const unsupported = 'Dieser Browser kann den Standort hier nicht abrufen. Öffne Jagdlatein über eine sichere Verbindung oder wähle den Punkt auf der Karte.';
 const nativeUnsupported = 'Diese App-Version unterstützt den Standortabruf noch nicht. Nutze den Standort im Webbrowser oder wähle den Ort auf der Karte.';
 const invalidPosition = 'Der Standort konnte nicht zuverlässig angezeigt werden. Wähle den Punkt auf der Karte.';
@@ -15,37 +22,38 @@ const login = 'Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.';
 const pathNow = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 const alwaysCurrent = () => true;
 const initial = origin => ({ origin, status: 'idle', error: '' });
-function browserLocationAllowed() {
+function locationPlatform() {
   try {
     const bridge = window.Capacitor;
     const mapLocation = Object.getOwnPropertyDescriptor(window, 'jagdlateinMapLocationV1');
     const customNative = window.jagdlateinNativePush !== undefined || window.webkit?.messageHandlers?.jagdlateinNativePush !== undefined || window.jagdlateinPhotoCapture === true;
     if (mapLocation !== undefined) {
-      // Compatibility contract for the future custom iOS binary only. The
+      // Compatibility contract for GPS-capable iOS builds only. The
       // native declarations and explicit click still lead to WebKit/OS consent;
       // this marker grants no account rights or location permission.
       return mapLocation.value === true && mapLocation.writable === false && mapLocation.configurable === false && mapLocation.enumerable === false &&
         customNative && (bridge === undefined || bridge === null) && window.top === window &&
-        ['https://jagdlatein.de', 'https://www.jagdlatein.de', 'https://jagdlatein-sandbox.vercel.app'].includes(window.location.origin);
+        ['https://jagdlatein.de', 'https://www.jagdlatein.de', 'https://jagdlatein-sandbox.vercel.app'].includes(window.location.origin) ? 'ios' : false;
     }
     // The shipped iOS app is our custom WKWebView, not Capacitor. Its push
     // handler and camera marker are injected at document start on our origins.
     if (customNative) return false;
-    // A separately prepared future Android binary declares both foreground
-    // permissions before adding this exact UA token. Existing binaries do not.
+    // Android builds declare both foreground permissions before adding
+    // this exact UA token. Older binaries lack those declarations.
     const androidMarker = typeof navigator.userAgent === 'string' && /(?:^|\s)JagdlateinMapLocationV1(?:\s|$)/.test(navigator.userAgent);
     if (androidMarker) return !('jagdlateinMapLocationV1' in window) && window.top === window &&
       ['https://jagdlatein.de', 'https://www.jagdlatein.de'].includes(window.location.origin) &&
       typeof bridge?.getPlatform === 'function' && bridge.getPlatform() === 'android' &&
-      typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() === true;
+      typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() === true ? 'android' : false;
     // Existing native releases lack the platform location declarations. An
     // unknown/broken bridge must not fall through to unsafe WebView access.
     if (bridge !== undefined && bridge !== null && (typeof bridge.getPlatform !== 'function' || bridge.getPlatform() !== 'web' || typeof bridge.isNativePlatform === 'function' && bridge.isNativePlatform() !== false)) return false;
     // Retain the existing Android WebView, first-party UA, Cordova and iOS
     // WKWebView fallbacks. Ordinary browsers and installed web apps remain web.
-    return readWebCoursePlatform({ browserWindow: window, browserNavigator: navigator, capacitor: bridge }) === 'browser';
+    return readWebCoursePlatform({ browserWindow: window, browserNavigator: navigator, capacitor: bridge }) === 'browser' ? 'web' : false;
   } catch { return false; }
 }
+const browserLocationAllowed = () => Boolean(locationPlatform());
 
 // One explicit browser request, never watchPosition, persistence or a network
 // call. Native one-shot requests cannot be cancelled; stale callbacks are inert.
@@ -107,35 +115,42 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     if (!active() || latest.current.disabled || renderRevision !== origin.revision || operation.current) return false;
     const owner = mounted.current, job = { owner, origin, startedAt: Date.now(), revision: ++origin.revision, timer: null };
     operation.current = job;
+    const platform = locationPlatform();
+    const app = platform === 'android' || platform === 'ios';
+    const wait = TIMEOUT + (app ? APP_PERMISSION_WAIT : 0);
+    const expired = () => Date.now() >= job.startedAt + wait;
     const owns = () => active() && !latest.current.disabled && operation.current === job && mounted.current === owner && origin.revision === job.revision;
     function fail(message) { if (!owns()) { discardObsolete(job); return; } if (discard(job)) setState({ origin, status: 'error', error: message }); }
     function error(value) {
       if (!owns()) { discardObsolete(job); return; }
       let code; try { code = value?.code; } catch { /* Ignore native error details. */ }
-      fail(Date.now() >= job.startedAt + TIMEOUT || code === 3 ? timedOut : code === 1 ? denied : unavailable);
+      fail(expired() || code === 3 ? timedOut : code === 1 ? appDenied[platform] || denied : unavailable);
     }
     function success(position) {
       if (!owns()) { discardObsolete(job); return; }
-      if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
+      if (expired()) { fail(timedOut); return; }
       let value;
       try {
         const { longitude, latitude, accuracy } = position.coords, timestamp = position.timestamp;
         if (![longitude, latitude, accuracy, timestamp].every(number => typeof number === 'number' && Number.isFinite(number)) ||
-          Math.abs(longitude) > 180 || Math.abs(latitude) > MAX_LATITUDE || accuracy < 0 || accuracy > MAX_ACCURACY || timestamp < job.startedAt - MAX_AGE || timestamp > Date.now() + 5000) throw Error('position');
+          Math.abs(longitude) > 180 || Math.abs(latitude) > MAX_LATITUDE || accuracy < 0 || accuracy > MAX_ACCURACY ||
+          timestamp < (app ? Math.max(job.startedAt, Date.now()) : job.startedAt) - MAX_AGE || timestamp > Date.now() + 5000) throw Error('position');
         value = { point: [longitude, latitude], accuracy, measuredAt: new Date(timestamp).toISOString() };
       } catch { fail(invalidPosition); return; }
       if (!owns()) { discardObsolete(job); return; }
-      if (Date.now() >= job.startedAt + TIMEOUT) { fail(timedOut); return; }
+      if (expired()) { fail(timedOut); return; }
       if (!discard(job)) return;
       setState({ origin, status: 'ready', error: '' });
       if (active() && !latest.current.disabled) { try { latest.current.onPosition?.(value); } catch { if (active()) setState({ origin, status: 'error', error: unavailable }); } }
     }
+    if (!owns()) { discardObsolete(job); return false; }
     setState({ origin, status: 'locating', error: '' });
-    job.timer = setTimeout(() => fail(timedOut), TIMEOUT);
+    job.timer = setTimeout(() => fail(timedOut), wait);
     try {
-      if (!browserLocationAllowed()) { fail(nativeUnsupported); return false; }
+      if (!platform) { fail(nativeUnsupported); return false; }
       const geolocation = typeof navigator === 'undefined' ? null : navigator.geolocation;
-      if (typeof geolocation?.getCurrentPosition !== 'function' || window.isSecureContext === false) { fail(unsupported); return false; }
+      if (typeof geolocation?.getCurrentPosition !== 'function' || window.isSecureContext === false) { fail(app ? nativeUnsupported : unsupported); return false; }
+      if (!owns()) { discardObsolete(job); return false; }
       geolocation.getCurrentPosition(success, error, { enableHighAccuracy: true, timeout: TIMEOUT, maximumAge: MAX_AGE });
       return true;
     } catch { fail(unavailable); return false; }

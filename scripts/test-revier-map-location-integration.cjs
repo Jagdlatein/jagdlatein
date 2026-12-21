@@ -200,6 +200,7 @@ for (const google of [true, false]) test('An explicit legacy Android GPS request
   assert.equal(link(), null);
   await h.click(locate);
   const action = link();
+  assert.match(h.container.querySelector('[data-revier-gps-notice] [role=status]').textContent,/keinen Standort anfragen/);
   assert.equal(action.href, 'https://www.jagdlatein.de/mein-revier');
   assert.equal(action.getAttribute('referrerpolicy'), 'no-referrer');
   assert.match(action.rel, /noreferrer/);
@@ -226,6 +227,35 @@ for (const google of [true, false]) test('An explicit legacy Android GPS request
   assert.equal(h.created.length + h.geolocation.length, 0);
 });
 
+test('Legacy iPhone points to the browser without reopening its own WebView or requesting a position', async t => {
+  const h = await fixture(t, {}, {google:true, production:true});
+  h.window.jagdlateinPhotoCapture = true;
+  await h.click('Google Maps · Satellit laden');
+  await h.click(locate);
+  const notice = h.container.querySelector('[data-revier-gps-notice]');
+  assert.match(notice.textContent, /jagdlatein\.de\/mein-revier im Browser/);
+  assert.equal(notice.querySelector('a'),null);
+  assert.equal(h.geolocation.length,0);
+});
+
+test('GPS-capable iPhone receives a fresh map centre after denial and retry without saving a pin', async t => {
+  const h = await fixture(t, {}, {google:true, production:true});
+  h.window.jagdlateinPhotoCapture = true;
+  Object.defineProperty(h.window,'jagdlateinMapLocationV1',{value:true});
+  await h.click('Google Maps · Satellit laden');
+  assert.equal(h.geolocation.length,0);
+  await h.click(locate);
+  await h.call(()=>h.geolocation[0].error({code:1}));
+  assert.match(h.container.querySelector('[data-revier-gps-notice]').textContent,/Ortungsdienste/);
+  await h.click(locate);
+  const sample=locationSample();
+  await h.call(()=>h.geolocation[1].success(sample));
+  const {center}=h.googleProps.at(-1).view;
+  assert.ok(Math.abs(center[0]-sample.coords.longitude)<1e-8 && Math.abs(center[1]-sample.coords.latitude)<1e-8);
+  assert.equal(h.container.querySelector('[data-revier-gps-notice]'),null);
+  assert.equal(h.created.length,0);
+});
+
 for (const precision of [6, 1800]) test('GPS-capable native Android centres the real canvas at the returned precision of ' + precision + ' m', async t => {
   const h = await fixture(t, {}, {google:true, production:true});
   h.window.Capacitor = { getPlatform:()=> 'android', isNativePlatform:()=>true };
@@ -238,6 +268,7 @@ for (const precision of [6, 1800]) test('GPS-capable native Android centres the 
   await h.call(()=>h.geolocation[0].error({ code:1 }));
   assert.equal(h.container.querySelector('[data-browser-gps]'),null);
   assert.match(h.container.querySelector('[data-revier-gps-notice]').textContent,/abgelehnt/);
+  assert.match(h.container.querySelector('[data-revier-gps-notice]').textContent,/Berechtigungen/);
   await h.click(locate);
   const sample=locationSample();
   sample.coords.accuracy=precision;
