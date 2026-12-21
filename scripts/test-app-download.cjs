@@ -12,6 +12,39 @@ const apple = country => 'https://apps.apple.com/' + country + '/app/jagdlatein/
 const google = 'https://play.google.com/store/apps/details?id=de.jagdlatein.app&hl=de';
 const doc = new JSDOM(renderToStaticMarkup(React.createElement(Page)), { url }).window.document;
 
+const Empty = () => null;
+const Home = createLoader({
+  'next/head': ({ children }) => children,
+  'next/link': ({ prefetch, ...props }) => React.createElement('a', props),
+  '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
+  '@capacitor/push-notifications': { PushNotifications: {} },
+  '../lib/account-access': {}, '../lib/revier-moment-server': {}, '../lib/jagd-news-server': {},
+  '../components/HomeNews': Empty, '../components/CommunityInvite': Empty,
+  '../components/RevierMomentEntry': Empty, '../components/JagdakademiePromotion': Empty,
+  '../components/HomeKnowledgeNavigation': () => React.createElement('section', { id: 'learning' }),
+})('pages/index.js').default;
+
+for (const loggedIn of [false, true]) {
+  test('Homepage links straight to both apps before the learning section, loggedIn=' + loggedIn, () => {
+    const html = renderToStaticMarkup(React.createElement(Home, { loggedIn }));
+    const page = new JSDOM(html, { url: 'https://jagdlatein.de/' }).window.document;
+    const links = [...page.querySelectorAll('main a[href*="apps.apple.com"], main a[href*="play.google.com"]')];
+    assert.deepEqual(links.map(a => a.href), [apple('de'), google]);
+    assert.deepEqual(links.map(a => a.textContent), ['iPhone und iPad', 'Android']);
+    assert.deepEqual(links.map(a => a.querySelector('img').alt), ['Im App Store laden', 'Jetzt bei Google Play']);
+    assert.deepEqual(links.map(a => a.querySelector('img').getAttribute('src')),
+      ['/stores/app-store-de.svg', '/stores/google-play-de.png']);
+    for (const link of links) {
+      assert.ok(link.relList.contains('noreferrer'));
+      assert.ok(link.compareDocumentPosition(page.getElementById('learning')) & page.DOCUMENT_POSITION_FOLLOWING);
+    }
+    assert.equal(page.querySelectorAll('a[href="/app"]').length, 1);
+    assert.equal(page.querySelector('a[href="/app"]').textContent.trim(), 'App-Infos & Preise');
+    assert.ok(page.querySelector(loggedIn ? 'a[href="/lernen"]' : 'a[href="/preise"]'));
+    assert.ok(page.querySelector(loggedIn ? 'a[href="/konto"]' : 'a[href="/login?next=/"]'));
+  });
+}
+
 test('Shared URL and both store destinations are available without JavaScript', async () => {
   assert.equal(doc.querySelector('link[rel=canonical]').href, url);
   assert.equal(doc.querySelector('meta[property="og:url"]').content, url);

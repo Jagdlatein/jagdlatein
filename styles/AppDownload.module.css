@@ -42,15 +42,7 @@
 .intro h1, .costs h2 { font: 500 clamp(54px, 5.6vw, 80px)/1.01 var(--display); letter-spacing: -.045em; margin: 0; }
 .intro em { display: block; color: var(--gold); }
 .intro p { max-width: 480px; font-size: clamp(17px, 1.38vw, 19px); margin: 22px 0; line-height: 1.56; color: #f0f4e9; text-wrap: pretty; }
-.stores {
-  display: grid; grid-template-columns: 2.992fr 3.365fr; gap: 20px; max-width: 376px;
-}
-.stores a {
-  display: grid; grid-template-rows: 1fr auto; align-items: center; text-decoration: none; text-align: center;
-  color: #e5eee5; font-size: 14px; font-weight: 500; min-width: 0; border-radius: 8px;
-}
-.stores img { display: block; width: 100%; height: auto; }
-.stores a:hover span, .web:hover { text-decoration: underline; text-underline-offset: 4px; }
+.web:hover { text-decoration: underline; text-underline-offset: 4px; }
 .intro .web { color: var(--gold); font-size: 16px; font-weight: 650; text-decoration: none; width: fit-content; gap: 8px; min-height: 44px; margin-top: 13px; }
 .costs { display: grid; grid-template-columns: 1fr 1.1fr 160px; gap: clamp(30px, 5vw, 78px); padding: 42px 0 34px; }
 .costs h2 { font-size: clamp(31px, 2.8vw, 39px); line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
@@ -97,8 +89,6 @@
   .intro { width: 100%; padding: clamp(167px, 45vw, 246px) 0 18px; }
   .intro h1 { font-size: clamp(40px, 11.8vw, 60px); line-height: 1.02; text-shadow: 0 1px 9px #122b21a6; }
   .intro p { max-width: 32em; font-size: 16px; line-height: 1.48; margin: 16px 0; }
-  .stores { gap: 14px; }
-  .stores a { font-size: 13px; }
   .intro .web { font-size: 15px; margin-top: 9px; }
   .costs { grid-template-columns: 1fr; padding: 25px 0; gap: 22px; }
   .costs h2 { font-size: clamp(26px, 7.8vw, 32px); }
@@ -112,5 +102,4 @@
 }
 @media (max-width: 305px) {
   .top { flex-wrap: wrap; }
-  .stores { max-width: 168px; grid-template-columns: 1fr; }
 }

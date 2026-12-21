@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import AppStoreLinks from "../components/AppStoreLinks";
 import Seo from "../components/Seo";
 import { siteBranding } from "../lib/brand-config";
 import styles from "../styles/AppDownload.module.css";
 
 const address = siteBranding.site + "/app";
-const apple = "https://apps.apple.com";
-const google = "https://play.google.com/store/apps/details?id=de.jagdlatein.app&hl=de";
 
 function ShareLink() {
   const [result, setResult] = useState("");
@@ -39,13 +38,6 @@ function ShareLink() {
 }
 
 export default function AppDownload() {
-  // Keep both store links usable in the HTML, including social in-app browsers.
-  const [country, setCountry] = useState("de");
-  useEffect(() => {
-    const locale = navigator.language?.split("-").pop()?.toLowerCase();
-    if (locale === "ch" || locale === "at") setCountry(locale);
-  }, []);
-
   return <>
     <Seo title="Jagdlatein – App für iPhone, iPad und Android"
       description="Entdecke Jagdlatein für Jagdprüfung und Revier. Direkt zum App Store, zu Google Play oder in den Browser. Hier findest du auch die Abo-Preise."
@@ -66,16 +58,7 @@ export default function AppDownload() {
           <div className={styles.intro}>
             <h1 id="app-title">Jagdwissen für <em>unterwegs.</em></h1>
             <p>Übe mit Tierstimmen, Lernkarten und Quizfragen für die Jagdprüfung in Deutschland, Österreich und der Schweiz. In «Mein Revier» markierst du Hochsitze und Sichtungen auf deiner Karte.</p>
-            <nav className={styles.stores} aria-label="App kostenlos herunterladen">
-              <a href={apple + "/" + country + "/app/jagdlatein/id6819820561"} rel="noreferrer">
-                <img src="/stores/app-store-de.svg" width="120" height="40" alt="Im App Store laden" />
-                <span>iPhone und iPad</span>
-              </a>
-              <a href={google} rel="noreferrer">
-                <img src="/stores/google-play-de.png" width="646" height="250" alt="Jetzt bei Google Play" />
-                <span>Android</span>
-              </a>
-            </nav>
+            <AppStoreLinks />
             <a className={styles.web} href="https://www.jagdlatein.de/" rel="noreferrer">
               www.jagdlatein.de
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 14 14 4M4.5 4H14v9.5" /></svg>
