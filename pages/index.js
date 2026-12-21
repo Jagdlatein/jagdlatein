@@ -186,6 +186,11 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
               </Link>
             )}
 
+            <Link href="/app" prefetch={false} className={home.btnGhost}>
+              <AppIcon name="download" size={20} />
+              App laden
+            </Link>
+
             <a
               href="https://whatsapp.com/channel/0029VbBQe6jD8SDpuh6q2y2v"
               target="_blank"

@@ -13,6 +13,9 @@ const EXPERIENCE_ASSETS = new Set([...natureAssetPaths, ...mediaExperienceAssetP
 const APP_ICONS = new Set(["/app-icon.svg", "/android_192.png", "/android_512.png", "/apple_touch_icon.png", "/og.png", ...brandingAssetPaths]);
 // Operator-requested promotional downloads: exact files, never a prefix grant.
 const PROMO_DOWNLOADS = new Set([
+  "/stores/app-store-de.svg",
+  "/stores/google-play-de.png",
+  "/stores/jagdlatein-qr.svg",
   "/werbung/jagdlatein-15s-2026-11-01.html",
   "/werbung/jagdlatein-15s-2026-11-01.mp4",
   "/werbung/jagdlatein-15s-2026-11-01.zip",
@@ -63,6 +66,7 @@ function hasServerPageGuard(pathname) {
 
 const PUBLIC_PATHS = [
   "/",
+  "/app",
   "/revierduell",
   "/news",
   "/community",

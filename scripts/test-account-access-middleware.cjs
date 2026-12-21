@@ -114,3 +114,32 @@ test('The public community landing remains available without a cookie', async ()
   const ctx = harness(); assert.equal((await ctx.run('/community')).headers.get('x-middleware-next'), '1');
   assert.equal(ctx.requests.length, 0);
 });
+
+test('A shared app link and its two store badges and QR code work without login or a subscription refresh', async () => {
+  const ctx = harness();
+  const stale = ctx.session.createAccountSession('learner@example.invalid', Date.now() - 3600000, { paid: false, admin: false });
+  for (const route of ['/app', '/app?utm_source=instagram&utm_medium=story', '/stores/app-store-de.svg',
+    '/stores/google-play-de.png', '/stores/jagdlatein-qr.svg']) {
+    for (const token of [undefined, stale]) {
+      const response = await ctx.run(route, token);
+      assert.equal(response.status, 200, route);
+      assert.equal(response.headers.get('x-middleware-next'), '1', route);
+      assert.equal(response.headers.get('location'), null, route);
+    }
+  }
+  assert.deepEqual(ctx.requests, []);
+});
+
+test('Public app links do not expose other store files, similar paths or paid learning material', async () => {
+  const ctx = harness();
+  for (const route of ['/app/private', '/app-test', '/stores/unerlaubt.svg', '/stores/app-store-de.svg.bak',
+    '/stores/google-play-de.png/private', '/stores/jagdlatein-qr.svg.txt', '/lernen/lernkarten', '/lernen/wildkunde?next=/app']) {
+    const response = await ctx.run(route);
+    assert.equal(response.status, 307, route);
+    assert.equal(response.headers.get('x-middleware-next'), null, route);
+    const target = new URL(response.headers.get('location'));
+    assert.equal(target.pathname, '/preise', route);
+    assert.equal(target.searchParams.get('next'), route, route);
+  }
+  assert.deepEqual(ctx.requests, []);
+});

@@ -15,7 +15,7 @@ export default function MyApp({ Component, pageProps }) {
       <ExamProfileBoundary required={required}>
         <Component {...pageProps} />
         <UsageTelemetry pathname={router.isReady ? router.pathname : null} />
-        {!Component.examProfileSetup && <GlobalHomeButton />}
+        {!Component.examProfileSetup && router.pathname !== "/app" && <GlobalHomeButton />}
       </ExamProfileBoundary>
     </>
   );
