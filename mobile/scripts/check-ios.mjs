@@ -7,8 +7,8 @@ import sharp from "sharp";
 
 export const mobileRoot = fileURLToPath(new URL("../", import.meta.url));
 
-// This is the app's own account-bound push registration, not a replacement for
-// the vendor manifests or the final archive's aggregated privacy report.
+// Account-bound push registration and saved map points belong to the app.
+// Vendor manifests and the final archive's aggregated report remain separate.
 export function validateAppPrivacyManifest(privacy) {
   const collected = privacy?.NSPrivacyCollectedDataTypes;
   const devices = Array.isArray(collected) ? collected.filter(entry => entry?.NSPrivacyCollectedDataType === "NSPrivacyCollectedDataTypeDeviceID") : [];
@@ -20,6 +20,17 @@ export function validateAppPrivacyManifest(privacy) {
   if (!Array.isArray(device.NSPrivacyCollectedDataTypePurposes) || device.NSPrivacyCollectedDataTypePurposes.length !== 1 ||
       device.NSPrivacyCollectedDataTypePurposes[0] !== "NSPrivacyCollectedDataTypePurposeAppFunctionality") {
     throw new Error("Die eigene Gerätekennung braucht ausschließlich den Zweck App Functionality.");
+  }
+  // Merely viewing GPS does not save it. A user can explicitly adopt that
+  // precise position for a pin and persist it in their Jagdlatein account.
+  const locations = collected.filter(entry => entry?.NSPrivacyCollectedDataType === "NSPrivacyCollectedDataTypePreciseLocation");
+  if (locations.length !== 1 || locations[0].NSPrivacyCollectedDataTypeLinked !== true ||
+      locations[0].NSPrivacyCollectedDataTypeTracking !== false) {
+    throw new Error("Gespeicherte Revierpunkte brauchen genau eine Angabe für den kontogebundenen präzisen Standort ohne Tracking.");
+  }
+  const purposes = locations[0].NSPrivacyCollectedDataTypePurposes;
+  if (!Array.isArray(purposes) || purposes.length !== 1 || purposes[0] !== "NSPrivacyCollectedDataTypePurposeAppFunctionality") {
+    throw new Error("Der präzise Standort dient ausschliesslich der App-Funktionalität.");
   }
   const apis = privacy?.NSPrivacyAccessedAPITypes;
   if (!Array.isArray(apis) || !apis.some(api => api?.NSPrivacyAccessedAPIType === "NSPrivacyAccessedAPICategoryUserDefaults" &&

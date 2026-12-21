@@ -18,13 +18,14 @@ const ownDevice = () => ({
   NSPrivacyCollectedDataTypeTracking: false,
   NSPrivacyCollectedDataTypePurposes: [purpose],
 });
+const savedPosition = () => ({ ...ownDevice(), NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypePreciseLocation" });
 const ownApi = () => ({ NSPrivacyAccessedAPIType: userDefaults, NSPrivacyAccessedAPITypeReasons: ["CA92.1"] });
-const syntheticManifest = () => ({ NSPrivacyCollectedDataTypes: [ownDevice()], NSPrivacyAccessedAPITypes: [ownApi()] });
+const syntheticManifest = () => ({ NSPrivacyCollectedDataTypes: [ownDevice(), savedPosition()], NSPrivacyAccessedAPITypes: [ownApi()] });
 
-test("The actual app XML declares only its own account-linked device ID for functionality and preserves the original UserDefaults reason", () => {
+test("The actual XML declares account-linked push and saved locations for functionality and preserves the original UserDefaults reason", () => {
   const filename = fileURLToPath(new URL("../ios/App/App/PrivacyInfo.xcprivacy", import.meta.url));
   const privacy = parse(fs.readFileSync(filename, "utf8"));
-  assert.deepEqual(privacy.NSPrivacyCollectedDataTypes, [ownDevice()], "Do not copy vendor diagnostics, Analytics purposes or their generic unlinked classification into the app-owned declaration");
+  assert.deepEqual(privacy.NSPrivacyCollectedDataTypes, [ownDevice(), savedPosition()], "Do not copy vendor diagnostics, Analytics purposes or their generic unlinked classification into the app-owned declaration");
   assert.equal(typeof privacy.NSPrivacyCollectedDataTypes[0].NSPrivacyCollectedDataTypeLinked, "boolean");
   assert.equal(typeof privacy.NSPrivacyCollectedDataTypes[0].NSPrivacyCollectedDataTypeTracking, "boolean");
   assert.deepEqual(privacy.NSPrivacyAccessedAPITypes, [ownApi()], "The existing app-scoped CA92.1 declaration remains exact");
@@ -35,8 +36,26 @@ test("The app privacy validator refuses missing, malformed or duplicate device-I
   for (const collected of [undefined, null, {}, [], [null], [{ ...ownDevice(), NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeOtherDiagnosticData" }], [ownDevice(), ownDevice()]]) {
     const privacy = syntheticManifest(); privacy.NSPrivacyCollectedDataTypes = collected;
     assert.throws(() => validateAppPrivacyManifest(privacy));
+    if (Array.isArray(collected)) {
+      privacy.NSPrivacyCollectedDataTypes = [...collected, savedPosition()];
+      assert.throws(() => validateAppPrivacyManifest(privacy), /Gerätekennungs/);
+    }
   }
   for (const invalid of [undefined, null, false, "not a manifest", []]) assert.throws(() => validateAppPrivacyManifest(invalid));
+});
+
+test("Saved GPS positions must be precise, linked to the account and used only for app functionality", () => {
+  for (const locations of [[], [null], [savedPosition(), savedPosition()],
+    [{ ...savedPosition(), NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeCoarseLocation" }],
+    [{ ...savedPosition(), NSPrivacyCollectedDataTypeTracking: true }],
+    [{ ...savedPosition(), NSPrivacyCollectedDataTypeLinked: false }],
+    [{ ...savedPosition(), NSPrivacyCollectedDataTypeLinked: "true" }],
+    [{ ...savedPosition(), NSPrivacyCollectedDataTypePurposes: [] }],
+    [{ ...savedPosition(), NSPrivacyCollectedDataTypePurposes: [purpose, "NSPrivacyCollectedDataTypePurposeAnalytics"] }]]) {
+    const privacy = syntheticManifest();
+    privacy.NSPrivacyCollectedDataTypes = [ownDevice(), ...locations];
+    assert.throws(() => validateAppPrivacyManifest(privacy), /Standort/);
+  }
 });
 
 test("Device linkage and tracking use real booleans with the exact linked-true and tracking-false values", () => {
@@ -96,7 +115,7 @@ test("The actual project inspector rejects altered original privacy XML in a tem
   const privacyFile = path.join(directory, "ios/App/App/PrivacyInfo.xcprivacy");
   const original = fs.readFileSync(privacyFile, "utf8");
   const valid = await inspectProject(directory);
-  assert.deepEqual(valid.privacy.NSPrivacyCollectedDataTypes, [ownDevice()]);
+  assert.deepEqual(valid.privacy.NSPrivacyCollectedDataTypes, [ownDevice(), savedPosition()]);
   assert.equal(valid.firebaseConfigurationPresent, false);
   const notLinked = original.replace(/(<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*)<true\/>/, "$1<false/>");
   assert.notEqual(notLinked, original);
