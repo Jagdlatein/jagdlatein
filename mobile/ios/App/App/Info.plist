@@ -39,7 +39,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Wenn du „Foto auswählen“ wählst, wird dein Revierfoto zuerst auf deinem Gerät vorbereitet. Erst mit „Mit OpenAI erkennen“ sendest du eine Fotokopie an OpenAI.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Wenn du auf der Revierkarte „Mein Standort“ wählst, zeigt Jagdlatein deine einmalig bestimmte Position und die gemeldete Genauigkeit. Erst deine ausdrückliche Übernahme und „Im Konto speichern“ sichern daraus einen Reviereintrag.</string>
+	<string>Die Revierkarte zeigt deine Position und die Genauigkeit an. Sie ortet dich einmalig über GPS («Mein Standort») oder bei bereits erteilter Freigabe auch beim Öffnen. Für einen gespeicherten Eintrag braucht es deine ausdrückliche Übernahme und «Im Konto speichern».</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

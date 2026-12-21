@@ -20,6 +20,9 @@ test("One-shot map location declares a specific foreground purpose without backg
   const { info } = await inspectProject();
   assert.match(info.NSLocationWhenInUseUsageDescription, /Revierkarte/);
   assert.match(info.NSLocationWhenInUseUsageDescription, /Mein Standort/);
+  assert.match(info.NSLocationWhenInUseUsageDescription, /GPS/);
+  assert.match(info.NSLocationWhenInUseUsageDescription, /bereits erteilter Freigabe auch beim Öffnen/);
+  assert.match(info.NSLocationWhenInUseUsageDescription, /Genauigkeit/);
   assert.match(info.NSLocationWhenInUseUsageDescription, /einmalig/);
   assert.match(info.NSLocationWhenInUseUsageDescription, /ausdrückliche Übernahme/);
   assert.match(info.NSLocationWhenInUseUsageDescription, /Im Konto speichern/);
