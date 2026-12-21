@@ -86,6 +86,7 @@
 .screenReader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0}
 .mapNotices{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}.mapNotices .error{flex-basis:100%;box-sizing:border-box}.mapSave{position:relative;display:grid;place-items:center;flex-shrink:0;box-sizing:border-box;width:48px;height:48px;padding:0;border:1px solid #fffdf2;border-radius:14px;background:#235b49;color:#fff;box-shadow:0 3px 12px #173c3340;cursor:pointer}.mapSave::after{content:'';position:absolute;right:3px;top:3px;width:7px;height:7px;border:2px solid #235b49;border-radius:50%;background:#f4c85d}.mapSave:disabled{opacity:.65;cursor:default}.mapNotices .mapFeedback{width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:50%;margin:0;background:#fffefbf5;box-shadow:0 3px 12px #173c3326}.mapFeedback .noticeDismiss{background:transparent;color:#235b49}
 .mapNotices{top:var(--revier-selection-header-height,80px)}
+.undoMove { min-height:48px; padding:8px 12px; border:1px solid #d6dece; border-radius:14px; background:#fffdf7; color:#235b49; font:inherit; font-size:14px; font-weight:700; box-shadow:0 3px 12px #173c3326; cursor:pointer; }
 .switchPrompt{font-size:13px;line-height:1.45;margin-top:10px;padding-top:8px;border-top:1px solid #d6dfce}.switchPrompt p{margin:0 0 8px;line-height:1.45}.switchPrompt button{display:block;width:100%;min-height:44px;padding:9px 10px;border:0;border-radius:10px;background:#235b49;color:#fff;font:inherit;font-weight:750;text-align:left;cursor:pointer}.switchPrompt button+button{background:#e9efe2;color:#234c3d;margin-top:5px}.switchPrompt button:disabled{opacity:.6;cursor:default}
 .territoryChoice{box-sizing:border-box;position:absolute;z-index:40;top:calc(12px + var(--revier-selection-header-height,0px));left:12px;right:12px;height:calc(var(--revier-panel-height,100svh) - var(--revier-selection-header-height,0px) - 112px);min-height:0;overflow:hidden;overscroll-behavior:contain;padding:0;background:#fffefa;border-radius:14px}.mapPage:has([data-revier-choice-page]) .mapNotices{display:none}.mapPage:has([data-revier-choice-page]){min-height:calc(100svh - 88px)}
 .mapPage:has([data-revier-search-open="true"]) .mapHeading{visibility:hidden}
@@ -94,6 +95,37 @@
 .territoryChoice:has([data-revier-region-choice-map]){top:12px;height:calc(var(--revier-panel-height,100svh) - 112px)}
 @media(max-width:899px){.territoryChoice:has([data-revier-region-choice-map]){inset:var(--revier-panel-top,0px) 0 var(--revier-panel-bottom,88px);height:auto}}
 @media(min-width:900px){.boundaryTools[open],.mapEntryPanel{top:calc(12px + var(--revier-selection-header-height,0px));max-height:calc(100% - 76px - var(--revier-selection-header-height,0px))}}
+
+/* Keep the map in view. Only the optional fields need extra room. */
+.mapEntryPanel {
+  width:min(420px,calc(100% - 24px)); right:auto; bottom:auto;
+  padding:0 14px 14px; border:1px solid #d6dece; border-radius:16px;
+  box-shadow:0 6px 24px #173c3330;
+}
+.mapEntryPanel>.card { margin:0; }
+.mapEntryPanel .mapTitle { align-items:center; padding-block:6px; margin-bottom:2px; }
+.mapEntryPanel .mapTitle h2 { font-size:18px; }
+.mapEntryPanel .mapTitle>button { min-width:44px; min-height:44px; background:transparent; }
+.mapEntryPanel .form { grid-template-columns:minmax(0,1fr); gap:6px; }
+.mapEntryPanel .row,.sightingRow { display:grid; gap:10px; align-items:end; grid-template-columns:minmax(0,1fr) minmax(122px,42%); }
+.sightingRow { grid-template-columns:minmax(0,1fr) 88px; }
+.mapEntryPanel .field { gap:4px; font-size:13px; }
+.mapEntryPanel .field :is(input,select,textarea) { min-height:44px; padding:8px; font-size:16px; }
+.mapEntryPanel .details summary { box-sizing:border-box; min-height:44px; padding:12px 0; font-size:14px; color:#315c44; }
+.mapEntryPanel .details .field { margin-bottom:10px; }
+.mapEntryPanel .actions { margin:0; gap:8px; }
+.mapEntryPanel .actions .button { min-height:44px; padding:8px 12px; font-size:15px; }
+.mapEntryPanel .actions [type=submit] { flex:1 0 auto; }
+@media(max-width:899px) {
+ .mapEntryPanel {
+   left:12px; top:calc(var(--revier-panel-top,0px) + var(--revier-selection-header-height,0px));
+   max-height:calc(var(--revier-panel-height,100svh) - var(--revier-selection-header-height,0px) - 8px);
+   scroll-padding-block:58px 12px;
+ }
+}
+@media(max-width:319px) {
+ .mapEntryPanel .row,.sightingRow { grid-template-columns:minmax(0,1fr); }
+}
 
 /* A keyboard can leave less than 200px above the dock. Keep one usable
    selector row and let the title scroll with the form in that space. */

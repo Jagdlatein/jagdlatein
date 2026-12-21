@@ -40,6 +40,7 @@
 .revierNav .chatLauncher { left:max(16px,env(safe-area-inset-left,0px)); right:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 12px); border-color:#fff; }
 .revierNav.mapNav .chatLauncher { top:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 58px); left:12px; width:44px; height:44px; }
 :global(body:has([data-revier-map][data-map-google="true"])) .revierNav.mapNav .chatLauncher { bottom:calc(var(--navigation-panel-bottom,90px) + 108px); }
+:global(body:has([data-revier-map][data-map-permission-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
 :global(body:has([data-revier-map][data-map-panel-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
 :global(body:has([data-revier-keyboard])) .revierNav .chatLauncher { visibility:hidden; pointer-events:none; }
 :global(body:has([data-revier-placement-mode], [data-revier-map-measure], [data-map-sketch-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }

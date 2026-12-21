@@ -224,17 +224,20 @@ function mapCoordinateInputs(h) {
   const input = label => { const node = [...h.container.querySelectorAll('label')].find(node => node.textContent.trim().startsWith(label)); assert.ok(node, label); return node.querySelector('input'); };
   return [input('Breitengrad'), input('Längengrad')];
 }
-test('Map placement opens the shared inline form with coordinates on the same exact URL, without saving', async t => {
+test('Map placement opens the shared inline form without coordinate fields on the same exact URL, without saving', async t => {
   const h = await fixture(t, { query: { revier: 'wald', q: 'eigener-kontext' } }); await h.ready(); await h.sources();
   const original = h.dom.window.location.href; await prepareMapPoint(h);
   assert.equal(h.dom.window.location.href, original); assert.equal(h.router.query.q, 'eigener-kontext');
   assert.ok(h.container.querySelector('[aria-label="Interaktive Revierkarte"]'));
-  for (const input of mapCoordinateInputs(h)) { assert.notEqual(input.value, ''); assert.ok(Number.isFinite(Number(input.value))); }
+  assert.doesNotMatch(h.container.querySelector('[data-map-entry-panel]').textContent, /Breitengrad|Längengrad|Koordinaten/);
   assert.equal(h.calls.some(call => call.options.method === 'PUT'), false); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);
   await h.act(() => nativeProps(h.container.querySelector('button[aria-label="Karteneintrag schliessen"]')).onClick());
   assert.equal(h.container.querySelector('button[aria-label="Neuen Eintrag auf der Karte anlegen"]').disabled, false);
   assert.equal(h.container.querySelector('button[aria-label="Mein Standort anzeigen"]').disabled, false);
-  await prepareMapPoint(h); assert.ok(h.container.querySelector('[data-map-entry-panel]'));
+  const fresh = await prepareMapPoint(h); assert.ok(h.container.querySelector('[data-map-entry-panel]'));
+  await h.act(() => fresh.submit({preventDefault() {}}));
+  assert.ok(h.container.querySelector('button[aria-label="Hochsitz anzeigen"]'));
+  assert.equal(h.calls.some(call => call.options.method === 'PUT'), false);
 });
 for (const [title, view, hash] of [
   ['an unrelated committed view', { ansicht: 'uebersicht', revier: 'wald' }, ''],
@@ -276,6 +279,7 @@ test('an inline map Add keeps a consented background with a normalized boundary,
   assert.equal(request.options.headers['X-Jagdlatein-Revier-Account'], A); assert.equal(request.options.headers['X-Jagdlatein-Revier-Revision'], '3');
   const sent = JSON.parse(request.options.body); assert.ok(h.core.normalizeRevierSettings(sent));
   assert.equal(sent.territories[0].facilities.length, 1); assert.equal(sent.territories[0].facilities[0].name, 'Eigene Kanzel');
+  assert.equal(sent.territories[0].facilities[0].position.length, 2); assert.ok(sent.territories[0].facilities[0].position.every(Number.isFinite));
   assert.equal(sent.territories[1].facilities.length, 0);
   await h.respond(request, dto(sent, A, 4)); await task;
   assert.match(h.container.textContent, /im Konto gespeichert/); assert.doesNotMatch(h.container.textContent, /Ungespeicherter Entwurf/);

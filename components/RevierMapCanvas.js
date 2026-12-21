@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from './AppIcon';
 import RevierObservationSpeciesLabel from './RevierObservationSpeciesLabel';
 import RevierCoordinateCopy from './RevierCoordinateCopy';
+import RevierMapPin from './RevierMapPin';
 import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapWeather from './RevierMapWeather';
 import RevierWindRose from './RevierWindRose';
@@ -69,6 +70,7 @@ const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading:
 function Glyph({ name, size = 24 }) {
   const shapes = {
     plus: <path d="M12 4v16M4 12h16" />,
+    move: <path d="M12 2v20M2 12h20M8 6l4-4 4 4m-8 12 4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4" />,
     zoomIn: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6m-3-3v6" /></>,
     zoomOut: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M7 10h6" /></>,
     region: <><path d="m3 9 4-6 5 2 5-2 4 5-2 5 2 4-6 4-6-3-5 1 1-5Z" /><path d="m5 14 6-2 1-7m-1 7 4 9m-4-9 8 1" /></>,
@@ -135,7 +137,7 @@ function BoundarySources({ source, inline = false }) {
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onCreateAt, onMoveEntry, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -236,7 +238,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const previous = stateRef.current.origin === origin ? stateRef.current : emptyState(origin);
     const next = { ...transform(previous), origin };
     if (!next.placing) next.placingIntent = null;
-    else if (!previous.placing) next.placingIntent = { ticket: {}, mode: 'facility' };
+    else if (!previous.placing && !next.placingIntent) next.placingIntent = { ticket: {}, mode: 'facility' };
     if (next.selectedBoundary !== previous.selectedBoundary || next.boundaryTicket !== previous.boundaryTicket) next.boundaryName = null;
     if (['view', 'cameraIntent', 'heading', 'map', 'background', 'layerPanel', 'infoPanel', 'placeOpen', 'weatherOpen', 'placing', 'sketch', 'selected', 'selectedBoundary'].some(key => !Object.is(previous[key], next[key]))) next.boundaryTap = null;
     // A retained panel/marker handler must not discard an in-progress sketch.
@@ -377,7 +379,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const restore = placementReturn.current === origin;
     placementReturn.current = null;
     if ((!visible.placing && !restore) || !active() || stateRef.current.origin !== origin || stateRef.current.placing !== visible.placing) return;
-    if (visible.placing) placementGroup.current?.querySelector('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+    if (visible.placing && placingIntent?.mode === 'move') frame.current?.focus({ preventScroll: true });
+    else if (visible.placing) placementGroup.current?.querySelector('button[aria-pressed="true"]')?.focus({ preventScroll: true });
     else if (restore && document.activeElement === document.body) addButton.current?.focus({ preventScroll: true });
   }, [origin, visible.placing]);
   useEffect(() => {
@@ -785,11 +788,24 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     .filter(item => visible.selected.includes(`${item.kind}:${item.record.id}`)) : [];
   // Entry data deliberately stays outside the map/provider identity. Actions
   // additionally belong to the exact current records and this opened selection.
-  const entryOwner = useRef(null);
+  const entryOwner = useRef(null), pinClose = useRef(null);
+  useEffect(() => { if (visible.selected) pinClose.current?.focus({ preventScroll: true }); }, [visible.selected]);
   const entrySignature = [origin, visible.selected, disabled, externalPanelOpen, ...selected.flatMap(item => [item.kind, item.record])];
   if (!entryOwner.current || entrySignature.some((value, index) => !Object.is(value, entryOwner.current.signature[index])) || entrySignature.length !== entryOwner.current.signature.length) entryOwner.current = { signature: entrySignature };
   const entryScope = entryOwner.current;
   const entryRequest = visible.facilityAction?.owner === entryScope ? visible.facilityAction : null;
+  const moveAction = useRef(onMoveEntry); moveAction.current = onMoveEntry;
+  const pinOwner = useRef(null);
+  const pinSignature = [origin, territory.facilities, territory.observations, disabled, externalPanelOpen, typeof onMoveEntry];
+  if (!pinOwner.current || pinSignature.some((value, i) => pinOwner.current.signature[i] !== value)) pinOwner.current = { signature: pinSignature };
+  const pinScope = pinOwner.current;
+  const move = placingIntent?.mode === 'move' ? placingIntent : null;
+  // A move belongs to one exact record, including when two kinds share an ID.
+  // Never turn an expired move into a create or carry it to a new selection.
+  useEffect(() => {
+    if (move && move.owner !== pinScope && active() && stateRef.current.placingIntent === move)
+      update(previous => ({ ...previous, placing: false, placeError: false }));
+  }, [pinScope, move]);
   const entryCallbacks = { onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation };
   const latestEntryCallbacks = useRef(entryCallbacks); latestEntryCallbacks.current = entryCallbacks;
   function entrySelectionCurrent(expectedChoice = choiceVersion) {
@@ -843,6 +859,39 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (!entrySelectionCurrent() || operation.current || stateRef.current.pending) return;
     update(previous => ({ ...previous, selected: null }));
   }
+  function beginMove(kind, record) {
+    if (!entryActionCurrent(kind, record) || pinOwner.current !== pinScope || typeof moveAction.current !== 'function' || stateRef.current.facilityAction?.confirm) return;
+    update(previous => ({ ...previous, view: previous.view || view, selected: null, selectedBoundary: null,
+      placing: true, placingIntent: { mode: 'move', owner: pinScope, kind, record }, placeError: false, cameraIntent: {} }));
+  }
+  // Keep a placed symbol reachable when the map controls return. Only
+  // reframe edge placements and keep the current zoom and orientation.
+  function viewAfterPin(position, previous) {
+    const [x, y] = project(position);
+    const cx = viewport.width / 2, cy = viewport.height / 2;
+    const left = Math.min(32, cx), right = Math.max(cx, viewport.width - 88);
+    const top = Math.min(cy, selectionReserve + 80), bottom = Math.max(cy, viewport.height - (googleActive ? 76 : 32));
+    const shiftX = x - Math.max(left, Math.min(x, right));
+    const shiftY = y - Math.max(top, Math.min(y, bottom));
+    if (!shiftX && !shiftY) return previous.view || view;
+    const center = revierMapViewportToPoint(view, viewport, [cx + shiftX, cy + shiftY], heading);
+    return clampRevierMapView({ center: center || position, zoom: view.zoom }, cameraDimensions) || view;
+  }
+  function commitMove(kind, record, position) {
+    if (selectionPreview || !active() || operation.current || stateRef.current.pending || pinOwner.current !== pinScope ||
+        choice.current !== choiceVersion || cameraIdentity.current !== cameraToken || typeof moveAction.current !== 'function' ||
+        !(kind === 'facility' ? territory.facilities : territory.observations).includes(record) ||
+        !Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) ||
+        Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
+    const job = {}; operation.current = job;
+    let accepted = false;
+    try { accepted = moveAction.current(kind, record, [...position]) === true; }
+    catch { /* Keep the current pin and let the user try another location. */ }
+    finally { if (operation.current === job) operation.current = null; }
+    if (pinOwner.current !== pinScope || choice.current !== choiceVersion || !active()) return;
+    if (accepted) update(previous => ({ ...previous, view: viewAfterPin(position, previous), placing: false, placeError: false, cameraIntent: {} }));
+    else update(previous => ({ ...previous, placing: true, placingIntent: move || { mode: 'move', owner: pinScope, kind, record }, placeError: true }));
+  }
   const nextGoogleBoundaries = useMemo(() => [
     ...drawnLines.map(item => ({ key: item.key, role: item.own ? 'own' : item.kind === 'territory' ? 'official' : isReferenceBoundary(item) ? 'reference' : 'protected', geometry: item.boundary })),
     ...(!selectionPreview && territory.boundary ? [{ key: 'active', role: 'active', geometry: territory.boundary }] : []),
@@ -874,6 +923,40 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const box = frame.current?.getBoundingClientRect();
     return box?.width > 0 && box.height > 0 && Number.isFinite(event.clientX) && Number.isFinite(event.clientY) ? [(event.clientX - box.left) * viewport.width / box.width, (event.clientY - box.top) * viewport.height / box.height] : null;
   }
+  const canMovePins = !selectionPreview && !disabled && !externalPanelOpen && !visible.pending && !visible.placing &&
+    !sketch && !measure && !visible.selected && !visible.selectedBoundary && !visible.infoPanel && !visible.placeOpen &&
+    !visible.layerPanel && !visible.weatherOpen && typeof onMoveEntry === 'function';
+  function pinCurrent() {
+    return active() && pinOwner.current === pinScope && cameraIdentity.current === cameraToken && choice.current === choiceVersion &&
+      gestureIdentity.current === gestureScope && !operation.current && !stateRef.current.pending && !drawingNow();
+  }
+  function openPin(group) {
+    if (!group || !pinCurrent() || stateRef.current.placing) return;
+    if (measuringNow()) { addMeasurementPoint(group.records[0].record.position); return; }
+    update(previous => ({ ...previous, selected: group.records.map(item => `${item.kind}:${item.record.id}`), selectedBoundary: null, layerPanel: false }));
+  }
+  function renderPins(alignedCamera) {
+    return <div className={styles.markers}>{markers.map(group => {
+      const entry = group.records[0], multiple = group.records.length > 1, movable = !multiple && canMovePins;
+      const [x, y] = group.point;
+      // Google renders the symbols itself. Only add a local touch target for
+      // single pins in the visible map, clear of the provider credit strip.
+      if (googleActive && (!movable || x < 20 || x > viewport.width - 20 || y < 20 || y > viewport.height - 64)) return null;
+      const current = () => pinCurrent() && !drag.current && (!googleActive || (googleInputCurrent() && alignedCamera()));
+      const label = entry.record.name || entry.record.species;
+      return <RevierMapPin key={group.records.map(item => `${item.kind}:${item.record.id}`).join('|')}
+        point={group.point} viewport={viewport} frame={frame} scope={cameraToken} record={entry.record}
+        google={googleActive} movable={movable} disabled={disabled || visible.placing || !!sketch} sighting={entry.kind === 'observation'}
+        label={measure ? `${label} als Messpunkt wählen` : multiple ? `${group.records.length} Einträge an diesem Ort anzeigen` : `${label} anzeigen`}
+        current={current} onOpen={() => { if (!googleActive || current()) openPin(group); }}
+        onDrop={point => {
+          if (!movable || !current() || googleActive && point[1] > viewport.height - 44) return;
+          commitMove(entry.kind, entry.record, revierMapViewportToPoint(view, viewport, point, heading));
+        }}>
+        {multiple ? group.records.length : <AppIcon name={entry.kind === 'facility' ? getRevierFacilityIcon(entry.record.type) : 'eye'} size={19} />}
+      </RevierMapPin>;
+    })}</div>;
+  }
   function placingCurrent(intent = placingIntent, expectedChoice = choiceVersion) {
     const state = stateRef.current;
     return !selectionPreview && active() && !!intent && choice.current === expectedChoice && cameraIdentity.current === cameraToken &&
@@ -881,7 +964,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       !state.layerPanel && !state.infoPanel && !state.weatherOpen && !state.selected && !state.selectedBoundary && !state.measure && !drawingNow();
   }
   function changePlacementMode(mode) {
-    if (!placingCurrent() || operation.current || stateRef.current.pending || !placementModes.some(item => item.id === mode) || placingIntent.mode === mode) return;
+    if (!placingCurrent() || move || operation.current || stateRef.current.pending || !placementModes.some(item => item.id === mode) || placingIntent.mode === mode) return;
     update(previous => ({ ...previous, placingIntent: { ticket: {}, mode }, cameraIntent: {}, placeError: false }));
   }
   function cancelPlacing() {
@@ -895,6 +978,10 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     update(previous => ({ ...previous, placing: !previous.placing, cameraIntent: {}, layerPanel: false, selected: null, selectedBoundary: null, placeError: false }));
   }
   async function place(position) {
+    if (move) {
+      if (move.owner === pinScope && placingCurrent()) commitMove(move.kind, move.record, position);
+      return;
+    }
     if (!placingCurrent() || operation.current || stateRef.current.pending || typeof onCreateAt !== 'function' || createAction.current !== onCreateAt ||
         !Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
     const point = [...position], intent = placingIntent;
@@ -904,7 +991,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const currentJob = () => placingCurrent(intent, jobChoice) && operation.current === ticket && createAction.current === onCreateAt;
     try {
       const accepted = await (options ? onCreateAt(point, options) : onCreateAt(point));
-      if (currentJob()) update(previous => ({ ...previous, placing: accepted === false, placeError: accepted === false }));
+      if (currentJob()) update(previous => ({ ...previous, placing: accepted === false, placeError: accepted === false,
+        ...(accepted === false ? {} : { view: viewAfterPin(position, previous) }) }));
     } catch { if (currentJob()) update(previous => ({ ...previous, placeError: true })); }
     finally { finishOperation(ticket); }
   }
@@ -1022,9 +1110,10 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     !measure && !sketch && !visible.placing && androidBrowserLinkAvailable();
   const roseKnown = !googleActive || visible.orientationKnown;
   const roseVisible = !externalPanelOpen && !panelOpen && !permissionOpen && !visible.placing && !sketch && !measure && viewport.height >= 300;
-  return <section ref={workspace} className={styles.workspace} style={{ ...panelViewportStyle, '--revier-selection-header-height': `${selectionReserve}px`, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-selection-preview={selectionPreview ? 'true' : 'false'} data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-north-up={heading === 0 ? 'true' : 'false'} data-map-windrose={roseVisible ? 'true' : 'false'} data-map-sketch-open={sketch ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing || !!measure ? 'true' : 'false'}>
+  return <section ref={workspace} className={styles.workspace}
+    onClick={selected.length ? event => { if (event.target === event.currentTarget) closeEntrySelection(); } : undefined} style={{ ...panelViewportStyle, '--revier-selection-header-height': `${selectionReserve}px`, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-selection-preview={selectionPreview ? 'true' : 'false'} data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-north-up={heading === 0 ? 'true' : 'false'} data-map-windrose={roseVisible ? 'true' : 'false'} data-map-sketch-open={sketch ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing || !!measure ? 'true' : 'false'}>
     <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={panelOpen ? -1 : 0} inert={panelOpen ? true : undefined} aria-hidden={panelOpen ? true : undefined} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
-      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} markers={googleMarkers} weather={weatherMarker} measurement={measurement} placing={(visible.placing || !!sketch || !!measure) && !externalPanelOpen}
+      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} placing={(visible.placing || !!sketch || !!measure) && !externalPanelOpen}
         onOrientationChange={next => {
           if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading || !next ||
               typeof next.supported !== 'boolean' || typeof next.heading !== 'number' || !Number.isFinite(next.heading) ||
@@ -1040,7 +1129,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         }}
         onViewChange={next => { if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading) return; const currentView = clampRevierMapView(stateRef.current.view || fit, cameraDimensions); if (currentView.zoom !== view.zoom || currentView.center.some((value,index) => value !== view.center[index])) return; const checked = clampRevierMapView(next, cameraDimensions); if (!checked || (Math.abs(checked.center[0] - view.center[0]) < 1e-8 && Math.abs(checked.center[1] - view.center[1]) < 1e-8 && Math.abs(checked.zoom - view.zoom) < 1e-6)) return; update(previous => ({ ...previous, view: checked, selected: null, selectedBoundary: null })); }}
         onBoundary={key => { if (googleInputCurrent() && !stateRef.current.pending && !stateRef.current.placing && !stateRef.current.measure) { const item = shownLines.find(line => line.key === key); if (item) chooseBoundary(item, true); } }}
-        onMarker={key => { if (!googleInputCurrent() || stateRef.current.pending || stateRef.current.placing || stateRef.current.measure || drawingNow()) return; const item = googleMarkers.find(marker => marker.key === key), index = item && googleMarkers.indexOf(item), group = item && markers[index]; if (group) update(previous => ({ ...previous, selected: group.records.map(entry => `${entry.kind}:${entry.record.id}`), selectedBoundary: null, layerPanel: false })); }}
+        onMarker={key => { if (googleInputCurrent() && googleMarkerCache.current.markers === googleMarkers) openPin(markers[googleMarkers.findIndex(marker => marker.key === key)]); }}
         onPlace={point => { if (!googleInputCurrent() || stateRef.current.pending) return; if (drawingNow()) addSketchPoint(point); else if (measuringNow()) addMeasurementPoint(point); else if (stateRef.current.placing) void place(point); }}
       /></div> : <><svg className={styles.surface} viewBox={`0 0 ${viewport.width} ${viewport.height}`} role="img" aria-label={`Grenze und eigene Einträge von ${territory.name}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
         <defs><pattern id="revier-map-grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#789b8430" strokeWidth="1" /></pattern></defs>
@@ -1057,12 +1146,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {weatherPositionVisible && <g data-revier-wind-point="" className={styles.weatherPoint} transform={`translate(${weatherPosition[0]} ${weatherPosition[1]})`} role="img" aria-label={`Windprognose am gerundeten Modellpunkt für ${revierWeatherTime(weatherEntry.time)}: ${formatRevierWeatherNumber(wind.speedKmh)} km/h${wind.from ? ` aus ${wind.from}` : ''}`}><title>Ein einzelner Modellpunkt · kein flächiges Windfeld</title><circle r="9" fill="#f4dc90" stroke="#173e35" strokeWidth="2" /><circle r="3" fill="#173e35" /><g transform={`rotate(${heading})`}><text y="24" textAnchor="middle">{formatRevierWeatherNumber(weatherEntry.temperature)} °C</text></g></g>}
         </g>
       </svg>
-      <div className={styles.markers}>{markers.map(group => {
-        const entry = group.records[0], multiple = group.records.length > 1;
-        return <button key={group.records.map(item => `${item.kind}:${item.record.id}`).join('|')} type="button" className={`${styles.marker} ${entry.kind === 'observation' ? styles.sighting : ''}`} style={{ left: `${group.point[0] / viewport.width * 100}%`, top: `${group.point[1] / viewport.height * 100}%` }} disabled={disabled || visible.placing || !!sketch} aria-label={measure ? `${entry.record.name || entry.record.species} als Messpunkt wählen` : multiple ? `${group.records.length} Einträge an diesem Ort anzeigen` : `${entry.record.name || entry.record.species} anzeigen`} onClick={() => { if (measuringNow()) { addMeasurementPoint(entry.record.position); return; } if (active() && choice.current === choiceVersion && cameraIdentity.current === cameraToken) update(previous => ({ ...previous, selected: group.records.map(item => `${item.kind}:${item.record.id}`), selectedBoundary: null, layerPanel: false })); }}>
-          {multiple ? group.records.length : <AppIcon name={entry.kind === 'facility' ? getRevierFacilityIcon(entry.record.type) : 'eye'} size={19} />}
-        </button>;
-      })}</div>
+      {renderPins()}
       </>}
       {sketch && !externalPanelOpen && <svg className={styles.sketchOverlay} viewBox={`0 0 ${viewport.width} ${viewport.height}`} role="img" aria-label={`Eigene Grenzskizze mit ${sketch.points.length} Punkten`}>
         {sketchPixels.length > 1 && <polyline points={sketchPixels.map(point => point.join(',')).join(' ')} />}
@@ -1162,8 +1246,10 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         <button type="submit" className={styles.textButton} disabled={disabled || visible.pending}>{visible.pending ? 'Revier wird geöffnet …' : 'Revier öffnen'}</button>
         <button type="button" className={styles.textButton} disabled={disabled || visible.pending} onClick={cancelBoundaryName}>Zur Reviergrenze</button>
       </form> : (selectedBoundary.own && typeof onSelectTerritory === 'function' || officialChoice(selectedBoundary) && typeof onChooseTerritory === 'function') && <button type="button" className={styles.textButton} disabled={disabled || visible.pending} onClick={() => void (selectedBoundary.own ? openOwnBoundary(selectedBoundary, visible.boundaryTicket) : openOfficialBoundary(selectedBoundary, visible.boundaryTicket))}>{visible.pending ? 'Revier wird geöffnet …' : 'Dieses Revier öffnen'}</button>}<BoundarySources source={getRevierBoundarySourceById(selectedBoundary.boundarySource?.sourceId)} /></aside>}
-    {selected.length > 0 && <aside className={`${styles.panel} ${styles.selection}`} aria-label="Ausgewählte Karteneinträge">
-      <div className={styles.panelTitle}><strong>{selected.length > 1 ? `${selected.length} Einträge` : 'Dein Eintrag'}</strong><button type="button" aria-label="Karteneinträge schliessen" disabled={visible.pending} onClick={closeEntrySelection}><Glyph name="close" size={18} /></button></div>
+    {selected.length > 0 && <aside className={`${styles.panel} ${styles.selection}`} aria-label="Ausgewählte Karteneinträge"
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeEntrySelection(); } }}
+      data-revier-pin-card={selected.length === 1 ? "single" : "group"}>
+      <div className={styles.panelTitle}><strong>{selected.length > 1 ? `${selected.length} Einträge` : 'Dein Eintrag'}</strong><button type="button" ref={pinClose} aria-label="Karteneinträge schliessen" disabled={visible.pending} onClick={closeEntrySelection}><Glyph name="close" size={18} /></button></div>
       {selected.map(({ kind, record }) => {
         const observedTime = kind === 'observation' ? observationDisplayTime(record.observedAt) : null;
         const label = kind === 'facility' ? `Einrichtung ${record.name}` : `Sichtung ${record.species}`;
@@ -1171,12 +1257,12 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         const canRemove = typeof entryCallbacks[entryCallbackKey(kind, true)] === 'function';
         const request = entryRequest?.kind === kind && entryRequest.record === record ? entryRequest : null;
         return <article key={`${kind}:${record.id}`}>
-        <strong>{kind === 'facility' ? record.name : <><RevierObservationSpeciesLabel label={record.species} portrait={typeof observationSpeciesMatcher === 'function' ? observationSpeciesMatcher(record.species) : null} isCurrent={() => entryActionCurrent('observation', record) && isObservationSpeciesCurrent(record) === true} />{` · ${record.count}`}</>}</strong><small>{kind === 'facility' ? facilityLabels[record.type] : 'Eigene Sichtung'}</small>
+        <strong>{kind === 'facility' ? record.name : <><RevierObservationSpeciesLabel label={record.species} portrait={typeof observationSpeciesMatcher === 'function' ? observationSpeciesMatcher(record.species) : null} isCurrent={() => entryActionCurrent('observation', record) && isObservationSpeciesCurrent(record) === true} />{` · ${record.count}`}</>}</strong>
+        {kind === 'facility' ? record.name !== facilityLabels[record.type] && <small>{facilityLabels[record.type]}</small> : <small>Eigene Sichtung</small>}
         {kind === 'observation' && <small>{observedTime ? <time dateTime={record.observedAt}>{observedTime}</time> : 'Zeitpunkt nicht verfügbar'}</small>}
-        {record.note && <p>{record.note}</p>}
-        <RevierCoordinateCopy record={record} scopeKey={entryScope} disabled={disabled || visible.pending} isCurrent={() => entryActionCurrent(kind, record) && isCoordinateCopyCurrent(kind, record) === true} actionsClassName={styles.entryActions} textClassName={styles.panelNote} />
-        {(canEdit || canRemove || request) && <>
-          <div className={styles.entryActions}>
+        {(canEdit || canRemove || onMoveEntry || request) && <>
+          <div className={styles.entryActions} data-revier-pin-actions="">
+            {typeof onMoveEntry === 'function' && <button type="button" aria-label={`${label} verschieben`} disabled={disabled || visible.pending || !!entryRequest?.confirm} onClick={() => beginMove(kind, record)}><Glyph name="move" size={19} />Verschieben</button>}
             {canEdit && <button type="button" aria-label={`${label} bearbeiten`} disabled={disabled || visible.pending} onClick={() => void runEntryAction(kind, record)}><Glyph name="draw" size={18} />Bearbeiten</button>}
             {canRemove && <button type="button" aria-label={`${label} entfernen`} disabled={disabled || visible.pending} onClick={() => requestEntryRemoval(kind, record)}><Glyph name="trash" size={18} />Entfernen</button>}
           </div>
@@ -1185,20 +1271,25 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
             {request.error && <p role="alert">{request.error}</p>}
           </div>}
         </>}
+        <details className={styles.pinDetails}>
+          <summary>{record.note ? 'Notiz & Details' : 'Details'}</summary>
+          {record.note && <p>{record.note}</p>}
+          <RevierCoordinateCopy record={record} scopeKey={entryScope} disabled={disabled || visible.pending} isCurrent={() => entryActionCurrent(kind, record) && isCoordinateCopyCurrent(kind, record) === true} actionsClassName={styles.entryActions} textClassName={styles.panelNote} />
+        </details>
       </article>; })}
       {typeof onCreateAt === 'function' && selected.some(item => item.kind === 'facility') && <button type="button" className={styles.entryAdd} disabled={disabled || visible.pending} onClick={addFacilityFromSelection}><Glyph name="plus" size={18} />Einrichtung hinzufügen</button>}
     </aside>}
     {!externalPanelOpen && measure && <div className={`${styles.placingHint} ${styles.measureHint}`} role="status" data-revier-map-measure=""><strong>{measuredLabel ? `${measuredLabel} · Luftlinie` : 'Abstand messen'}</strong><span>{measure.points.length === 0 ? 'Tippe den Startpunkt auf der Karte an.' : measure.points.length === 1 ? 'Tippe den zweiten Punkt auf der Karte an.' : 'Ungefähre Luftlinie, keine Gelände- oder Wegstrecke.'}</span><div><button type="button" disabled={disabled || visible.pending || measure.points.length >= 2} onClick={() => addMeasurementPoint(view.center)}>Punkt in Kartenmitte</button><button type="button" disabled={disabled || visible.pending} onClick={resetMeasurement}>Neu messen</button><button type="button" disabled={disabled || visible.pending} onClick={endMeasurement}>Beenden</button></div></div>}
     {!externalPanelOpen && visible.placing && <div className={styles.placingHint} data-revier-placement-mode={placingIntent?.mode || 'facility'}>
-      <strong>Ort auf der Karte wählen</strong>
-      <div className={styles.placingModes} ref={placementGroup} role="group" aria-label="Eintrag wählen">
+      {!move && <strong className={styles.screenReader}>Ort auf der Karte wählen</strong>}
+      {!move && <div className={styles.placingModes} ref={placementGroup} role="group" aria-label="Eintrag wählen">
         {placementModes.map(mode => <button key={mode.id} type="button" aria-label={`${mode.label} einzeichnen`} aria-pressed={placingIntent?.mode === mode.id} disabled={visible.pending || disabled} onClick={() => changePlacementMode(mode.id)}><AppIcon name={mode.icon} size={22} /><span>{mode.label}</span></button>)}
-      </div>
-      <span role="status">{visible.pending ? 'Eintrag wird vorbereitet …' : visible.placeError ? 'Der Eintrag konnte nicht geöffnet werden. Bitte erneut versuchen.' : placingIntent?.mode === 'observation' ? 'Tippe den Ort deiner Sichtung an.' : placingIntent?.mode === 'wildkamera' ? 'Tippe den Standort deiner Wildkamera an.' : 'Tippe den Ort für deine Einrichtung an.'}</span>
+      </div>}
       <div className={styles.placementActions}>
-        <button type="button" disabled={visible.pending || disabled} onClick={() => void place(view.center)}>Mittelpunkt wählen</button>
-        {visible.location && <button type="button" disabled={visible.pending || disabled} onClick={() => void place(visible.location.point)}>Standort wählen</button>}
-        <button type="button" disabled={visible.pending || disabled} onClick={cancelPlacing}>Abbrechen</button>
+        <span role="status">{visible.pending ? 'Eintrag wird vorbereitet …' : visible.placeError ? (move ? 'Verschieben fehlgeschlagen. Erneut antippen.' : 'Der Eintrag konnte nicht geöffnet werden. Bitte erneut versuchen.') : move ? 'Neuen Ort antippen' : <><span className={styles.screenReader}>{placementModes.find(item => item.id === placingIntent?.mode)?.label} · </span>Ort antippen</>}</span>
+        <button type="button" title="Mittelpunkt wählen" disabled={visible.pending || disabled} onClick={() => void place(view.center)}><Glyph name="fit" size={21} /><span className={styles.screenReader}>Mittelpunkt wählen</span></button>
+        {visible.location && <button type="button" title="Standort wählen" disabled={visible.pending || disabled} onClick={() => void place(visible.location.point)}><Glyph name="location" size={21} /><span className={styles.screenReader}>Standort wählen</span></button>}
+        <button type="button" title="Abbrechen" disabled={visible.pending || disabled} onClick={cancelPlacing}><Glyph name="close" size={19} /><span className={styles.screenReader}>Abbrechen</span></button>
       </div>
     </div>}
     {sketch && !externalPanelOpen && <div className={`${styles.placingHint} ${styles.sketchTools}`} aria-label="Eigene Grenze zeichnen">
@@ -1209,7 +1300,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <div><button type="button" disabled={visible.pending || disabled || sketch.points.length >= REVIER_SKETCH_MAX_POINTS} onClick={() => addSketchPoint(view.center)}>Punkt in Kartenmitte</button><button type="button" disabled={visible.pending || disabled || !sketch.points.length} onClick={undoSketch}>Rückgängig</button><button type="button" disabled={visible.pending || disabled || sketch.points.length < 3} onClick={() => void previewSketch()}>{visible.pending ? 'Vorschau wird vorbereitet …' : 'Grenze zur Vorschau'}</button><button type="button" disabled={visible.pending || disabled} onClick={cancelSketch}>Abbrechen</button></div>
     </div>}
     {!selectionPreview && <button type="button" className={styles.locate} title="Mein Standort · einmalig bestimmen, nicht speichern" aria-label="Mein Standort anzeigen" disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || location.status === 'locating'} onClick={() => { if (active() && choice.current === choiceVersion && !stateRef.current.placeOpen) { if (autoLocation.current) autoLocation.current.live = false; autoLocation.current = { origin, choice: choice.current, live: false, finished: true }; location.request(); } }}><Glyph name="location" size={20} /><small aria-hidden="true">GPS</small></button>}
-    {showLocationStatus && !measure && !location.error && locationMessage && <div className={`${styles.locationStatus}${roseVisible ? ` ${windRoseStyles.locationRaised}` : ''}`} role="status">{locationMessage}</div>}
+    {showLocationStatus && !measure && (!visible.placing || location.status === 'locating') && !location.error && locationMessage && <div className={`${styles.locationStatus}${roseVisible ? ` ${windRoseStyles.locationRaised}` : ''}`} role="status">{locationMessage}</div>}
     {!selectionPreview && <button ref={addButton} type="button" className={styles.add} title={visible.placing ? "Eintrag abbrechen" : "Neuer Eintrag"} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} aria-label="Neuen Eintrag auf der Karte anlegen" aria-pressed={visible.placing} onClick={togglePlacing}>{visible.placing ? <Glyph name="close" /> : <><Glyph name="plus" size={25} /><small aria-hidden="true">Neu</small></>}</button>}
     <footer ref={footer} className={styles.attribution} tabIndex={footerBlocked ? -1 : 0} inert={footerBlocked ? true : undefined} aria-hidden={footerBlocked ? true : undefined} aria-label="Kartenquellen, Bildstand und Grenzlegende">
       {showLocationStatus && location.error && <div className={styles.locationStatus} data-revier-gps-notice="" data-browser-gps={offerBrowserGps || undefined}>
@@ -1222,15 +1313,27 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {canDismissLocation && <button type="button" aria-label="Standorthinweis schliessen" onClick={location.dismissError}><Glyph name="close" size={18} /></button>}
       </div>}
       <div className={styles.creditLine}><div className={styles.mapCredits}>
-        {visible.map && !googleActive && <a className={styles.backgroundCredit} href={background.attributionUrl} target="_blank" rel="noopener noreferrer">{background.attribution}</a>}
-        {(requiredCredits.length > 0 || weatherEntry) && <div className={styles.boundaryCredits} aria-label="Pflichtangaben der sichtbaren Kartenebenen">{requiredCredits.map(credit => <span key={credit.sourceId}><a href={credit.url} target="_blank" rel="noopener noreferrer">{credit.text}</a>{['CC BY 4.0', 'Datenlizenz Deutschland – Namensnennung – Version 2.0'].includes(credit.license) && <> · <a href={credit.licenseUrl} target="_blank" rel="noopener noreferrer">{credit.license === 'CC BY 4.0' ? 'CC BY 4.0' : 'dl-de/by-2-0'}</a></>}</span>)}{weatherEntry && <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">Wetter: MET Norway</a>}</div>}
-        <div className={styles.compactCoverage} role="note" aria-label="Grenzstand auf der Karte">
-          {requiredCredits.some(credit => credit.sourceId === 'ch-sg-jagdreviere-20240819') && <span>SG · Archiv 2024-08-19 · heute nicht bestätigt.</span>}
-          {requiredCredits.some(credit => credit.sourceId === KAERNTEN_SOURCE.id) && <span>K · STAND 2026 / RECHTSSTAN 2021 · heutige Grenzen nicht bestätigt.</span>}
-          {requiredCredits.some(credit => credit.sourceId === 'ch-ag-jagdreviere-20190101') && <span>AG · Grenzen 2019–2026 · ab 2027 geändert.</span>}
-          {(territory.boundary || drawnLines.length > 0) && <span>Ohne Rechtswirkung</span>}
+        {visible.map && !googleActive && <><a href={background.attributionUrl} target="_blank" rel="noopener noreferrer">{background.attribution}</a>{' '}</>}
+        {(requiredCredits.length > 0 || weatherEntry) && <span className={styles.boundaryCredits} aria-label="Pflichtangaben der sichtbaren Kartenebenen">
+          {requiredCredits.map(credit => {
+            const license = credit.license === 'CC BY 4.0' ? 'CC BY 4.0'
+              : credit.license === 'Datenlizenz Deutschland – Namensnennung – Version 2.0' ? 'dl-de/by-2-0' : null;
+            // Link an existing licence suffix in place, preserving the prescribed credit.
+            const hasSuffix = license && credit.text.endsWith(`, ${license}`);
+            return <span key={credit.sourceId}>
+              <a href={credit.url} target="_blank" rel="noopener noreferrer">{hasSuffix ? credit.text.slice(0, -license.length - 2) : credit.text}</a>
+              {license && <>{hasSuffix ? ', ' : ' · '}<a href={credit.licenseUrl} target="_blank" rel="noopener noreferrer">{license}</a></>}{' '}
+            </span>;
+          })}
+          {weatherEntry && <><a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">Wetter: MET Norway</a>{' '}</>}
+        </span>}
+        <span className={styles.compactCoverage} role="note" aria-label="Grenzstand auf der Karte">
+          {requiredCredits.some(credit => credit.sourceId === 'ch-sg-jagdreviere-20240819') && <span>SG · Archiv 2024-08-19 · heute nicht bestätigt. </span>}
+          {requiredCredits.some(credit => credit.sourceId === KAERNTEN_SOURCE.id) && <span>K · STAND 2026 / RECHTSSTAN 2021 · heutige Grenzen nicht bestätigt. </span>}
+          {requiredCredits.some(credit => credit.sourceId === 'ch-ag-jagdreviere-20190101') && <span>AG · Grenzen 2019–2026 · ab 2027 geändert. </span>}
+          {(territory.boundary || drawnLines.length > 0) && <span>Ohne Rechtswirkung. </span>}
           {visible.official && official.phase === 'ready' && officialCounts.unsupported > 0 && <span role="status" aria-label="Grenzabdeckung">{officialCounts.unsupported} {officialCounts.unsupported === 1 ? 'Grenzobjekt' : 'Grenzobjekte'} nicht darstellbar · Teilabdeckung</span>}
-        </div>
+        </span>
       </div><details open={!externalPanelOpen && visible.infoPanel} onToggle={event => { if (!active() || choice.current !== choiceVersion || event.target !== event.currentTarget || event.currentTarget.open === stateRef.current.infoPanel) return; update(previous => ({ ...previous, infoPanel: event.currentTarget.open })); }}><summary ref={infoSummary} onClick={event => { event.preventDefault(); if (active() && !drawingNow() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: !previous.infoPanel })); }} title="Karteninfo" aria-label="Legende & Quellen"><Glyph name="info" size={22} /><span className={styles.screenReader}>Legende & Quellen</span></summary><div className={styles.infoBody} onKeyDown={event => { if (event.key === 'Escape' && active() && choice.current === choiceVersion && stateRef.current.infoPanel) { event.preventDefault(); event.stopPropagation(); update(previous => ({ ...previous, infoPanel: false })); } }}>
       <div className={styles.panelTitle}><h2 ref={infoHeading} tabIndex={-1}>Legende & Quellen</h2><button type="button" aria-label="Kartenlegende schliessen" onClick={() => { if (active() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: false })); }}><Glyph name="close" size={18} /></button></div>
       {weatherEntry && <span data-revier-weather-status="">Wetterprognose {revierWeatherTime(weatherEntry.time, true)} · {formatRevierWeatherNumber(weatherEntry.temperature)} °C · Wind {formatRevierWeatherNumber(wind.speedKmh)} km/h{wind.from ? ` aus ${wind.from}` : ''} · <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a> · gerundeter Modellpunkt, keine Live-Messung.</span>}

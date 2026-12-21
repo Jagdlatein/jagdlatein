@@ -20,7 +20,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -329,7 +329,22 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     };
     documentObject?.addEventListener('touchend', endListener, options);
     documentObject?.addEventListener('touchcancel', endListener, options);
+    // The local pin handles are siblings of the provider host. A press that
+    // starts on the host can end on a handle or outside the map altogether.
+    const releaseOutside = event => {
+      if (!installed() || !pointers.current.size) return;
+      if (event.type === 'blur') pointers.current.clear();
+      else if (element.contains(event.target) || !pointers.current.delete(event.pointerId)) return;
+      suppressPlace.current = true;
+      ticket.boundaryClickSuppressed = true;
+    };
+    documentObject?.addEventListener('pointerup', releaseOutside, true);
+    documentObject?.addEventListener('pointercancel', releaseOutside, true);
+    window.addEventListener('blur', releaseOutside);
     ticket.removeTouch = () => {
+      documentObject?.removeEventListener('pointerup', releaseOutside, true);
+      documentObject?.removeEventListener('pointercancel', releaseOutside, true);
+      window.removeEventListener('blur', releaseOutside);
       for (const name of names) element.removeEventListener(name, listener, options);
       documentObject?.removeEventListener('touchend', endListener, options);
       documentObject?.removeEventListener('touchcancel', endListener, options);
@@ -508,6 +523,16 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     try { applyCamera(ticket, camera); }
     catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
   }, [origin, camera, disabled]);
+  // Only accept a drag when the provider and the local projection agree.
+  // During pan, zoom, tilt or provider recovery the SDK still owns the map.
+  function alignedCamera() {
+    const ticket = job.current;
+    if (!ticket?.map || !cameraCurrent(ticket, camera) || ticket.settingCamera || touching(ticket) ||
+        ticket.dragging || pointers.current.size || ticket.markers !== markers) return false;
+    const actual = actualView(ticket), direction = orientation(ticket);
+    return !!actual && direction.known && Math.abs(direction.heading - actualHeading) < 1e-6 &&
+      Math.abs(actual.zoom - view.zoom) < 1e-6 && actual.center.every((n, i) => Math.abs(n - view.center[i]) < 1e-8);
+  }
   const status = phase.origin === origin ? phase.status : 'loading';
   return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%', touchAction: 'none' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
     onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !cameraCurrent(ticket, camera) || event.button > 0) return; if (!pointers.current.size && !touching(ticket) && !ticket.touch?.count) { suppressPlace.current = false; ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; ticket.boundaryClickSuppressed = false; } pointers.current.add(event.pointerId); if (pointers.current.size > 1) { suppressPlace.current = true; ticket.touchSuppressed = true; ticket.boundaryClickSuppressed = true; } }}
@@ -515,5 +540,5 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     onPointerUpCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera)) { const state = ticket.touch; if (touching(ticket) && state.pointerId === event.pointerId && event.pointerType && event.pointerType !== 'touch') return; if (event.pointerType === 'touch' && state?.mode === 'pan' && state.pointerId === event.pointerId && pointers.current.has(event.pointerId) && state.baseline && !state.changed && !state.cancelled && !state.multi && Math.hypot(event.clientX - state.rect.left - state.baseline.points[0][0], event.clientY - state.rect.top - state.baseline.points[0][1]) < 6) state.releaseCandidate = true; pointers.current.delete(event.pointerId); } }}
     onPointerCancelCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; ticket.boundaryClickSuppressed = true; } }}
     onLostPointerCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera) && pointers.current.has(event.pointerId)) { pointers.current.clear(); suppressPlace.current = true; ticket.boundaryClickSuppressed = true; } }}
-  />{status !== 'ready' && <p role={status === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', left: 20, right: 90, top: 115, padding: 14, background: '#fffefa', color: '#193e35', borderRadius: 12 }}>{status === 'error' ? 'Google Maps konnte nicht geladen werden. Wähle in den Ebenen einen anderen Hintergrund oder lade Google Maps erneut.' : status === 'closed' ? 'Kartenansicht geschlossen.' : 'Google Maps wird geladen …'}</p>}</>;
+  />{status === 'ready' && !disabled && !placing && renderPinHandles?.(alignedCamera)}{status !== 'ready' && <p role={status === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', left: 20, right: 90, top: 115, padding: 14, background: '#fffefa', color: '#193e35', borderRadius: 12 }}>{status === 'error' ? 'Google Maps konnte nicht geladen werden. Wähle in den Ebenen einen anderen Hintergrund oder lade Google Maps erneut.' : status === 'closed' ? 'Kartenansicht geschlossen.' : 'Google Maps wird geladen …'}</p>}</>;
 }
