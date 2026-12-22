@@ -242,6 +242,39 @@ test('Mixed rounds show the current category above the prompt, keep it through f
   assert.equal(heading().ownerDocument.activeElement, heading());
 });
 
+test('Mixed rounds keep the subcategory above the prompt through feedback and replace it even within the same category', async t => {
+  const f = await fixture(t, 'topic=Alle');
+  function assertHeading(path, prompt) {
+    const heading = f.container.querySelector('#ranked-question-title');
+    const label = heading.querySelector('[data-quiz-category]');
+    assert.ok(label, 'The question heading includes a category path');
+    assert.equal(label.closest('[hidden], [aria-hidden="true"]'), null);
+    assert.equal(label.textContent, path);
+    assert.equal(heading.firstElementChild, label);
+    assert.equal(heading.textContent.slice(label.textContent.length).trim(), prompt);
+  }
+
+  const request = await f.identified();
+  const first = f.asking(request, 'Erste');
+  first.question.category = 'Wildkunde';
+  first.question.subcategory = 'Rehwild';
+  await f.reply(request, { success: true, round: first });
+  assertHeading('Wildkunde › Rehwild', first.question.q);
+  assert.doesNotMatch(f.container.textContent, /Rotwild|Richtige Antwort|Erklärung/);
+
+  const answer = await f.click('Antwort A');
+  await f.reply(answer, { success: true, round: f.feedback('Erste', first) });
+  assertHeading('Wildkunde › Rehwild', first.question.q);
+
+  const next = await f.click('Weiter');
+  const second = f.asking(next, 'Zweite', 1, first);
+  second.question.category = 'Wildkunde';
+  second.question.subcategory = 'Rotwild';
+  await f.reply(next, { success: true, round: second });
+  assertHeading('Wildkunde › Rotwild', second.question.q);
+  assert.doesNotMatch(f.container.textContent, /Rehwild|Erste Prüfungsfrage|Erste Erklärung/);
+});
+
 test('Old law rounds keep the country and use the menu title beside the question', async t => {
   const f = await fixture(t, 'topic=Recht&country=CH');
   await f.start();

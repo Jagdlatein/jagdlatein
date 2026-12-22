@@ -5,6 +5,7 @@ const load = createLoader();
 const { QUESTIONS } = load('data/questions-full.js');
 const { learningCategories } = load('lib/learning-categories.js');
 const { quizQuestionCategory, quizQuestionTopic, quizCategoryLabel } = load('lib/quiz-learning-scope.js');
+const { quizSubcategory, validQuizSubcategory } = load('lib/quiz-subcategory.js');
 const { publicRound, roundQuestions } = load('lib/ranked-quiz-server.js');
 
 test('Every quiz question maps to its setup category, including legacy topics and jurisdiction overrides', () => {
@@ -25,7 +26,7 @@ test('Every quiz question maps to its setup category, including legacy topics an
   }
 });
 
-test('Every playable category and a mixed round put just the current menu title in the blind projection', () => {
+test('Every playable category and a mixed round expose only the current question and its reviewed labels', () => {
   const questions = new Map(QUESTIONS.map(question => [question.id, question]));
   for (const topic of ['Alle', 'Recht', ...learningCategories]) {
     const round = roundQuestions('CH', topic);
@@ -34,14 +35,17 @@ test('Every playable category and a mixed round put just the current menu title 
       assert.equal(item.category, quizQuestionCategory(current));
       const state = { questions: round, index, topic, country: 'CH', phase: 'asking' };
       const asking = publicRound(state);
-      assert.deepEqual(Object.keys(asking.question).sort(), ['answers', 'category', 'id', 'q']);
+      assert.deepEqual(Object.keys(asking.question).sort(), ['answers', 'category', 'id', 'q', 'subcategory']);
       assert.equal(asking.question.category, item.category);
+      assert.equal(item.subcategory, quizSubcategory(current, item.category));
+      assert.equal(asking.question.subcategory, item.subcategory);
       assert.equal(asking.question.q, current.q);
       assert.equal(asking.feedback, null);
       assert.equal(asking.questions, undefined);
       assert.ok(asking.question.answers.every(a => Object.keys(a).sort().join() === 'id,text'));
       const answered = publicRound({ ...state, phase: 'feedback', feedback: { questionId: item.id } });
       assert.equal(answered.question.category, asking.question.category);
+      assert.equal(answered.question.subcategory, asking.question.subcategory);
       assert.equal(publicRound({ ...state, phase: 'complete' }).question, null);
     }
   }
@@ -53,4 +57,68 @@ test('Old rounds never acquire a category by question ID and arbitrary snapshot 
     const response = publicRound({ phase: 'asking', index: 0, topic: 'Alle', questions: [{ ...previous, category }] });
     assert.deepEqual(response.question, { id: previous.id, q: previous.q, answers: [] });
   }
+});
+
+test('All quiz, course, offline and daily review variants use the same non-answer label', () => {
+  const byId = new Map();
+  for (const q of QUESTIONS) {
+    const category = quizQuestionCategory(q);
+    const label = quizSubcategory(q, category);
+    assert.ok(label && label !== category && label.length <= 45, q.id);
+    assert.equal(validQuizSubcategory(category, label), label, q.id);
+    assert.ok(!q.answers.some(a => a.text.trim().replace(/[.!]$/, '').toLowerCase() === label.toLowerCase()), q.id);
+    byId.set(q.id, label);
+  }
+  for (const course of load('lib/learning-curriculum.js').learningModules) {
+    for (const q of course.questions) {
+      const category = quizQuestionCategory(q, course.category);
+      const local = { id: q.id, lessonId: q.lessonId };
+      assert.equal(quizSubcategory(local, category, course.id), byId.get(q.id), q.id);
+    }
+  }
+  const { getLearningCategory } = load('lib/learning-categories.js');
+  for (const q of load('lib/daily-review-pool.js').getDailyReviewPool()) {
+    const category = getLearningCategory(q.category).title;
+    assert.equal(quizSubcategory(q, category), byId.get(q.id), q.id);
+  }
+});
+
+test('Specific species help with short questions, including within a broader course', () => {
+  const expected = {
+    'JL-1050': 'Rehwild', 'JL-1100': 'Rehwild', 'JL-1240': 'Rehwild',
+    'JL-1086': 'Rotwild', 'JL-1020': 'Rotwild', 'JL-1036': 'Schwarzwild',
+    'DE-wk-rotwild-geburt-52': 'Rotwild', 'AT-wk-gams-laute-64': 'Gamswild',
+    'CH-wk-feldhase-gegner-78': 'Feldhase',
+    'wissen-rehwild-jahreslauf-reh-q3': 'Rehwild',
+    'wissen-ausbau-biologie-fortpflanzung-2026-rehdiapause-q4': 'Rehwild',
+    'wissen-vertiefung-wild-schwarzwild-fortpflanzung-s1': 'Schwarzwild',
+    'wissen-federwild-beobachtung-vogel-q3': 'Stockente',
+    'wissen-federwild-beobachtung-vogel-q5': 'Fasan',
+    'wissen-rotwild-sozialverhalten-rot-flehmen-haltung': 'Rotwild',
+    'JL-1093': 'Schalenwild', 'JL-1007': 'Raubwild', 'JL-1019': 'Federwild',
+    'wissen-vertiefung-wild-alpine-winterstrategien-a7': 'Alpine Wildarten',
+    'wissen-ausbau-biologie-verdauungsvergleich-2026-caecotrophie-q3': 'Verdauung',
+    'wissen-pruefung-nervensystem-round2-2026-nervensystem-r2-q9': 'Nervensystem',
+    'wissen-pruefung-vogelniere-salz-round4-2026-wissen-pruefung-vogelniere-salz-round4-2026-q3': 'Körperfunktionen der Vögel',
+  };
+  for (const [id, label] of Object.entries(expected)) {
+    const q = QUESTIONS.find(item => item.id === id);
+    assert.equal(quizQuestionCategory(q), 'Wildkunde', id);
+    assert.equal(quizSubcategory(q, 'Wildkunde'), label, id);
+  }
+});
+
+test('Older rounds, mismatched labels and arbitrary metadata do not add hints', () => {
+  const q = { id: 'JL-1050', category: 'Wildkunde', q: 'Alte Frage?', answers: [] };
+  for (const subcategory of [undefined, null, [], ['Rehwild'], 'Fremder Text', '__proto__', 'Rehwild ', 'Jagdsysteme']) {
+    const question = { ...q, subcategory, sourceTitle: 'Quelle', learningHref: '/kurse/wissen-rehwild-jahreslauf' };
+    for (const phase of ['asking', 'feedback']) {
+      const result = publicRound({ questions: [question], phase, index: 0, topic: 'Alle' });
+      assert.deepEqual(result.question, q);
+    }
+  }
+  assert.equal(quizSubcategory(q, 'Jagdrecht'), null);
+  assert.equal(quizSubcategory({ id: 'extra', topic: 'Rehwild', q: 'Rehwild?' }, 'Wildkunde'), null);
+  assert.equal(quizSubcategory({ id: 'extra', href: 'https://example.org/kurse/wissen-rehwild-jahreslauf' }, 'Wildkunde'), null);
+  assert.equal(quizSubcategory({ id: 'extra', lessonId: 'constructor' }, 'Wildkunde', 'wissen-ausbau-biologie-fortpflanzung-2026'), 'Fortpflanzung');
 });

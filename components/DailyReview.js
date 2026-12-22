@@ -1,3 +1,4 @@
+import { quizSubcategory } from "../lib/quiz-subcategory";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -249,6 +250,7 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
   }
   const question = round?.questions[round.index];
   const questionCategory = learningCategoryDetails.find(item => item.slug === question?.category)?.title;
+  const subcategory = quizSubcategory(question, questionCategory);
   const mistakes = round?.finished ? round.questions.filter((item, index) => !item.correct.includes(round.selections[index])) : [];
   const sourceQuestions = round?.finished ? mistakes : question && round.selected !== null ? [question] : [];
   return <>
@@ -281,7 +283,7 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
       {mistakes.length > 0 && <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={repeatMistakes}>Diese Fehler üben</button>}
       <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={() => { if (!pendingLoad.current && current.current === round && round.finished) void start(); }}>Neue kurze Runde</button>
     </section> : question ? <section className={styles.panel}>
-      <p className={`${styles.eyebrow} ${styles.reviewContext}`}>{question.reason}{questionCategory ? ` · ${questionCategory}` : ""} · Frage {round.index + 1} von {round.questions.length}</p>
+      <p className={`${styles.eyebrow} ${styles.reviewContext}`}>{question.reason}{questionCategory ? ` · ${questionCategory}` : ""}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · Frage {round.index + 1} von {round.questions.length}</p>
       <h2 id="review-question-title" ref={heading} tabIndex={-1}>{question.q}</h2>
       <div className={styles.choices}>{question.answers.map(answer => <button type="button" key={answer.id} className={`${styles.choice} ${round.selected !== null && question.correct.includes(answer.id) ? styles.correct : round.selected === answer.id ? styles.wrong : ""}`} disabled={disabled || round.selected !== null} aria-pressed={round.selected === answer.id} onClick={() => choose(answer.id)}>{answer.text}</button>)}</div>
       {round.selected !== null && <div className={styles.feedback}><div role="status"><h3>{question.correct.includes(round.selected) ? "Richtig" : "Noch einmal nachlesen"}</h3><p>{question.explain}</p></div>

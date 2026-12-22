@@ -325,6 +325,7 @@ export default function QuizClient() {
 
   const question = round.question;
   const category = quizCategoryLabel(question.category) || quizCategoryLabel(round.topic);
+  const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
   const feedback = round.phase === "feedback" ? round.feedback : null;
   const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
   const locked = round.phase !== "asking" || !!busy || !!error || !!pending.current;
@@ -338,7 +339,9 @@ export default function QuizClient() {
     <p className={styles.score}>{round.points} Punkte · {username}</p>
     <section className={styles.card} aria-labelledby="ranked-question-title">
       <h2 id="ranked-question-title" tabIndex={-1} ref={questionHeading}>
-        {category && <span className={styles.category} data-quiz-category="">Kategorie · {category}</span>}
+        {category && <span className={styles.category} data-quiz-category="">
+          {subcategory ? <>{category} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${category}`}
+        </span>}
         {question.q}
       </h2>
       <div className={styles.answers} role="group" aria-label="Eine Antwort wählen">{question.answers.map(option => <button type="button" disabled={locked} key={option.id} onClick={() => answer(option.id, round)} className={`${styles.answer}${feedback?.correctAnswerIds.includes(option.id) ? ` ${styles.correct}` : feedback && selected === option.id ? ` ${styles.wrong}` : selected === option.id ? ` ${styles.selected}` : ""}`}>{option.text}{feedback?.correctAnswerIds.includes(option.id) && <span>Richtige Antwort</span>}{feedback && selected === option.id && !feedback.correctAnswerIds.includes(option.id) && <span>Deine Antwort</span>}</button>)}</div>
