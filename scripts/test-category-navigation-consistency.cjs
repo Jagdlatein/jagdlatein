@@ -51,7 +51,11 @@ test('Every supported old quiz-topic link keeps its exact question pool without 
     const html = renderToStaticMarkup(page);
     assert.ok(html.includes(`href="/quiz-app/run?topic=${encodeURIComponent(topic)}"`), topic);
     assert.ok(html.includes(`value="${escaped(legacy.category)}" selected=""`), topic);
-    assert.ok(html.includes(`aus ${legacy.count} verfügbaren Fragen`), topic);
+    if (legacy.count === 1) {
+      assert.ok(html.includes("1 Frage · 30 Sekunden pro Frage"), topic);
+      assert.ok(html.includes("Eine Frage in diesem Teilthema"), topic);
+      assert.doesNotMatch(html, /1 verfügbaren Fragen/);
+    } else assert.ok(html.includes(`aus ${legacy.count} verfügbaren Fragen`), topic);
     assert.equal((html.match(/<option /g) || []).length, 13, topic);
   }
   assert.ok(legacyCount > 5, 'Exercise all actual supported legacy topics, not just one illustrative alias');

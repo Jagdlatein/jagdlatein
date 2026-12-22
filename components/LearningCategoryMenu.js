@@ -8,17 +8,14 @@ export default function LearningCategoryMenu({ counts }) {
     <section className={styles.section} aria-labelledby="learning-categories-heading">
       <h2 id="learning-categories-heading">Kategorien</h2>
       <nav aria-label="Lernkategorien">
-        <ul className={styles.grid}>
+        <ul className={styles.grid} data-category-list="">
           {learningCategoryDetails.map(category => {
             const count = counts?.[category.title];
             return <li key={category.slug} className={styles.card}>
-              <Link href={`/lernen/${category.slug}`} scroll={false} className={styles.cardLink}>
-                <span className={styles.icon}><AppIcon name={category.slug} size={26} /></span>
-                <span className={styles.content}>
-                  <strong>{category.title}</strong>
-                  <span>{category.description}</span>
-                  {Number.isInteger(count) && count >= 0 && <span className={styles.count}>{count} {count === 1 ? "Lerneinheit" : "Lerneinheiten"}</span>}
-                </span>
+              <Link href={`/lernen/${category.slug}`} scroll={false} prefetch={false} className={styles.cardLink}>
+                <AppIcon name={category.slug} size={24} className={styles.icon} />
+                <strong className={styles.content}>{category.title}</strong>
+                {Number.isInteger(count) && count >= 0 && <span className={styles.count}>{count}<span> {count === 1 ? "Kurs" : "Kurse"}</span></span>}
                 <AppIcon name="arrow-right" size={18} className={styles.arrow} />
               </Link>
             </li>;

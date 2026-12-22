@@ -31,7 +31,7 @@
 .compactHeader h1 { grid-column: 2; font-size: clamp(25px, 4vw, 32px); margin: 0; }
 .compactHeader > p:last-of-type { grid-column: 1 / -1; margin-top: 8px; font-size: 16px; }
 .compactHeader > .stats { grid-column: 1 / -1; min-width: 0; }
-.titleHeader { padding: 16px 20px; margin-bottom: 18px; }
+.header.titleHeader { padding: 0; margin-bottom: 18px; background: none; border: 0; border-radius: 0; color: #204d3e; }
 .titleHeader h1 { font-size: clamp(26px, 4vw, 34px); margin: 0; }
 .stats { display: flex; flex-wrap: wrap; list-style: none; gap: 9px; padding: 0; margin: 22px 0 0; }
 .stats div, .tags span { border: 1px solid #dfcb98; background: #fffdf7; border-radius: 24px; padding: 7px 12px; font-size: 13px; }
@@ -79,7 +79,7 @@
 .footer { border-top: 1px solid #e0d2af; margin-top: 30px; padding-top: 20px; display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 850px) { .gridThree { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .main { padding: 18px 12px 40px; } .header { padding: 24px 18px; border-radius: 18px; } .header > p:last-of-type { font-size: 16px; } .panel, .card { padding: 20px 16px; border-radius: 16px; } .grid, .gridThree { grid-template-columns: minmax(0, 1fr); } .nav { gap: 8px; } .nav a { padding: 10px 12px; font-size: 13px; } .toolbar > .field { width: 100%; } }
-@media (max-width: 620px) { .titleHeader { padding: 14px 18px; } }
+@media (max-width: 620px) { .header.titleHeader { margin-bottom: 12px; } }
 /* Shared reading scale for the learning tools. */
 .main { max-width: 1240px; font-size: 18px; }
 .main h2 { font-size: clamp(26px, 3.5vw, 32px); color: #284936; }

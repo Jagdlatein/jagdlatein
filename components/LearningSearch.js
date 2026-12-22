@@ -108,10 +108,10 @@ export default function LearningSearch({ category: initialCategory = "all" }) {
   }
   const selectedFilters = [category !== "all" && learningCategoryDetails.find(item => item.slug === category)?.title, type !== "all" && types[type], category === "jagdrecht" && country !== "all" && ({ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" })[country]].filter(Boolean);
   return <section id="lernen-suche" className={styles.panel} aria-labelledby="all-search-title">
-    <h2 id="all-search-title"><AppIcon name="search" size={23} />Suche</h2>
+    <h2 id="all-search-title" className={styles.queryLabel}>Suche</h2>
     <form role="search" aria-label="Lernbereich durchsuchen" onSubmit={showResults}>
       <div className={styles.queryRow}>
-        <label className={styles.query}><span className={styles.queryLabel}>Suchbegriff</span><input type="search" enterKeyHint="search" aria-controls="learning-search-results" maxLength={160} disabled={!urlReady} value={query} placeholder="Wildart, Hunderasse oder Thema" onChange={event => change("query", event.target.value)} /></label>
+        <label className={styles.query}><AppIcon name="search" size={21} /><span className={styles.queryLabel}>Suchbegriff</span><input type="search" enterKeyHint="search" aria-controls="learning-search-results" maxLength={160} disabled={!urlReady} value={query} placeholder="Wildart, Hunderasse oder Thema" onChange={event => change("query", event.target.value)} /></label>
       </div>
       <details className={styles.filterDetails}>
         <summary>Filter{selectedFilters.length > 0 && <span>{selectedFilters.join(" · ")}</span>}</summary>
@@ -123,7 +123,7 @@ export default function LearningSearch({ category: initialCategory = "all" }) {
       </details>
     </form>
     <div id="learning-search-results" className={styles.resultArea} ref={resultsRef} tabIndex={-1} role="region" aria-label="Suchergebnisse" aria-busy={loading}>
-      <div className={styles.status} role="status" aria-live="polite">{!urlReady ? "Suche wird vorbereitet …" : loading ? "Suche läuft …" : data ? `${data.total} Treffer${data.suggestion ? ` für „${data.suggestion}“` : ""}` : error ? "" : "Zum Beispiel: Rehwild, Drahthaar oder Kühlkette."}{active && <button type="button" className={styles.reset} onClick={reset}>Suche leeren</button>}</div>
+      <div className={styles.status} role="status" aria-live="polite">{!urlReady ? "Suche wird vorbereitet …" : loading ? "Suche läuft …" : data ? `${data.total} Treffer${data.suggestion ? ` für „${data.suggestion}“` : ""}` : ""}{active && <button type="button" className={styles.reset} onClick={reset}>Suche leeren</button>}</div>
       {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Erneut versuchen</button></div>}
       {!loading && data?.total === 0 && <p>Keine Treffer. Versuche einen kürzeren Begriff oder öffne den Filter.</p>}
       {!loading && data?.results?.length > 0 && <ul className={styles.results}>{data.results.map(item => <li key={item.id}><Link href={item.href}><span className={styles.badges}>{types[item.type]} · {item.categories.map(slug => learningCategoryDetails.find(category => category.slug === slug)?.title).filter(Boolean).join(" / ")}</span><strong>{item.title}<AppIcon name="arrow-right" size={18} /></strong>{item.lessonTitle && <span className={styles.lessonTitle}>Lektion: {item.lessonTitle}</span>}{item.sectionTitle && <span className={styles.lessonTitle}>Abschnitt: {item.sectionTitle}</span>}<span>{item.description}</span></Link></li>)}</ul>}

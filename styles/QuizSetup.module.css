@@ -1,45 +1,111 @@
 .main {
-  min-height: 100vh;
-  padding: 32px 16px 70px;
-  background: linear-gradient(180deg, #fbf7ec, #f5e7bf);
+  padding: clamp(22px, 5vw, 44px) 16px;
   color: #3e321b;
-  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  background: #faf8f1;
 }
 
-.wrap { max-width: 920px; margin: 0 auto; min-width: 0; font-size: 18px; }
-.nav { display: flex; flex-wrap: wrap; gap: 12px 22px; margin-bottom: 28px; }
-.nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 15px; border: 1px solid #e0c989; border-radius: 12px; background: #fffdf7; color: #796021; font-weight: 700; text-decoration: none; transition: background .15s ease, border-color .15s ease; }
-.nav a:hover { background: #f5e7bf; border-color: #caa53b; }
-.nav a:focus-visible { outline: 3px solid #caa53b; outline-offset: 3px; }
-.header { margin-bottom: 26px; }
-.eyebrow { margin: 0 0 8px; color: #796021; text-transform: uppercase; font-size: 13px; font-weight: 800; letter-spacing: .08em; }
-.header h1 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; }
-.header p:last-child { max-width: 620px; margin: 0; font-size: 18px; line-height: 1.6; }
-.card { padding: 26px; border: 1px solid #e0c989; border-radius: 20px; background: #fffdf7; box-shadow: 0 8px 26px rgb(62 50 27 / 7%); }
-.card h2 { margin: 0 0 24px; font-size: 24px; }
-.fieldset { margin: 24px 0 0; padding: 0; border: 0; min-width: 0; }
-.hint { margin: 16px 0 0; color: #6e6249; font-size: 15px; line-height: 1.6; }
-.fieldset legend, .label { margin-bottom: 12px; display: block; font-weight: 750; font-size: 17px; }
-.countries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.country { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; padding: 16px 12px; border: 2px solid #e0c989; border-radius: 12px; background: #fffdf7; color: #3e321b; cursor: pointer; text-align: left; font: inherit; }
-.country strong { display: flex; align-items: center; gap: 8px; font-size: 16px; overflow-wrap: anywhere; }
-.country span { font-size: 13px; line-height: 1.4; }
-.country[aria-pressed="true"] { border-color: #caa53b; background: #f5e7bf; }
-.select { box-sizing: border-box; width: 100%; max-width: 100%; min-height: 58px; padding: 12px; border: 1px solid #e0c989; border-radius: 10px; background: #fffdf7; color: #3e321b; font: inherit; font-size: 18px; }
-.summary { margin: 24px 0; padding: 18px; border-radius: 12px; background: #fbf1d5; line-height: 1.55; }
-.summary strong { display: flex; align-items: center; gap: 9px; }
-.summary p { margin: 10px 0 0; }
-.start { display: inline-flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; min-height: 56px; padding: 14px 24px; border-radius: 12px; background: #4d6536; color: #fff; font-size: 18px; font-weight: 750; text-decoration: none; text-align: center; }
-.start:hover { background: #3c5029; }
-.scopeReset { border: 0; padding: 8px 4px; min-height: 44px; background: transparent; color: #57431d; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.scopeReset:focus-visible { outline: 3px solid #caa53b; outline-offset: 3px; }
-.header h1 svg { flex-shrink: 0; }
-.country:focus-visible, .select:focus-visible, .start:focus-visible { outline: 3px solid #caa53b; outline-offset: 3px; }
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 
-@media (max-width: 540px) {
-  .main { padding: 22px 12px 60px; }
-  .card { padding: 20px 16px; }
-  .countries { grid-template-columns: 1fr; gap: 9px; }
-  .country { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+  font-size: clamp(1.5rem, 4vw, 2.125rem);
+  line-height: 1.2;
+  color: #204d3e;
+}
+
+.title svg, .start svg { flex-shrink: 0; }
+.label, .fieldset legend { display: block; margin-bottom: 6px; font-weight: 700; }
+
+.select {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px;
+  border: 1px solid #94876b;
+  border-radius: 8px;
+  background: #fffdf7;
+  color: inherit;
+  font: inherit;
+}
+
+.legacy, .countries { display: flex; align-items: center; gap: 0 18px; }
+.legacy { flex-wrap: wrap; margin-top: 6px; }
+.fieldset { min-width: 0; border: 0; padding: 0; margin-top: 16px; }
+.country, .scopeReset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: #204d3e;
+  font: inherit;
+  cursor: pointer;
+}
+
+.country { border-bottom: 3px solid transparent; }
+.country:hover { border-color: #a4b8ac; }
+.country[aria-pressed="true"] { border-color: currentColor; font-weight: 750; }
+.hint, .round span, .notes { color: #615942; font-size: .95rem; }
+.hint { margin: 8px 0 0; }
+
+.round {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 22px 0;
+}
+
+.round strong { display: block; font-size: 1.1rem; color: #204d3e; }
+.start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  background: #204d3e;
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.start:hover { background: #16382d; }
+.notes { border-top: 1px solid #dfd6bf; padding-top: 16px; }
+.notes p + p { margin-top: 6px; }
+.wrap .profile { margin: 8px 0 0; padding: 0; border: 0; }
+.wrap .profile p { margin: 0; }
+.regional { margin-top: 8px; }
+.scopeReset, .regional, .profile a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #204d3e;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wrap :is(a, button, select):focus-visible { outline: 3px solid #796021; outline-offset: 3px; }
+
+@media (max-width: 560px) {
+  .title { gap: 8px; margin-bottom: 18px; }
+  .title svg { width: 26px; }
+  .round { margin: 16px 0; }
+  .round strong { font-size: 1rem; }
   .start { width: 100%; }
+  .countries { gap: 8px; justify-content: space-between; }
+  .country { flex-direction: column; gap: 2px; font-size: .9rem; }
 }

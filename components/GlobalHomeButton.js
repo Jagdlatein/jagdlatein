@@ -47,6 +47,11 @@ function revierDockContext(pathname, router) {
   return { origin: JSON.stringify([actual, router.asPath, router.query]), query: router.query,
     view: validTerritory && typeof chosen === "string" && REVIER_VIEWS.has(chosen) ? chosen : null };
 }
+const menuHeadings = new Map([
+  ["/", "Schnellzugriff"], ["/lernen", "Lernen"], ["/lernen/lernkarten", "Üben & Nachschlagen"],
+  ["/community", "Austausch & Medien"], ["/konto", "Mein Konto"],
+]);
+
 export const mainMenuItems = [
   { href: "/", title: "Startseite", icon: "home" },
   { href: "/mein-revier", title: "Mein Revier", icon: "compass" },
@@ -363,7 +368,11 @@ export default function GlobalHomeButton() {
         "--navigation-panel-bottom": `${viewportSpace.panelBottom}px`, "--navigation-panel-top": `${viewportSpace.panelTop}px`,
         ...(viewportSpace.menuHeight !== null ? { "--navigation-menu-height": `${viewportSpace.menuHeight}px` } : {}) }}
     >
-      {[...primaryItems, <details key="menu" className={styles.more} ref={menuRef} onKeyDown={event => {
+      {[...primaryItems, <details key="menu" className={styles.more} ref={menuRef} onToggle={event => {
+        // An expanded subject list belongs to this visit to the menu.
+        const menu = event.currentTarget;
+        if (!menu.open) menu.querySelectorAll("[data-category-branch]").forEach(branch => { branch.open = false; });
+      }} onKeyDown={event => {
         if (event.key === "Escape" && menuRef.current?.open) {
           event.preventDefault(); setSingleMenuOpen(menuRef.current, false);
           menuRef.current.querySelector("summary")?.focus();
@@ -375,11 +384,14 @@ export default function GlobalHomeButton() {
           ...(revierPage ? [<button key="revier-back" type="button" className={`${styles.button} ${styles.menuBack}`} aria-label="Zurück zur vorherigen Seite" disabled={!revierContext}
             onClick={event => { if (currentRevier(event)) { closeMenu(event); goBack(); } }}><AppIcon name="arrow-left" size={20} />Zurück</button>] : []),
           <div key="page-menu" id={PAGE_MENU_OUTLET_ID} className={styles.pageMenu} />,
-          ...mainMenuItems.map(item => item.href === "/lernen" ? <details key={item.href} className={styles.categoryTree}>
+          ...mainMenuItems.flatMap(item => [
+            menuHeadings.has(item.href) && <h2 key={`heading-${item.href}`} className={styles.menuHeading}>{menuHeadings.get(item.href)}</h2>,
+            item.href === "/lernen" ? <details key={item.href} className={styles.categoryTree} data-category-branch="">
             <summary><AppIcon name="book" size={21} />Kategorien<span aria-hidden="true">›</span></summary>
             <div><Link href="/lernen" prefetch={false} onClick={closeMenu}>Alle Kategorien</Link>
-            {learningCategoryDetails.map(category => <Link key={category.slug} href={`/lernen/${category.slug}`} prefetch={false} scroll={false} onClick={closeMenu} aria-current={pathname === `/lernen/${category.slug}` || category.slug === "jagdrecht" && inSection(pathname, "/jagdrecht") ? "page" : undefined}>{category.title}</Link>)}</div>
-          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}><AppIcon name={item.icon} size={21} />{item.title}</Link>),
+            {learningCategoryDetails.map(category => <Link key={category.slug} href={`/lernen/${category.slug}`} prefetch={false} scroll={false} onClick={closeMenu} aria-current={pathname === `/lernen/${category.slug}` || category.slug === "jagdrecht" && inSection(pathname, "/jagdrecht") ? "page" : undefined}><AppIcon name={category.slug} size={21} />{category.title}</Link>)}</div>
+          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}><AppIcon name={item.icon} size={21} />{item.title}</Link>,
+          ].filter(Boolean)),
           <WebCoursePlatformEntry key="web-course-platform" onClick={closeMenu} current={pathname === "/online-kurse"} />,
           <AppUpdateStatus key="update-status" offline={pathname === "/lernen/offline-rucksack"} />,
           ]}

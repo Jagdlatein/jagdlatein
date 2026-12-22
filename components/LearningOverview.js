@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import AppIcon from "./AppIcon";
 import LearningToolLayout from "./LearningToolLayout";
+import { legalCountries } from "../lib/regional-law-core";
 import { getRecentLearningModules } from "../lib/recent-learning";
 import LearningCategoryMenu from "./LearningCategoryMenu";
 import LearningTopicTree from "./LearningTopicTree";
@@ -18,7 +20,7 @@ function FeaturedLearning({ tools, media }) {
     <div className={styles.featuredGrid}>{tools.map(tool => {
       const photo = media[tool.href]?.purpose ? media[tool.href] : null;
       return <article className={styles.featuredCard} key={tool.href}>
-        <Link href={tool.href} className={styles.featuredLink}>
+        <Link href={tool.href} className={styles.featuredLink} prefetch={false}>
           {photo && <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="(max-width: 600px) 80px, 112px" className={styles.featuredPhoto} />}
           <span className={styles.featuredText}><strong>{tool.title}</strong><span>{tool.description}</span></span>
           <AppIcon name="arrow-right" size={20} />
@@ -29,18 +31,66 @@ function FeaturedLearning({ tools, media }) {
   </section>;
 }
 
+// Show a learning path where it belongs. The general overview contains the
+// starter paths, while each subject has its own advanced path.
+function LearningPaths({ paths, modules, category }) {
+  const [activePath, setActivePath] = useState(null);
+  const pathList = useRef(null);
+  useEffect(() => {
+    // A native summary can be opened before React attaches its toggle handler.
+    const expanded = pathList.current?.querySelector("details[data-learning-path][open]");
+    if (expanded) setActivePath(expanded.dataset.learningPath);
+  }, []);
+  const visible = paths.filter(path => category ? path.advanced && path.moduleIds.length : !path.advanced);
+  if (!visible.length) return null;
+  const byId = new Map(modules.map(module => [module.id, module]));
+  return <section ref={pathList} className={styles.paths} aria-label="Lernpfade">
+    {!category && <h2>Mit einem Lernpfad beginnen</h2>}
+    {visible.map(path => <details className={styles.directory} key={path.id} name="learning-directory" data-learning-path={path.id}
+      onToggle={event => {
+        const open = event.currentTarget.open;
+        setActivePath(current => open ? path.id : current === path.id ? null : current);
+      }}>
+      <summary>{path.title}</summary>
+      <p className={styles.muted}>{path.description}</p>
+      {(!category || activePath === path.id) && <ol className={styles.pathModules}>{path.moduleIds.map(id => {
+        const module = byId.get(id);
+        return module && <li key={id}><Link href={`/kurse/${id}`} prefetch={false}>{module.title}</Link></li>;
+      })}</ol>}
+    </details>)}
+  </section>;
+}
+
+const practiceTitles = new Map([["/lernen/lernkarten", "Lernkarten"], ["/quiz-app", "Quiz"]]);
+const countryLinks = new Set(["/jagdrecht", ...legalCountries.map(country => `/jagdrecht/${country.slug}`)]);
+
 export default function LearningOverview({ data }) {
-  const { modules, counts, paths: learningPaths, categoryCounts, categoryInfo, covers, categoryCovers, resources, featuredMedia = {} } = data;
-  const modulesById = new Map(modules.map(module => [module.id, module]));
-  const paths = learningPaths.map(path => ({ ...path, modules: path.moduleIds.map(id => modulesById.get(id)).filter(Boolean) }));
-  const additionalResources = resources.filter(tool => !tool.featured);
-  const featuredResources = resources.filter(tool => tool.featured);
+  const { modules, paths, categoryCounts, categoryInfo, resources, featuredMedia = {} } = data;
+  const hasProfile = !categoryInfo || ["jagdrecht", "pruefung-sprache"].includes(categoryInfo.slug);
   const recent = categoryInfo ? [] : getRecentLearningModules(modules);
+  // Keep the server-provided scope (including the law exclusions) intact.
+  // Each destination appears once, either directly or in the optional list.
+  const shortcuts = [];
+  const directory = resources.filter(tool => {
+    if (hasProfile && tool.href === "/lernen/pruefungsplan") return false;
+    if (categoryInfo?.slug === "jagdrecht" && countryLinks.has(tool.href)) return false;
+    const title = practiceTitles.get(tool.href.split("?")[0]);
+    if (!title) return true;
+    shortcuts.push({ ...tool, title });
+    return false;
+  });
+  const additionalResources = directory.filter(tool => !tool.featured);
+  const featuredResources = directory.filter(tool => tool.featured);
+  const practice = shortcuts.length > 0 && <nav className={styles.practice} aria-label="In dieser Kategorie üben">
+    {shortcuts.map(tool => <Link key={tool.href} href={tool.href} prefetch={false}>
+      <AppIcon name={tool.icon} size={21} />{tool.title}<AppIcon name="arrow-right" size={17} />
+    </Link>)}
+  </nav>;
 
   return <LearningToolLayout title={categoryInfo?.title || "Dein Lernbereich"} description={categoryInfo?.description || "Wissen nach Kategorien entdecken oder direkt nach einem Thema suchen."} icon={categoryInfo?.slug || "book"} category={categoryInfo?.slug} headingOnly stats={[]}>
     {!categoryInfo && <LearningSearch category="all" />}
-    {(!categoryInfo || ["jagdrecht", "pruefung-sprache"].includes(categoryInfo.slug)) && <ExamProfileSummary />}
-    {!categoryInfo && <LearningCategoryMenu counts={categoryCounts} covers={covers} categoryCovers={categoryCovers} />}
+    {!categoryInfo && <LearningCategoryMenu counts={categoryCounts} />}
+    {hasProfile && <ExamProfileSummary />}
     {recent.length > 0 && <section className={styles.section} aria-labelledby="learning-recent-heading">
       <h2 id="learning-recent-heading">Zuletzt ergänzt</h2>
       <ul className={styles.recentList}>{recent.map(module => <li key={module.id}>
@@ -51,26 +101,24 @@ export default function LearningOverview({ data }) {
       </li>)}</ul>
     </section>}
     {!categoryInfo && <QuizLeagueEntry />}
-    {categoryInfo ? <>
-      <LearningTopicTree category={categoryInfo} groups={data.topicGroups} modules={modules} entries={data.subcategoryTools} examTransfer={data.examTransfer} />
-      {resources.length > 0 && <details className={styles.directory}>
-      <summary>Videos, Stimmen und Übungen in dieser Kategorie</summary>
-      <FeaturedLearning tools={featuredResources} media={featuredMedia} />
-      {additionalResources.length > 0 && <section id="learning-resources" className={styles.section} aria-labelledby="learning-resources-heading">
-        <h2 id="learning-resources-heading">Weitere Lernangebote</h2>
-        <ul className={styles.resources}>{additionalResources.map(tool => <li key={tool.href}><Link href={tool.href}>
-          <AppIcon name={tool.icon} size={26} /><span><strong>{tool.title}</strong><span>{tool.description}</span></span><AppIcon name="arrow-right" size={18} />
-        </Link></li>)}</ul>
-      </section>}
-      </details>}
-    </> : null}
-    {!categoryInfo && paths.length > 0 && <details className={styles.directory}>
-      <summary>Mit einem Lernpfad beginnen</summary>
-      <div className={styles.pathGrid}>{paths.map(path => <article key={path.id} className={styles.pathCard}>
-        <h3>{path.title}</h3><p className={styles.muted}>{path.description}</p>
-        <ol className={styles.pathModules}>{path.modules.map(module => <li key={module.id}><Link href={`/kurse/${module.id}`}>{module.title}</Link></li>)}</ol>
-      </article>)}</div>
-    </details>}
-    {(!categoryInfo || categoryInfo.slug === "pruefung-sprache") && <JagdakademiePromotion />}
+    {categoryInfo ? (
+      <LearningTopicTree key={categoryInfo.slug} category={categoryInfo} groups={data.topicGroups} modules={modules} entries={data.subcategoryTools} examTransfer={data.examTransfer} practice={practice}>
+        {directory.length > 0 && <details className={styles.directory} name="learning-directory">
+          <summary>Mehr zum Thema</summary>
+          <FeaturedLearning tools={featuredResources} media={featuredMedia} />
+          {additionalResources.length > 0 && <section id="learning-resources" className={styles.section} aria-labelledby="learning-resources-heading">
+            <h2 id="learning-resources-heading">Weitere Lernangebote</h2>
+            <ul className={styles.resources}>{additionalResources.map(tool => <li key={tool.href}><Link href={tool.href} prefetch={false}>
+              <AppIcon name={tool.icon} size={26} /><span><strong>{tool.title}</strong><span>{tool.description}</span></span><AppIcon name="arrow-right" size={18} />
+            </Link></li>)}</ul>
+          </section>}
+        </details>}
+        <LearningPaths paths={paths} modules={modules} category={categoryInfo} />
+        {categoryInfo.slug === "pruefung-sprache" && <JagdakademiePromotion />}
+      </LearningTopicTree>
+    ) : <>
+      <LearningPaths paths={paths} modules={modules} />
+      <JagdakademiePromotion />
+    </>}
   </LearningToolLayout>;
 }

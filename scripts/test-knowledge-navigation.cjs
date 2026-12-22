@@ -67,7 +67,7 @@ test('All twelve category roots expose their real topic branches before optional
     if (data.resources.some(tool => tool.featured)) {
       assert.ok(html.indexOf('id="learning-modules-heading"') < html.indexOf('id="learning-featured-heading"'));
     }
-    if (data.resources.length) assert.ok(html.includes('<summary>Videos, Stimmen und Übungen in dieser Kategorie</summary>'));
+    if (data.resources.length) assert.equal(html.split('<summary>Mehr zum Thema</summary>').length - 1, 1);
     assert.doesNotMatch(html, /Lerneinheit öffnen|id="learning-country"/);
     assert.doesNotMatch(html, /aria-label="(?:Lernmenü|Deine Kurse)"/);
     assert.doesNotMatch(html, /class="lessonPreview"/);
