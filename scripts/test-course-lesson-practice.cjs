@@ -59,7 +59,7 @@ test('Lesson practice is one lower-menu action in the existing quiz, after compl
   assert.equal(document.getElementById('quellen').open, false);
   assert.ok(h.text().indexOf('Lerntext eins') < h.text().indexOf('Alle Quellen dieses Themenbereichs'));
   await h.start();
-  assert.equal(h.question(), 'Frage q1'); assert.match(h.text(), /Lektionsübung: Lektion eins/); assert.match(h.text(), /Frage 1 von 2/);
+  assert.equal(h.question(), 'Frage q1'); assert.match(h.text(), /Lektionsübung: Lektion eins/); assert.match(h.text(), /Kategorie · Wildkunde/); assert.match(h.text(), /Frage 1 von 2/);
   assert.equal(document.activeElement.id, 'quiz-heading'); assert.equal(h.scrolls.at(-1), 'quiz-heading'); assert.ok(h.menu.closed > 0);
   assert.equal(h.calls.length, 0); assert.equal(document.getElementById('wissenscheck').open, true);
 });

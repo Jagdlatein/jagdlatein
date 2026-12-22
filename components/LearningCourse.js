@@ -1,3 +1,4 @@
+import { quizQuestionCategory } from "../lib/quiz-learning-scope";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import Link from "next/link";
 import LearningToolLayout from "./LearningToolLayout";
@@ -175,6 +176,7 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
   currentLesson.current = lesson;
   const lessonQuestions = module.questions.filter(item => item.lessonId === lesson.id);
   const question = run.questions[run.index];
+  const quizCategory = quizQuestionCategory(question, module.category);
   const selected = question ? run.answers[question.id] : undefined;
   const answered = Object.keys(run.answers).length;
   const wrongQuestions = run.questions.filter((item) => run.answers[item.id] !== undefined && !item.correct.includes(run.answers[item.id]));
@@ -380,6 +382,7 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
                 <p className={styles.eyebrow}>Frage {run.index + 1} von {run.questions.length} · {answered} beantwortet</p>
                 <progress className={styles.progress} value={answered} max={run.questions.length} aria-label={`${answered} von ${run.questions.length} Fragen beantwortet`} />
                 {(question.topic === "Recht" || question.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {question.countries.map(item => countryNames[item] || item).join(" · ")}</p>}
+                {quizCategory && <p className={styles.eyebrow} data-quiz-category="">Kategorie · {quizCategory}</p>}
                 <h3 id="current-question" className={styles.question}>{question.q}</h3>
                 <div className={styles.answers} role="group" aria-labelledby="current-question">
                   {answerOrder(question.answers, question.id, run.answerSeed).map(answerIndex => {

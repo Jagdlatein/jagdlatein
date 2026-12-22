@@ -96,7 +96,7 @@ function setup() {
     if (id.endsWith('/quiz-request-deadline')) return deadlineModule.exports;
     if (id.endsWith('/use-exam-profile')) return { __esModule: true, default: () => ({ ready: true, profile: null }) };
     if (id.endsWith('/exam-profile')) return { getExamProfileDetails: () => null };
-    if (id.endsWith('/quiz-learning-scope')) return { isCountryQuizTopic: topic => topic === 'Recht',
+    if (id.endsWith('/quiz-learning-scope')) return { quizCategoryLabel: createLoader()('lib/quiz-learning-scope.js').quizCategoryLabel, isCountryQuizTopic: topic => topic === 'Recht',
       quizLearningUrl: (pathname, country, topic) => `${pathname}?${topic === 'Recht' ? `country=${country}&` : ''}topic=${encodeURIComponent(topic)}` };
     return pr(id);
   }, mod, mod.exports, window, fetch, setTimeout, clearTimeout, globalThis);

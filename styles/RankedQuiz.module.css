@@ -9,6 +9,7 @@
 .eyebrow { text-transform: uppercase; color: #796021; font-size: 13px; font-weight: 800; letter-spacing: .07em; margin: 0 0 8px; }
 .card { border: 1px solid #d7c390; border-radius: 20px; padding: 28px; background: #fffdf7; margin: 24px 0; }
 .card h2 { font-size: clamp(24px, 3vw, 30px); line-height: 1.4; margin: 0 0 22px; }
+.category { display: block; margin-bottom: 10px; font-size: 16px; line-height: 1.4; font-weight: 700; color: #36583c; overflow-wrap: anywhere; }
 .timebar { display: block; width: 100%; height: 12px; accent-color: #6b803d; margin: 20px 0; }
 .roundMeta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 18px; font-weight: 700; font-size: 20px; }
 .time { color: #4d6536; font-variant-numeric: tabular-nums; }

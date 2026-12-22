@@ -65,6 +65,9 @@ async function fixture() {
   return { host, async render(moment) { await React.act(async () => { root.render(React.createElement(Component, { moment })); await tick(); }); }, async invoke(handler) { await React.act(async () => { handler(); await tick(); }); }, async cleanup() { try { await React.act(async () => root.unmount()); dom.window.close(); } finally { for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(global, key, descriptor); else delete global[key]; } } } };
 }
 function initiallyBlind(host, item) {
+  const label = host.querySelector('[data-quiz-category]');
+  assert.equal(label.textContent, load('lib/learning-categories.js').getLearningCategory(item.categorySlug).title);
+  assert.ok(label.compareDocumentPosition(host.querySelector('h3')) & 4);
   assert.equal(host.querySelector('h1').textContent, 'Reviermoment'); assert.equal(host.querySelector('#revierwissen-tagesfall-title').textContent, 'Deine Frage');
   assert.equal(host.querySelectorAll('.answerOptions button').length, 4); assert.equal(host.querySelectorAll('.answerOptions button:disabled').length, 0);
   assert.equal(host.querySelector('.quizFeedback'), null); assert.equal(host.querySelector('#moment-deeper-title'), null); assert.equal(host.querySelector('.answerCorrect,.answerWrong'), null);

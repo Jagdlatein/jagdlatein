@@ -1,3 +1,4 @@
+import { quizQuestionCategory } from "../lib/quiz-learning-scope";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import { useEffect, useRef, useState } from "react";
 import LearningToolLayout from "./LearningToolLayout";
@@ -70,6 +71,7 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
   const [readingRevision, setReadingRevision] = useState(0);
   const questions = legal ? course.questions.filter(question => question.countries.includes(country)) : course.questions;
   const question = questions[run.index]; const answer = question ? run.answers[question.id] : undefined;
+  const quizCategory = quizQuestionCategory(question, course.category);
   reader.current = { course, run, question, expiresAt };
   const questionLessonIndex = typeof question?.lessonId === "string" ? course.lessons.findIndex(item => item.id === question.lessonId) : -1;
   function allowed() { if (Date.now() < expiresAt) return true; onExpired(); return false; }
@@ -108,7 +110,7 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
       <h3 ref={lessonHeading} tabIndex={-1} data-offline-lesson-heading>{current.title}</h3>{current.paragraphs.map((paragraph, index) => <div key={index}><p>{paragraph}</p><LessonPhotos photos={(photoMap[current.id] || []).filter(photo => photo.afterParagraph === index)} context={`offline:${course.id}:${current.id}:paragraph:${index}`} /></div>)}<aside className={styles.note}><strong>Merke dir</strong><p>{current.takeaway}</p><strong>Zum Nachdenken</strong><p>{current.exercise}</p></aside>
       <LessonDiagram diagram={current.diagram} />
     </section>
-    {question && <details className={styles.panel}><summary>Offline-Wissenscheck zum Kurs</summary><p className={styles.muted}>Ergebnisse gelten für diese Übungsrunde. Ein Kursabschluss wird hier nicht im Konto gespeichert.</p><p>Frage {run.index + 1} von {questions.length} · {run.score} richtig</p>{(question.topic === "Recht" || question.countries.length < 3) && <p className={styles.note}>Geltungsbereich dieser Frage: {question.countries.map(id => countryNames[id]).join(" · ")}</p>}<h3>{question.q}</h3>
+    {question && <details className={styles.panel}><summary>Offline-Wissenscheck zum Kurs</summary><p className={styles.muted}>Ergebnisse gelten für diese Übungsrunde. Ein Kursabschluss wird hier nicht im Konto gespeichert.</p><p>{quizCategory && <strong data-quiz-category="">{quizCategory} · </strong>}Frage {run.index + 1} von {questions.length} · {run.score} richtig</p>{(question.topic === "Recht" || question.countries.length < 3) && <p className={styles.note}>Geltungsbereich dieser Frage: {question.countries.map(id => countryNames[id]).join(" · ")}</p>}<h3>{question.q}</h3>
       <div className={styles.choices}>{answerOrder(question.answers, question.id, run.answerSeed).map(answerIndex => { const item = question.answers[answerIndex]; return <button className={`${styles.choice} ${answer !== undefined && question.correct.includes(item.id) ? styles.correct : answer === item.id ? styles.wrong : ""}`} key={item.id} disabled={answer !== undefined} onClick={() => choose(item.id)}>{item.text}{answer !== undefined && question.correct.includes(item.id) && " ✓"}</button>; })}</div>
       {answer !== undefined && <div className={styles.feedback} role="status"><strong>{question.correct.includes(answer) ? "Richtig." : "Diese Antwort passt nicht."}</strong><p>{question.explain}</p><LessonPhotos photos={photoMap[question.lessonId] || []} context={`offline-feedback:${course.id}:${question.id}`} />{questionLessonIndex >= 0 && <button type="button" className={styles.secondary} data-offline-feedback-lesson={question.lessonId} onClick={readQuestionLesson}>Passende Lektion lesen</button>}{run.index + 1 < questions.length ? <button className={styles.primary} onClick={() => { if (allowed() && active.current === run) update({ ...run, index: run.index + 1 }); }}>Nächste Frage</button> : <><p>{run.score} von {questions.length} richtig.</p><button className={styles.secondary} onClick={() => { if (allowed() && active.current === run) update({ index: 0, answers: {}, score: 0, answerSeed: newAnswerSeed(run.answerSeed) }); }}>Noch einmal üben</button></>}</div>}
     </details>}

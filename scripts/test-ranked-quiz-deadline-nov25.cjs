@@ -59,7 +59,7 @@ async function fixture(t, query = 'topic=Jagdpraxis') {
     if (id.endsWith('/exam-profile')) return { getExamProfileDetails: () => ({ country: { code: 'CH' } }) };
     if (id.endsWith('/quiz-feedback-learning-link')) return createLoader()('lib/quiz-feedback-learning-link.js');
     if (id.endsWith('/quiz-request-deadline')) return deadline;
-    if (id.endsWith('/quiz-learning-scope')) return { isCountryQuizTopic: topic => topic === 'Recht', quizLearningUrl: (url, country, topic) => url + '?' + new URLSearchParams({ country, topic }) };
+    if (id.endsWith('/quiz-learning-scope')) return { quizCategoryLabel: createLoader()('lib/quiz-learning-scope.js').quizCategoryLabel, isCountryQuizTopic: topic => topic === 'Recht', quizLearningUrl: (url, country, topic) => url + '?' + new URLSearchParams({ country, topic }) };
     if (id.endsWith('.module.css')) return wrap(new Proxy({}, { get: (_, key) => String(key) }));
     return local(id);
   }).default;
@@ -217,4 +217,41 @@ test('A successful profile and round remain blind, preserve the30s answer timer 
   const before = f.requests.length; await f.advance(29999); assert.equal(f.requests.length, before);
   await f.advance(1); assert.equal(f.requests.length, before + 1); assert.equal(f.requests.at(-1).body.answerId, null); assert.equal(f.requests.at(-1).body.roundId, round.roundId);
   await f.advance(8000); assert.match(f.container.querySelector('[role="alert"]').textContent, /Deine Antwort konnte gerade nicht bestätigt/);
+});
+
+test('Mixed rounds show the current category above the prompt, keep it through feedback and change it on Weiter', async t => {
+  const f = await fixture(t, 'topic=Alle');
+  const request = await f.identified();
+  const first = f.asking(request, 'Erste');
+  first.question.category = 'Wildkunde';
+  await f.reply(request, { success: true, round: first });
+  const heading = () => f.container.querySelector('#ranked-question-title');
+  const label = () => heading().querySelector('[data-quiz-category]');
+  assert.equal(label().textContent, 'Kategorie · Wildkunde');
+  assert.equal(heading().firstElementChild, label());
+  assert.doesNotMatch(f.container.textContent, /Richtige Antwort|Erklärung|Hundewesen/);
+  const answer = await f.click('Antwort A');
+  await f.reply(answer, { success: true, round: f.feedback('Erste', first) });
+  assert.equal(label().textContent, 'Kategorie · Wildkunde');
+  const next = await f.click('Weiter');
+  const second = f.asking(next, 'Zweite', 1, first);
+  second.question.category = 'Hundewesen';
+  await f.reply(next, { success: true, round: second });
+  assert.equal(label().textContent, 'Kategorie · Hundewesen');
+  assert.doesNotMatch(f.container.textContent, /Wildkunde|Erste Prüfungsfrage|Richtige Antwort/);
+  assert.equal(heading().ownerDocument.activeElement, heading());
+});
+
+test('Old law rounds keep the country and use the menu title beside the question', async t => {
+  const f = await fixture(t, 'topic=Recht&country=CH');
+  await f.start();
+  assert.match(f.container.textContent, /Schweiz · Recht/);
+  assert.equal(f.container.querySelector('#ranked-question-title [data-quiz-category]').textContent, 'Kategorie · Jagdrecht');
+});
+
+test('Old mixed questions without category are playable without a guessed subject', async t => {
+  const f = await fixture(t, 'topic=Alle');
+  await f.start();
+  assert.equal(f.container.querySelector('[data-quiz-category]'), null);
+  assert.equal(f.container.querySelectorAll('[aria-label="Eine Antwort wählen"] button:enabled').length, 2);
 });

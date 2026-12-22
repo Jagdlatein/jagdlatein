@@ -496,3 +496,19 @@ test('Revierduell review DOM: practice keyboard ignores repeat, modifiers and ed
     await h.consent({ ...consent, enabled: false }); await h.key('1'); await h.key('Enter'); await h.consent(consent); await h.key('1'); await h.key('Enter'); assert.ok(h.dom.window.document.getElementById('revierduell-result')); assert.deepEqual(h.events.filter(event => !event.name.endsWith('_view')).map(event => event.name), scored);
   } finally { await h.close(); }
 });
+
+test('A mixed duel shows the category belonging to each question and to its unscored review', async () => {
+  const mixed = questions.map((q, index) => ({ ...q, categorySlug: topics[index].slug }));
+  const h = await harness({ overrides: { questions: mixed } });
+  try {
+    await h.click(h.button('Duell starten'));
+    const context = id => h.dom.window.document.getElementById(id).previousElementSibling.textContent;
+    for (let i = 0; i < mixed.length; i++) {
+      assert.equal(context('revierduell-question'), topics[i].title + ' · ' + mixed[i].courseTitle);
+      await h.key(i === 1 || i === 4 ? '2' : '1');
+      await h.key('Enter');
+    }
+    await h.click(h.button('Fehler ohne Zeitdruck üben (2)'));
+    assert.equal(context('revierduell-review-question'), topics[1].title + ' · ' + mixed[1].courseTitle);
+  } finally { await h.close(); }
+});

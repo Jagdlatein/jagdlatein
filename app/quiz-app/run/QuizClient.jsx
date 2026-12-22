@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppIcon from "../../../components/AppIcon";
 import styles from "../../../styles/RankedQuiz.module.css";
-import { isCountryQuizTopic, quizLearningUrl } from "../../../lib/quiz-learning-scope";
+import { isCountryQuizTopic, quizCategoryLabel, quizLearningUrl } from "../../../lib/quiz-learning-scope";
 import { recordReviewAnswer } from "../../../lib/daily-review";
 import useExamProfile from "../../../lib/use-exam-profile";
 import { getExamProfileDetails } from "../../../lib/exam-profile";
@@ -324,11 +324,12 @@ export default function QuizClient() {
   </div></main>;
 
   const question = round.question;
+  const category = quizCategoryLabel(question.category) || quizCategoryLabel(round.topic);
   const feedback = round.phase === "feedback" ? round.feedback : null;
   const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
   const locked = round.phase !== "asking" || !!busy || !!error || !!pending.current;
   return <main className={styles.main}><div className={styles.wrap}>
-    <header className={styles.header}><p className={styles.eyebrow}>{isCountryQuizTopic(topic) ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · Recht` : topic === "Alle" ? "Alle Lernbereiche" : topic}</p><h1><AppIcon name="quiz" size={34} />Jagdquiz mit Rangliste</h1></header>
+    <header className={styles.header}>{(isCountryQuizTopic(topic) || category !== topic) && <p className={styles.eyebrow}>{isCountryQuizTopic(topic) ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · Recht` : topic === "Alle" ? "Alle Lernbereiche" : topic}</p>}<h1><AppIcon name="quiz" size={34} />Jagdquiz mit Rangliste</h1></header>
     <progress className={styles.timebar} max={30} value={round.phase === "asking" ? seconds : 0} aria-label="Verbleibende Antwortzeit in Sekunden" />
     <div className={styles.roundMeta}>
       <span>Frage {round.index + 1} von {round.total}</span>
@@ -336,7 +337,10 @@ export default function QuizClient() {
     </div>
     <p className={styles.score}>{round.points} Punkte · {username}</p>
     <section className={styles.card} aria-labelledby="ranked-question-title">
-      <h2 id="ranked-question-title" tabIndex={-1} ref={questionHeading}>{question.q}</h2>
+      <h2 id="ranked-question-title" tabIndex={-1} ref={questionHeading}>
+        {category && <span className={styles.category} data-quiz-category="">Kategorie · {category}</span>}
+        {question.q}
+      </h2>
       <div className={styles.answers} role="group" aria-label="Eine Antwort wählen">{question.answers.map(option => <button type="button" disabled={locked} key={option.id} onClick={() => answer(option.id, round)} className={`${styles.answer}${feedback?.correctAnswerIds.includes(option.id) ? ` ${styles.correct}` : feedback && selected === option.id ? ` ${styles.wrong}` : selected === option.id ? ` ${styles.selected}` : ""}`}>{option.text}{feedback?.correctAnswerIds.includes(option.id) && <span>Richtige Antwort</span>}{feedback && selected === option.id && !feedback.correctAnswerIds.includes(option.id) && <span>Deine Antwort</span>}</button>)}</div>
     </section>
     {busy === "answer" && <p role="status">Deine Antwort wird geprüft …</p>}
