@@ -29,7 +29,7 @@ test('The overview exposes three quiet dated links; category roots show branches
   const { renderToStaticMarkup } = local('react-dom/server');
   let route = { isReady: true, query: {}, asPath: '/lernen' };
   const pageLoad = createLoader({ 'next/router': { useRouter: () => route }, 'next/head': () => null,
-    'next/link': { __esModule: true, default: ({ href, prefetch, scroll, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    'next/link': { __esModule: true, default: ({ href, prefetch, scroll, shallow, children, ...props }) => React.createElement('a', { href, ...props }, children) },
     'next/image': { __esModule: true, default: ({ priority, fill, ...props }) => React.createElement('img', props) },
     './LearningToolLayout': { __esModule: true, default: ({ children }) => React.createElement('main', null, children) },
   });
@@ -72,17 +72,18 @@ test('The overview exposes three quiet dated links; category roots show branches
       assert.ok(rendered.includes(`/lernen/${slug}?bereich=${group.id}#learning-modules`));
       const selected = await renderSelection(category, `/lernen/${slug}?bereich=${group.id}#learning-modules`);
       assert.ok(!selected.includes('learning-recent-heading'));
-      const courseDetails = [...host.querySelectorAll('#learning-modules .courseList > li > details[name="learning-topic-course"]')];
+      const courseDetails = [...host.querySelectorAll('#learning-modules .courseList > article[data-topic-course]')];
       const visibleIds = courseDetails.map(detail => {
-        const matches = category.modules.filter(module => group.moduleIds.includes(module.id) && label(module) === detail.querySelector('summary').textContent);
+        const matches = category.modules.filter(module => group.moduleIds.includes(module.id) && label(module) === detail.querySelector('h3').textContent);
         assert.equal(matches.length, 1, 'Each selected course retains its exact unambiguous keyword label');
         return matches[0].id;
       });
       assert.deepEqual(visibleIds, group.moduleIds, 'No other branch leaks into a selected topic');
       for (let index = 0; index < courseDetails.length; index++) {
         const detail = courseDetails[index], module = category.modules.find(item => item.id === visibleIds[index]);
-        assert.equal(detail.open, false, 'Course content opens only after its explicit native summary selection');
-        await React.act(async () => detail.querySelector('summary').click()); assert.equal(detail.open, true);
+        assert.equal(detail.dataset.topicCourse, module.id);
+        assert.equal(detail.querySelector('details, summary, [hidden]'), null, 'The course is already on the page');
+        assert.equal(detail.querySelector('h3').id, 'thema-' + module.id);
         assert.deepEqual([...detail.querySelectorAll('.lessonLinks a')].map(link => link.getAttribute('href')), module.topics.map(topic => topic.href));
         const allowed = new Set([...module.topics.map(topic => topic.href), module.practice?.quizHref, module.practice?.cardHref].filter(Boolean));
         assert.ok([...detail.querySelectorAll('a')].every(link => allowed.has(link.getAttribute('href'))), 'All content and practice links belong to this exact course');

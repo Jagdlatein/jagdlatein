@@ -481,3 +481,17 @@ test("Missing or failing secure request identifiers explain the limitation befor
     } finally { h.cleanup(); }
   }
 });
+
+test("Uncertain meat has one category link; an unidentified photo only offers a manual comparison", () => {
+  const { RecognitionReport } = createLoader({
+    "next/link": ({ children, ...props }) => React.createElement("a", props, children),
+  })("components/RevierPhotoRecognition.js");
+  const report = value => expand(RecognitionReport({ result: result(value) }));
+  const meat = report({ status: "uncertain", candidateIds: ["meat"], categoryId: "wildbret-gesundheit" });
+  assert.equal(findAll(meat, n => n.type === "a" && n.props.href === "/lernen/wildbret-gesundheit").length, 1);
+  assert.match(text(meat), /Fleisch|Wildbret/);
+  const unknown = report({ status: "unknown", candidateIds: [], categoryId: null });
+  assert.match(text(unknown), /Wildbret selbst vergleichen/);
+  assert.deepEqual(findAll(unknown, n => n.type === "a").map(n => n.props.href), ["/lernen/wildbret-stuecke"]);
+  assert.doesNotMatch(text(unknown), /Passender Lernbereich|Zum Artikel/);
+});

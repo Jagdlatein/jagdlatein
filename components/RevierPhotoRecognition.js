@@ -17,6 +17,7 @@ function serviceMessage(data) {
 }
 
 export function RecognitionReport({ result }) {
+  const linked = new Set([result.category?.href, result.candidate?.href, ...(result.readingLinks || []).map(item => item.href)]);
   return <article className={styles.recognitionReport} aria-labelledby="photo-recognition-title">
     <p className={styles.kicker}>Dein Foto · Kurzbericht</p>
     <h3 id="photo-recognition-title">{result.title}</h3>
@@ -24,15 +25,20 @@ export function RecognitionReport({ result }) {
     {result.category && <p className={styles.categorySuggestion}>Passender Lernbereich: <Link href={result.category.href}>{result.category.title}</Link></p>}
     {result.candidate && result.candidate.href !== result.category?.href && <Link className={styles.learningLink} href={result.candidate.href}>Zum Artikel: {result.candidate.title} →</Link>}
     {Array.isArray(result.readingLinks) && result.readingLinks.length > 0 && <div>{result.readingLinks.map(item => <p key={item.id}><Link className={styles.learningLink} href={item.href}>{item.title} →</Link></p>)}</div>}
-    {result.alternatives?.length > 0 && <p>Zum Vergleichen: {result.alternatives.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<Link href={item.href}>{item.title}</Link></span>)}</p>}
-    {result.observations?.length > 0 && <details className={styles.sources}><summary>Woran das Bildmodell den Vorschlag festmacht</summary><p>{result.observationsLabel}</p><ul>{result.observations.map(text => <li key={text}>{text}</li>)}</ul></details>}
+    {result.alternatives?.length > 0 && <p>Zum Vergleichen: {result.alternatives.map((item, index) => {
+      const duplicate = linked.has(item.href);
+      linked.add(item.href);
+      return <span key={item.id}>{index > 0 ? " · " : ""}{duplicate ? item.title : <Link href={item.href}>{item.title}</Link>}</span>;
+    })}</p>}
+    {result.observations?.length > 0 && <div className={styles.sources}><p>{result.observationsLabel}</p><ul>{result.observations.map(text => <li key={text}>{text}</li>)}</ul></div>}
+    {result.status === "unknown" && <p>Du möchtest Wildbret selbst vergleichen? <Link className={styles.learningLink} href="/lernen/wildbret-stuecke">Teilstücke ansehen →</Link></p>}
     <p className={styles.limit}>{result.notice}</p>
     <p className={styles.small}>Ein Bildvorschlag wird nicht automatisch als eigene Einordnung im Tagebuch gespeichert.</p>
     {result.comparison?.sources?.length > 0 && <details className={styles.sources}><summary>Fachquellen zum Lernwissen</summary><p>Die Quellen belegen den Wissenstext zum Vorschlag. Die KI-Bestimmung des Fotos ist damit nicht bestätigt.</p><ul>{result.comparison.sources.map(item => <li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul></details>}
   </article>;
 }
 
-export default function RevierPhotoRecognition({ photo }) {
+export default function RevierPhotoRecognition({ photo, cropped = false }) {
   const [view, setView] = useState({ photo: null, phase: "checking" });
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
   const mounted = useRef(false), generation = useRef(0), active = useRef(null), working = useRef(null);
@@ -139,8 +145,8 @@ export default function RevierPhotoRecognition({ photo }) {
     {current.phase === "unavailable" && <p role="status">Die automatische Bilderkennung ist gerade nicht verfügbar. Dein Foto ist vorbereitet; die Merkmalsvergleiche unten bleiben verfügbar.</p>}
     {["unavailable", "limited", "service"].includes(current.phase) && <button type="button" className={styles.textButton} onClick={retryAvailability}>Verfügbarkeit erneut prüfen</button>}
     {["ready", "error"].includes(current.phase) && <>
-      <p>Das Bildmodell schlägt ein Motiv und den passenden Lernbereich vor. Der Wissenstext dazu stammt aus den vorhandenen Lerninhalten.</p>
-      <p className={styles.small}>Mit „Foto mit OpenAI erkennen“ sendest du die verkleinerte Fotokopie über Jagdlatein an OpenAI. Ursprüngliche Aufnahme- und Standort-Metadaten werden entfernt. OpenAI kann Inhalte zur Missbrauchskontrolle bis zu 30 Tage aufbewahren; besondere Ausnahmen stehen im <Link href="/datenschutz">Datenschutz</Link>. Vermeide Fotos mit Personen oder privaten Dokumenten.</p>
+      <p>Das Bildmodell schlägt ein Motiv und den passenden Lernbereich vor.</p>
+      <p className={styles.small}>Mit „Foto mit OpenAI erkennen“ {cropped ? "sendest du nur den markierten Ausschnitt über Jagdlatein an OpenAI." : "sendest du die verkleinerte Fotokopie über Jagdlatein an OpenAI."} Ursprüngliche Aufnahme- und Standort-Metadaten werden entfernt. OpenAI kann Inhalte zur Missbrauchskontrolle bis zu 30 Tage aufbewahren; besondere Ausnahmen stehen im <Link href="/datenschutz">Datenschutz</Link>. Vermeide Fotos mit Personen oder privaten Dokumenten.</p>
       <button type="button" className={styles.primary} onClick={recognize}>Foto mit OpenAI erkennen</button>
       {Number.isInteger(current.dailyLimit) && <p className={styles.small}>Bis zu {current.dailyLimit} Erkennungsversuche pro Tag und Konto. Ein zusätzliches Gesamtlimit schützt vor unerwarteten Kosten.</p>}
     </>}

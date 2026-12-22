@@ -130,7 +130,20 @@ test('The real comparison renderer uses an unnumbered list and responsive two-co
     assert.equal(renderToStaticMarkup(React.createElement(Component, { diagram: current })), renderToStaticMarkup(React.createElement(Previous, { diagram: prior })), `${module.id}/${item.id}: old rendered markup`);
   }
   assert.equal(checked, 905); assert.equal(diagrams.getLessonDiagram(addition.courseId, 'other-lesson'), null);
-  for (const file of ['styles/LearningMedia.module.css','components/LearningMedia.js','components/LessonDiagram.js']) assert.equal(fs.readFileSync(path.join(root,file),'utf8').replaceAll('\r\n','\n'),execFileSync('git',['show',baseline+':'+file],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n'),file);
+  // The inline reader shares the very same diagram and photo title without
+  // importing the galleries. Check the exact extractions and remaining modules.
+  const originalFile = file => execFileSync('git',['show',baseline+':'+file],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
+  const now = file => fs.readFileSync(path.join(root,file),'utf8').replaceAll('\r\n','\n');
+  const media = originalFile('components/LearningMedia.js');
+  const diagram = media.slice(media.indexOf('export function LearningDiagram'), media.indexOf('export function BreedGallery')).trimEnd();
+  const title = media.slice(media.indexOf('function originalPhotoTitle'), media.indexOf('export function CoursePhotoSources')).trimEnd();
+  assert.equal(now('styles/LearningMedia.module.css'), originalFile('styles/LearningMedia.module.css'));
+  assert.equal(now('components/LearningDiagram.js'), 'import AppIcon from "./AppIcon";\nimport styles from "../styles/LearningMedia.module.css";\n\n' + diagram + '\n');
+  assert.ok(now('components/LearningPhoto.js').endsWith('export ' + title + '\n'));
+  assert.equal(now('components/LessonDiagram.js'), originalFile('components/LessonDiagram.js').replace('from "./LearningMedia"', 'from "./LearningDiagram"'));
+  assert.equal(now('components/LearningMedia.js'), media.replace('import AppIcon from "./AppIcon";\n','')
+    .replace('import { LearningPhotoCredit }', 'import { LearningPhotoCredit, originalPhotoTitle }')
+    .replace(diagram,'export { LearningDiagram } from "./LearningDiagram";').replace(title+'\n\n',''));
 });
 
 test('Real course/print readers present full new teaching and card answers before the final source area, with the precise lesson date', () => {

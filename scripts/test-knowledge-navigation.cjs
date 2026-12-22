@@ -28,7 +28,7 @@ function load(relative, cache = new Map()) {
   const resolve = id => {
     if (id.endsWith('/use-exam-profile') && examProfileByCache.has(cache)) return { __esModule: true, default: () => examProfileByCache.get(cache) };
     if (id.endsWith('/PageMenu')) return { __esModule: true, default: ({ children }) => { pageMenuByCache.set(cache, children); return null; } };
-    if (id === 'next/link') return ({href, children, prefetch, scroll, ...props}) => React.createElement('a', {href, ...props}, children);
+    if (id === 'next/link') return ({href, children, prefetch, scroll, shallow, ...props}) => React.createElement('a', {href, ...props}, children);
     if (id === 'next/head') return ({children}) => children;
     if (id === 'next/image') return ({priority, fill, ...props}) => React.createElement('img', props);
     if (id === 'next/router') return {useRouter: () => routerStateByCache.get(cache) || ({isReady: true, query: {}, asPath: '/lernen', replace: async () => true})};
@@ -124,7 +124,7 @@ test('Shared layouts keep headings and study content without duplicate page-navi
   assert.match(portraitMenu, /Lebensweise und Unterscheidung/);
 });
 
-test('Every branch exposes its short course accordions and exact lesson links without another course-choice page', () => {
+test('Every branch exposes inline courses and exact lesson links without another course-choice page', () => {
   const cache = new Map();
   const { getLearningOverviewData } = load('lib/learning-overview-server.js', cache);
   const Component = load('components/LearningOverview.js', cache).default;
@@ -139,10 +139,10 @@ test('Every branch exposes its short course accordions and exact lesson links wi
       const tree = knowledgeSection(renderToStaticMarkup(React.createElement(Component, {data})));
       assert.ok(tree.includes(`id="learning-modules-heading" tabindex="-1">${htmlValue(group.title)}</h2>`), `${category.slug}/${group.id}: selected branch heading`);
       assert.doesNotMatch(tree, /aria-label="Wissenspfad"|class="breadcrumb"/, 'The shared bottom menu owns parent navigation');
-      assert.doesNotMatch(tree, /&amp;kurs=/, 'Opening a course uses the existing native accordion, not another URL step');
-      const choices = [...tree.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)];
+      assert.doesNotMatch(tree, /&amp;kurs=/, 'In-page navigation adds no course-selection step');
+      const choices = [...tree.matchAll(/<article\b[^>]*data-topic-course="[^"]+"[^>]*>([\s\S]*?)<\/article>/g)];
       assert.equal(choices.length, group.moduleIds.length);
-      assert.ok(choices.every(choice => !choice[0].split('>')[0].includes('open=')), 'Bare branch starts with compact closed topics');
+      assert.doesNotMatch(tree, /<details|<summary|aria-current="true"/, 'Every topic is readable without expanding a panel');
       const branchCourseLinks = group.moduleIds.flatMap(id => [
         ...getLearningModule(id).lessons.map(lesson => htmlValue(`/kurse/${id}${lessonHash(lesson.id)}`)),
         ...(byId.get(id).practice.quizHref ? [htmlValue(byId.get(id).practice.quizHref)] : []),
@@ -157,10 +157,12 @@ test('Every branch exposes its short course accordions and exact lesson links wi
         const courseTree = knowledgeSection(renderToStaticMarkup(React.createElement(Component, {data})));
         assert.doesNotMatch(courseTree, /aria-label="Wissenspfad"|class="breadcrumb"/);
         assert.ok(courseTree.includes(`id="learning-modules-heading" tabindex="-1">${htmlValue(group.title)}</h2>`));
-        const courseChoices = [...courseTree.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)];
+        const courseChoices = [...courseTree.matchAll(/<article\b[^>]*data-topic-course="[^"]+"[^>]*>([\s\S]*?)<\/article>/g)];
         assert.equal(courseChoices.length, group.moduleIds.length);
-        assert.deepEqual(courseChoices.map((choice, index) => choice[0].split('>')[0].includes('open=') ? index : null).filter(index => index !== null), [courseIndex], 'The exact old course link opens only its authored topic');
-        const coursePanel = courseChoices[courseIndex][1];
+        assert.doesNotMatch(courseTree, /<details|<summary/);
+        assert.deepEqual(courseChoices.filter(choice => choice[0].split('>')[0].includes('aria-current="true"')).map(choice => choice[0].match(/data-topic-course="([^"]+)"/)[1]), [id]);
+        assert.deepEqual(courseChoices.map(choice => choice[0].match(/data-topic-course="([^"]+)"/)[1]), [id, ...group.moduleIds.filter(key => key !== id)], 'A course URL brings that exact course to the top and keeps all its siblings');
+        const coursePanel = courseChoices[0][1];
         const expected = original.lessons.map((lesson, index) => {
           const href = `/kurse/${id}${lessonHash(lesson.id)}`;
           assert.deepEqual(module.topics[index], {title: lesson.title, href});
@@ -187,9 +189,9 @@ test('A foreign, missing or array-valued course cannot escape the selected branc
     const tree = knowledgeSection(renderToStaticMarkup(React.createElement(Component, {data})));
     assert.ok(tree.includes('Dieser Themenbereich gehört nicht zum gewählten Pfad'));
     assert.doesNotMatch(tree, /<script|&amp;kurs=/);
-    const panels = [...tree.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)];
+    const panels = [...tree.matchAll(/<article\b[^>]*data-topic-course="[^"]+"[^>]*>([\s\S]*?)<\/article>/g)];
     assert.equal(panels.length, group.moduleIds.length);
-    assert.ok(panels.every(panel => !panel[0].split('>')[0].includes('open=')), 'Invalid course values never expand another course');
+    assert.doesNotMatch(tree, /<details|<summary|aria-current="true"/, 'Invalid course values never select another course');
     const expected = group.moduleIds.flatMap(id => {
       const module = data.modules.find(item => item.id === id);
       return [...module.topics.map(topic => htmlValue(topic.href)), ...(module.practice.quizHref ? [htmlValue(module.practice.quizHref)] : [])];

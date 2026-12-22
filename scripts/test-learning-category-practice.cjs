@@ -21,7 +21,7 @@ const { getLearningNavigationLabel } = load('lib/learning-navigation-labels.js')
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll("'", '&#x27;');
 const shared = codes => Array.isArray(codes) && codes.length === 3 && ['DE', 'AT', 'CH'].every(code => codes.includes(code));
 const byId = new Map(learningModules.map(course => [course.id, course]));
-const link = ({ href, children, prefetch, scroll, ...props }) => React.createElement('a', { href, ...props }, children);
+const link = ({ href, children, prefetch, scroll, shallow, ...props }) => React.createElement('a', { href, ...props }, children);
 const router = { isReady: true, query: {}, asPath: '/lernen' };
 const ui = createLoader({
   'next/link': { __esModule: true, default: link },
@@ -146,15 +146,15 @@ test('Bad course, lesson, answer, country and mixed-law metadata cannot advertis
   const objectives = project({ ...original, objectives: [null, ''] }); assert.deepEqual(objectives.objectives, []); assert.ok(objectives.quizHref);
 });
 
-test('Every one of63 existing groups keeps exact198 keyword accordions, original objectives and lesson links before its own practice links', () => {
+test('All 63 groups show 198 inline courses with original objectives and exact lesson links before practice', () => {
   let groups = 0, courses = 0;
   for (const category of learningCategoryDetails) {
     const data = getLearningOverviewData(category.slug), summaries = new Map(data.modules.map(course => [course.id, course]));
     for (const group of data.topicGroups) {
       groups++; router.query = { bereich: group.id }; router.asPath = `/lernen/${category.slug}?bereich=${group.id}#learning-modules`;
-      const html = htmlFor(data), panels = [...html.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)];
+      const html = htmlFor(data), panels = [...html.matchAll(/<article\b[^>]*data-topic-course="[^"]+"[^>]*>([\s\S]*?)<\/article>/g)];
       assert.equal(panels.length, group.moduleIds.length);
-      assert.ok(panels.every(panel => !panel[0].split('>')[0].includes('open=')));
+      assert.doesNotMatch(html, /<details|<summary|aria-current="true"/);
       for (const [index, id] of group.moduleIds.entries()) {
         courses++; const course = byId.get(id), summary = summaries.get(id), panel = panels[index][1];
         assert.ok(panel.includes(escape(getLearningNavigationLabel(course))), id);
@@ -166,7 +166,8 @@ test('Every one of63 existing groups keeps exact198 keyword accordions, original
           assert.ok(panel.includes(`data-category-course-practice="${id}"`));
           assert.ok(panel.indexOf('class="lessonLinks"') < panel.indexOf('data-category-course-practice='), id);
         }
-        if (summary.practice.quizHref) assert.ok(panel.includes(`${course.questions.length} Fragen · je vier Antworten`), id);
+        if (summary.practice.quizHref) assert.ok(panel.includes(course.questions.length === 1 ? "1 Frage · vier Antworten" : `${course.questions.length} Fragen · je vier Antworten`), id);
+        if (summary.practice.cardHref) assert.ok(panel.includes(`${summary.practice.cardCount} ${summary.practice.cardCount === 1 ? "Karte" : "Karten"} aus diesem Kurs`), id);
       }
       assert.doesNotMatch(html, /<input|<select|<dialog|<button|<img/);
     }

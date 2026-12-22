@@ -1,4 +1,4 @@
-import { LearningDiagram } from "./LearningMedia";
+import { LearningDiagram } from "./LearningDiagram";
 import SoilWaterCapacity from "./SoilWaterCapacity";
 import CompassLearning from "./CompassLearning";
 import WoodpeckerFootDiagram from "./WoodpeckerFootDiagram";

@@ -28,3 +28,12 @@ export function LearningPhotoCredit({ media, plain = false, full = false }) {
   if (!media.credit) return null;
   return <small className={styles.photoCredit}>{media.credit}{media.categoryCover ? <> Bildausschnitt für den einheitlichen Rahmen angepasst.</> : media.modifications && <> Für die Webanzeige proportional verkleinert.</>}{media.creditUrl && <> · <a href={media.creditUrl} target="_blank" rel="noreferrer">Bildquelle</a></>}{media.licenseUrl && <> · <a href={media.licenseUrl} target="_blank" rel="noreferrer">Lizenz</a></>}</small>;
 }
+
+export function originalPhotoTitle(photo) {
+  if (photo.file) return photo.file;
+  try {
+    const pathname = new URL(photo.creditUrl || photo.url || photo.sourceUrl).pathname;
+    const title = pathname.split("/wiki/File:")[1];
+    return title ? decodeURIComponent(title).replaceAll("_", " ") : "";
+  } catch { return ""; }
+}

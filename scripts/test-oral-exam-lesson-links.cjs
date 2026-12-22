@@ -24,7 +24,23 @@ test('The two reviewed verbund lesson rows retain the exact seven preceding star
  const previous=old.exports.getOralExamLessonLinks();assert.equal(previous.length,7);assert.deepEqual(links.slice(0,7),previous);
  const course=load('lib/learning-curriculum.js').getLearningModule('wissen-lebensraeume-biotopverbund'),hash=load('lib/learning-lesson-navigation.js').lessonHash;
  assert.deepEqual(links.slice(7,9),['biotop-netz','habitat-nische'].map(lessonId=>({questionId:'verbund',courseId:course.id,lessonId,title:course.lessons.find(lesson=>lesson.id===lessonId).title,href:'/kurse/'+course.id+hash(lessonId)})));
- for(const file of ['lib/oral-exam-trainer.js','lib/learning-wildlife.js','components/OralExamTrainer.js'])assert.equal(fs.readFileSync(path.join(repo,file),'utf8').replace(/\r\n/g,'\n'),execFileSync('git',['show',baseline+':'+file],{cwd:repo,encoding:'utf8'}).replace(/\r\n/g,'\n'),file);
+ const snapshot=(file,revision=baseline)=>execFileSync('git',['show',revision+':'+file],{cwd:repo,encoding:'utf8'}).replace(/\r\n/g,'\n');
+ const current=file=>fs.readFileSync(path.join(repo,file),'utf8').replace(/\r\n/g,'\n');
+ assert.equal(current('lib/oral-exam-trainer.js'),snapshot('lib/oral-exam-trainer.js'));
+ const trainer='components/OralExamTrainer.js';
+ assert.equal(current(trainer),snapshot(trainer)
+   .replace('import JagdakademiePromotion from "./JagdakademiePromotion";\n','')
+   .replace('    <JagdakademiePromotion />\n',''));
+ // Track knowledge (603ba09) and red deer (59bbeda) were added later.
+ // Pin the entire latest file and compare the linked course to its older baseline.
+ const wildlife='lib/learning-wildlife.js',previousWildlife={exports:{}};
+ assert.equal(current(wildlife),snapshot(wildlife,'59bbeda4e20869acc6f4a2973a90bfffaf99bd96'));
+ const historical=local('next/dist/build/swc').transformSync(snapshot(wildlife),{filename:path.join(repo,wildlife),disableNextSsg:true,jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}});
+ new Function('module','exports',historical.code)(previousWildlife,previousWildlife.exports);
+ const linked=rows=>rows.find(item=>item.id==='wissen-lebensraeume-biotopverbund');
+ const oldCourse=linked(previousWildlife.exports.wildlifeModules);
+ assert.ok(oldCourse);
+ assert.deepEqual(linked(load(wildlife).wildlifeModules),oldCourse);
 });
 
 test('Unknown, cross-course, duplicate or excessive lesson targets fail rather than selecting a course first lesson',()=>{
@@ -53,8 +69,8 @@ test('Current-item presentation rejects unrelated question/course, query/hash mu
  const h=light(t,'kitzfund',[original,original]);reveal(h);assert.ok(!text(h.tree).includes('Grundlagen nachlesen:'));
 });
 
-test('Exact old sources and October review date are closed at the very end after answer actions and promotion',t=>{
- const h=light(t,'kitzfund');reveal(h);const sources=sourceNode(h);assert.ok(sources&&!sources.props.open);assert.equal(h.tree.props.children.filter(Boolean).at(-1),sources);assert.match(text(sources),/geprüft am 04\.10\.2026/);assert.deepEqual(nodes(sources,node=>node.type==='a').map(node=>({title:text(node),url:node.props.href})),questions[0].sources);assert.ok(h.nodes(node=>node.type==='button'&&text(node)==='Nächste Frage').length);assert.ok(h.tree.props.children.find(node=>node?.type?.name==='JagdakademiePromotion'));
+test('Exact old sources and October review date are closed immediately after the answer actions',t=>{
+ const h=light(t,'kitzfund');reveal(h);const sources=sourceNode(h);assert.ok(sources&&!sources.props.open);assert.equal(h.tree.props.children.filter(Boolean).at(-1),sources);assert.match(text(sources),/geprüft am 04\.10\.2026/);assert.deepEqual(nodes(sources,node=>node.type==='a').map(node=>({title:text(node),url:node.props.href})),questions[0].sources);assert.ok(h.nodes(node=>node.type==='button'&&text(node)==='Nächste Frage').length);assert.equal(h.tree.props.children.filter(Boolean).at(-2).props['aria-labelledby'],'exam-question-title');
 });
 
 test('Client page transform erases curriculum and editorial projection imports; no API or browser storage is added',()=>{
@@ -68,7 +84,7 @@ async function browserFixture(t){
  Object.defineProperty(dom.window,'localStorage',{get(){throw new Error('No browser data access allowed');}});
  const router={isReady:true,query:{eintrag:'kitzfund'},asPath:'/lernen/pruefungsgespraech?eintrag=kitzfund',push(href){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});pushes.push({href,resolve,reject});return promise;}};
  for(const[key,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,IS_REACT_ACT_ENVIRONMENT:true})){saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});}
- const wrap=value=>({__esModule:true,default:value}),Component=createLoader({'next/router':{useRouter:()=>router},'next/link':({href,children,prefetch,...props})=>React.createElement('a',{href,...props},children),'./LearningToolLayout':wrap(({children})=>React.createElement('main',null,children)),'./JagdakademiePromotion':wrap(()=>React.createElement('p',{id:'qa-promo'},'Promotion placeholder')),'./PageMenu':{...wrap(({children})=>React.createElement('aside',null,children)),openPageMenu(){},closePageMenu(){}}})('components/OralExamTrainer.js').default;
+ const wrap=value=>({__esModule:true,default:value}),Component=createLoader({'next/router':{useRouter:()=>router},'next/link':({href,children,prefetch,...props})=>React.createElement('a',{href,...props},children),'./LearningToolLayout':wrap(({children})=>React.createElement('main',null,children)),'./PageMenu':{...wrap(({children})=>React.createElement('aside',null,children)),openPageMenu(){},closePageMenu(){}}})('components/OralExamTrainer.js').default;
  const root=local('react-dom/client').createRoot(document.getElementById('root')),act=fn=>React.act(async()=>{fn();await settle();}),render=()=>act(()=>root.render(React.createElement(Component,{lessonLinks:links}))),button=name=>[...document.querySelectorAll('button')].find(node=>node.textContent===name),input=()=>document.querySelector('textarea');
  function commit(query,hash='exam-question-title',routerCommit=true){const url='/lernen/pruefungsgespraech?'+new URLSearchParams(query)+(hash?'#'+hash:'');dom.window.history.replaceState(null,'',url);if(routerCommit){router.query=query;router.asPath=url;}}
  async function unmount(){if(mounted){mounted=false;await act(()=>root.unmount());}}
@@ -86,8 +102,8 @@ test('A physical-only hash change blocks prior actions and errors before render;
  h.commit({eintrag:'rotte'});await h.render();await h.click('Frage vorlesen');const count=h.cancellations();await h.act(oldStop);assert.equal(h.cancellations(),count);assert.equal(h.spoken.length,2);await h.unmount();await h.act(()=>oldAnswer({target:{value:'OLD_UNMOUNT'}}));assert.equal(h.pushes.length,0);
 });
 
-test('Actual sources follow the exercise/promotion, start closed for each committed question and never replace the person’s preserved answer',async t=>{
- const h=await browserFixture(t);await h.type('Eigene Erklärung mit Übungsbedarf.');await h.click('Mit der Musterantwort vergleichen');const oldSource=document.getElementById('exam-question-sources');assert.ok(oldSource&&!oldSource.open);assert.ok(document.querySelector('#qa-promo').compareDocumentPosition(oldSource)&h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);oldSource.open=true;
+test('Actual sources follow the exercise directly, start closed for each committed question and never replace the person’s preserved answer',async t=>{
+ const h=await browserFixture(t);await h.type('Eigene Erklärung mit Übungsbedarf.');await h.click('Mit der Musterantwort vergleichen');const oldSource=document.getElementById('exam-question-sources');assert.ok(oldSource&&!oldSource.open);assert.equal(oldSource.previousElementSibling,document.querySelector('section[aria-labelledby="exam-question-title"]'));assert.equal(oldSource,document.querySelector('main').lastElementChild);assert.doesNotMatch(document.querySelector('main').innerHTML,/jagdakademie|Werbung · Externer Anbieter/i);oldSource.open=true;
  h.commit({eintrag:'rotte'});await h.render();assert.equal(document.getElementById('exam-question-sources'),null);await h.type('Eigene Erklärung B.');await h.click('Mit der Musterantwort vergleichen');assert.equal(document.getElementById('exam-question-sources').open,false);h.commit({eintrag:'kitzfund'});await h.render();assert.equal(h.input().value,'Eigene Erklärung mit Übungsbedarf.');assert.equal(document.getElementById('exam-question-sources').open,false);assert.ok(h.text().includes('Von der Blattzeit zum abgelegten Kitz'));
 });
 

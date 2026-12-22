@@ -1,7 +1,6 @@
-import AppIcon from "./AppIcon";
 import Image from "next/image";
 import { breedPictures } from "../lib/learning-media";
-import { LearningPhotoCredit } from "./LearningPhoto";
+import { LearningPhotoCredit, originalPhotoTitle } from "./LearningPhoto";
 import styles from "../styles/LearningMedia.module.css";
 
 export { LearningCover, LearningPhotoCredit } from "./LearningPhoto";
@@ -22,19 +21,7 @@ export function WildlifeGallery({ pictures, deferCredits = false, excludeSources
   </section>;
 }
 
-export function LearningDiagram({ media, lessonSpecific = false }) {
-  if (!media?.diagram) return null;
-  const comparison = media.diagram.type === "comparison";
-  const StepList = comparison ? "ul" : "ol";
-  return <aside className={`${styles.diagram}${lessonSpecific ? ` ${styles.lessonDiagram}` : ""}${comparison ? ` ${styles.comparison}` : ""}`} aria-label={media.diagram.title}>
-    <div className={styles.diagramHeading}><AppIcon name={media.icon} size={28} /><h3>{media.diagram.title}</h3></div>
-    {media.diagram.note && <p className={styles.diagramNote}>{media.diagram.note}</p>}
-    <StepList className={styles.steps}>{media.diagram.steps.map((step, index) => <li key={step.title}>
-      {!comparison && <span className={styles.stepNumber}>{index + 1}</span>}
-      <div><h4>{step.title}</h4><p>{step.text}</p></div>
-    </li>)}</StepList>
-  </aside>;
-}
+export { LearningDiagram } from "./LearningDiagram";
 
 export function BreedGallery({ deferCredits = false, excludeSources = [] } = {}) {
   const excluded = excludedPhotoSources(excludeSources);
@@ -48,15 +35,6 @@ export function BreedGallery({ deferCredits = false, excludeSources = [] } = {})
       <figcaption><strong>{picture.name}</strong>{deferCredits ? <LearningPhotoCredit media={picture} plain /> : <><small>Foto: {picture.author} · {picture.licenseUrl ? <a href={picture.licenseUrl} target="_blank" rel="noreferrer">{picture.license}</a> : picture.license} · <a href={picture.url} target="_blank" rel="noreferrer">Bildquelle</a></small><small>{picture.modifications || "Unveränderte Originalaufnahme; Anzeige an den Bildrahmen angepasst."}</small></>}</figcaption>
     </figure>)}</div>
   </section>;
-}
-
-function originalPhotoTitle(photo) {
-  if (photo.file) return photo.file;
-  try {
-    const pathname = new URL(photo.creditUrl || photo.url || photo.sourceUrl).pathname;
-    const title = pathname.split("/wiki/File:")[1];
-    return title ? decodeURIComponent(title).replaceAll("_", " ") : "";
-  } catch { return ""; }
 }
 
 export function CoursePhotoSources({ media, breeds = false, excludeSources = [] }) {

@@ -52,7 +52,11 @@ test('Existing legal branch and course deep links keep their exact lesson target
     if (!course) continue;
     const html = htmlFor('jagdrecht', { bereich: group.id, kurs: id });
     assert.doesNotMatch(html, /Jagdrecht nach Land und Region|>Land &amp; Region<|>Grundlagen<\/h3>/);
-    assert.equal((html.match(/<details[^>]* open=""/g) || []).length, 1, id);
+    assert.doesNotMatch(html, /<details|<summary/);
+    const articles = [...html.matchAll(/<article[^>]*data-topic-course="([^"]+)"[^>]*>/g)];
+    assert.equal(articles[0][1], id);
+    assert.equal(articles.filter(([tag]) => tag.includes('aria-current="true"')).length, 1);
+    assert.ok(articles[0][0].includes('aria-current="true"'));
     for (const topic of course.topics) assert.ok(html.includes(`href="${escape(topic.href)}"`), topic.href);
   }
 });

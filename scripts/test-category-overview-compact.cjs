@@ -11,7 +11,6 @@ const load = createLoader({
   'next/router': { useRouter: () => router },
   'next/head': () => null, 'next/image': () => null,
   'next/link': ({ href, prefetch, scroll, shallow, ...props }) => React.createElement('a', { ...props, href }),
-  './JagdakademiePromotion': wrap(() => null),
   '../hooks/useAccountExamProfile': wrap(() => ({ ready: true, profile: null })),
   '../lib/account-exam-profile-client': { loadAccountExamProfile: () => {} },
 });
@@ -79,11 +78,12 @@ test('A selected branch shows only its courses, with one direct way back to its 
         const root = fragment(Overview, { data });
         assert.deepEqual(hrefs(root, 'a.allTopics'), ['/lernen/' + data.categoryInfo.slug]);
         assert.equal(root.querySelector('#learning-resources, #learning-featured, [data-learning-path], [data-category-transfer], dialog'), null);
-        const rows = [...root.querySelectorAll('details')];
+        assert.equal(root.querySelector('details, summary'), null);
+        const rows = [...root.querySelectorAll('article[data-topic-course]')];
         assert.equal(rows.length, group.moduleIds.length);
         for (const [i, row] of rows.entries()) {
-          assert.equal(row.open, false);
-          assert.equal(row.getAttribute('name'), 'learning-topic-course');
+          assert.equal(row.dataset.topicCourse, group.moduleIds[i]);
+          assert.equal(row.querySelector('h3').id, 'thema-' + group.moduleIds[i]);
           const mod = data.modules.find(item => item.id === group.moduleIds[i]);
           assert.deepEqual(hrefs(row, '.lessonLinks a'), mod.topics.map(item => item.href));
         }

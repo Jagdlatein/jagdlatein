@@ -96,7 +96,7 @@ test('Homepage learning targets are unique real routes and include direct commun
   assert.ok(html.includes('Bildvorschläge, passende Lernbereiche und Merkmalsvergleiche'));
 });
 
-test('Homepage actually renders discovery, the existing community invitation, news and separated advertising', () => {
+test('Public and signed-in homepages retain discovery, the community invitation and news without the former academy advert', () => {
   const minimal = () => null;
   const homeLoad = createLoader({ ...uiOverrides,
     '../lib/account-access': { readRequestAccountSession: () => null },
@@ -107,37 +107,23 @@ test('Homepage actually renders discovery, the existing community invitation, ne
     '../components/RevierMomentEntry': minimal,
   });
   const Home = homeLoad('pages/index.js').default;
-  const html = render(Home, { initialNews: { items: [], sources: [] } });
-  assert.ok(html.includes('Was möchtest du wissen?'));
-  assert.ok(html.includes('Deine Jagdlatein-Community'));
-  assert.ok(html.includes('Jagdlatein – Wissen im Blick'));
-  assert.ok(html.includes('Werbung · Externer Anbieter'));
-  assert.ok(html.indexOf('Was möchtest du wissen?') < html.indexOf('Deutsche Jagdakademie'));
+  for (const loggedIn of [false, true]) {
+    const html = render(Home, { loggedIn, initialNews: { items: [], sources: [] } });
+    assert.ok(html.includes('Was möchtest du wissen?'));
+    assert.ok(html.includes('Deine Jagdlatein-Community'));
+    assert.ok(html.includes('Jagdlatein – Wissen im Blick'));
+    assert.ok(html.indexOf('Was möchtest du wissen?') < html.indexOf('Deine Jagdlatein-Community'));
+    assert.doesNotMatch(html, /jagdakademie|Werbung · Externer Anbieter|DJA-Gütesiegel/i);
+  }
 });
 
-// The four destinations were independently opened on 2026-10-16 and match their
-// public course/school-information headings. No affiliate URL or logo is imported.
-test('DJA promotion is visibly advertising with the verified external destinations and no invented partnership', () => {
-  const { default: Promotion, jagdakademieOffers } = load('components/JagdakademiePromotion.js');
-  const expected = [
-    'https://deutsche-jagdakademie.com/dja-jagdschein-kurs/',
-    'https://deutsche-jagdakademie.com/dja-jagdwirt/',
-    'https://deutsche-jagdakademie.com/dja-bergjagd/',
-    'https://deutsche-jagdakademie.com/dja-jagdschule-guetesiegel/',
-  ];
-  assert.deepEqual(jagdakademieOffers.map(offer => offer.href), expected);
-  const tree = Promotion(); const html = render(Promotion);
-  assert.equal(tree.type, 'aside'); assert.equal(tree.props['aria-label'], 'Werbung: Deutsche Jagdakademie');
-  assert.ok(html.includes('Werbung · Externer Anbieter'));
-  assert.doesNotMatch(html, /(?:partner|kooperat|garantiert|kostenlos|\d+\s*(?:€|EUR|CHF))/i);
-  assert.equal(nodes(tree, node => ['img', 'iframe', 'script'].includes(node.type)).length, 0);
-  const anchors = nodes(tree, node => node.type === 'a');
-  assert.equal(anchors.length, 5);
-  for (const anchor of anchors) {
-    const url = new URL(anchor.props.href);
-    assert.equal(url.protocol, 'https:'); assert.equal(url.hostname, 'deutsche-jagdakademie.com'); assert.equal(url.search, '');
-    assert.equal(anchor.props.target, '_blank');
-    for (const token of ['noopener', 'noreferrer', 'sponsored']) assert.ok(anchor.props.rel.split(/\s+/).includes(token));
+test('Learning overview and exam category retain their course navigation without the former academy advert or its links', () => {
+  const Overview = load('components/LearningOverview.js').default;
+  const { getLearningOverviewData } = load('lib/learning-overview-server.js');
+  for (const slug of [undefined, 'pruefung-sprache']) {
+    const html = render(Overview, { data: getLearningOverviewData(slug) });
+    assert.ok(html.includes(slug ? 'id="learning-modules-heading"' : 'id="learning-categories-heading"'));
+    assert.doesNotMatch(html, /jagdakademie|Werbung · Externer Anbieter|DJA-Gütesiegel/i);
   }
 });
 

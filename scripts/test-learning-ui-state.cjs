@@ -382,7 +382,7 @@ test('Focused reading keeps only the chosen lesson text, with optional practice 
   } finally {if(previousWindow===undefined)delete global.window;else global.window=previousWindow;}
 });
 
-test('Category tree choices focus the committed heading or selected course summary while search context edits preserve reading', () => {
+test('Category tree choices focus the committed heading or selected inline course link while search context edits preserve reading', () => {
   const data=load('lib/learning-overview-server.js').getLearningOverviewData('wildkunde');
   const category=load('lib/learning-categories.js').learningCategoryDetails.find(c=>c.slug==='wildkunde');
   const e=engine(),router={isReady:false,query:{},asPath:'/lernen/wildkunde'},focused=[];
@@ -390,7 +390,7 @@ test('Category tree choices focus the committed heading or selected course summa
   const previousWindow=global.window;
   try {
     global.window={location:{hash:'#learning-modules'}};
-    const render=()=>{const tree=e.render(()=>Component({category,groups:data.topicGroups,modules:data.modules}));const heading=find(tree,n=>n.props?.id==='learning-modules-heading');heading.props.ref.current={focus(options){assert.deepEqual(options,{preventScroll:true});focused.push(words(heading));},scrollIntoView(){throw new Error('The shared category reset owns scrolling');}};const summary=find(tree,n=>n.type==='summary'&&n.props.ref);if(summary)summary.props.ref.current={focus(options){assert.deepEqual(options,{preventScroll:true});focused.push(words(summary));}};return tree;};
+    const render=()=>{const tree=e.render(()=>Component({category,groups:data.topicGroups,modules:data.modules}));const heading=find(tree,n=>n.props?.id==='learning-modules-heading');heading.props.ref.current={focus(options){assert.deepEqual(options,{preventScroll:true});focused.push(words(heading));},scrollIntoView(){throw new Error('The shared category reset owns scrolling');}};const summary=find(tree,n=>n.type==='a'&&n.props.ref&&n.props.href?.startsWith('#thema-'));if(summary)summary.props.ref.current={focus(options){assert.deepEqual(options,{preventScroll:true});focused.push(words(summary));}};return tree;};
     render();e.flush();assert.deepEqual(focused,[]);
     const group=data.topicGroups[0],course=data.modules.find(c=>c.id===group.moduleIds[0]);
     router.isReady=true;router.query={bereich:group.id};render();e.flush();assert.deepEqual(focused,[group.title]);

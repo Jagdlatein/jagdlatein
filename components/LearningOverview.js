@@ -9,7 +9,6 @@ import LearningCategoryMenu from "./LearningCategoryMenu";
 import LearningTopicTree from "./LearningTopicTree";
 import LearningSearch from "./LearningSearch";
 import QuizLeagueEntry from "./QuizLeagueEntry";
-import JagdakademiePromotion from "./JagdakademiePromotion";
 import ExamProfileSummary from "./ExamProfileSummary";
 import styles from "../styles/LearningOverview.module.css";
 
@@ -114,11 +113,7 @@ export default function LearningOverview({ data }) {
           </section>}
         </details>}
         <LearningPaths paths={paths} modules={modules} category={categoryInfo} />
-        {categoryInfo.slug === "pruefung-sprache" && <JagdakademiePromotion />}
       </LearningTopicTree>
-    ) : <>
-      <LearningPaths paths={paths} modules={modules} />
-      <JagdakademiePromotion />
-    </>}
+    ) : <LearningPaths paths={paths} modules={modules} />}
   </LearningToolLayout>;
 }

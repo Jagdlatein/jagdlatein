@@ -20,7 +20,7 @@ const Home = createLoader({
   '@capacitor/push-notifications': { PushNotifications: {} },
   '../lib/account-access': {}, '../lib/revier-moment-server': {}, '../lib/jagd-news-server': {},
   '../components/HomeNews': Empty, '../components/CommunityInvite': Empty,
-  '../components/RevierMomentEntry': Empty, '../components/JagdakademiePromotion': Empty,
+  '../components/RevierMomentEntry': Empty,
   '../components/HomeKnowledgeNavigation': () => React.createElement('section', { id: 'learning' }),
 })('pages/index.js').default;
 

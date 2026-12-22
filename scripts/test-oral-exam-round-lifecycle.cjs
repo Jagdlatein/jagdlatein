@@ -93,7 +93,6 @@ function fixture(t, { query = {}, hash = '', voices = [{ lang: 'de-CH', localSer
     'next/router': { useRouter: () => router },
     'next/link': props => React.createElement('a', props, props.children),
     './LearningToolLayout': props => React.createElement('main', {}, props.children),
-    './JagdakademiePromotion': () => null,
     './PageMenu': {
       __esModule: true,
       default: props => React.createElement('aside', {}, props.children),

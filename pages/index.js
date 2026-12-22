@@ -10,7 +10,6 @@ import AppStoreLinks from "../components/AppStoreLinks";
 import home from "../styles/Home.module.css";
 import HomeNews from "../components/HomeNews";
 import HomeKnowledgeNavigation from "../components/HomeKnowledgeNavigation";
-import JagdakademiePromotion from "../components/JagdakademiePromotion";
 import RevierMomentEntry from "../components/RevierMomentEntry";
 import { getRevierMoment, getRevierMomentPreview } from "../lib/revier-moment-server";
 import CommunityInvite from "../components/CommunityInvite";
@@ -259,7 +258,6 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
 
           <CommunityInvite />
           <HomeNews initialNews={initialNews} />
-          <JagdakademiePromotion />
 
         </div>
       </main>
