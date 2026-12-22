@@ -495,14 +495,37 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const weatherPoints = {
     area: weather.areaPoint,
     center: normalizeRevierWeatherPoint({ lat: view.center[1], lon: view.center[0] }),
-    gps: visible.location && normalizeRevierWeatherPoint({ lat: visible.location.point[1], lon: visible.location.point[0] }),
   };
+  // Independent from the map marker. Only an explicit weather tap may ask
+  // for a fresh fix, and only its rounded snapshot enters the forecast state.
+  const weatherGpsScope = useMemo(() => ({}), [origin, visible.weatherOpen ? choiceVersion : null]);
+  const weatherPointEnabled = !selectionPreview && visible.weatherOpen && !disabled && !externalPanelOpen &&
+    !visible.pending && weather.automaticAvailable && weather.phase !== 'blocked';
+  const weatherGps = useRevierMapLocation({
+    accountKey, scopeKey: weatherGpsScope, routePath: expectedPath, fresh: true, disabled: !weatherPointEnabled,
+    isCurrent: weatherAction,
+    positionError: ({ point: [lon, lat] }) => normalizeRevierWeatherPoint({ lat, lon }) ? '' : 'Dieser Standort liegt ausserhalb der Wetterkarte. Wähle dein Revier oder die Kartenmitte.',
+    onPosition: ({ point: [lon, lat], measuredAt }) => {
+      if (!weatherPointEnabled || !weatherAction()) return;
+      const point = normalizeRevierWeatherPoint({ lat, lon });
+      if (!point) return;
+      const weatherTarget = { kind: 'gps', point, measuredAt };
+      update(previous => ({ ...previous, weatherTarget, weatherTime: null, weatherFocus: false }));
+    },
+  });
   function selectWeatherPoint(kind) {
-    if (!weatherAction() || selectionPreview || stateRef.current.pending || externalPanelOpen || !weather.automaticAvailable || weather.phase === 'blocked' ||
-        !Object.hasOwn(weatherPoints, kind) || !weatherPoints[kind] || kind === 'gps' && stateRef.current.location !== visible.location) return;
+    if (!weatherAction() || !weatherPointEnabled || stateRef.current.pending || weatherRef.current.phase === 'blocked') return;
+    if (kind === 'gps') { weatherGps.request(); return; }
+    if (!Object.hasOwn(weatherPoints, kind) || !weatherPoints[kind]) return;
     const point = weatherPoints[kind];
-    if (kind === weatherKind && point.lat === weather.point?.lat && point.lon === weather.point?.lon) return;
-    const weatherTarget = { kind, point, measuredAt: kind === 'gps' ? visible.location.measuredAt : null };
+    if (kind === weatherKind && point.lat === weather.point?.lat && point.lon === weather.point?.lon) {
+      // Re-selecting the current point also withdraws an outstanding GPS
+      // choice, even before its pending state has finished rendering.
+      choice.current++;
+      update(previous => previous);
+      return;
+    }
+    const weatherTarget = { kind, point, measuredAt: null };
     update(previous => ({ ...previous, weatherTarget, weatherTime: null, weatherFocus: false }));
   }
   function openWeather() {
@@ -1207,6 +1230,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     </aside>}
     {!selectionPreview && <RevierMapWeather weather={weather} entry={weatherEntry} country={territory.country} open={visible.weatherOpen} hidden={externalPanelOpen || !visible.weatherOpen && panelOpen} disabled={disabled || visible.pending} triggerRef={weatherButton}
       target={visible.weatherTarget} points={weatherPoints} onTarget={selectWeatherPoint}
+      gpsState={{ loading: weatherGps.status === 'locating', error: weatherGps.error }}
       onClose={() => { if (weatherAction()) update(previous => ({ ...previous, weatherOpen: false })); }}
       onLoad={() => { if (weatherAction()) void weather.load(); }}
       onAutomaticChange={event => { if (weatherAction()) weatherRef.current.changeAutomatic(event); }}

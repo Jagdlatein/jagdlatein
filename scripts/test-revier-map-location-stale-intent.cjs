@@ -56,8 +56,10 @@ async function fixture(t, initial = {}) {
   const originalError = console.error; console.error = (...args) => { errors.push(args.map(String).join(' ')); originalError(...args); };
   const ActualLocation = createLoader()('hooks/useRevierMapLocation.js').default;
   function LocationProbe(properties) {
-    api = ActualLocation({ ...properties, onPosition: value => { positions.push(value); return properties.onPosition?.(value); } });
-    return api;
+    const result = ActualLocation({ ...properties, onPosition: value => { positions.push(value); return properties.onPosition?.(value); } });
+    // Observe the camera's hook, while recording any location callback from either owner.
+    if (!properties.fresh) api = result;
+    return result;
   }
   const maps = createLoader()('lib/revier-google-maps.js');
   const Component = createLoader({

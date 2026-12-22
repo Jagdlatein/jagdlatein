@@ -90,6 +90,8 @@ test('Missing dates and codes remain absent, with no symbols copied across insta
   assert.equal(shown.days[1].symbol, null);
   const legacy = normalize(model([first]));
   delete legacy.daySamples;
+  assert.throws(() => present(legacy), /Tagesprognose/, 'Orphaned details cannot become another forecast');
+  delete legacy.hourDetails;
   assert.deepEqual(present(legacy).entries, legacy.entries);
   assert.equal(Object.hasOwn(present(legacy), 'days'), false);
 });

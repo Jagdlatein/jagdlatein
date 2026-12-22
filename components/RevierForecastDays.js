@@ -1,4 +1,6 @@
-import { revierWeatherTime, formatRevierWeatherNumber as number } from '../lib/revier-weather-display';
+import { useId, useRef, useState } from 'react';
+import { getRevierDayReadings } from '../lib/revier-weather';
+import { getRevierWindDisplay, revierWeatherTime, formatRevierWeatherNumber as number } from '../lib/revier-weather-display';
 import styles from '../styles/RevierForecastDays.module.css';
 
 const weekday = new Intl.DateTimeFormat('de-CH', { weekday: 'short', timeZone: 'Europe/Zurich' });
@@ -45,17 +47,98 @@ export function WeatherSymbol({ code, size = 34 }) {
   </svg>;
 }
 
-export default function RevierForecastDays({ days }) {
+const fullDay = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: '2-digit', month: '2-digit' });
+const rainText = amount => amount === null ? '–' : amount > 0 && amount < 0.1 ? '<0.1' : number(amount);
+
+function PeriodLabel({ start, date }) {
+  const end = start + 6 * 3600000;
+  const range = [start, end].map(ms => revierWeatherTime(new Date(ms).toISOString()).slice(0, 2)).join('–');
+  const from = localDate.format(start), to = localDate.format(end);
+  const short = value => value.slice(8) + '.' + value.slice(5, 7) + '.';
+  return <small>{range} Uhr{from !== date ? <><br/>ab {short(from)}</> : to !== date ? <><br/>bis {short(to)}</> : null}</small>;
+}
+
+function ReadingRows({ forecast, day, id }) {
+  const rows = getRevierDayReadings(forecast, day.date);
+  const times = rows.map(row => revierWeatherTime(row.time));
+  const longPeriods = rows.some(row => row.period);
+  const estimated = rows.some(row => row.estimated);
+  const incomplete = !forecast.hourDetails;
+  return <div id={id} data-weather-hours={day.date}>
+    <div className={styles.readingTitle}>
+      <strong>{fullDay.format(new Date(day.time))}</strong>
+      <small>{rows.length} {rows.length === 1 ? 'Zeitpunkt' : 'Zeitpunkte'}</small>
+    </div>
+    {longPeriods && <p className={styles.period}>
+      {estimated && <><b>≈ Geschätzt</b> · Temperatur und Wind zwischen zwei Prognosezeiten. </>}
+      «6 h» zeigt das Wetter und die gesamte Niederschlagsmenge für den angegebenen Zeitraum.
+    </p>}
+    {incomplete && <p className={styles.period}>Einzelne Angaben fehlen im gespeicherten Wetterbericht. Sie werden beim nächsten Datenabruf ergänzt.</p>}
+    {rows.length ? <table className={styles.hours} aria-label={'Prognose ' + fullDay.format(new Date(day.time))}>
+      <thead><tr><th scope="col">Zeit</th><th scope="col">Wetter</th><th scope="col">°C</th><th scope="col">Wind aus<small>km/h</small></th><th scope="col">Nieder<wbr/>schlag<small>mm</small></th></tr></thead>
+      <tbody>{rows.map((row, i) => {
+        const wind = getRevierWindDisplay(row);
+        const repeated = times.indexOf(times[i]) !== times.lastIndexOf(times[i]);
+        const offset = repeated ? (Number(times[i].slice(0, 2)) - new Date(row.time).getUTCHours() + 24) % 24 : null;
+        // A single merged cell per six-hour amount, including partial blocks
+        // at a day boundary. Its time range always covers the entire period.
+        const { period } = row;
+        const first = !period || rows[i - 1]?.period !== period;
+        let span = 1;
+        if (period && first) while (rows[i + span]?.period === period) span++;
+        const interval = period && first && <PeriodLabel start={period.start} date={day.date}/>;
+        return <tr key={row.time} data-estimated={row.estimated}>
+          <th scope="row"><time dateTime={row.time}>{times[i]}{repeated && <small>UTC+{offset}</small>}</time></th>
+          {first && <td className={styles.sky} rowSpan={span}><WeatherSymbol size={27} code={period?.symbol ?? row.symbol}/>{period?.symbol && <><small>6 h</small>{period.rain === null && interval}</>}</td>}
+          <td>{row.estimated && <span aria-label="geschätzt">≈</span>}{number(row.temperature)}°</td>
+          <td><b>{row.estimated && (wind.calm || wind.from) && <span aria-label="geschätzt">≈</span>}{wind.calm ? 'Still' : wind.from || '–'}</b><small>{row.estimated && '≈'}{number(wind.speedKmh)}</small></td>
+          {first && <td className={styles.rain} rowSpan={span}>
+            {rainText(period?.rain ?? row.rain)}
+            {period && period.rain !== null && <>{interval}<small>Summe 6 h</small></>}
+          </td>}
+        </tr>;
+      })}</tbody>
+    </table> : <p className={styles.note}>Für diesen Tag sind keine weiteren Zeiten verfügbar.</p>}
+    <p className={styles.note}>Ortszeit · Ohne Zeitspanne gilt die Menge für die folgende Stunde. «–» bedeutet, dass kein Wert vorliegt.</p>
+  </div>;
+}
+
+export default function RevierForecastDays({ forecast }) {
+  const [selected, setSelected] = useState(null);
+  const id = useId(), list = useRef(null), lastButton = useRef(null);
+  const days = forecast?.days;
   if (!days?.length) return <p className={styles.note}>Tageswerte sind derzeit nicht verfügbar.</p>;
   const today = localDate.format(Date.now());
-  return <section className={styles.forecast} data-revier-forecast-days="" aria-label="Tagesprognosen">
-    <h3>{days.length === 5 ? '5-Tage-Prognose' : 'Tagesprognose'}</h3>
+  const active = days.find(day => day.date === selected);
+  const toggle = date => {
+    if (active?.date === date) {
+      setSelected(null);
+      lastButton.current?.focus({ preventScroll: true });
+    } else {
+      setSelected(date);
+    }
+    list.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  };
+  return <section ref={list} className={styles.forecast} data-revier-forecast-days="" data-detail={!!active} aria-label="Tagesprognosen">
+    <div className={styles.heading}>
+      <h3>{active ? 'Tagesverlauf' : days.length === 5 ? '5-Tage-Prognose' : 'Tagesprognose'}</h3>
+      {active && <button type="button" onClick={() => toggle(active.date)}>Alle Tage</button>}
+    </div>
     <ol>{days.map(day => <li key={day.date}>
-      <time dateTime={day.date}>{today === day.date ? 'Heute' : weekday.format(new Date(day.time))}<small>{day.date.slice(8)}.{day.date.slice(5, 7)}.</small></time>
-      <WeatherSymbol code={day.symbol}/>
-      <div><span aria-hidden="true">{description(day.symbol)}</span><small>{revierWeatherTime(day.time)} · {Math.round(day.windSpeed * 3.6)} km/h</small></div>
-      <strong><span>{number(day.min)}°</span> {number(day.max)}°</strong>
+      <button type="button" className={styles.day} data-weather-day={day.date}
+        aria-label={fullDay.format(new Date(day.time)) + ' · ' + description(day.symbol) + ' · Modellwerte ' + number(day.min) + ' bis ' + number(day.max) + ' °C'}
+        aria-expanded={active?.date === day.date} aria-controls={active?.date === day.date ? id : undefined}
+        onClick={event => { lastButton.current = event.currentTarget; toggle(day.date); }}>
+        <time dateTime={day.date}>{today === day.date ? 'Heute' : weekday.format(new Date(day.time))}<small>{day.date.slice(8)}.{day.date.slice(5, 7)}.</small></time>
+        <WeatherSymbol code={day.symbol} size={active ? 25 : 32}/>
+        {!active && <>
+          <span className={styles.conditions}>{description(day.symbol)}<small>{revierWeatherTime(day.time)} · {Math.round(day.windSpeed * 3.6)} km/h</small></span>
+          <strong><span>{number(day.min)}°</span> {number(day.max)}°</strong>
+          <span className={styles.chevron} aria-hidden="true"/>
+        </>}
+      </button>
     </li>)}</ol>
-    <p className={styles.note}>Tiefst- und Höchstwerte ab jetzt in °C. Symbol und Wind zur angegebenen Uhrzeit.</p>
+    {active ? <ReadingRows id={id} forecast={forecast} day={active}/> :
+      <p className={styles.note}>Tippe für die Stundenansicht auf einen Tag. Tiefst- und Höchstwerte in °C ab jetzt, ohne geschätzte Zwischenwerte. Wind zur Uhrzeit, Symbol für die folgenden 1 oder 6 Stunden.</p>}
   </section>;
 }

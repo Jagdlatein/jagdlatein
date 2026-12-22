@@ -57,13 +57,13 @@ const browserLocationAllowed = () => Boolean(locationPlatform());
 
 // One explicit browser request, never watchPosition, persistence or a network
 // call. Native one-shot requests cannot be cancelled; stale callbacks are inert.
-export default function useRevierMapLocation({ accountKey, scopeKey = null, routePath, disabled = false, hideError = false, isCurrent = alwaysCurrent, onPosition } = {}) {
+export default function useRevierMapLocation({ accountKey, scopeKey = null, routePath, disabled = false, hideError = false, fresh = false, isCurrent = alwaysCurrent, positionError, onPosition } = {}) {
   const rawPath = pathNow(), expectedPath = routePath === undefined ? rawPath : routePath;
-  const signature = [accountKey, scopeKey, rawPath, expectedPath], identity = useRef(null);
+  const signature = [accountKey, scopeKey, rawPath, expectedPath, fresh], identity = useRef(null);
   if (!identity.current || signature.some((value, index) => !Object.is(value, identity.current.signature[index]))) identity.current = { signature, revision: 0 };
   const origin = identity.current, mounted = useRef(null), operation = useRef(null), latest = useRef(null), invalid = useRef(false), previousAccount = useRef(accountKey);
   if (previousAccount.current !== accountKey) { previousAccount.current = accountKey; invalid.current = false; }
-  latest.current = { origin, disabled, isCurrent, onPosition };
+  latest.current = { origin, disabled, isCurrent, positionError, onPosition };
   const [state, setState] = useState(() => initial(origin));
   const renderRevision = origin.revision, capturedJob = operation.current;
   function active() {
@@ -134,8 +134,11 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
         const { longitude, latitude, accuracy } = position.coords, timestamp = position.timestamp;
         if (![longitude, latitude, accuracy, timestamp].every(number => typeof number === 'number' && Number.isFinite(number)) ||
           Math.abs(longitude) > 180 || Math.abs(latitude) > MAX_LATITUDE || accuracy < 0 || accuracy > MAX_ACCURACY ||
-          timestamp < (app ? Math.max(job.startedAt, Date.now()) : job.startedAt) - MAX_AGE || timestamp > Date.now() + 5000) throw Error('position');
+          timestamp < (app ? Math.max(job.startedAt, Date.now()) : job.startedAt) - MAX_AGE || timestamp > Date.now() + 5000 ||
+          fresh && timestamp < job.startedAt) throw Error('position');
         value = { point: [longitude, latitude], accuracy, measuredAt: new Date(timestamp).toISOString() };
+        const reason = latest.current.positionError?.(value);
+        if (reason) { fail(reason); return; }
       } catch { fail(invalidPosition); return; }
       if (!owns()) { discardObsolete(job); return; }
       if (expired()) { fail(timedOut); return; }
@@ -151,7 +154,7 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
       const geolocation = typeof navigator === 'undefined' ? null : navigator.geolocation;
       if (typeof geolocation?.getCurrentPosition !== 'function' || window.isSecureContext === false) { fail(app ? nativeUnsupported : unsupported); return false; }
       if (!owns()) { discardObsolete(job); return false; }
-      geolocation.getCurrentPosition(success, error, { enableHighAccuracy: true, timeout: TIMEOUT, maximumAge: MAX_AGE });
+      geolocation.getCurrentPosition(success, error, { enableHighAccuracy: true, timeout: TIMEOUT, maximumAge: fresh ? 0 : MAX_AGE });
       return true;
     } catch { fail(unavailable); return false; }
   }

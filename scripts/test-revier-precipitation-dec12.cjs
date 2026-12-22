@@ -22,7 +22,8 @@ test('Legacy absence stays exact and neither 6/12-hour amounts nor probability/i
   const value=raw(),expected={point:POINT,modelUpdatedAt:iso(NOW-HOUR),fetchedAt:iso(NOW),deprecated:false,entries:[1,2,3].map(hour=>({time:iso(NOW+hour*HOUR),temperature:4.3,windSpeed:2.7}))};
   for(const entry of value.properties.timeseries){entry.data.next_6_hours={details:{precipitation_amount:8}};entry.data.next_12_hours={details:{precipitation_amount:20}};entry.data.next_1_hours={summary:{symbol_code:'rain'},details:{probability_of_precipitation:90,precipitation_amount_min:1,precipitation_amount_max:3}};entry.data.instant.details.precipitation_amount=4;}
   value.properties.meta.units.precipitation_amount='not-used-without-amount';
-  const {daySamples,...hourly}=normalize(value);
+  const {daySamples,hourDetails,...hourly}=normalize(value);
+  assert.deepEqual(hourDetails,daySamples.map(([time])=>[Date.parse(time),null,1,null,null]));
   assert.deepEqual(hourly,expected);assert.deepEqual(present(expected).entries,expected.entries);
   assert.equal(present({...hourly,daySamples}).days[0].symbol,'rain');
   assert.equal(display.getRevierPrecipitationDisplay(expected.entries[0]),null);
