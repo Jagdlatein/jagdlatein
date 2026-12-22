@@ -1,3 +1,5 @@
+import { regionalSource, BURGENLAND } from '../lib/revier-regional-sources';
+import { readRegionalMap } from '../lib/revier-regional-pages';
 import useRevierKaerntenMapBoundaries from './useRevierKaerntenMapBoundaries';
 import { useEffect, useRef, useState } from 'react';
 import { getRevierBoundarySource, REVIER_BOUNDARY_SOURCES } from '../lib/revier-boundary-sources';
@@ -24,8 +26,8 @@ function cancel(value) { try { Promise.resolve(value?.cancel()).catch(() => {});
 
 // Requests contain released source jurisdictions only, never a private shape,
 // pin, viewport, GPS fix or account identifier. Existing API authentication applies.
-function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid, allAvailable = false }) {
-  const identity = useRef(null), signature = [origin, accountKey, territory.country, territory.region, allAvailable];
+function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, isCurrent, onSessionInvalid, allAvailable = false, regionalId = null }) {
+  const identity = useRef(null), signature = [origin, accountKey, territory.country, territory.region, allAvailable, regionalId];
   if (!identity.current || signature.some((value, i) => !Object.is(value, identity.current.signature[i]))) identity.current = { signature };
   const scope = identity.current;
   const [state, setState] = useState(() => initial(origin, scope)), stateRef = useRef(state); stateRef.current = state;
@@ -39,7 +41,7 @@ function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, 
   function publish(value) { const next = { ...value, origin, scope }; stateRef.current = next; setState(next); }
   async function load() {
     if (!live() || operation.current) return false;
-    const sources = allAvailable ? [...REVIER_BOUNDARY_SOURCES] : [getRevierBoundarySource(territory.country, territory.region)].filter(Boolean);
+    const sources = regionalId ? [regionalSource(regionalId)] : allAvailable ? [...REVIER_BOUNDARY_SOURCES] : [getRevierBoundarySource(territory.country, territory.region)].filter(Boolean);
     if (!sources.length) { publish({ phase: 'unavailable', data: null, datasets: [], failures: [], error: '' }); return false; }
     if (sources.length > REVIER_ALL_MAP_BOUNDARY_LIMITS.sources || new Set(sources.map(source => source.id)).size !== sources.length) {
       publish({ phase: 'error', data: null, datasets: [], failures: [], error: tooLarge }); return false;
@@ -75,8 +77,25 @@ function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, 
       const aborted = new Promise((_, reject) => { rejectAbort = reject; });
       const onAbort = () => rejectAbort(Error(timedOut ? 'Der Grenzabruf dauert zu lange. Bitte erneut versuchen.' : unavailable));
       request.controller.signal.addEventListener('abort', onAbort, { once: true });
-      timer = setTimeout(() => { timedOut = true; request.controller.abort(); }, 22000);
+      timer = setTimeout(() => { timedOut = true; request.controller.abort(); }, regionalId ? 90000 : 22000);
       try {
+        const block = () => {
+          if (job.blocked || !currentJob()) return;
+          job.blocked = true;
+          publish({ phase: 'blocked', data: null, datasets: [], failures: [], error: sessionChanged });
+          signedOut.current = true; job.controller.abort();
+          current.current.onSessionInvalid?.(sessionChanged);
+        };
+        if (regionalId) {
+          const pages = readRegionalMap({ sourceId: regionalId, accountKey, signal: request.controller.signal,
+            current: active, owner: live, block,
+            progress: (pagesDone, pagesTotal) => {
+              if (active()) publish({ ...initial(origin, scope), phase: 'loading', progress: { pagesDone, pagesTotal } });
+            } });
+          const result = await Promise.race([pages, aborted]);
+          if (active()) job.results.set(source.id, result);
+          return;
+        }
         const query = new URLSearchParams({ country: source.country, region: source.region, mode: 'map' });
         const work = (async () => {
           const response = await fetch(`/api/revier/boundaries?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: request.controller.signal,
@@ -84,12 +103,7 @@ function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, 
           if (!active()) { cancel(response.body); return null; }
           request.body = response.body;
           if ([401, 403, 409].includes(response.status)) {
-            if (!job.blocked && currentJob()) {
-              job.blocked = true;
-              publish({ phase: 'blocked', data: null, datasets: [], failures: [], error: sessionChanged });
-              signedOut.current = true; job.controller.abort();
-              current.current.onSessionInvalid?.(sessionChanged);
-            }
+            block();
             return null;
           }
           if (!response.ok) throw Error(unavailable);
@@ -166,13 +180,18 @@ function useLegacyRevierMapBoundaries({ territory, accountKey, origin, enabled, 
     };
   }, [scope, enabled]);
   const visible = state.scope === scope ? state : initial(origin, scope);
-  return { origin: visible.origin, phase: visible.phase, data: visible.data, datasets: visible.datasets, failures: visible.failures, error: visible.error, reload: load };
+  return { origin: visible.origin, phase: visible.phase, ...(visible.progress ? { progress: visible.progress } : {}), data: visible.data, datasets: visible.datasets, failures: visible.failures, error: visible.error, reload: load };
 }
 
 // K remains an explicit regional bounded job, never a fifteenth all-source fetch.
 export default function useRevierMapBoundaries(options) {
   const kaernten = options.territory.country === 'AT' && options.territory.region === 'K';
-  const legacy = useLegacyRevierMapBoundaries({ ...options, enabled: options.enabled === true && !kaernten });
+  const { territory, selectedSourceId } = options;
+  const local = regionalSource(selectedSourceId || territory.boundarySource?.sourceId ||
+    (territory.country === 'AT' && territory.region === 'B' ? BURGENLAND : null));
+  const regionalId = !options.allAvailable && local && local.country === territory.country && local.region === territory.region
+    ? local.id : null;
+  const legacy = useLegacyRevierMapBoundaries({ ...options, regionalId, enabled: options.enabled === true && !kaernten });
   const selected = useRevierKaerntenMapBoundaries({ ...options, enabled: options.enabled === true && kaernten });
   return kaernten ? selected : legacy;
 }

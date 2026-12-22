@@ -58,7 +58,11 @@ function PeriodLabel({ start, date }) {
   return <small>{range} Uhr{from !== date ? <><br/>ab {short(from)}</> : to !== date ? <><br/>bis {short(to)}</> : null}</small>;
 }
 
-function ReadingRows({ forecast, day, id }) {
+function ReadingRows({ forecast, day, id, onMapHour, selectedTime, disabled }) {
+  const table = useRef(null);
+  const choose = time => {
+    if (table.current?.isConnected && !disabled) onMapHour?.(time);
+  };
   const rows = getRevierDayReadings(forecast, day.date);
   const times = rows.map(row => revierWeatherTime(row.time));
   const longPeriods = rows.some(row => row.period);
@@ -69,12 +73,13 @@ function ReadingRows({ forecast, day, id }) {
       <strong>{fullDay.format(new Date(day.time))}</strong>
       <small>{rows.length} {rows.length === 1 ? 'Zeitpunkt' : 'Zeitpunkte'}</small>
     </div>
+    {onMapHour && <p className={styles.mapHint}>Uhrzeit antippen für Wind und Temperatur auf der Karte.</p>}
     {longPeriods && <p className={styles.period}>
       {estimated && <><b>≈ Geschätzt</b> · Temperatur und Wind zwischen zwei Prognosezeiten. </>}
       «6 h» zeigt das Wetter und die gesamte Niederschlagsmenge für den angegebenen Zeitraum.
     </p>}
     {incomplete && <p className={styles.period}>Einzelne Angaben fehlen im gespeicherten Wetterbericht. Sie werden beim nächsten Datenabruf ergänzt.</p>}
-    {rows.length ? <table className={styles.hours} aria-label={'Prognose ' + fullDay.format(new Date(day.time))}>
+    {rows.length ? <table ref={table} className={styles.hours} aria-label={'Prognose ' + fullDay.format(new Date(day.time))}>
       <thead><tr><th scope="col">Zeit</th><th scope="col">Wetter</th><th scope="col">°C</th><th scope="col">Wind aus<small>km/h</small></th><th scope="col">Nieder<wbr/>schlag<small>mm</small></th></tr></thead>
       <tbody>{rows.map((row, i) => {
         const wind = getRevierWindDisplay(row);
@@ -87,8 +92,17 @@ function ReadingRows({ forecast, day, id }) {
         let span = 1;
         if (period && first) while (rows[i + span]?.period === period) span++;
         const interval = period && first && <PeriodLabel start={period.start} date={day.date}/>;
-        return <tr key={row.time} data-estimated={row.estimated}>
-          <th scope="row"><time dateTime={row.time}>{times[i]}{repeated && <small>UTC+{offset}</small>}</time></th>
+        const clock = <time dateTime={row.time}>{times[i]}{repeated && <small>UTC+{offset}</small>}</time>;
+        return <tr key={row.time} data-estimated={row.estimated} data-map-hour={onMapHour ? row.time : undefined}
+          onClick={!onMapHour || disabled ? undefined : event => {
+            // A shared six-hour cell does not identify a single hour.
+            if (!event.target.closest('button, td[rowspan]:not([rowspan="1"])')) choose(row.time);
+          }}>
+          <th scope="row">{onMapHour ? <button type="button" className={styles.hourButton}
+            aria-label={times[i] + ' Uhr' + (repeated ? ' UTC+' + offset : '') + (row.estimated ? ', geschätzt' : '') + ' auf Karte anzeigen'}
+            aria-pressed={row.time === selectedTime} disabled={disabled} onClick={() => choose(row.time)}>
+            {clock}
+          </button> : clock}</th>
           {first && <td className={styles.sky} rowSpan={span}><WeatherSymbol size={27} code={period?.symbol ?? row.symbol}/>{period?.symbol && <><small>6 h</small>{period.rain === null && interval}</>}</td>}
           <td>{row.estimated && <span aria-label="geschätzt">≈</span>}{number(row.temperature)}°</td>
           <td><b>{row.estimated && (wind.calm || wind.from) && <span aria-label="geschätzt">≈</span>}{wind.calm ? 'Still' : wind.from || '–'}</b><small>{row.estimated && '≈'}{number(wind.speedKmh)}</small></td>
@@ -103,7 +117,7 @@ function ReadingRows({ forecast, day, id }) {
   </div>;
 }
 
-export default function RevierForecastDays({ forecast }) {
+export default function RevierForecastDays({ forecast, onMapHour, selectedTime, disabled = false }) {
   const [selected, setSelected] = useState(null);
   const id = useId(), list = useRef(null), lastButton = useRef(null);
   const days = forecast?.days;
@@ -138,7 +152,7 @@ export default function RevierForecastDays({ forecast }) {
         </>}
       </button>
     </li>)}</ol>
-    {active ? <ReadingRows id={id} forecast={forecast} day={active}/> :
+    {active ? <ReadingRows key={active.date} id={id} forecast={forecast} day={active} onMapHour={onMapHour} selectedTime={selectedTime} disabled={disabled}/> :
       <p className={styles.note}>Tippe für die Stundenansicht auf einen Tag. Tiefst- und Höchstwerte in °C ab jetzt, ohne geschätzte Zwischenwerte. Wind zur Uhrzeit, Symbol für die folgenden 1 oder 6 Stunden.</p>}
   </section>;
 }

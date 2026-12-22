@@ -12,7 +12,7 @@ function WindIcon({ wind, size = 24 }) {
 }
 
 // Presentation only: the owner supplies an origin-bound forecast and map trigger.
-export default function RevierMapWeather({ weather, entry, country, open, hidden = false, disabled = false, triggerRef, onClose, onLoad, onAutomaticChange, onSelect, onFit, onInfo, points, target, onTarget, gpsState }) {
+export default function RevierMapWeather({ weather, entry, country, open, hidden = false, disabled = false, triggerRef, onClose, onLoad, onAutomaticChange, onSelect, onMapHour, onFit, onInfo, points, target, onTarget, gpsState }) {
   const title = useId(), wind = getRevierWindDisplay(entry), precipitation = getRevierPrecipitationDisplay(entry), data = weather.data;
   const heading = useRef(null), previouslyOpen = useRef(false);
   useEffect(() => {
@@ -27,7 +27,9 @@ export default function RevierMapWeather({ weather, entry, country, open, hidden
   const shortInterval = precipitation && /^\d{2}\.\d{2}\.\d{4}/.test(precipitation.start) &&
     precipitation.start.slice(0, 10) === precipitation.end.slice(0, 10) &&
     precipitation.start.split(' ').at(-1) === precipitation.end.split(' ').at(-1);
-  const symbol = entry && data?.daySamples?.find(([stamp]) => stamp === entry.time)?.[3];
+  const symbol = entry && (entry.period?.symbol ?? entry.symbol ?? data?.daySamples?.find(([stamp]) => stamp === entry.time)?.[3]);
+  const extraHour = entry && !data?.entries.some(item => item.time === entry.time);
+  const estimate = entry?.estimated ? '≈' : '';
   const locationName = kind === 'area' ? 'Revier' : kind === 'gps' ? 'GPS-Punkt' : 'Kartenpunkt';
   return <aside className={styles.panel} data-revier-map-weather="" aria-labelledby={title} aria-label="Wind und Temperatur" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose?.(); } }}>
     <header><h2 ref={heading} id={title} tabIndex={-1}>Wind & Temperatur</h2><button type="button" aria-label="Kartenwetter schliessen" onClick={onClose}>×</button></header>
@@ -43,15 +45,15 @@ export default function RevierMapWeather({ weather, entry, country, open, hidden
     {gpsState?.error && <p className={styles.message} data-weather-gps-error="" role="alert">{gpsState.error}</p>}
     {weather.point && <div className={styles.summary} aria-live="polite">
       {symbol && <WeatherSymbol code={symbol} size={30}/>}
-      <strong>{locationName}{entry && <> · {time(entry.time, true)}</>}</strong>
+      <strong>{locationName}{entry && <> · {time(entry.time, true)}{estimate && ' · geschätzt'}</>}</strong>
       {target?.measuredAt && <small>Ortung {time(new Date(target.measuredAt).toISOString(), true)}</small>}
     </div>}
-    {entry && wind && <><div className={styles.metrics}><div><small>Temperatur · 2 m</small><strong>{number(entry.temperature)} <span>°C</span></strong></div><div><small>Wind · 10 m · aus {wind.from || '–'}</small><strong><WindIcon wind={wind} size={32} />{number(wind.speedKmh)} <span>km/h</span></strong></div></div>
+    {entry && wind && <><div className={styles.metrics}><div><small>Temperatur · 2 m</small><strong>{estimate}{number(entry.temperature)} <span>°C</span></strong></div><div><small>Wind · 10 m · aus {wind.from || '–'}</small><strong><WindIcon wind={wind} size={32} />{estimate}{number(wind.speedKmh)} <span>km/h</span></strong></div></div>
       {wind.gustKmh !== null && <p className={styles.windMeaning}>Böen: {number(wind.gustKmh)} km/h</p>}
       {precipitation && <p className={styles.windMeaning} data-revier-precipitation="">Niederschlag · Prognose: <strong>{precipitation.amountText} {precipitation.unit}</strong> · {shortInterval && <span aria-hidden="true">{time(entry.time)}–{time(entry.precipitation.periodEnd)}</span>}<span className={shortInterval ? styles.accessible : undefined}>{precipitation.start} – {precipitation.end}</span></p>}
-      <RevierForecastDays forecast={data} />
+      <RevierForecastDays forecast={data} onMapHour={onMapHour} selectedTime={entry.time} disabled={disabled} />
       <p className={styles.pointLimit}>Modellprognose am {kind === 'area' ? 'gerundeten Flächenmittelpunkt' : 'gewählten, gerundeten Punkt'}. Keine Live-Messung. Gelände und Wald beeinflussen den Wind vor Ort.</p>
-      <label className={styles.time}>Prognosestunde<select aria-label="Prognosestunde auf der Revierkarte" value={entry.time} disabled={disabled} onChange={event => onSelect?.(event.target.value)}>{data.entries.map(item => <option key={item.time} value={item.time}>{time(item.time, true)} · {number(item.temperature)} °C · {number(item.windSpeed * 3.6)} km/h</option>)}</select></label>
+      <label className={styles.time}>Prognosestunde<select aria-label="Prognosestunde auf der Revierkarte" value={entry.time} disabled={disabled} onChange={event => onSelect?.(event.target.value)}>{extraHour && <option value={entry.time}>{time(entry.time, true)} · {estimate}{number(entry.temperature)} °C · {estimate}{number(wind.speedKmh)} km/h</option>}{data.entries.map(item => <option key={item.time} value={item.time}>{time(item.time, true)} · {number(item.temperature)} °C · {number(item.windSpeed * 3.6)} km/h</option>)}</select></label>
       <button type="button" className={styles.secondary} disabled={disabled} onClick={onFit}>Prognosepunkt auf der Karte zeigen</button>
     </>}
     {!entry && <p className={styles.pointLimit}>{weather.point ? 'Modellprognose für den gewählten Punkt. Keine Live-Messung vor Ort.' : 'Hinterlege eine Reviergrenze, um eine Wetterprognose für dieses Gebiet abzurufen.'}</p>}

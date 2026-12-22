@@ -5,6 +5,7 @@ import AppIcon from './AppIcon';
 import RevierMapCanvas from './RevierMapCanvas';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../lib/revier-boundary-sources';
+import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, DIEPHOLZ } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
@@ -15,16 +16,28 @@ const alwaysCurrent = () => true;
 const useHeaderLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const browserPath = () => typeof window === 'undefined' ? null : window.location.pathname + window.location.search + window.location.hash;
 const validAccount = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
-const sources = REVIER_SELECTABLE_BOUNDARY_SOURCES.filter(source => getRevierBoundarySource(source.country, source.region)?.id === source.id);
-const regions = examCountries.flatMap(country => country.regions.map(region => ({
-  country: country.code, region: region.code, label: `${country.name} · ${region.name}`,
-  value: getRevierBoundarySource(country.code, region.code)?.id || `region:${country.code}:${region.code}`,
-})));
+const sources = [...REVIER_SELECTABLE_BOUNDARY_SOURCES, ...REGIONAL_MAP_SOURCES];
+const regions = examCountries.flatMap(country => country.regions.flatMap(region => {
+  const existing = getRevierBoundarySource(country.code, region.code);
+  const choices = REGIONAL_MAP_SOURCES.filter(source => source.country === country.code && source.region === region.code);
+  if (existing) choices.unshift(existing);
+  return (choices.length ? choices : [null]).map(source => {
+    const suffix = !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
+      : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
+      : source.id === BURGENLAND ? ' · 2021' : source.id === DIEPHOLZ ? ' · Diepholz'
+      : source.id === 'de-ni-ammerland-jagdbezirke-20250619' ? ' · Ammerland' : '';
+    return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
+      title: region.name + suffix, value: source?.id || 'region:' + country.code + ':' + region.code };
+  });
+}));
 const findCopies = (territories, source, entry) => territories.filter(item => item.country === source.country && item.region === source.region && item.boundarySource?.sourceId === source.id && item.boundarySource?.featureId === entry.id);
 const searchable = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('de-CH').replace(/ß/g, 'ss');
 
 export default function RevierTerritoryChoice({ territory, territories = [], accountKey, scopeKey, routePath, disabled = false, isCurrent = alwaysCurrent, onChoose, onCancel, onCreate, onSessionInvalid }) {
-  const [sourceId, setSourceId] = useState(() => regions.find(item => item.country === territory?.country && item.region === territory?.region)?.value || '');
+  const [sourceId, setSourceId] = useState(() => {
+    const matching = regions.filter(item => item.country === territory?.country && item.region === territory?.region);
+    return matching.find(item => item.value === territory?.boundarySource?.sourceId)?.value || matching[0]?.value || '';
+  });
   const [armedScope, setArmedScope] = useState(null);
   const [ui, setUi] = useState(null), [longForm, setLongForm] = useState(null);
   const [measuredHeader, setMeasuredHeader] = useState(null);
@@ -63,7 +76,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const chosenRegion = regions.find(item => item.value === sourceId) || null;
   const profile = useMemo(() => ({ country: chosenRegion?.country, region: chosenRegion?.region }), [chosenRegion?.country, chosenRegion?.region]);
   const readyToLoad = armedScope === scope && parentActive();
-  const catalogue = useRevierMapBoundaries({ territory: profile, accountKey, origin: scope, routePath: expectedPath, enabled: !!source && !disabled && readyToLoad, isCurrent: active, onSessionInvalid });
+  const catalogue = useRevierMapBoundaries({ territory: profile, selectedSourceId: sourceId, accountKey, origin: scope, routePath: expectedPath, enabled: !!source && !disabled && readyToLoad, isCurrent: active, onSessionInvalid });
   const dataset = catalogue.data?.source?.id === source?.id ? catalogue.data : null;
   const previewTerritory = useMemo(() => chosenRegion ? ({ id: `:region:${chosenRegion.value}`, name: getExamProfileDetails(profile)?.region.name || chosenRegion.label,
     country: profile.country, region: profile.region, boundary: null, facilities: [], observations: [] }) : null, [chosenRegion, profile]);
@@ -171,11 +184,11 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const needle = searchable(query.trim()), entries = dataset?.entries.filter(entry => entry.kind === 'territory' && (!needle || searchable(entry.name).includes(needle) || searchable(entry.id).includes(needle))) || [];
   return <section ref={root} style={measuredHeader?.owner === scope ? { '--revier-preview-header-height': `${measuredHeader.height}px` } : undefined} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-editor={visibleLongForm ? "" : undefined} data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
     <header ref={choiceHeader} data-revier-editor-title=""><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : 'Revier wählen'}</h2>
-      {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{getExamProfileDetails(item)?.region.name || item.region}{item.value === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume' : ''}{getRevierBoundarySource(item.country, item.region) ? '' : ' · noch keine Grenzdaten'}</option>)}</optgroup>)}</select></label>}
+      {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}</optgroup>)}</select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
     {error && <p ref={errorNode} tabIndex={-1} role="alert" className={styles.error}>{error}</p>}
     {catalogue.error && <p role="alert" className={styles.error}>{catalogue.error}{source && catalogue.phase === 'error' && <button type="button" disabled={locked} onClick={() => { if (active() && !operation.current) void catalogue.reload(); }}>Erneut laden</button>}</p>}
-    {source && ['idle', 'loading'].includes(catalogue.phase) && <p className={styles.loadStatus} role="status">{catalogue.progress ? `Kärnten: ${catalogue.progress.pagesDone} von ${catalogue.progress.pagesTotal} Kartenteilen …` : 'Verfügbare Reviere werden geladen …'}</p>}
+    {source && ['idle', 'loading'].includes(catalogue.phase) && <p className={styles.loadStatus} role="status">{catalogue.progress ? `${source.id === KAERNTEN_SOURCE.id ? 'Kärnten' : source.area}: ${catalogue.progress.pagesDone} von ${catalogue.progress.pagesTotal} Kartenteilen …` : 'Verfügbare Reviere werden geladen …'}</p>}
     {visibleLongForm ? <form onSubmit={submitName}>
       <h3>{visibleLongForm.entry.name}</h3><p>Der Originalname ist länger als 80 Zeichen. Wähle einen kurzen Namen für deine eigene Revierkopie. Die Herkunft bleibt erhalten.</p>
       <label>Name im Revierkonto<input ref={nameInput} required maxLength={80} value={visibleLongForm.name} disabled={locked} onChange={changeName} /></label>

@@ -47,3 +47,12 @@
   .forecast li small{font-size:11px}.hours{font-size:13px}.hours thead th{font-size:11px}
 }
 @container (max-width:285px){.hours thead th{font-size:10px}.hours{font-size:12px}.hours thead th:nth-child(5){width:28%}.forecast[data-detail=true] .day{font-size:12px}}
+.mapHint{margin:7px 0;font-size:13px;line-height:1.4;color:#235344}
+.hours tr[data-map-hour] th{padding:1px}
+.forecast .hourButton{min-height:44px;min-width:0;width:100%;padding:2px 0;font-weight:700;color:#14513d;text-decoration:underline;text-underline-offset:3px;touch-action:manipulation}
+.forecast .hourButton[aria-pressed=true]{color:white;background:#165341;text-decoration:none}
+.hourButton[aria-pressed=true] small{color:inherit}
+.hours tr[data-map-hour] td{cursor:pointer}
+.hours tr[data-map-hour] td[rowspan]:not([rowspan="1"]){cursor:default}
+.hours tr[data-map-hour]:focus-within{background:#e3efe7}
+@media(hover:hover){.hours tr[data-map-hour]:hover{background:#e3efe7}}

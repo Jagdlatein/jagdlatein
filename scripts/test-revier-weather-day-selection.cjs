@@ -3,7 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { createRequire } = require('node:module');
 const { createLoader } = require('./helpers/project-module.cjs');
-const { normalizeRevierForecast, presentRevierForecast } = createLoader()('lib/revier-weather.js');
+const { normalizeRevierForecast, presentRevierForecast, getRevierMapHour } = createLoader()('lib/revier-weather.js');
 
 // Reuse the same StrictMode harness as test-revier-weather-points.cjs.
 const file = path.join(__dirname, 'test-revier-weather-refresh.cjs');
@@ -138,4 +138,95 @@ test('Changing the forecast point retires the selected day and its values before
   assert.equal(rows[23].cells[2].textContent, '37°');
   assert.equal(h.jobs.length, 2);
   assert.deepEqual([...h.stored], [[PREFIX + ACCOUNT, '0']]);
+});
+
+const hourButton = (h, n) => section(h).querySelectorAll('button[aria-label*="auf Karte anzeigen"]')[n];
+const mapStamp = h => h.container.querySelector('[data-map-forecast-time]');
+const mapButton = h => h.container.querySelector('[data-revier-map-weather-control]');
+test('The last evening opens the same map with its model hour, bearing, temperature and focus, without a map fit or request', async t => {
+  const h = await openWeather(t), before = h.dom.window.location.href;
+  await press(h,dayButton(h,dates[4]));
+  assert.equal(hourButton(h,23).textContent,'23:00');
+  await press(h,hourButton(h,23));
+  assert.equal(panel(h),null);
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 119 * HOUR));
+  assert.match(mapStamp(h).textContent,/09\.12\..*23:00/);
+  assert.match(mapStamp(h).parentNode.textContent,/W · 72 km\/h/);
+  assert.match(mapButton(h).textContent,/10°C/);
+  assert.equal(h.dom.window.document.activeElement,mapButton(h));
+  assert.equal(h.container.querySelector('[data-revier-wind-point]'),null);
+  assert.equal(h.jobs.length,1);
+  assert.equal(h.dom.window.location.href,before);
+  await h.click('Wind & Wetter');
+  assert.equal(panel(h).querySelector('select').value,iso(midnight + 119 * HOUR));
+  assert.match(panel(h).querySelector('[data-revier-precipitation]').textContent,/0.8 mm/);
+  await press(h,dayButton(h,dates[4]));
+  assert.equal(hourButton(h,23).getAttribute('aria-pressed'),'true');
+  await h.act(()=>section(h).querySelectorAll('tbody tr')[2].querySelectorAll('td')[1].click());
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 98 * HOUR));
+  assert.match(mapButton(h).textContent,/9°C/);
+  assert.equal(h.jobs.length,1);
+});
+
+test('Map estimates survive reopening with a mark, without turning precipitation into hourly amounts', async t => {
+  const h = await openWeather(t);
+  await h.click('Prognose laden');
+  const value = response(h.jobs[1]);
+  const keep = i => i < 60 || i % 6 === 0;
+  value.daySamples = value.daySamples.filter((_,i)=>keep(i));
+  value.hourDetails = value.hourDetails.filter((_,i)=>keep(i)).map(([stamp,bearing,symbol,rain,rainHours],i)=>
+    i < 60 ? [stamp,bearing,symbol,rain,rainHours] : [stamp,i%2 ? 10 : 350,6,4.2,6]);
+  delete value.days;
+  await h.respond(h.jobs[1],value);
+  await press(h,dayButton(h,dates[3]));
+  const shared = section(h).querySelector('td[rowspan="6"]');
+  assert.ok(shared);
+  await h.act(()=>shared.click());
+  assert.ok(panel(h));
+  await press(h,hourButton(h,3));
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 75 * HOUR));
+  assert.match(mapStamp(h).textContent,/geschätzt/);
+  assert.match(mapStamp(h).parentNode.textContent,/≈N · 36 km\/h/);
+  assert.match(mapButton(h).textContent,/≈5°C/);
+  await h.click('Wind & Wetter');
+  assert.equal(panel(h).querySelector('[data-revier-precipitation]'),null);
+  assert.match(panel(h).textContent,/08\.12\..*03:00 · geschätzt/);
+  assert.equal(h.jobs.length,2);
+});
+
+test('Expired hours and callbacks from a replaced day never close the panel or replace wind',async t=>{
+  const h = await openWeather(t);
+  const callback = node => node[Object.keys(node).find(key=>key.startsWith('__reactProps$'))].onClick;
+  await press(h,dayButton(h,dates[0]));
+  const expired=callback(hourButton(h,0)), old=callback(hourButton(h,2));
+  h.setNow(midnight+1);
+  await h.act(()=>expired());
+  assert.ok(panel(h));
+  await press(h,dayButton(h,dates[2]));
+  await h.act(()=>old());
+  assert.ok(panel(h));
+  await press(h,hourButton(h,11));
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 59 * HOUR));
+  assert.equal(h.jobs.length,1);
+});
+
+test('A selected estimate becomes the real model value at the same instant, then enters the eight near hours', () => {
+  const selected = iso(midnight + 75 * HOUR);
+  const providerTime = selected.replace('.000Z', 'Z');
+  const days = [{ date: dates[3] }];
+  const forecast = { entries: [], days, daySamples: [[iso(midnight+72*HOUR), 2, 4, 'cloudy'],
+    [iso(midnight+78*HOUR), 8, 6, 'cloudy']], hourDetails: [[iso(midnight+72*HOUR), 350, 6, 2, 6],
+    [iso(midnight+78*HOUR), 10, 6, 2, 6]] };
+  const first = getRevierMapHour(forecast, selected, midnight);
+  assert.equal(first.estimated, true);
+  assert.equal(first.temperature, 5);
+  const refreshed = { entries: [], days, daySamples: [[providerTime, 6, 4, 'cloudy']],
+    hourDetails: [[providerTime, 90, 1, 0, 1]] };
+  const model = getRevierMapHour(refreshed, first.time, midnight + 24*HOUR);
+  assert.equal(model.time, providerTime);
+  assert.equal(model.estimated, false);
+  assert.equal(model.temperature, 6);
+  assert.equal(model.windDirection, 90);
+  const near = { time: providerTime, windDirection: 120, temperature: 7, windSpeed: 3 };
+  assert.equal(getRevierMapHour({ ...refreshed, entries: [near] }, first.time, midnight + 70*HOUR), near);
 });

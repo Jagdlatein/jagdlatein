@@ -9,7 +9,7 @@ import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapPreview from './RevierMapPreview';
 import RevierMapWeather from './RevierMapWeather';
 import { WeatherSymbol } from './RevierForecastDays';
-import { normalizeRevierWeatherPoint } from '../lib/revier-weather';
+import { getRevierMapHour, normalizeRevierWeatherPoint } from '../lib/revier-weather';
 import RevierWindRose from './RevierWindRose';
 import useRevierWeather from '../hooks/useRevierWeather';
 import useRevierMapLocation from '../hooks/useRevierMapLocation';
@@ -19,6 +19,7 @@ import { getRevierWindDisplay, formatRevierWeatherNumber, revierWeatherTime } fr
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
+import { AARGAU_2027, BURGENLAND, DIEPHOLZ } from '../lib/revier-regional-sources';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { getKaerntenCameraEnvelope } from '../lib/revier-kaernten-camera';
@@ -53,8 +54,9 @@ const placementModes = Object.freeze([
 const NO_TERRITORIES = Object.freeze([]);
 const isChemnitzReference = entry => entry?.kind === 'reference-area' && entry.boundarySource?.sourceId === CHEMNITZ_BOUNDARY_SOURCE_ID && getChemnitzBoundaryKind(entry.id, entry.name) === 'reference-area';
 const isBernWildraum = entry => entry?.kind === 'reference-area' && entry.boundarySource?.sourceId === BERN_BOUNDARY_SOURCE_ID && !!getBernBoundaryEntry(entry.id, entry.name);
-const isReferenceBoundary = entry => isChemnitzReference(entry) || isBernWildraum(entry) || isKaerntenGehege(entry);
-const boundaryKindLabel = (kind, entry) => isKaerntenGehege(entry) ? 'Gehege · Referenzobjekt' : isBernWildraum(entry) ? 'Wildraum' : isChemnitzReference(entry) ? 'Referenzfläche' : entry?.boundarySource?.sourceId === 'ch-sg-jagdreviere-20240819'
+const isApetlon = entry => entry?.kind === 'reference-area' && entry.id === '187' && entry.boundarySource?.sourceId === BURGENLAND;
+const isReferenceBoundary = entry => isApetlon(entry) || isChemnitzReference(entry) || isBernWildraum(entry) || isKaerntenGehege(entry);
+const boundaryKindLabel = (kind, entry) => isApetlon(entry) ? 'Referenzfläche · kein Jagdrevier' : isKaerntenGehege(entry) ? 'Gehege · Referenzobjekt' : isBernWildraum(entry) ? 'Wildraum' : isChemnitzReference(entry) ? 'Referenzfläche' : entry?.boundarySource?.sourceId === 'ch-sg-jagdreviere-20240819'
   ? entry.category : kind === 'special-area' ? 'Schongebiet' : 'Banngebiet';
 const uniqueBoundarySources = values => [...new Map(values.filter(Boolean).map(value => [value.sourceId, value])).values()];
 function observationDisplayTime(value) {
@@ -463,13 +465,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   }, [origin, visible.placeOpen, externalPanelOpen]);
   const locationPosition = visible.location ? project(visible.location.point) : null;
   const locationPositionVisible = locationPosition && locationPosition[0] >= 14 && locationPosition[0] <= viewport.width - 14 && locationPosition[1] >= 14 && locationPosition[1] <= viewport.height - 14;
-  const weatherEntry = weather.data?.entries.find(entry => entry.time === visible.weatherTime) || weather.data?.entries[0] || null;
+  const pickedHour = getRevierMapHour(weather.data, visible.weatherTime);
+  const weatherEntry = pickedHour || weather.data?.entries[0] || null;
+  const estimate = weatherEntry?.estimated ? '≈' : '';
+  const weatherStamp = weatherEntry && revierWeatherTime(weatherEntry.time, !!pickedHour);
   const wind = getRevierWindDisplay(weatherEntry);
-  const weatherSymbol = weatherEntry && weather.data.daySamples?.find(([stamp]) => stamp === weatherEntry.time)?.[3];
+  const weatherSymbol = weatherEntry && (weatherEntry.period?.symbol ?? weatherEntry.symbol ?? weather.data.daySamples?.find(([stamp]) => stamp === weatherEntry.time)?.[3]);
   const weatherKind = visible.weatherTarget?.kind || 'area';
   const weatherLabel = weatherKind === 'gps' ? 'GPS-Punkt' : weatherKind === 'center' ? 'Kartenpunkt' : 'Revier';
   const weatherDescription = weatherEntry
-    ? `Prognose ${revierWeatherTime(weatherEntry.time)}: ${formatRevierWeatherNumber(weatherEntry.temperature)} Grad, Wind ${wind ? formatRevierWeatherNumber(wind.speedKmh) : '–'} Kilometer pro Stunde${wind?.from ? ` aus ${wind.from}` : ''}. Modellpunkt, keine Live-Messung.${weather.phase === 'loading' ? ' Prognose wird aktualisiert.' : weather.error ? ` ${weather.error}` : ''}${weather.automatic ? ' Automatische Aktualisierung aktiv.' : ''}`
+    ? `Prognose ${weatherStamp}${estimate ? ', geschätzt' : ''}: ${formatRevierWeatherNumber(weatherEntry.temperature)} Grad, Wind ${wind ? formatRevierWeatherNumber(wind.speedKmh) : '–'} Kilometer pro Stunde${wind?.from ? ` aus ${wind.from}` : ''}. Modellpunkt, keine Live-Messung.${weather.phase === 'loading' ? ' Prognose wird aktualisiert.' : weather.error ? ` ${weather.error}` : ''}${weather.automatic ? ' Automatische Aktualisierung aktiv.' : ''}`
     : weather.phase === 'loading' ? 'Wetterprognose wird geladen.' : weather.error || (weather.point ? 'Wetterprognose öffnen.' : 'Für die Wetterprognose fehlt die Reviergrenze.');
   // A forecast is not a saved map entry. Only locate it on explicit request.
   const weatherFocus = visible.weatherFocus;
@@ -527,6 +532,14 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     }
     const weatherTarget = { kind, point, measuredAt: null };
     update(previous => ({ ...previous, weatherTarget, weatherTime: null, weatherFocus: false }));
+  }
+  function showHourOnMap(time) {
+    const current = weatherRef.current;
+    if (!weatherAction() || !weatherPointEnabled || stateRef.current.pending || !weather.forecastRevision ||
+        current.forecastRevision !== weather.forecastRevision || !getRevierMapHour(current.data, time)) return;
+    // Choosing a time changes only the readout. Centre and zoom belong to
+    // the separate, explicit "Prognosepunkt ... zeigen" action.
+    update(previous => ({ ...previous, weatherTime: time, weatherOpen: false, weatherFocus: false }));
   }
   function openWeather() {
     if (selectionPreview) return;
@@ -616,17 +629,18 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const boundaryActions = useRef(null); boundaryActions.current = { onSelectTerritory, onChooseTerritory };
   const areaLabel = useMemo(() => selectionPreview || externalPanelOpen || !(visible.layerPanel || visible.infoPanel) ? null : formatRevierMapArea(getRevierMapArea(territory.boundary)), [territory.boundary, boundaryKey, selectionPreview, externalPanelOpen, visible.layerPanel, visible.infoPanel]);
   const hasStGallen = officialDatasets.some(data => data.source.id === 'ch-sg-jagdreviere-20240819');
+  const hasApetlon = officialDatasets.some(data => data.source.id === BURGENLAND);
   const hasChemnitz = officialDatasets.some(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID);
   const hasBern = officialDatasets.some(data => data.source.id === BERN_BOUNDARY_SOURCE_ID);
   const hasKaernten = officialDatasets.some(data => data.source.id === KAERNTEN_SOURCE.id);
   const gehege = officialDatasets.filter(data => data.source.id === KAERNTEN_SOURCE.id).reduce((count, data) => count + data.completeness.referenceAreas, 0);
   const wildraeume = officialDatasets.filter(data => data.source.id === BERN_BOUNDARY_SOURCE_ID).reduce((count, data) => count + data.completeness.referenceAreas, 0);
-  const referenceAreas = officialDatasets.filter(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID).reduce((count, data) => count + data.completeness.referenceAreas, 0);
+  const referenceAreas = officialDatasets.filter(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID || data.source.id === BURGENLAND).reduce((count, data) => count + data.completeness.referenceAreas, 0);
   const officialLines = useMemo(() => officialDatasets.flatMap(data => data.entries).filter(item => item.status === 'ready').map(item => ({ ...item, key: `official:${item.boundarySource.sourceId}:${item.id}`, bounds: getRevierBounds(item.boundary) })).filter(item => item.bounds), [officialDatasets]);
   const officialCounts = officialDatasets.reduce((counts, data) => { for (const key of ['territories', 'protectedAreas', 'ready', 'unsupported', 'featureCount']) counts[key] += data.completeness[key]; return counts; }, { territories: 0, protectedAreas: 0, ready: 0, unsupported: 0, featureCount: 0 });
   const sourceCount = officialDatasets.length === 1 ? '1 Quelle' : `${officialDatasets.length} Quellen`;
   const otherAreaCount = `${officialCounts.protectedAreas} ${hasStGallen ? 'weitere Gebietsobjekte' : 'gesonderte Schutzflächen'}`;
-  const areaCount = [hasBern ? `${wildraeume} ${wildraeume === 1 ? 'Wildraum' : 'Wildräume'}` : '', hasChemnitz ? `${referenceAreas} ${referenceAreas === 1 ? 'Referenzfläche' : 'Referenzflächen'}` : '', hasKaernten ? `${gehege} Gehege · Referenzobjekte ohne Revierübernahme` : '', officialCounts.protectedAreas || !hasChemnitz && !hasBern && !hasKaernten ? otherAreaCount : ''].filter(Boolean).join(' · ');
+  const areaCount = [hasBern ? `${wildraeume} ${wildraeume === 1 ? 'Wildraum' : 'Wildräume'}` : '', hasChemnitz || hasApetlon ? `${referenceAreas} ${referenceAreas === 1 ? 'Referenzfläche' : 'Referenzflächen'}` : '', hasKaernten ? `${gehege} Gehege · Referenzobjekte ohne Revierübernahme` : '', officialCounts.protectedAreas || !hasApetlon && !hasChemnitz && !hasBern && !hasKaernten ? otherAreaCount : ''].filter(Boolean).join(' · ');
   const territoryCount = hasBern && officialDatasets.length === 1 ? '' : `${officialCounts.territories} ${hasChemnitz && officialDatasets.length === 1 ? 'Jagdbezirksflächen' : 'Grenzobjekte'} · `;
   const shownLines = useMemo(() => [...(visible.official ? officialLines : []), ...(visible.others ? ownLines : [])], [visible.official, visible.others, officialLines, ownLines]);
   const legendGroups = useMemo(() => {
@@ -1193,7 +1207,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {measurePixels.map((point, index) => <g key={index} transform={`translate(${point[0]} ${point[1]})`} data-revier-measure-point={index + 1}><circle r="8" /><g transform={`rotate(${heading})`}><text textAnchor="middle" y="4">{index + 1}</text></g></g>)}
           {measurePixels.length === 2 && measuredLabel && <g transform={`translate(${(measurePixels[0][0] + measurePixels[1][0]) / 2} ${(measurePixels[0][1] + measurePixels[1][1]) / 2}) rotate(${heading})`}><text className={styles.measureLabel} textAnchor="middle" y="-13">{measuredLabel}</text></g>}
         </g>}
-        {weatherPositionVisible && <g data-revier-wind-point="" className={styles.weatherPoint} transform={`translate(${weatherPosition[0]} ${weatherPosition[1]})`} role="img" aria-label={`Windprognose am gerundeten Modellpunkt für ${revierWeatherTime(weatherEntry.time)}: ${formatRevierWeatherNumber(wind.speedKmh)} km/h${wind.from ? ` aus ${wind.from}` : ''}`}><title>Ein einzelner Modellpunkt · kein flächiges Windfeld</title><circle r="9" fill="#f4dc90" stroke="#173e35" strokeWidth="2" /><circle r="3" fill="#173e35" /><g transform={`rotate(${heading})`}><text y="24" textAnchor="middle">{formatRevierWeatherNumber(weatherEntry.temperature)} °C</text></g></g>}
+        {weatherPositionVisible && <g data-revier-wind-point="" className={styles.weatherPoint} transform={`translate(${weatherPosition[0]} ${weatherPosition[1]})`} role="img" aria-label={`Windprognose am gerundeten Modellpunkt für ${weatherStamp}${estimate ? ', geschätzt' : ''}: ${formatRevierWeatherNumber(wind.speedKmh)} km/h${wind.from ? ` aus ${wind.from}` : ''}`}><title>Ein einzelner Modellpunkt · kein flächiges Windfeld</title><circle r="9" fill="#f4dc90" stroke="#173e35" strokeWidth="2" /><circle r="3" fill="#173e35" /><g transform={`rotate(${heading})`}><text y="24" textAnchor="middle">{estimate}{formatRevierWeatherNumber(weatherEntry.temperature)} °C</text></g></g>}
         </g>
       </svg>
       {renderPins()}
@@ -1207,7 +1221,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     </div>
     {!externalPanelOpen && !panelOpen && visible.boundaryTap && <p className={styles.tapStatus} role={visible.boundaryTap.error ? 'alert' : 'status'} data-revier-map-selection-status="">{visible.boundaryTap.error || `Revier ${visible.boundaryTap.name} wird geöffnet …`}</p>}
     {!selectionPreview && <div className={styles.quickTools} role="group" aria-label="Revierinformationen">
-      <button ref={weatherButton} type="button" className={styles.weatherControl} title={`Wind & Wetter · ${weatherDescription}`} aria-label="Wind & Wetter" aria-description={weatherLabel + ' · ' + weatherDescription} aria-expanded={visible.weatherOpen} data-revier-map-weather-control="" data-weather-phase={weather.phase} data-weather-automatic={weather.automatic ? 'true' : 'false'} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={openWeather}>{weatherSymbol ? <WeatherSymbol code={weatherSymbol} size={23}/> : <AppIcon name="wind" size={21} />}<small aria-hidden="true">{weatherEntry ? `${formatRevierWeatherNumber(weatherEntry.temperature)}°C` : weather.phase === 'loading' ? '…' : '–'}</small><i className={styles.weatherDot} aria-hidden="true" /></button>
+      <button ref={weatherButton} type="button" className={styles.weatherControl} title={`Wind & Wetter · ${weatherDescription}`} aria-label="Wind & Wetter" aria-description={weatherLabel + ' · ' + weatherDescription} aria-expanded={visible.weatherOpen} data-revier-map-weather-control="" data-weather-phase={weather.phase} data-weather-automatic={weather.automatic ? 'true' : 'false'} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={openWeather}>{weatherSymbol ? <WeatherSymbol code={weatherSymbol} size={23}/> : <AppIcon name="wind" size={21} />}<small aria-hidden="true">{weatherEntry ? `${estimate}${formatRevierWeatherNumber(weatherEntry.temperature)}°C` : weather.phase === 'loading' ? '…' : '–'}</small><i className={styles.weatherDot} aria-hidden="true" /></button>
     </div>}
     <div className={styles.tools} role="group" aria-label="Kartensteuerung">
       <button ref={placeButton} type="button" className={styles.toolLabel} title="Ort oder Postleitzahl suchen" aria-label="Ort suchen" aria-expanded={visible.placeOpen} disabled={disabled || externalPanelOpen || visible.pending || !googleActive || !!sketch} onClick={() => togglePlaceSearch()}><Glyph name="search" size={20} /><small aria-hidden="true">Ort</small></button>
@@ -1218,7 +1232,9 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <button type="button" className={styles.fitTarget} title={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} aria-label={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} disabled={disabled} onClick={() => { if (active()) { clearGesture(); update(previous => ({ ...previous, view: selectionPreview ? previewFit || fit : fit, cameraIntent: {}, heading: 0, tileError: false, selected: null, selectedBoundary: null })); } }}><Glyph name={selectionPreview ? "region" : "fit"} size={20} /><small aria-hidden="true">{selectionPreview ? 'Region' : 'Revier'}</small></button>
       {!selectionPreview && <button type="button" className={styles.fitTarget} title={`Region ${getExamProfileDetails(territory)?.region.name || territory.region} anzeigen`} aria-label="Region anzeigen" disabled={disabled || externalPanelOpen || visible.pending || !!sketch || !!measure || visible.placing || !visible.official || official.phase !== 'ready' || !regionalFit} onClick={showRegion}><Glyph name="region" size={20} /><small aria-hidden="true">Region</small></button>}
     </div>
-    {roseVisible && <button type="button" className={windRoseStyles.control} title={roseKnown ? 'Windrose · nach Norden ausrichten' : 'Kartenausrichtung nicht verfügbar'} aria-label={!roseKnown ? 'Kartenausrichtung nicht verfügbar' : rotationAvailable ? 'Karte nach Norden ausrichten' : heading ? `Karte um ${Math.round(heading)} Grad gedreht` : 'Norden ist oben'} disabled={disabled || visible.pending || !rotationAvailable || !roseKnown} onClick={() => { if (!active() || choice.current !== choiceVersion || stateRef.current.pending || drawingNow() || googleActive && (!stateRef.current.orientationKnown || !stateRef.current.rotationSupported)) return; rotateMap(0); }}><RevierWindRose wind={wind} heading={heading} known={roseKnown} /><small>{!roseKnown ? 'Unbekannt' : weatherEntry && wind ? `${wind.from || 'Wind'} · ${Math.round(wind.speedKmh)} km/h` : 'Norden'}</small>{roseKnown && weatherEntry && <small className={windRoseStyles.forecastTime}>{weatherKind === 'area' ? 'Prognose' : weatherLabel}<span> · {revierWeatherTime(weatherEntry.time)}</span></small>}</button>}
+    {roseVisible && <button type="button" className={windRoseStyles.control} title={roseKnown ? 'Windrose · nach Norden ausrichten' : 'Kartenausrichtung nicht verfügbar'} aria-label={!roseKnown ? 'Kartenausrichtung nicht verfügbar' : rotationAvailable ? 'Karte nach Norden ausrichten' : heading ? `Karte um ${Math.round(heading)} Grad gedreht` : 'Norden ist oben'} disabled={disabled || visible.pending || !rotationAvailable || !roseKnown} onClick={() => { if (!active() || choice.current !== choiceVersion || stateRef.current.pending || drawingNow() || googleActive && (!stateRef.current.orientationKnown || !stateRef.current.rotationSupported)) return; rotateMap(0); }}><RevierWindRose wind={wind} heading={heading} known={roseKnown} /><small>{weatherEntry && wind ? `${estimate}${wind.from || (wind.calm ? 'Still' : 'Wind')} · ${Math.round(wind.speedKmh)} km/h` : roseKnown ? 'Norden' : 'Unbekannt'}</small>{pickedHour
+      ? <small data-map-forecast-time={pickedHour.time} className={windRoseStyles.forecastTime}>{weatherStamp}{estimate && ' · geschätzt'}</small>
+      : roseKnown && weatherEntry && <small className={windRoseStyles.forecastTime}>{weatherKind === 'area' ? 'Prognose' : weatherLabel}<span> · {revierWeatherTime(weatherEntry.time)}</span></small>}</button>}
     {!externalPanelOpen && visible.placeOpen && <aside className={`${styles.panel} ${styles.placePanel}`} aria-label="Ortssuche" data-revier-editor="" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.nativeEvent?.isComposing && active() && choice.current === choiceVersion) { event.preventDefault(); event.stopPropagation(); closePlaceSearch(); } }}>
       <div className={styles.panelTitle} data-revier-editor-title=""><h2>Ort suchen</h2><button type="button" aria-label="Ortssuche schliessen" onClick={closePlaceSearch}><Glyph name="close" size={18} /></button></div>
       <form onSubmit={event => { event.preventDefault(); if (active() && choice.current === choiceVersion && stateRef.current.placeOpen) void placeSearch.search(); }}>
@@ -1234,6 +1250,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       onClose={() => { if (weatherAction()) update(previous => ({ ...previous, weatherOpen: false })); }}
       onLoad={() => { if (weatherAction()) void weather.load(); }}
       onAutomaticChange={event => { if (weatherAction()) weatherRef.current.changeAutomatic(event); }}
+      onMapHour={showHourOnMap}
       onSelect={time => { if (weatherAction() && weather.forecastRevision && weatherRef.current.forecastRevision === weather.forecastRevision && weatherRef.current.data?.entries.some(entry => entry.time === time)) update(previous => ({ ...previous, weatherTime: time })); }}
       onFit={() => { if (weatherAction() && weather.forecastRevision && weatherRef.current.forecastRevision === weather.forecastRevision && weatherRef.current.data && weather.point) update(previous => ({ ...previous, weatherOpen: false, weatherFocus: { revision: weather.forecastRevision }, view: clampRevierMapView({ center: [weather.point.lon, weather.point.lat], zoom: Math.max(view.zoom, 12) }, cameraDimensions), cameraIntent: {} })); }}
       onInfo={typeof onInfo === 'function' ? () => { if (weatherAction()) onInfo(); } : undefined}
@@ -1292,7 +1309,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {!selectionPreview && <LayerToggle layer="observations" label="Sichtungen" icon="eye" count={territory.observations.length} checked={visible.observations} disabled={disabled || visible.pending} onChange={changeLayer} />}
         {!selectionPreview && <LayerToggle layer="others" label="Weitere eigene Reviere" icon="foldedMap" count={ownLines.length} checked={visible.others} disabled={disabled || visible.pending} onChange={changeLayer} />}
         <LayerToggle layer="official" icon="region" checked={visible.official} disabled={disabled || visible.pending} onChange={changeLayer}
-          label={hasBern ? officialDatasets.length === 1 ? 'Wildräume · keine Pachtreviere' : 'Amtliche Grenzobjekte, Wildräume und weitere Gebiete' : hasChemnitz ? officialCounts.protectedAreas ? 'Amtliche Grenzobjekte, weitere Gebiete und Referenzfläche' : 'Amtliche Grenzobjekte und Referenzfläche' : hasStGallen ? 'Amtliche Grenzobjekte und weitere Gebiete' : 'Amtliche Grenzobjekte und Banngebiete / Schongebiete'} />
+          label={hasBern ? officialDatasets.length === 1 ? 'Wildräume · keine Pachtreviere' : 'Amtliche Grenzobjekte, Wildräume und weitere Gebiete' : hasApetlon || hasChemnitz ? officialCounts.protectedAreas ? 'Amtliche Grenzobjekte, weitere Gebiete und Referenzfläche' : 'Amtliche Grenzobjekte und Referenzfläche' : hasStGallen ? 'Amtliche Grenzobjekte und weitere Gebiete' : 'Amtliche Grenzobjekte und Banngebiete / Schongebiete'} />
       </div>
       {(official.phase === 'error' || official.failures?.length > 0) && <><p className={styles.panelNote}>Einzelne Grenzquellen konnten nicht geladen werden.</p><button type="button" className={styles.textButton} onClick={() => { if (layerAction()) void official.reload(); }}>Amtliche Grenzen erneut laden</button></>}
       <div className={styles.frameActions}>
@@ -1401,13 +1418,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {requiredCredits.some(credit => credit.sourceId === 'ch-sg-jagdreviere-20240819') && <span>SG · Archiv 2024-08-19 · heute nicht bestätigt. </span>}
           {requiredCredits.some(credit => credit.sourceId === KAERNTEN_SOURCE.id) && <span>K · STAND 2026 / RECHTSSTAN 2021 · heutige Grenzen nicht bestätigt. </span>}
           {requiredCredits.some(credit => credit.sourceId === 'ch-ag-jagdreviere-20190101') && <span>AG · Grenzen 2019–2026 · ab 2027 geändert. </span>}
+          {requiredCredits.some(credit => credit.sourceId === AARGAU_2027) && <span>AG · ab 1. Januar 2027. </span>}
+          {requiredCredits.some(credit => credit.sourceId === BURGENLAND) && <span>Burgenland · Stand 2021. </span>}
+          {requiredCredits.some(credit => credit.sourceId === DIEPHOLZ) && <span>Diepholz · Teilabdeckung. </span>}
           {(territory.boundary || drawnLines.length > 0) && <span>Ohne Rechtswirkung. </span>}
           {visible.official && official.phase === 'ready' && officialCounts.unsupported > 0 && <span role="status" aria-label="Grenzabdeckung">{officialCounts.unsupported} {officialCounts.unsupported === 1 ? 'Grenzobjekt' : 'Grenzobjekte'} nicht darstellbar · Teilabdeckung</span>}
         </span>
       </div><details open={!externalPanelOpen && visible.infoPanel} onToggle={event => { if (!active() || choice.current !== choiceVersion || event.target !== event.currentTarget || event.currentTarget.open === stateRef.current.infoPanel) return; update(previous => ({ ...previous, infoPanel: event.currentTarget.open })); }}><summary ref={infoSummary} onClick={event => { event.preventDefault(); if (active() && !drawingNow() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: !previous.infoPanel })); }} title="Karteninfo" aria-label="Legende & Quellen"><Glyph name="info" size={22} /><span className={styles.screenReader}>Legende & Quellen</span></summary><div className={styles.infoBody} onKeyDown={event => { if (event.key === 'Escape' && active() && choice.current === choiceVersion && stateRef.current.infoPanel) { event.preventDefault(); event.stopPropagation(); update(previous => ({ ...previous, infoPanel: false })); } }}>
       <div className={styles.panelTitle}><h2 ref={infoHeading} tabIndex={-1}>Karteninfo</h2><button type="button" aria-label="Kartenlegende schliessen" onClick={() => { if (active() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: false })); }}><Glyph name="close" size={18} /></button></div>
-      {weatherEntry && <span data-revier-weather-status="">Wetterprognose {revierWeatherTime(weatherEntry.time, true)} · {formatRevierWeatherNumber(weatherEntry.temperature)} °C · Wind {formatRevierWeatherNumber(wind.speedKmh)} km/h{wind.from ? ` aus ${wind.from}` : ''} · <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a> · gerundeter Modellpunkt, keine Live-Messung.</span>}
-      <span>Gelb: ausgewähltes Revier · Weiss: weitere eigene · Türkis: amtliche Grenzobjekte{(!hasChemnitz && !hasBern && !hasKaernten || officialCounts.protectedAreas > 0) && <> · Rot: {hasStGallen ? 'Bann-, Schon- und Nichtjagdgebiete / weitere Originalflächen' : 'Bann- und Schongebiete'}</>}{hasChemnitz && <> · Blaugrau: Referenzfläche · Rolle nicht näher klassifiziert</>}{hasBern && <> · Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung</>}{hasKaernten && <> · Blaugrau: Gehege · Referenzobjekte ohne Revierübernahme, keine Schutzgebietsausweisung</>}. {!visible.official ? 'Amtliche Ebene ausgeblendet.' : official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'error' ? 'Amtliche Grenzen nicht geladen.' : official.phase === 'ready' ? `${sourceCount}: ${officialCounts.ready}/${officialCounts.featureCount} Geometrien unterstützt, ${officialCounts.unsupported} nicht darstellbar.` : 'Amtliche Grenzen für diese Region noch nicht eingebunden.'} Keine vollständige DACH-Abdeckung.</span>
+      {weatherEntry && <span data-revier-weather-status="">Wetterprognose {revierWeatherTime(weatherEntry.time, true)}{estimate && " · geschätzt"} · {formatRevierWeatherNumber(weatherEntry.temperature)} °C · Wind {formatRevierWeatherNumber(wind.speedKmh)} km/h{wind.from ? ` aus ${wind.from}` : ''} · <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a> · gerundeter Modellpunkt, keine Live-Messung.</span>}
+      <span>Gelb: ausgewähltes Revier · Weiss: weitere eigene · Türkis: amtliche Grenzobjekte{(!hasApetlon && !hasChemnitz && !hasBern && !hasKaernten || officialCounts.protectedAreas > 0) && <> · Rot: {hasStGallen ? 'Bann-, Schon- und Nichtjagdgebiete / weitere Originalflächen' : 'Bann- und Schongebiete'}</>}{hasApetlon && <> · Blaugrau: Referenzfläche Apetlon · kein Jagdrevier</>}{hasChemnitz && <> · Blaugrau: Referenzfläche · Rolle nicht näher klassifiziert</>}{hasBern && <> · Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung</>}{hasKaernten && <> · Blaugrau: Gehege · Referenzobjekte ohne Revierübernahme, keine Schutzgebietsausweisung</>}. {!visible.official ? 'Amtliche Ebene ausgeblendet.' : official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'error' ? 'Amtliche Grenzen nicht geladen.' : official.phase === 'ready' ? `${sourceCount}: ${officialCounts.ready}/${officialCounts.featureCount} Geometrien unterstützt, ${officialCounts.unsupported} nicht darstellbar.` : 'Amtliche Grenzen für diese Region noch nicht eingebunden.'} Keine vollständige DACH-Abdeckung.</span>
       {legendGroups.length > 0 && <select className={styles.legendObject} aria-label="Kartenobjekt ansehen" value="" disabled={disabled || visible.pending} onChange={event => inspectLegendObject(event.target.value)}>
         <option value="">Kartenobjekt ansehen</option>
         {legendGroups.map(group => <optgroup key={group.key} label={group.label}>

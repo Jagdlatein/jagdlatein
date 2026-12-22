@@ -15,3 +15,5 @@ public/werbung/jagdlatein-dein-moment-2026-11-15.txt text eol=lf
 data/geodata/sg-jagdreviere-20240819.json text eol=lf
 # Keep the download artwork identical to the reviewed files.
 public/stores/*.svg text eol=lf
+# Verify the exact bytes of the regional map pages on all platforms.
+data/geodata/regional-v1/**/*.json text eol=lf

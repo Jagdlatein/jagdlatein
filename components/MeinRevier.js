@@ -600,7 +600,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     return true;
   }
   const details = territory ? getExamProfileDetails(territory) : null;
-  const coverage = territory ? getRevierCoverage(territory.country, territory.region) : null;
+  const coverage = territory ? getRevierCoverage(territory.country, territory.region, territory.boundarySource?.sourceId) : null;
   const sources = territory ? getRevierSources(territory.country, territory.region) : [];
   const selectedCountry = examCountries.find(item => item.code === newArea.country);
   async function prepareMapEntry(point, options) {

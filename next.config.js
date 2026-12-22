@@ -7,7 +7,9 @@ const nextConfig = {
       : /^[a-f0-9]{40}$/i.test(process.env.VERCEL_GIT_COMMIT_SHA || "") ? process.env.VERCEL_GIT_COMMIT_SHA : "",
   },
   outputFileTracingIncludes: {
+    "/api/revier/boundaries/regional": ["./data/geodata/regional-v1/*/*.json"],
     "/api/revier/boundaries": [
+          "./data/geodata/ag-jagdreviere-20190101.json.gz",
           "./data/geodata/k-jagdgebiete-20260217-v1/index.json",
           "./data/geodata/k-jagdgebiete-20260217-v1/page-00.json",
           "./data/geodata/k-jagdgebiete-20260217-v1/page-01.json",
