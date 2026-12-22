@@ -1,32 +1,127 @@
 import Link from "next/link";
 import LearningToolLayout from "../components/LearningToolLayout";
-import AppIcon from "../components/AppIcon";
-import styles from "../styles/LearningExperience.module.css";
+import styles from "../styles/Help.module.css";
 
 export default function Hilfe() {
-  return <LearningToolLayout title="Hilfe zu Jagdlatein" description="Dein Konto, Lernen und Abo auf PC, Mac, Android, iPhone und iPad." icon="community" eyebrow="Kontakt und Hilfe" hideCommunity compact>
-    <section id="aktualisieren" className={styles.panel}><h2>Den aktuellen Stand öffnen</h2><p>Unten im „Menü“ findest du den Stand der Website und „Seite neu laden“. Wenn eine andere veröffentlichte Version verfügbar ist, erscheint „Neue Version laden“. Es wird erst nach deinem Antippen neu geladen; speichere offene Eingaben vorher. Gespeicherte Notizen und Downloads werden dabei nicht gelöscht.</p><p>Die Anzeige prüft die Website-Version. Eine Aktualisierung der installierten App erhältst du weiterhin im App Store oder bei Google Play. Offline-Kurse behalten ihren eigenen Downloadstand; neue Kursinhalte erhältst du im Lernrucksack mit „Auswahl neu herunterladen“.</p></section>
-    <section id="geraete" className={styles.panel}>
-      <h2>Dein Lernkonto auf allen Geräten</h2>
-      <div className={styles.gridThree}>
-        <article><h3><AppIcon name="book" size={22} /> PC und Mac</h3><p>Öffne Jagdlatein im Browser. Über „Konto“ erreichst du deine Kurse, Auswertungen und dein Abo.</p></article>
-        <article><h3><AppIcon name="account" size={22} /> Android</h3><p>Nutze die Jagdlatein-App oder die Website. Melde dich mit derselben Jagdlatein-E-Mail an, die du auf deinen anderen Geräten verwendest.</p></article>
-        <article><h3><AppIcon name="shield" size={22} /> iPhone und iPad</h3><p>In der Jagdlatein-App öffnet „Abo auswählen und bestätigen“ die Apple-Aboübersicht. Im Browser erreichst du die Website.</p></article>
-      </div>
-      <p>Dein bestätigter Lernzugang gehört zu deinem Jagdlatein-Konto. Mit demselben Konto kannst du ihn auf deinen Geräten nutzen; dafür ist kein zweites Abo nötig. Deinen Online-Kursfortschritt findest du unter „Meine Kurse“.</p>
-      <p className={styles.note}>Melde dich in jeder App und jedem Browser separat an. Dein Jagdlatein-Konto und dein Apple- oder PayPal-Account sind unterschiedliche Anmeldungen. Die E-Mail-Adressen dürfen voneinander abweichen; für einen bereits zugeordneten Kauf benötigst du das ursprüngliche Jagdlatein-Konto.</p>
-      <div className={styles.actions}><Link className={styles.primary} href="/konto">Konto und Abo öffnen</Link><Link className={styles.secondary} href="/meine-kurse">Meine Kurse</Link><Link className={styles.secondary} href="/lernen#lernen-suche">Lerninhalte suchen</Link></div>
+  return <LearningToolLayout title="Hilfe zu Jagdlatein" description="Dein Konto, Lernen und Abo auf PC, Mac, Android, iPhone und iPad." className={styles.help} hideCommunity headingOnly>
+    <nav aria-label="Hilfethemen" className={styles.topics}>
+      <a href="#anmelden">Anmelden</a>
+      <a href="#abo">Abo &amp; Zugang</a>
+      <a href="#geraete">Geräte</a>
+      <a href="#kurse">Lernen</a>
+      <a href="#offline">Offline</a>
+      <a href="#aktualisieren">Aktualisieren</a>
+      <a href="#community">Chat &amp; Community</a>
+      <a href="#kontakt">Kontakt &amp; Daten</a>
+      <a href="#wissensquellen">Quellen</a>
+    </nav>
+
+    <section id="anmelden" tabIndex={-1}>
+      <h2>Wie melde ich mich an?</h2>
+      <ol>
+        <li>Gib unter „Anmelden oder Konto erstellen“ deine E-Mail-Adresse ein.</li>
+        <li>Wähle „Bestätigungscode senden“. Bei einem Tippfehler hilft „E-Mail ändern“.</li>
+        <li>Gib den neuesten Code aus deiner E-Mail ein. Er gilt zehn Minuten.</li>
+      </ol>
+      <p>So meldest du dich an oder bestätigst dein neues Konto. Dein bisheriges Konto bleibt erhalten. Dabei schliesst du kein kostenpflichtiges Abo ab.</p>
+      <h3>Kein Code angekommen?</h3>
+      <p>Prüfe den Spamordner. Nach einer Minute kannst du für dieselbe Adresse einen neuen Code anfordern. Bei einem Versandfehler versuche es später erneut oder <a href="#kontakt">schreibe uns</a>.</p>
+      <p>Steht dort „Testumgebung“? Dafür gelten eigene Konten, getrennt von der öffentlichen App. Beachte den Versandhinweis auf der Anmeldeseite.</p>
+      <div className={styles.actions}><Link href="/login?next=%2Fkonto">Zur Anmeldung</Link><Link href="/registrieren?next=%2Fkonto">Konto erstellen</Link></div>
     </section>
-    <section id="kurse" className={styles.panel}><h2>Deinen nächsten Lernschritt finden</h2><p>Unter „Meine Kurse“ suchst du nach deinem Thema und kombinierst Kategorie und Lernstand: begonnen, abgeschlossen oder noch offen. Du kannst zuletzt bearbeitete Kurse zuerst anzeigen oder alphabetisch sortieren. Über „Weitere Kurse anzeigen“ erweiterst du die Auswahl.</p><p>Der Fortschrittsbalken zeigt gespeicherte Antworten auf Quizfragen. „Abgeschlossen“ bedeutet, dass alle Fragen beantwortet wurden; das beste Ergebnis zeigt separat, wie viele Antworten richtig waren. Über „Weiterlernen“ oder „Kurs wiederholen“ öffnest du den passenden Kurs.</p><p>Die gemeinsame Lernsuche findet zusätzlich Wildarten, Fachbegriffe, Praxisübungen und Lernwerkzeuge. Suchbegriff, Filter und Ergebnisseite bleiben im Link erhalten. Mit „Link zu dieser Suche“ kannst du die Auswahl erneut öffnen oder teilen.</p><div className={styles.actions}><Link className={styles.primary} href="/meine-kurse">Meine Kurse öffnen</Link><Link className={styles.secondary} href="/lernen#lernen-suche">Alle Lernangebote suchen</Link><Link className={styles.secondary} href="/auswertungen">Auswertungen ansehen</Link></div></section>
-    <section className={styles.panel}><h2>Wir helfen dir weiter</h2><p>Schreibe an <a href="mailto:info@jagdlatein.de">info@jagdlatein.de</a>. Beschreibe, was du öffnen möchtest und welche Meldung erscheint. Nenne bei der iOS-App möglichst auch die App-Version. Bitte sende keine Passwörter, Anmeldecodes oder Zahlungsdaten.</p></section>
-    <section id="anmelden" className={styles.panel}><h2>Anmelden und registrieren</h2><p>Unter „Anmelden oder Konto erstellen“ gibst du deine E-Mail-Adresse ein und wählst „Bestätigungscode senden“. Mit dem Code meldest du dich an oder bestätigst dein neues Konto. Dein bestehendes Konto bleibt erhalten. Registrierung und Anmeldung schließen kein kostenpflichtiges Abo ab.</p><p>Ein Anmeldecode gilt zehn Minuten. Prüfe auch den Spamordner. Nach einer Code-Anforderung wartet die Seite eine Minute, bevor du einen neuen Code für dieselbe Adresse anfordern kannst. Verwende immer den neuesten Code. Über „E-Mail ändern“ kannst du einen Tippfehler korrigieren.</p><p>Meldet die App einen Versandfehler, versuche es später erneut oder kontaktiere uns. Bei „Testumgebung“ sind die Konten von der öffentlichen App getrennt; beachte den Versandhinweis auf der Anmeldeseite.</p><div className={styles.actions}><Link className={styles.secondary} href="/login?next=%2Fkonto">Zur Anmeldung</Link><Link className={styles.secondary} href="/registrieren?next=%2Fkonto">Konto erstellen</Link></div></section>
-    <section id="abo" className={styles.panel}><h2>Abo auswählen und Zugang prüfen</h2><p>Öffne „Konto“ und dort „Abo auswählen und bestätigen“. In der iPhone-/iPad-App erscheint die Apple-Aboübersicht, auf der Website und unter Android der PayPal-Abschluss. Du bestätigst das Angebot selbst beim Zahlungsanbieter.</p><p>Apple beziehungsweise PayPal zeigt die geltenden Bedingungen, den Monatspreis und eine mögliche Probezeit vor deiner Zustimmung. Dein Abo verlängert sich automatisch, bis du es beim jeweiligen Anbieter kündigst.</p><p>Ist die Bestätigung bei PayPal verzögert, wähle „Zugang erneut prüfen“. Dabei wird derselbe Abschluss geprüft. Sobald dein Zugang aktiv ist, kannst du direkt weiterlernen.</p><a className={styles.secondary} href="/preise">Aboübersicht öffnen</a></section>
-    <section className={styles.panel}><h2>Käufe wiederherstellen</h2><p>Öffne „Abo und Käufe“ und wähle „Käufe wiederherstellen“. Du brauchst das Jagdlatein-Konto, dem der Kauf ursprünglich zugeordnet wurde, und den passenden Apple-Account. Die Wiederherstellung löst keinen neuen Kauf aus.</p><p>Ist der Button gesperrt, prüfe zuerst deine Jagdlatein-Anmeldung. Bei einer vorübergehend fehlenden Verbindung lade die Übersicht erneut. Ein abgelaufenes oder erstattetes Abo erhält durch die Wiederherstellung keinen neuen Zugangszeitraum.</p></section>
-    <section className={styles.panel}><h2>Abo verwalten oder kündigen</h2><p>Ein Apple-Abo verwaltest du über „Apple-Abos verwalten“ in der App oder in den Apple-Einstellungen unter deinem Account und „Abonnements“. Nach einer Kündigung bleibt ein noch gültiger Zugangszeitraum bis zu seinem bestätigten Ende nutzbar.</p><p>Ein auf der Website abgeschlossenes PayPal-Abo verwaltest du unter „Mein Konto“ beziehungsweise bei PayPal. Die Abrechnung bleibt beim Anbieter, bei dem du das Abo abgeschlossen hast.</p><Link className={styles.secondary} href="/konto">Mein Konto öffnen</Link></section>
-    <section id="offline" className={styles.panel}><h2>Offline-Lernrucksack</h2><p>Im Lernrucksack kannst du unterstützte Lernkurse bewusst auf dem aktuellen Gerät speichern. Die Seite prüft zuerst, ob dein Browser oder deine App die dafür nötigen Funktionen bereitstellt. Werden Downloads nicht unterstützt, kannst du mit Internetverbindung weiterlernen.</p><p>Ein Paket bleibt auf dem Gerät, auf dem du es heruntergeladen hast. Für ein anderes Gerät musst du es dort separat speichern. Die bestätigte Offline-Laufzeit steht im Paket; nach ihrem Ende ist wieder eine Online-Prüfung nötig. Ein lokal gespeichertes Paket ersetzt kein gültiges Abo.</p><Link className={styles.secondary} href="/lernen/offline-rucksack">Lernrucksack öffnen</Link></section>
-    <section className={styles.panel}><h2>Konto und persönliche Daten löschen</h2><p>Die direkte Kontolöschung findest du nach ihrer Freischaltung unter „Mein Konto“. Dort bestätigst du deine Anmeldung erneut und die angezeigten Löschhinweise. Du kannst uns auch unter <a href="mailto:info@jagdlatein.de?subject=Kontol%C3%B6schung">info@jagdlatein.de</a> kontaktieren.</p><p>Die Kontolöschung kündigt ein laufendes Apple- oder PayPal-Abo nicht automatisch. Verwalte und kündige es zuvor beim jeweiligen Anbieter. Lokal gespeicherte Daten auf anderen Geräten werden durch die Serverlöschung nicht automatisch entfernt.</p><Link className={styles.secondary} href="/datenschutz">Datenschutzhinweise</Link></section>
-    <section id="community" className={styles.panel}><h2>Lernfragen und Community</h2><p>Für Fragen zu Lerninhalten und zum Jagdrecht öffnest du unten rechts das Jagdlatein-Symbol. Bei Rechtsfragen verwendet der Chat die ausgewählte Prüfungsregion und zeigt die amtlichen Originalquellen zu einer belegten Antwort.</p><p>Suche und Wissenskanäle findest du unten im „Menü“ unter „Community durchsuchen“. Gib dort deinen Suchbegriff ein. Mit Enter oder „Treffer anzeigen“ schließt sich das Menü und du gelangst zu den passenden Themen. „Weitere Filter“ grenzt die Auswahl ein. Über „Austausch starten“ eröffnest du ein Thema. Unter einem bestehenden Beitrag kannst du eine „Antwort schreiben“. Deinen öffentlichen Lernnamen wählst du einmal vor deinem ersten Beitrag.</p><p>Neue Themen und Antworten reichen Lernende zunächst zur Prüfung ein. Bis zur Freigabe sehen nur du und die Moderation deinen Beitrag. Unter „Meine Einreichungen“ findest du deine noch offenen oder nicht freigegebenen Beiträge. Bei der Prüfung wird auch dein öffentlich angezeigter Lernname berücksichtigt.</p><p>Eine Freigabe bestätigt die Einhaltung der Community-Regeln und ist kein fachliches Prüfsiegel. Prüfe Aussagen anhand verlässlicher Quellen. Bei einem problematischen Beitrag öffne „Beitrag melden oder Nutzer blockieren“ und wähle die passende Aktion. Unter „Menü“ → „Community auswählen“ → „Blockierte Nutzer“ kannst du eine Blockierung aufheben. Du kannst uns auch direkt per E-Mail kontaktieren.</p><Link className={styles.primary} href="/community">Community öffnen</Link></section>
-    <section id="wissensquellen" className={styles.panel}><h2>Wissen nachvollziehbar prüfen</h2><p>Jagdlatein gleicht neue und überarbeitete Sachangaben mit mehreren unabhängigen, geeigneten Fachquellen ab. Entscheidend ist, welche konkrete Aussage eine Quelle stützt. Zwei Links derselben Organisation sind noch keine unabhängige Bestätigung. Bei regionalen Rechtsfragen gehört die geltende amtliche Grundlage dazu.</p><p>Zu Fotos und Videos findest du Motiv, Urheber und Nutzungsrechte. Wir trennen sichtbare Beobachtung von Interpretation. Bei wissenschaftlichen Zahlen nennen wir die Originaldaten, Zeitraum, Einheit und Grenzen der Auswertung; eine zweite Erklärung ist keine zweite Messung.</p><p>Die Quellenpflege bezieht auch bestehende Inhalte ein. Ein Datum bei einem Abschnitt bezeichnet dessen dokumentierten Prüfstand und keine vollständige Neuprüfung der gesamten App. Falls dir eine widersprüchliche Aussage auffällt, nenne uns bitte die Seite und den betreffenden Satz unter <a href="mailto:info@jagdlatein.de?subject=Hinweis%20zu%20einem%20Lerninhalt">info@jagdlatein.de</a>.</p></section>
-    <section className={styles.panel}><h2>Eine kurze Wiederholung</h2><p>„Deine fünf Minuten Wissen“ stellt bis zu acht Kursfragen zusammen. Fällige Fehler und Wiederholungen aus deinem lokalen Verlauf kommen zuerst. Du kannst ein Thema auswählen und dir nach jeder Antwort die Erklärung und passende Lektion ansehen.</p><p>Der Verlauf beginnt mit deinen künftigen Antworten aus ausführlichen Kursen und deren Quizfragen. Er bleibt auf diesem Gerät, wird beim Logout entfernt und verändert deinen gespeicherten Kursabschluss nicht.</p><Link href="/lernen/fuenf-minuten">Kurze Wissensrunde öffnen</Link></section>
+
+    <section id="abo" tabIndex={-1}>
+      <h2>Wie bekomme ich Zugang?</h2>
+      <p>Öffne „Konto“ und wähle „Abo auswählen und bestätigen“. Auf iPhone und iPad öffnet die App die Apple-Aboübersicht. Auf der Website und unter Android geht es zu PayPal.</p>
+      <p>Vor deiner Bestätigung siehst du beim Anbieter den Monatspreis, die Bedingungen und eine mögliche Probezeit. <strong>Dein Abo verlängert sich automatisch, bis du es dort kündigst.</strong></p>
+      <div className={styles.actions}><a href="/preise">Aboübersicht öffnen</a></div>
+      <h3>PayPal hat noch nicht bestätigt?</h3>
+      <p>Wähle „Zugang erneut prüfen“. Das prüft denselben Abschluss. Sobald dein Zugang aktiv ist, kannst du weiterlernen.</p>
+      <h3>Apple-Käufe wiederherstellen</h3>
+      <p>Öffne „Abo und Käufe“ und wähle „Käufe wiederherstellen“. Melde dich mit dem ursprünglichen Jagdlatein-Konto und dem passenden Apple-Account an.</p>
+      <p>Ist die Auswahl gesperrt? Prüfe deine Jagdlatein-Anmeldung. Lade die Übersicht neu, sobald du wieder Internet hast. Du kaufst dabei nichts neu. Abgelaufene oder erstattete Abos verlängern sich dadurch nicht.</p>
+      <h3>Abo verwalten oder kündigen</h3>
+      <p>Die Abrechnung bleibt beim Anbieter, bei dem du das Abo abgeschlossen hast.</p>
+      <ul>
+        <li><strong>Apple</strong> · Öffne „Apple-Abos verwalten“ in der App oder „Abonnements“ unter deinem Account in den Apple-Einstellungen. Nach einer Kündigung bleibt dein gültiger Zugang bis zum bestätigten Ende nutzbar.</li>
+        <li><strong>PayPal</strong> · Dein auf der Website abgeschlossenes Abo verwaltest du unter „Mein Konto“ oder bei PayPal.</li>
+      </ul>
+      <div className={styles.actions}><Link href="/konto">Mein Konto öffnen</Link></div>
+    </section>
+
+    <section id="geraete" tabIndex={-1}>
+      <h2>Brauche ich pro Gerät ein Abo?</h2>
+      <p><strong>Nein. Dein bestätigter Lernzugang gilt für dein Jagdlatein-Konto.</strong> Melde dich in jeder App und jedem Browser einzeln mit derselben Jagdlatein-E-Mail an.</p>
+      <ul>
+        <li><strong>PC und Mac</strong> · Öffne Jagdlatein im Browser. Unter „Konto“ findest du Kurse, Auswertungen und Abo.</li>
+        <li><strong>Android, iPhone und iPad</strong> · Nutze die App oder die Website.</li>
+      </ul>
+      <p>Apple und PayPal haben eigene Anmeldungen. Ihre E-Mail-Adressen dürfen von deiner Jagdlatein-Adresse abweichen. Für einen zugeordneten Kauf brauchst du das ursprüngliche Jagdlatein-Konto.</p>
+      <div className={styles.actions}><Link href="/konto">Konto und Abo öffnen</Link><Link href="/meine-kurse">Meine Kurse</Link><Link href="/lernen#lernen-suche">Lerninhalte suchen</Link></div>
+    </section>
+
+    <section id="kurse" tabIndex={-1}>
+      <h2>Wo lerne ich weiter?</h2>
+      <p>In „Meine Kurse“ siehst du deinen Online-Fortschritt. Öffne deinen Kurs mit „Weiterlernen“ oder „Kurs wiederholen“.</p>
+      <p>Suche nach einem Thema oder filtere nach Kategorie und Lernstand. Du kannst begonnene, abgeschlossene oder offene Kurse anzeigen. Sortiere alphabetisch oder nach letzter Bearbeitung. „Weitere Kurse anzeigen“ verlängert die Liste.</p>
+      <p><strong>„Abgeschlossen“ heisst, dass du alle Fragen beantwortet hast.</strong> Der Balken zeigt, wie viele Quizantworten gespeichert sind. Dein bestes Ergebnis zeigt die Zahl der richtigen Antworten.</p>
+      <p>Die Lernsuche findet auch Wildarten, Fachbegriffe, Praxisübungen und Lernwerkzeuge. Mit „Link zu dieser Suche“ kannst du die Suche teilen oder später öffnen. Suchbegriff, Filter und Ergebnisseite bleiben erhalten.</p>
+      <div className={styles.actions}><Link href="/meine-kurse">Meine Kurse öffnen</Link><Link href="/lernen#lernen-suche">Alle Lernangebote suchen</Link><Link href="/auswertungen">Auswertungen ansehen</Link></div>
+      <h3>Kurz wiederholen</h3>
+      <p>„Deine fünf Minuten Wissen“ bietet bis zu acht Kursfragen. Fällige Fehler und Wiederholungen aus deinem Verlauf kommen zuerst. Wähle ein Thema. Nach jeder Antwort kannst du die Erklärung und die passende Lektion öffnen.</p>
+      <p>Dein Verlauf beginnt mit den nächsten Antworten aus ausführlichen Kursen und ihren Quizfragen. Er bleibt auf diesem Gerät und wird beim Abmelden gelöscht. Dein gespeicherter Kursabschluss bleibt gleich.</p>
+      <div className={styles.actions}><Link href="/lernen/fuenf-minuten">Kurze Wissensrunde öffnen</Link></div>
+    </section>
+
+    <section id="offline" tabIndex={-1}>
+      <h2>Wie lerne ich ohne Internet?</h2>
+      <p>Im <strong>Offline-Lernrucksack</strong> speicherst du verfügbare Kurse auf diesem Gerät. Lade sie auf jedem weiteren Gerät separat herunter.</p>
+      <p>Der Lernrucksack prüft zuerst, ob deine App oder dein Browser Downloads unterstützt. Falls das nicht geht, kannst du online weiterlernen.</p>
+      <p>Im Paket steht, wie lange du es offline nutzen kannst. Danach ist wieder eine Online-Prüfung nötig. Ein Download ersetzt kein gültiges Abo.</p>
+      <div className={styles.actions}><Link href="/lernen/offline-rucksack">Lernrucksack öffnen</Link></div>
+    </section>
+
+    <section id="aktualisieren" tabIndex={-1}>
+      <h2>Wie lade ich die neue Version?</h2>
+      <ul>
+        <li><strong>Website</strong> · Speichere offene Eingaben. Unten im „Menü“ siehst du den Stand und „Seite neu laden“. Bei einer anderen veröffentlichten Version erscheint „Neue Version laden“. Erst wenn du darauf tippst, lädt die Seite neu. Gespeicherte Notizen und Downloads bleiben erhalten.</li>
+        <li><strong>Installierte App</strong> · Nutze den App Store oder Google Play. Der Stand im Menü gilt nur für die Website.</li>
+        <li><strong>Offline-Kurse</strong> · Sie behalten ihren Downloadstand. Wähle im Lernrucksack „Auswahl neu herunterladen“, um neue Kursinhalte zu erhalten.</li>
+      </ul>
+    </section>
+
+    <section id="community" tabIndex={-1}>
+      <h2>Wo stelle ich eine Frage?</h2>
+      <p>Tippe unten rechts auf das Jagdlatein-Symbol. Der Chat hilft bei Lernfragen. Bei Rechtsfragen nutzt er deine gewählte Prüfungsregion und zeigt zu belegten Antworten die amtlichen Originalquellen.</p>
+      <h3>Mit anderen lernen</h3>
+      <ol>
+        <li>Öffne unten „Menü“ und „Community durchsuchen“. Dort findest du die Suche und die Wissenskanäle.</li>
+        <li>Gib einen Begriff ein. Mit Enter oder „Treffer anzeigen“ schliesst sich das Menü und du siehst die Themen. „Weitere Filter“ grenzt die Suche ein.</li>
+        <li>Wähle „Austausch starten“ oder unter einem Beitrag „Antwort schreiben“. Vor deinem ersten Beitrag wählst du einmal deinen öffentlichen Lernnamen.</li>
+      </ol>
+      <p>Die Moderation prüft neue Themen, Antworten und deinen Lernnamen. Bis zur Freigabe sehen nur du und die Moderation deinen Beitrag. Offene oder nicht freigegebene Beiträge findest du unter „Meine Einreichungen“.</p>
+      <p>Die Freigabe betrifft die Community-Regeln. Sie bestätigt keine fachliche Richtigkeit. Prüfe Aussagen anhand verlässlicher Quellen.</p>
+      <h3>Beitrag melden oder Nutzer blockieren</h3>
+      <p>Öffne beim Beitrag „Beitrag melden oder Nutzer blockieren“ und wähle die passende Aktion. Eine Blockierung hebst du unter „Menü“ → „Community auswählen“ → „Blockierte Nutzer“ auf. Du kannst uns auch per E-Mail kontaktieren.</p>
+      <div className={styles.actions}><Link href="/community">Community öffnen</Link></div>
+    </section>
+
+    <section id="kontakt" tabIndex={-1}>
+      <h2>Wie erreiche ich euch?</h2>
+      <p>Schreibe an <a href="mailto:info@jagdlatein.de">info@jagdlatein.de</a>. Was möchtest du öffnen? Welche Meldung erscheint? Nenne bei der iOS-App möglichst auch die App-Version.</p>
+      <p><strong>Bitte sende keine Passwörter, Anmeldecodes oder Zahlungsdaten.</strong></p>
+      <h3>Konto und persönliche Daten löschen</h3>
+      <p>Die Kontolöschung kündigt ein laufendes Apple- oder PayPal-Abo nicht automatisch. Verwalte und kündige es zuvor beim jeweiligen Anbieter. Lokal gespeicherte Daten auf anderen Geräten werden durch die Serverlöschung nicht automatisch entfernt.</p>
+      <p>Die direkte Kontolöschung findest du nach ihrer Freischaltung unter „Mein Konto“. Dort bestätigst du deine Anmeldung erneut und die angezeigten Löschhinweise. Du kannst uns auch unter <a href="mailto:info@jagdlatein.de?subject=Kontol%C3%B6schung">info@jagdlatein.de</a> kontaktieren.</p>
+      <div className={styles.actions}><Link href="/datenschutz">Datenschutzhinweise</Link></div>
+    </section>
+
+    <section id="wissensquellen" tabIndex={-1}>
+      <h2>Wie prüft Jagdlatein das Wissen?</h2>
+      <p>Wir prüfen neue und überarbeitete Aussagen mit mehreren geeigneten, unabhängigen Fachquellen. Entscheidend ist, was die einzelne Quelle belegt. Zwei Links derselben Organisation zählen nicht als unabhängige Bestätigung. Bei regionalen Rechtsfragen gehört die geltende amtliche Grundlage dazu.</p>
+      <p>Bei Fotos und Videos nennen wir Motiv, Urheber und Nutzungsrechte. Wir trennen Beobachtung und Deutung. Bei wissenschaftlichen Zahlen nennen wir Originaldaten, Zeitraum, Einheit und Grenzen der Auswertung. Eine zweite Erklärung ist keine zweite Messung.</p>
+      <p>Wir prüfen auch bestehende Inhalte. Das Datum gilt für den jeweiligen Abschnitt. Es sagt nichts über den Prüfstand der gesamten App aus.</p>
+      <p>Hast du einen Widerspruch gefunden? Schicke uns die Seite und den Satz an <a href="mailto:info@jagdlatein.de?subject=Hinweis%20zu%20einem%20Lerninhalt">info@jagdlatein.de</a>.</p>
+    </section>
   </LearningToolLayout>;
 }

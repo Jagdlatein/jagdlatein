@@ -196,13 +196,17 @@ test('All1755 existing cards including the116 starter objects retain full fields
   for (const file of ['lib/learning-flashcards.js', 'components/LearningFlashcards.js', 'lib/ranked-quiz-server.js', 'app/quiz-app/run/page.jsx']) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /lesson-photos-server|LessonPhotos|lessonPhotos/);
 });
 
-test('All198 real SSG routes retain their seven exact former props and pass only their own new photo map as the eighth prop', () => {
+test('All 198 real SSG routes retain the seven original props and add only their own photo map and shorter question titles', () => {
   const page = load('pages/kurse/[slug].js'), baseline = old('pages/kurse/[slug].js');
   assert.deepEqual(page.getStaticPaths(), baseline.getStaticPaths());
   for (const module of learningModules) {
     const result = page.getStaticProps({ params: { slug: module.id } }), previous = baseline.getStaticProps({ params: { slug: module.id } });
-    assert.deepEqual(Object.keys(result.props), ['module', 'flashcards', 'wildlifeLinks', 'miniCourseLinks', 'glossaryLinks', 'oralExamLinks', 'practiceLinks', 'lessonPhotos']);
-    const { lessonPhotos, ...oldProps } = result.props;
+    assert.deepEqual(Object.keys(result.props), ['module', 'questionTitles', 'flashcards', 'wildlifeLinks', 'miniCourseLinks', 'glossaryLinks', 'oralExamLinks', 'practiceLinks', 'lessonPhotos']);
+    const { lessonPhotos, questionTitles, ...oldProps } = result.props;
+    for (const [id, text] of Object.entries(questionTitles)) {
+      assert.ok(module.questions.some(question => question.id === id));
+      assert.equal(typeof text, 'string');
+    }
     // Only the new audio metadata field is absent from the historical links;
     // retain every other field and compare all seven former props completely.
     const former = { ...oldProps, module: formerCourse(oldProps.module),

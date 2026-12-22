@@ -110,7 +110,11 @@ export default function DailyReview({ pool: suppliedPool, catalog }) {
         <MenuChoice label="Thema" id="review-category" value={category ?? "invalid"} disabled={!ready} aria-controls="review-content" onChange={event => select(mode || "gemischt", event.target.value)}>
           {category === null && <option value="invalid" disabled>Thema wählen</option>}<option value="">Alle</option>{available.map(item => <option key={item.slug} value={item.slug}>{item.title}</option>)}
         </MenuChoice>
-        <p className={styles.muted}>Gemischt ergänzt neue Fragen. Fällig enthält nur Wiederholungen, deren Zeitpunkt erreicht ist. Fehler übt zuletzt falsche Antworten auch vor ihrer Fälligkeit.</p>
+        <ul className={styles.muted}>
+          <li><strong>Gemischt</strong> verbindet Wiederholungen mit neuen Fragen.</li>
+          <li><strong>Fällig</strong> zeigt nur Fragen, die jetzt wieder dran sind.</li>
+          <li><strong>Fehler</strong> lässt dich die zuletzt falsch beantworteten Fragen sofort üben.</li>
+        </ul>
         {navigationError && <p role="alert">{navigationError}</p>}
       </section>
     </PageMenu>
@@ -254,10 +258,6 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
   const mistakes = round?.finished ? round.questions.filter((item, index) => !item.correct.includes(round.selections[index])) : [];
   const sourceQuestions = round?.finished ? mistakes : question && round.selected !== null ? [question] : [];
   return <>
-    <section className={styles.panel}>
-      <p>Eine kurze Runde mit bis zu acht Fragen aus den ausführlichen Kursen. Du bestimmst das Tempo; fünf Minuten sind eine Orientierung.</p>
-      <p className={styles.muted}>Auf diesem Gerät: fällige Fehler und Wiederholungen kommen zuerst. „Gemischt“ ergänzt neue Fragen aus wechselnden Bereichen. Antworten aus ausführlichen Kursen und deren Quizfragen fließen ab jetzt ein. Frühere Antworten werden nicht nachträglich übernommen.</p>
-    </section>
     {load.phase === "cleared" ? <section className={styles.panel}>
       <h2 id="review-question-title" tabIndex={-1} ref={heading}>Die vorherige Runde wurde geschlossen</h2>
       <p>Der Wiederholungsverlauf oder dein Konto wurde an anderer Stelle geändert. Starte bei Bedarf eine neue Runde.</p>
@@ -285,15 +285,23 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
     </section> : question ? <section className={styles.panel}>
       <p className={`${styles.eyebrow} ${styles.reviewContext}`}>{question.reason}{questionCategory ? ` · ${questionCategory}` : ""}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · Frage {round.index + 1} von {round.questions.length}</p>
       <h2 id="review-question-title" ref={heading} tabIndex={-1}>{question.q}</h2>
-      <div className={styles.choices}>{question.answers.map(answer => <button type="button" key={answer.id} className={`${styles.choice} ${round.selected !== null && question.correct.includes(answer.id) ? styles.correct : round.selected === answer.id ? styles.wrong : ""}`} disabled={disabled || round.selected !== null} aria-pressed={round.selected === answer.id} onClick={() => choose(answer.id)}>{answer.text}</button>)}</div>
+      {round.index === 0 && round.selected === null && <p className={styles.muted}>Wähle eine Antwort. Es gibt kein Zeitlimit.</p>}
+      <div className={styles.choices} role="group" aria-labelledby="review-question-title">{question.answers.map(answer => <button type="button" key={answer.id} className={`${styles.choice} ${round.selected !== null && question.correct.includes(answer.id) ? styles.correct : round.selected === answer.id ? styles.wrong : ""}`} disabled={disabled || round.selected !== null} aria-pressed={round.selected === answer.id} onClick={() => choose(answer.id)}>{answer.text}</button>)}</div>
       {round.selected !== null && <div className={styles.feedback}><div role="status"><h3>{question.correct.includes(round.selected) ? "Richtig" : "Noch einmal nachlesen"}</h3><p>{question.explain}</p></div>
         {question.reading && <section className={styles.reviewReading} aria-labelledby={`reading-${question.id}`}><h3 id={`reading-${question.id}`}>Wissen dazu</h3>{renderReviewReading(question.reading)}</section>}
         <Link href={question.href}>In „{question.courseTitle}“ weiterlesen</Link></div>}
       {round.selected !== null && <button type="button" className={styles.primary} disabled={disabled} onClick={advance}>{round.index + 1 === round.questions.length ? "Runde abschließen" : "Nächste Frage"}</button>}
-    </section> : <p>{mode === "faellig" ? "Auf diesem Gerät sind für dieses Thema gerade keine Fragen fällig." : mode === "fehler" ? "Auf diesem Gerät gibt es für dieses Thema gerade keine offenen Fehler." : "Für dieses Thema sind noch keine Fragen in der kurzen Runde verfügbar."}</p>}
+    </section> : <p>{mode === "faellig" ? "Auf diesem Gerät sind für dieses Thema gerade keine Fragen fällig." : mode === "fehler" ? "Auf diesem Gerät gibt es für dieses Thema gerade keine offenen Fehler." : "Für dieses Thema sind noch keine Fragen in der kurzen Runde verfügbar."} {mode === "gemischt" ? "Wähle im Menü ein anderes Thema." : "Zum Weiterüben wähle im Menü «Gemischt»."}</p>}
     {notice && <p role="status">{notice}</p>}
     <details className={styles.panel}><summary>Wie die Wiederholung funktioniert</summary>
-      <p>Eine falsche Antwort wird nach zehn Minuten fällig. Nach richtigen Antworten folgen Abstände von einem, drei, sieben, vierzehn und dreißig Tagen. „Gemischt“ ergänzt bei Bedarf neue oder noch nicht fällige Fragen; „Fällig“ füllt nicht auf. „Fehler“ enthält nur zuletzt falsch beantwortete Fragen und erlaubt bewusst früheres Üben. Das ist eine einfache Lernhilfe, kein wissenschaftlich optimaler Zeitplan.</p>
+      <p>In jeder Runde übst du mit bis zu acht Fragen aus den ausführlichen Kursen. Fünf Minuten sind ein Richtwert. Du bestimmst das Tempo.</p>
+      <p>Auf diesem Gerät kommen fällige Fehler und Wiederholungen zuerst. «Gemischt» ergänzt bei Bedarf neue Fragen aus wechselnden Bereichen oder Fragen, die erst später fällig sind. «Fällig» füllt die Runde nicht auf. Mit «Fehler» kannst du nur zuletzt falsch beantwortete Fragen üben, auch früher als geplant.</p>
+      <ul>
+        <li><strong>Falsch beantwortet</strong> – die Frage ist nach zehn Minuten wieder fällig.</li>
+        <li><strong>Richtig beantwortet</strong> – die Abstände wachsen auf 1, 3, 7, 14 und 30 Tage.</li>
+      </ul>
+      <p>Das ist eine einfache Lernhilfe, kein wissenschaftlich optimaler Zeitplan.</p>
+      <p>Deine Antworten in den ausführlichen Kursen und ihren Quizfragen zählen ab jetzt mit. Frühere Antworten werden nicht nachträglich übernommen.</p>
       <p>Gespeichert werden nur Fragenkennungen, Antwortzählungen, Fehlerzahl, Zeitpunkt und nächste Wiederholung auf diesem Gerät. Kein gewählter Antworttext und keine E-Mail-Adresse. Der Verlauf wird nicht ins Konto übertragen und beim Logout oder der Kontolöschung auf diesem Gerät entfernt.</p>
       <p>Zum Laden der Runde werden nur die Kennungen der bis zu acht ausgewählten Fragen übermittelt. Dein Verlauf und deine gewählten Antworten bleiben auf dem Gerät.</p>
       <ul>{reviewMethodSources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a><p>{source.supports}</p></li>)}</ul>

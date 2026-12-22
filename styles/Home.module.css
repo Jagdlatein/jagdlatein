@@ -1,17 +1,18 @@
-.main { background: radial-gradient(ellipse at 90% 10%, #f4e7bf 0, transparent 45%), linear-gradient(180deg, #faf8f1, #f4efe3); min-height: 100vh; padding: clamp(32px, 6vw, 70px) 20px 48px; color: #3e321b; }
+.main { background: radial-gradient(ellipse at 90% 10%, #f4e7bf 0, transparent 45%), linear-gradient(180deg, #faf8f1, #f4efe3); min-height: 100vh; padding: clamp(20px, 4vw, 44px) 20px 48px; color: #3e321b; }
 .wrap { max-width: 940px; margin: 0 auto; }
-.eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: #806a35; }
-.title { margin: 0 0 14px; font-size: clamp(40px, 7vw, 64px); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
-.sub { max-width: 630px; font-size: clamp(17px, 3vw, 20px); line-height: 1.65; margin: 0 0 26px; color: #6f664f; }
+.eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: #806a35; }
+.title { margin: 0 0 8px; font-size: clamp(40px, 7vw, 64px); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
+.sub { max-width: 630px; font-size: clamp(17px, 3vw, 20px); line-height: 1.5; margin: 0 0 18px; color: #6f664f; }
 .btnRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(288px, 36%);
-  gap: 8px 24px;
+  gap: 4px 24px;
   align-items: center;
-  margin-bottom: 30px;
+  margin-bottom: 18px;
 }
-.account, .social { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.account, .social { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; }
 .appInfo {
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   justify-self: center;
@@ -24,38 +25,22 @@
 .appInfo:hover { text-decoration: underline; }
 .appInfo svg { flex-shrink: 0; }
 @media (max-width: 780px) {
-  .btnRow { grid-template-columns: auto minmax(0, 1fr); gap: 14px 10px; max-width: 376px; margin-bottom: 26px; }
-  .account, .btnRow nav { grid-column: 1 / -1; }
-  .appInfo { justify-self: end; font-size: 14px; }
-}
-@media (max-width: 370px) {
-  .social { gap: 6px; }
-  .social .iconButton { width: 44px; height: 44px; flex-basis: 44px; }
-  .appInfo svg { display: none; }
-}
-@media (max-width: 305px) {
-  .btnRow { grid-template-columns: minmax(0, 1fr); }
-  .appInfo { justify-self: start; }
+  .btnRow { grid-template-columns: minmax(0, 1fr); max-width: 376px; margin-bottom: 12px; }
+  .account { margin-bottom: 8px; }
+  .appInfo { grid-column: 1; }
 }
 .btnPrimary, .btnGhost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 20px; border-radius: 13px; font: inherit; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer; }
 .btnPrimary { background: #caa53b; border: 1px solid #b69332; color: #3e321b; }
 .btnPrimary:hover { background: #d6b44e; }
-.btnGhost { background: #ffffffbf; border: 1px solid #e0c989; color: #796021; }
-.btnGhost:hover { background: #fbf1d5; border-color: #b7984d; }
-.iconButton { width: 48px; height: 48px; flex: 0 0 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 13px; border: 1px solid #d8d0b7; background: #fffdf6; color: #796021; text-decoration: none; }
-.iconButton svg { fill: currentColor; width: 22px; height: 22px; }
-.iconButton:hover { background: #f5e7bf; border-color: #b7984d; }
-.learningCard { display: flex; align-items: center; gap: 28px; padding: clamp(24px, 4vw, 42px); border: 1px solid #b69332; border-radius: 26px; background: linear-gradient(125deg, #efdfa1, #d5ae43 56%, #caa53b); color: #3e321b; text-decoration: none; box-shadow: 0 12px 32px #8b6a211a; transition: box-shadow .2s, border-color .2s; }
-.learningCard:hover { border-color: #a88d48; box-shadow: 0 14px 38px #3e321b2b; }
-.learningIcon { --icon-accent: #aa812b; width: 84px; height: 84px; flex: 0 0 84px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #ad883c66; border-radius: 24px; background: #fffdf64d; color: #6b5420; }
-.learningContent { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.learningContent strong { font-size: clamp(29px, 5vw, 40px); line-height: 1.2; letter-spacing: -.02em; }
-.learningContent > span { line-height: 1.6; }
-.learningLabel { font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #3e321b; }
-.learningAction { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; margin-top: 6px; font-weight: 700; color: #4e3c15; }
-.learningHint { margin: 22px 0 0; color: #6f664f; line-height: 1.7; max-width: 740px; font-size: 15px; }
-.learningCard:focus-visible { outline: 3px solid #aa812b; outline-offset: 4px; }
-.btnPrimary:focus-visible, .btnGhost:focus-visible, .iconButton:focus-visible { outline: 3px solid #796021; outline-offset: 3px; }
-@media (max-width: 620px) { .main { padding-left: 16px; padding-right: 16px; } .learningCard { gap: 16px; align-items: flex-start; } .learningIcon { flex-basis: 54px; width: 54px; height: 54px; border-radius: 16px; } .learningIcon svg { width: 30px; height: 30px; } }
-@media (max-width: 380px) { .learningCard { flex-direction: column; } .btnPrimary, .btnGhost { padding: 12px 14px; } }
-@media (prefers-reduced-motion: reduce) { .learningCard { transition: none; } }
+.btnGhost { padding-inline: 6px; background: none; border: 0; color: #624b18; }
+.btnGhost:hover, .iconButton:hover { text-decoration: underline; text-underline-offset: 4px; }
+.social { margin: 24px 0 0; padding-top: 12px; border-top: 1px solid #d8d0b7; gap: 0 22px; }
+.iconButton { display: inline-flex; min-height: 46px; align-items: center; gap: 8px; color: #624b18; font-weight: 600; font-size: 15px; text-decoration: none; }
+.iconButton svg { fill: currentColor; width: 20px; height: 20px; }
+.appInfo:focus-visible, .btnPrimary:focus-visible, .btnGhost:focus-visible, .iconButton:focus-visible { outline: 3px solid #796021; outline-offset: 4px; }
+@media (max-width: 620px) { .main { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 415px) {
+  .account { gap: 4px 10px; }
+  .btnPrimary { padding-inline: 12px; }
+  .btnGhost { padding-inline: 3px; }
+}

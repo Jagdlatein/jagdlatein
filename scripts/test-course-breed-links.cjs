@@ -160,12 +160,12 @@ test('The real course page shows one short same-window breed link only in its ex
   assert.equal(Links({}), null); assert.equal(Links({ moduleId: expected[0].courseId, lessonId: 'another-lesson' }), null);
 });
 
-test('The complete curriculum, all cards and existing course SSG payload shape remain unchanged', () => {
+test('The complete curriculum and cards stay unchanged and only reviewed question titles join the course props', () => {
   assert.equal(hash(learningModules.map(stripFeatherGrowthAddition)), '2db74f0237e7983eacefd03a86abe19c071e73ebabb83b8da0fd59785b732cd8');
   const cards = load('lib/learning-flashcards.js').getFlashcards();
   assert.equal(hash(cards.filter(card => !isFeatherGrowthCard(card))), 'e01e7e45482cc7eac2d3ab980cd40a0188eabae531e90d712276ccab5bdd44c6');
   const page = load('pages/kurse/[slug].js');
-  for (const module of learningModules) assert.deepEqual(Object.keys(page.getStaticProps({ params: { slug: module.id } }).props).sort(), ['module', 'flashcards', 'wildlifeLinks', 'miniCourseLinks', 'glossaryLinks', 'oralExamLinks', 'practiceLinks', 'lessonPhotos'].sort());
+  for (const module of learningModules) assert.deepEqual(Object.keys(page.getStaticProps({ params: { slug: module.id } }).props).sort(), ['module', 'questionTitles', 'flashcards', 'wildlifeLinks', 'miniCourseLinks', 'glossaryLinks', 'oralExamLinks', 'practiceLinks', 'lessonPhotos'].sort());
   const geneticsCards = cards.filter(card => expected.some(item => item.courseId === card.moduleId));
   assert.equal(geneticsCards.length, 5);
   for (const card of geneticsCards) {

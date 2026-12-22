@@ -252,6 +252,34 @@ test('A card with options checks a single answer, focuses feedback and records o
   } finally { s.cleanup(); }
 });
 
+test('Flashcards guide the current action without giving away a solution or prompting a second answer', async () => {
+  const s = setup({ studyCards: [{ ...cards[0], choices: ['Andere Art', 'Beispielart'] }, cards[1]] });
+  try {
+    await s.settle();
+    const initialWrites = s.writes;
+    assert.deepEqual(JSON.parse(s.saved).cards, {});
+    const card = () => find(s.tree, node => node.type === 'article');
+    assert.match(words(card()), /Antwort auswählen/);
+    assert.doesNotMatch(words(card()), /Erst selbst überlegen|Richtige Antwort|Gewusst/);
+    s.click('Andere Art');
+    assert.doesNotMatch(words(card()), /Antwort auswählen/);
+    assert.match(words(card()), /Richtige Antwort/);
+    assert.ok(find(card(), node => node.props?.role === 'group' && node.props['aria-label'] === 'Freiwillige Selbsteinschätzung'));
+    s.click('Weiter ohne Bewertung');
+    await s.settle();
+    assert.match(words(card()), /Erst selbst überlegen/);
+    assert.doesNotMatch(words(card()), /Antwort auswählen|Zweite Antwort|Gewusst/);
+    s.click('Antwort zeigen');
+    assert.doesNotMatch(words(card()), /Erst selbst überlegen/);
+    s.click('Antwort ausblenden');
+    assert.match(words(card()), /Erst selbst überlegen/);
+    assert.doesNotMatch(words(card()), /Zweite Antwort|Gewusst/);
+    await s.settle();
+    assert.equal(s.writes, initialWrites, 'Changing hints must not record an assessment');
+    assert.deepEqual(JSON.parse(s.saved).cards, {});
+  } finally { s.cleanup(); }
+});
+
 test('Options require a choice while malformed options retain the flashcard flow', async () => {
   const valid = { ...cards[0], choices: ['Andere Art', 'Beispielart'] };
   const duplicate = { ...cards[1], choices: ['Zweite Antwort', ' Zweite Antwort ', 'Andere Antwort'] };

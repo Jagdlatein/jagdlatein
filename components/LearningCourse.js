@@ -37,11 +37,11 @@ function makeRun(questions, mode = "full", answerSeed = 0, lessonPractice = null
     ...(lessonPractice ? { lessonPractice } : {}) };
 }
 
-export default function LearningCourse({ module, flashcards, wildlifeLinks = [], miniCourseLinks = [], glossaryLinks = [], oralExamLinks = [], practiceLinks = [], lessonPhotos = {} }) {
-  return <LearningContent key={module.id} module={module} flashcards={flashcards} wildlifeLinks={wildlifeLinks} miniCourseLinks={miniCourseLinks} glossaryLinks={glossaryLinks} oralExamLinks={oralExamLinks} practiceLinks={practiceLinks} lessonPhotos={lessonPhotos} />;
+export default function LearningCourse({ module, questionTitles, flashcards, wildlifeLinks = [], miniCourseLinks = [], glossaryLinks = [], oralExamLinks = [], practiceLinks = [], lessonPhotos = {} }) {
+  return <LearningContent key={module.id} module={module} questionTitles={questionTitles} flashcards={flashcards} wildlifeLinks={wildlifeLinks} miniCourseLinks={miniCourseLinks} glossaryLinks={glossaryLinks} oralExamLinks={oralExamLinks} practiceLinks={practiceLinks} lessonPhotos={lessonPhotos} />;
 }
 
-function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLinks = [], glossaryLinks = [], oralExamLinks = [], practiceLinks = [], lessonPhotos = {} }) {
+function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [], miniCourseLinks = [], glossaryLinks = [], oralExamLinks = [], practiceLinks = [], lessonPhotos = {} }) {
   const router = useRouter();
   const category = getLearningCategoryByTitle(module.category);
   const media = getLearningMedia(module);
@@ -362,12 +362,12 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
                     const ownAnswer = item.answers.find(answer => answer.id === run.answers[item.id]);
                     const target = mistakeLesson(item);
                     return <li key={item.id}>
-                      <h5>{item.q}</h5>
+                      <h5>{questionTitles?.[item.id] ?? item.q}</h5>
                       {(item.topic === "Recht" || item.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {item.countries.map(code => countryNames[code] || code).join(" · ")}</p>}
                       <p><strong>Deine Antwort:</strong> {ownAnswer ? ownAnswer.text : "Die damalige Auswahl ist nicht zuordenbar."}</p>
                       <p><strong>Richtig ist:</strong> {item.answers.filter(answer => item.correct.includes(answer.id)).map(answer => answer.text).join(", ")}</p>
                       <p>{item.explain}</p>
-                      {target ? <a href={lessonHash(target.id)} className={styles.textButton} onClick={event => openMistakeLesson(event, item)} aria-label={`${item.q}: Lektion ${target.title} nachlesen`}>Lektion nachlesen: {target.title}</a> : <p className={styles.muted}>Für diese Frage ist keine eindeutige passende Lektion hinterlegt.</p>}
+                      {target ? <a href={lessonHash(target.id)} className={styles.textButton} onClick={event => openMistakeLesson(event, item)} aria-label={`${questionTitles?.[item.id] ?? item.q}: Lektion ${target.title} nachlesen`}>Lektion nachlesen: {target.title}</a> : <p className={styles.muted}>Für diese Frage ist keine eindeutige passende Lektion hinterlegt.</p>}
                     </li>;
                   })}</ol>
                 </section>}
@@ -385,7 +385,7 @@ function LearningContent({ module, flashcards, wildlifeLinks = [], miniCourseLin
                 <progress className={styles.progress} value={answered} max={run.questions.length} aria-label={`${answered} von ${run.questions.length} Fragen beantwortet`} />
                 {(question.topic === "Recht" || question.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {question.countries.map(item => countryNames[item] || item).join(" · ")}</p>}
                 {quizCategory && <p className={styles.eyebrow} data-quiz-category="">{subcategory ? <>{quizCategory} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${quizCategory}`}</p>}
-                <h3 id="current-question" className={styles.question}>{question.q}</h3>
+                <h3 id="current-question" className={styles.question}>{questionTitles?.[question.id] ?? question.q}</h3>
                 <div className={styles.answers} role="group" aria-labelledby="current-question">
                   {answerOrder(question.answers, question.id, run.answerSeed).map(answerIndex => {
                     const answer = question.answers[answerIndex];

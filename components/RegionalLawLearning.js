@@ -16,8 +16,8 @@ import quizStyles from "../styles/ResearchForPractice.module.css";
 function ArticleSources({ article }) {
   return <div className={styles.sources}>
     <p>{article.learningReviewed ? "Wortlaut und Lerninhalt abgeglichen" : "Amtlichen Wortlaut eingesehen"}: {article.reviewedOn}. Geltungsbereich: {article.regionName}.</p>
-    {article.effectiveFrom && <p>Diese Normfassung gilt ab {article.effectiveFrom}.</p>}
-    {article.effectiveUntil && <p>Diese Normfassung tritt am {article.effectiveUntil} außer Kraft.</p>}
+    {article.effectiveFrom && <p>Diese Fassung gilt ab {article.effectiveFrom}.</p>}
+    {article.effectiveUntil && <p>Diese Fassung tritt am {article.effectiveUntil} außer Kraft.</p>}
     <ul>{article.sources.map((source, index) => <li key={`${source.url}-${index}`}>
       <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a> · {source.publisher}
       {source.kind === "law" ? " · Rechtsquelle" : " · Erläuterung / Abgleich"}
@@ -35,7 +35,7 @@ function LegalArticle({ article, headingRef }) {
     <blockquote className={styles.original} lang={article.officialLanguage || undefined}>{article.officialText}</blockquote>
     {article.learningReviewed ? <><h3>Verständlich erklärt</h3>
       <p className={styles.explanation}>{article.summary}</p></> :
-      <p className={styles.notice}>Der amtliche Auszug ist zugänglich. Der ergänzende Abgleich für Erklärung und Lernfragen ist noch offen; dazu werden hier noch keine Fragen freigegeben.</p>}
+      <p className={styles.notice}>Den amtlichen Auszug kannst du schon lesen. Der ergänzende Abgleich für Erklärung und Lernfragen ist noch offen. Deshalb gibt es dazu noch keine Fragen.</p>}
   </article>;
 }
 
@@ -111,9 +111,9 @@ function OriginalExamResources({ region, headingRef }) {
     </li>;
   }
   return <section aria-labelledby="original-law-questions"><h2 id="original-law-questions" tabIndex={-1} ref={headingRef}>Originalfragen und Prüfungsunterlagen</h2>
-    <p>Die Links öffnen die unveränderten Veröffentlichungen der zuständigen Herausgeber. Ein Muster ist kein vollständiger Fragenkatalog. Veröffentlichungsstand und Rechtsstand können voneinander abweichen.</p>
+    <p>Die Links führen zu den Originalen der Herausgeber. Ein Muster zeigt nur Beispiele. Seit der Veröffentlichung kann sich das Recht geändert haben.</p>
     {region.examNotes && <p className={styles.notice}>{region.examNotes}</p>}
-    {!hasOfficial && <p className={styles.notice}>Für diese Region ist hier noch kein öffentlich zugänglicher amtlicher Original-Rechtsfragenkatalog bestätigt. Die eigenen Jagdlatein-Lernfragen werden nicht als Originalprüfungsfragen ausgegeben.</p>}
+    {!hasOfficial && <p className={styles.notice}>Hier übst du mit eigenen Fragen von Jagdlatein. Für diese Region konnten wir keinen öffentlich zugänglichen amtlichen Fragenkatalog zum Jagdrecht bestätigen.</p>}
     {originals.length > 0 && <ul className={styles.examList}>{originals.map(resourceItem)}</ul>}
     {requirements.length > 0 && <><h3>Anforderungen und zuständige Prüfungsstelle</h3><ul className={styles.examList}>{requirements.map(resourceItem)}</ul></>}
   </section>;
@@ -366,7 +366,7 @@ export default function RegionalLawLearning({ country, name, regionLabel, region
     </section>}
     {menuStage === "region" && <section aria-labelledby="regional-law-region">
       <h3 id="regional-law-region" tabIndex={-1}>{name} · {regionLabel}</h3>
-      <p className={styles.regionHint}>Wähle eine Leseregion. Dein persönliches Prüfungsprofil bleibt dabei erhalten.</p>
+      <p className={styles.regionHint}>Wähle, für welche Region du lernen möchtest. Dein Prüfungsprofil bleibt unverändert.</p>
       <ul className={styles.choiceList} aria-label="Prüfungsregion auswählen">{regions.map(region => <li key={region.code}><button type="button" disabled={!ready} aria-pressed={selection.region === region.code}
         onClick={() => selectRegion(region.code)}>{region.name}{region.code === "BUND" ? " (Bundesrecht)" : ` (${region.code})`}</button></li>)}</ul>
     </section>}
@@ -421,21 +421,21 @@ export default function RegionalLawLearning({ country, name, regionLabel, region
         {selection.view === "originale" ? <OriginalExamResources region={bundle.region} headingRef={contentHeading} /> : <>
         <p className={styles.scope}><strong>{bundle.region.name}</strong> · {localArticles.length} Gesetzesstellen · {localQuestions.length} eigene Lernfragen
           {bundle.includesFederal ? ` · zusätzlich ${bundle.articles.length - localArticles.length} Gesetzesstellen und ${bundle.questions.length - localQuestions.length} Fragen zum Bundesrecht` : " · nur diese Rechtsebene"}</p>
-        {selection.view !== "wissen" && <p className={styles.hint}>Verfügbare eigene Lernfragen: {bundle.questions.length}{bundle.includesFederal ? " einschließlich Bundesrecht" : " auf dieser Rechtsebene"}. Die genaue regionale Abdeckung steht am Ende.</p>}
-        {bundle.includesFederal && localQuestions.length === 0 && <p className={styles.notice}>Für diese Region sind noch keine eigenen Lernfragen freigegeben. Die Übung enthält derzeit nur das ergänzende Bundesrecht; sie ersetzt keine Vorbereitung auf das regionale Recht.</p>}
+        {selection.view !== "wissen" && <p className={styles.hint}>Verfügbare eigene Lernfragen: {bundle.questions.length}{bundle.includesFederal ? " einschließlich Bundesrecht" : " auf dieser Rechtsebene"}. Mehr zum Umfang findest du unten bei den Quellen.</p>}
+        {bundle.includesFederal && localQuestions.length === 0 && <p className={styles.notice}>Für diese Region sind noch keine eigenen Lernfragen freigegeben. Hier übst du nur Bundesrecht. Bereite dich zusätzlich auf das regionale Recht vor.</p>}
         <div ref={contentHeading} tabIndex={-1} aria-label="Ausgewählter Rechtsinhalt">
         {selection.view === "wissen" ? article ? <LegalArticle article={article} headingRef={articleHeading} /> : <>
           {selection.article && !article && <p role="status">Diese Gesetzesstelle gehört nicht zur aktuellen Auswahl.</p>}
-          <p className={styles.hint}>Wähle {currentTopic ? "die gewünschte Gesetzesstelle" : "dein Thema"} im unteren Menü. Hier erscheint anschließend nur der ausgewählte Inhalt.</p>
+          <p className={styles.hint}>Wähle unten im Menü {currentTopic || query ? "eine Gesetzesstelle" : "ein Thema"}.</p>
         </> : selection.view === "fragen" ? <LegalQuestionCatalog questions={questionPool} articles={bundle.articles} canInteract={live} />
           : questionPool.length > 0 && <ResearchQuestionRound key={`${requestKey}:${selection.topic}:${questionPool.map(question => question.id).join(",")}`}
             questions={questionPool} sources={bundle.sources} title={`Rechtsfragen: ${bundle.region.name}`} sectionId="regional-law-practice"
             notice="Eigene Lernfragen zur gewählten Rechtsebene, keine amtlichen Originalprüfungsfragen. Antworten und Erklärungen beziehen sich auf die jeweils angegebene Norm. Beim Verlassen beginnt die Übungsrunde neu." />}
         </div>
         {((selection.view === "wissen" && !article && !topicArticles.length) || (selection.view !== "wissen" && !questionPool.length)) &&
-          <p className={styles.notice} role="status">{query ? "Kein Treffer in dieser Auswahl. Ändere den Suchbegriff oder das Thema." : "Für diese Auswahl sind noch keine ausreichend belegten Lernabschnitte und Fragen freigegeben. Die amtliche Gesetzessammlung bleibt direkt erreichbar."}</p>}
+          <p className={styles.notice} role="status">{query ? "Kein Treffer in dieser Auswahl. Ändere den Suchbegriff oder das Thema." : "Für diese Auswahl sind noch keine ausreichend belegten Texte und Fragen freigegeben. Die amtliche Gesetzessammlung findest du unten bei den Quellen."}</p>}
         </>}
-        <p className={styles.notice}>Die freigegebenen Abschnitte sind eine gezielte Lernsammlung. Sie bilden noch nicht sämtliche Gesetze, Verordnungen und Prüfungsanforderungen der Region ab.</p>
+        <p className={styles.notice}>Hier findest du ausgewählte Abschnitte. Sie bilden noch nicht sämtliche Gesetze, Verordnungen und Prüfungsanforderungen der Region ab.</p>
         <details className={styles.lowerPath}><summary>Ergänzende Quellen, Rechtsstand und Umfang</summary>
           {bundle.region.notes && <p>{bundle.region.notes}</p>}
           <p><a href={bundle.region.officialUrl} target="_blank" rel="noopener noreferrer">{bundle.region.lawTitle} – amtliche Gesamtsammlung</a></p>

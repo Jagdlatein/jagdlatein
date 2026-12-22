@@ -7,10 +7,10 @@
 .query input { width: 100%; min-width: 0; min-height: 52px; border: 1px solid #cdb989; border-radius: 12px; background: white; padding: 12px 14px 12px 44px; color: #382b12; font: inherit; font-size: max(16px, 1rem); box-sizing: border-box; }
 .filterDetails { margin-top: 6px; }
 .filterDetails summary { padding: 10px 0; min-height: 44px; box-sizing: border-box; cursor: pointer; font-weight: 700; line-height: 1.5; }
-.filterDetails summary span { margin-left: 12px; font-weight: 400; font-size: .9rem; }
-.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; padding: 8px 0 4px; }
+.filterDetails summary span { margin-left: 12px; font-weight: 400; font-size: .95rem; overflow-wrap: anywhere; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 14px; align-items: end; padding: 8px 0 4px; }
 .filters label { display: grid; gap: 7px; font-weight: 700; font-size: .93rem; min-width: 0; }
-.filters select { min-width: 0; width: 100%; min-height: 48px; border: 1px solid #cdb989; border-radius: 11px; background: white; padding: 10px 12px; color: #382b12; font: inherit; box-sizing: border-box; }
+.filters select { min-width: 0; width: 100%; min-height: 48px; border: 1px solid #cdb989; border-radius: 11px; background: white; padding: 10px 12px; color: #382b12; font: inherit; font-size: max(16px, 1rem); box-sizing: border-box; }
 .resultArea { scroll-margin-top: 20px; }
 .status:empty { min-height: 0; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; min-height: 44px; font-size: .91rem; color: #64583d; }
@@ -22,10 +22,10 @@
 .results li { min-width: 0; }
 .results a { display: grid; align-content: start; gap: 7px; text-decoration: none; color: inherit; border-bottom: 1px solid #dedccf; padding: 15px 2px; height: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
 .results a:hover { border-color: #a87b23; background: #fff8e7; }
-.results strong { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 1.1rem; }
+.results strong { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 1.1rem; line-height: 1.35; }
 .results strong svg { flex-shrink: 0; }
 .results a > span:last-child { font-size: .94rem; line-height: 1.5; color: #665a43; }
-.badges { font-size: .78rem; font-weight: 700; color: #82601e; }
+.badges { font-size: .88rem; line-height: 1.4; font-weight: 600; color: #765516; }
 .lessonTitle { font-size: .86rem; font-weight: 600; color: #64583d; }
 .pages { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; }
 .panel button:disabled { opacity: .5; cursor: default; }

@@ -1,3 +1,4 @@
+import { quizPrompt } from "../../../../lib/quiz-wording-server";
 import { requirePaidAccount } from "../../../../lib/account-access";
 import { normalizeExamProfile } from "../../../../lib/exam-profile";
 import { answerJagdlateinQuestion } from "../../../../lib/jagdlatein-chat";
@@ -40,7 +41,13 @@ export async function POST(req) {
       return response({ message: "Die Prüfungsregion ist ungültig." }, 400);
     }
     assertChatRequestActive(req);
-    return response(answerJagdlateinQuestion(body.question.trim(), profile));
+    const answer = answerJagdlateinQuestion(body.question.trim(), profile);
+    // Only change the displayed lesson prompt, after all source and answer checks.
+    if (answer.kind === "lesson" && answer.practice) {
+      const { practice } = answer;
+      return response({ ...answer, practice: { ...practice, prompt: quizPrompt(practice.id, practice.prompt) } });
+    }
+    return response(answer);
   } catch (error) {
     if (error instanceof ChatRequestBodyError) return response({ message: error.message }, error.status);
     if (error?.status === 401) return response({ message: "Bitte melde dich erneut an." }, 401);

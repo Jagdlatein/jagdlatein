@@ -106,7 +106,7 @@ test('Actual plan SSR is storage-free and its loading markup hydrates without mi
     saved ? Object.defineProperty(globalThis, 'window', saved) : delete globalThis.window;
     savedStorage ? Object.defineProperty(globalThis, 'localStorage', savedStorage) : delete globalThis.localStorage;
   }
-  assert.match(html, /Dein lokaler Wiederholungsstand wird geladen/);
+  assert.match(html, /Deine Antworten auf diesem Gerät werden geladen …/);
   assert.doesNotMatch(html, /Zuletzt falsch<\/dt>/);
   const h = await fixture(t, { html }), recoverable = [];
   await h.hydratePlan(recoverable);
@@ -127,7 +127,7 @@ test('Actual plan renders distinct current question counts and exact category/mo
   const law = [...document.querySelectorAll('li')].find(node => node.querySelector('a[href="/lernen/jagdrecht"]'));
   assert.deepEqual(links(law), ['/lernen/jagdrecht']);
   assert.doesNotMatch(law.textContent, /beantwortet|fällig|zuletzt falsch/);
-  assert.match(h.progress().textContent, /keine vollständige Prüfungsabdeckung oder Prüfungsreife/);
+  assert.match(h.progress().textContent, /Die Zahlen zeigen weder den gesamten Prüfungsstoff noch deine Prüfungsreife/);
   assert.match(h.progress().textContent, /beim Abmelden entfernt/);
 });
 

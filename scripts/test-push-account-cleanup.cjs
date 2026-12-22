@@ -29,7 +29,7 @@ function homeFixture(t,{web=Promise.resolve(true),native=Promise.resolve(true),n
   })('pages/index.js').default;
   withGlobals(t,{window:{location:{href:'https://jagdlatein.test/'},dispatchEvent:event=>usage.push(event.type),alert:message=>calls.push(['alert',message])},fetch:async(url,settings)=>{calls.push(['fetch',url,settings]);return sessionReply();}});
   function render(loggedIn=true){cursor=0;tree=Home({loggedIn});for(const effect of effects.splice(0))cleanups.push(effect());return tree;}
-  render();const button=find(tree,node=>node.type==='button'&&text(node)==='Logout');assert.ok(button);
+  render();const button=find(tree,node=>node.type==='button'&&text(node)==='Abmelden');assert.ok(button);
   t.after(()=>cleanups.forEach(cleanup=>cleanup?.()));
   return{calls,usage,goals,render,logout:()=>button.props.onClick(),location:window.location,unmount(){for(const cleanup of cleanups.splice(0))cleanup?.();}};
 }

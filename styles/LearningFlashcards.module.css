@@ -14,14 +14,15 @@
 .searchInput { display: flex; align-items: center; gap: 9px; padding: 0 13px; }
 .searchInput svg { flex-shrink: 0; color: #796021; }
 .searchInput input { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; padding: 14px 0; font-size: 17px; }
-.summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; color: #6e6249; font-size: 15px; }
+.summary { margin: 12px 0; color: #6e6249; font-size: 15px; }
 .summary p { margin: 0; }
 .mode { display: inline-flex; align-items: center; min-height: 44px; gap: 9px; cursor: pointer; }
 .mode input { width: 19px; height: 19px; accent-color: #796021; }
-.status { min-height: 25px; margin: 0 0 8px; font-size: 15px; color: #58663b; }
+.status { font-size: 15px; color: #58663b; }
+.status:not(:empty) { margin-bottom: 12px; }
 .textButton { margin-left: 12px; min-height: 44px; border: 0; background: none; color: #73571a; font: inherit; text-decoration: underline; cursor: pointer; }
 .card { border: 1px solid #d9c58f; border-radius: 22px; background: #fffdf7; padding: clamp(22px, 5vw, 42px); box-shadow: 0 8px 24px #3e321b08; }
-.cardTop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; font-size: 14px; color: #796021; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 16px; font-size: 15px; color: #796021; }
 .cardTop span:first-child { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .context { color: #6e6249; font-size: 17px; line-height: 1.6; margin: 14px 0 0; }
 .card h2 { margin: 0; font-size: clamp(25px, 4.3vw, 36px); line-height: 1.4; scroll-margin-top: 18px; }
@@ -36,7 +37,7 @@
 .secondary { background: #fffdf7; color: #73571a; border-color: #cdbb91; }
 .secondary:hover:enabled { background: #f8edd2; }
 .primary:disabled, .secondary:disabled { opacity: .65; cursor: default; }
-.back { border-top: 1px solid #e0d2af; margin-top: 26px; padding-top: 22px; }
+.back { margin-top: 20px; }
 .choices { display: grid; gap: 10px; margin: 0 0 14px; }
 .choice { display: grid; gap: 4px; min-height: 54px; padding: 12px 16px; border: 1px solid #cdbb91; border-radius: 12px; background: #fffdf7; color: #3e321b; font: inherit; font-size: 17px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .choice:hover:enabled { background: #f8edd2; }
@@ -104,8 +105,10 @@
   .filters .field select { font-size: 16px; padding: 10px; }
   .filters .searchInput { padding: 0 10px; gap: 6px; }
   .filters .searchInput input { font-size: 16px; padding: 12px 0; }
-  .card { border-radius: 18px; padding: 24px 18px; }
-  .cardTop { margin-bottom: 16px; }
+  .card { border-radius: 16px; padding: 18px 14px; }
+  .cardTop { margin-bottom: 12px; }
+  .card h2 { font-size: 23px; line-height: 1.35; overflow-wrap: anywhere; }
+  .back, .figure { margin-top: 16px; }
   .figure img { max-height: 240px; }
   .rating { gap: 9px; }
   .primary, .secondary { padding: 14px 16px; }

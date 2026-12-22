@@ -1,3 +1,4 @@
+import { displayQuestion } from "../../../lib/quiz-wording-server";
 import { getSignedAccountAccess } from "../../../lib/account-access";
 import { getDailyReviewQuestions } from "../../../lib/daily-review-pool";
 
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
     }
     try {
       const questions = getDailyReviewQuestions(req.query.ids.split(","));
-      return res.status(200).json({ questions });
+      return res.status(200).json({ questions: questions.map(displayQuestion) });
     } catch {
       return res.status(400).json({ message: "Diese Fragenauswahl ist ungültig." });
     }

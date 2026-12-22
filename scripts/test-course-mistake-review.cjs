@@ -22,7 +22,7 @@ async function fixture(t, options = {}) {
   const Component = createLoader({ 'next/router': { useRouter: () => router }, 'next/link': ({href,children}) => React.createElement('a',{href},children), './LearningToolLayout': wrap(({children}) => React.createElement('main',null,children)), './PageMenu': { ...wrap(({children}) => React.createElement('aside',null,children)), closePageMenu() {} }, '../lib/learning-media': { getLearningMedia: () => null }, '../hooks/useCourseProgress': (id,state) => { progress.push({...state}); return {}; }, '../lib/daily-review': { REVIEW_STORAGE_KEY: reviewKey, recordReviewAnswer: (...args) => records.push(args) }, './CourseProgressNotice': wrap(() => null) })('components/LearningCourse.js').default;
   const root = local('react-dom/client').createRoot(document.getElementById('root'));
   const act = fn => React.act(async () => { fn(); await settle(); });
-  const render = () => act(() => root.render(React.createElement(Component,{module})));
+  const render = () => act(() => root.render(React.createElement(Component,{module, questionTitles: options.questionTitles})));
   const button = name => [...document.querySelectorAll('button')].find(node => node.textContent === name);
   const click = name => act(() => { const node = button(name); assert.ok(node,name); node.click(); });
   const answer = (id,right = false) => click(`${id} / Antwort ${right ? 'a' : 'b'}`);
@@ -37,6 +37,25 @@ async function fixture(t, options = {}) {
   t.after(async () => { await unmount(); dom.window.close(); for(const [key,descriptor]of originals) descriptor?Object.defineProperty(globalThis,key,descriptor):delete globalThis[key]; });
   await render(); return { dom, router, progress, records, calls, focuses, writes, act, render, button, click, answer, advance, mutate, route, recap, recapLink, clickLink, complete, unmount, text:()=>document.querySelector('main')?.textContent||'', async module(next){module=next;await render();}, async pause(kind='clear'){await act(()=>{const event=new dom.window.Event(kind==='account'?'jagdlatein-account-deleted':'storage'); if(kind!=='account')for(const[key,value]of Object.entries({key:kind==='clear'?null:reviewKey,newValue:null,storageArea:dom.window.localStorage}))Object.defineProperty(event,key,{value});dom.window.dispatchEvent(event);});} };
 }
+
+test('The same short prompt labels the question, recap and lesson link without revealing the explanation early', async t => {
+  const prompt = 'Was erkennst du?';
+  const h = await fixture(t, {questionTitles: {q1: prompt}});
+  await h.click('Lektion üben');
+  assert.equal(document.getElementById('current-question').textContent, prompt);
+  assert.ok(!h.text().includes(course.questions[0].explain));
+  await h.answer('q1',false);
+  assert.ok(h.text().includes(course.questions[0].explain));
+  await h.advance();
+  assert.equal(document.getElementById('current-question').textContent, course.questions[1].q);
+  await h.answer('q2',true);
+  await h.advance();
+  assert.equal(h.recap().querySelector('h5').textContent, prompt);
+  const link = h.recap().querySelector('a');
+  assert.ok(link.getAttribute('aria-label').startsWith(prompt));
+  assert.equal(link.getAttribute('href'), '#lesson-eins');
+  assert.ok(!h.text().includes(course.questions[0].q));
+});
 
 test('Completed full round retains only genuinely wrong questions in round order with exact own, correct and unchanged explanation text', async t => {
   const h=await fixture(t);await h.complete();const recap=h.recap();assert.ok(recap);

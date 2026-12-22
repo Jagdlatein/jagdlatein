@@ -20,8 +20,8 @@ test('The complete17 Bern Wildräume catalogue loads without error and offers on
  const select=sourceSelect(h);assert.ok(select);const groups=[...select.querySelectorAll('optgroup')];assert.equal(groups.length,1);assert.equal(groups[0].label,'Wildräume · keine Revierübernahme');
  const rows=[...groups[0].querySelectorAll('option')],catalogue=(await body()).entries;
  assert.equal(rows.length,17);assert.ok(rows.every(node=>node.disabled));assert.deepEqual(rows.map(node=>node.value).sort(),catalogue.map(entry=>entry.id).sort());
- for(const row of rows){const entry=catalogue.find(value=>value.id===row.value);assert.ok(row.textContent.startsWith(entry.name+' · Wildraum'));assert.equal(/Geometrie nicht darstellbar/.test(row.textContent),entry.id==='2');}
- assert.match(section.textContent,/17 Wildräume · keine Revierübernahme/);assert.match(section.textContent,/16 Geometrien unterstützt/);assert.match(section.textContent,/1 nicht darstellbar/);
+ for(const row of rows){const entry=catalogue.find(value=>value.id===row.value);assert.ok(row.textContent.startsWith(entry.name+' · Wildraum'));assert.equal(/Grenze nicht darstellbar/.test(row.textContent),entry.id==='2');}
+ assert.match(section.textContent,/17 Wildräume · keine Revierübernahme/);assert.match(section.textContent,/16 darstellbar · 1 nicht darstellbar/);assert.match(section.textContent,/1 nicht darstellbar/);
  assert.doesNotMatch(groups[0].textContent,/Schongebiet|Banngebiet/);assertNoAdoption(h);
  const request=h.requests[0],address=new URL(request.url,'https://example.invalid');assert.equal(address.pathname,'/api/revier/boundaries');assert.deepEqual([...address.searchParams],[['country','CH'],['region','BE']]);assert.equal(request.options.credentials,'same-origin');assert.equal(request.options.cache,'no-store');assert.equal(request.options.body,undefined);
 });

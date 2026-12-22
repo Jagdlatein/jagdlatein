@@ -232,3 +232,30 @@ test('A corrected spelling explains the shown results while preserving the enter
   assert.match(s.words(), /2 Treffer für „Rehwild“/);
   assert.equal(s.replacements.length, 0, 'The suggestion is not a silent URL or input replacement');
 });
+
+test('The empty result is announced once and points to the active filter or the search word', async () => {
+  const s = setup('/lernen?q=fehlend');
+  s.runTimers(); await s.respond(0, 'ignored', 0, 0);
+  const status = () => words(find(s.tree, item => item.props?.role === 'status'));
+  assert.match(status(), /Keine Treffer\. Versuche ein kürzeres Suchwort/);
+  assert.equal(s.words().match(/Keine Treffer/g)?.length, 1);
+  assert.doesNotMatch(s.words(), /0 Treffer/);
+  s.change('Kategorie', 'wildkunde');
+  s.runTimers(); await s.respond(1, 'ignored', 0, 0);
+  assert.match(status(), /Keine Treffer\. Ändere den Filter/);
+  assert.doesNotMatch(s.words(), /kürzeres Suchwort|0 Treffer/);
+  assert.equal(s.field('Suchbegriff').props.value, 'fehlend');
+});
+
+test('Results start with the matching title, preserve the destination and show each distinct context once', async () => {
+  const s = setup('/lernen?q=Gams');
+  const item = { id: 'gams', title: 'Gamswild', href: '/kurse/test#lesson-gams', categories: ['wildkunde'], type: 'course', description: 'Vollständiger Auszug.', lessonTitle: 'Gamswild', sectionTitle: 'Winterfell' };
+  s.runTimers(); await s.respond(0, 'ignored', 1, 1, { results: [item] });
+  const link = find(s.tree, node => node.props?.href === item.href);
+  assert.ok(link);
+  assert.match(words(link), /^Gamswild/);
+  assert.equal(words(link).match(/Gamswild/g)?.length, 1);
+  assert.match(words(link), /Kurse · Wildkunde/);
+  assert.match(words(link), /Abschnitt: Winterfell/);
+  assert.ok(words(link).includes(item.description));
+});

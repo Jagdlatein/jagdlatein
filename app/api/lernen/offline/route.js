@@ -1,3 +1,4 @@
+import { displayQuestion } from "../../../../lib/quiz-wording-server";
 import { requirePaidAccount } from "../../../../lib/account-access";
 import { createOfflinePack, offlineAccountKey } from "../../../../lib/offline-learning-server";
 import { assertOfflineRequestActive, OfflineRequestBodyError, OFFLINE_REQUEST_MAX_BYTES, readOfflineRequestBody } from "../../../../lib/offline-request-body";
@@ -23,7 +24,12 @@ export async function POST(req) {
     if (raw.length > 3000) return response({ message: "Zu viele Downloadangaben." }, 413);
     let body; try { body = JSON.parse(raw); } catch { assertOfflineRequestActive(req); return response({ message: "Ungültiger Downloadauftrag." }, 400); }
     assertOfflineRequestActive(req);
-    return response({ pack: createOfflinePack(body, access) });
+    const pack = createOfflinePack(body, access);
+    // Local copies already saved on the user's device remain unchanged.
+    const courses = pack.courses?.map(course => ({
+      ...course, questions: course.questions.map(displayQuestion),
+    }));
+    return response({ pack: { ...pack, courses } });
   } catch (error) {
     if (error instanceof OfflineRequestBodyError) return response({ message: error.message }, error.status);
     return response({ message: [400, 401, 403].includes(error?.status) ? error.message : "Der Download ist derzeit nicht verfügbar. Bitte erneut versuchen." }, [400, 401, 403].includes(error?.status) ? error.status : 503);

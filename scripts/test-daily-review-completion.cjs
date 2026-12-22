@@ -70,6 +70,30 @@ async function fixture(t) {
 
 function finalSources() { return [...document.querySelectorAll('#review-content > details')].find(node => /^Quellen (?:zur beantworteten Frage|zu den nachgelesenen Fragen)$/.test(node.querySelector('summary')?.textContent || '')); }
 
+test('Daily review starts with the question and four choices. The short instruction disappears after answering, the schedule stays available below.', async t => {
+  const h = await fixture(t);
+  const ids = await h.resolve();
+  const first = questions.find(item => item.id === ids[0]);
+  const content = document.getElementById('review-content');
+  const card = content.firstElementChild;
+  assert.equal(card.querySelector('#review-question-title').textContent, first.q);
+  assert.equal(card.querySelectorAll('[role="group"][aria-labelledby="review-question-title"] button').length, 4);
+  assert.match(card.textContent, /Wähle eine Antwort\. Es gibt kein Zeitlimit\./);
+  assert.ok(!card.textContent.includes(first.explain));
+  const method = content.querySelector('details');
+  assert.equal(method.open, false);
+  assert.match(method.textContent, /bis zu acht Fragen/);
+  assert.match(method.textContent, /nach zehn Minuten/);
+  assert.match(method.textContent, /1, 3, 7, 14 und 30 Tage/);
+  assert.match(method.textContent, /bleiben auf dem Gerät/);
+  await h.click(first.answers[0].text);
+  assert.ok(card.textContent.includes(first.explain));
+  assert.doesNotMatch(card.textContent, /Wähle eine Antwort/);
+  await h.click('Nächste Frage');
+  assert.doesNotMatch(content.textContent, /Wähle eine Antwort/);
+  assert.equal(finalSources(), undefined);
+});
+
 test('A completed mixed round shows every actual mistake, selected ID text, all correct answers and full existing teaching content', async t => {
   const h = await fixture(t); const ids = await h.resolve(), wrong = new Set([ids[0], ids[2]]); await h.finish(wrong);
   assert.match(h.text(), /6 von 8 richtig/); assert.equal(h.records.length, 8);

@@ -278,8 +278,9 @@ test('Full plan SSR keeps the exact learning text and self-checks above closed f
   for(const goal of data.categories.flatMap(category=>category.goals))assert.ok(markup.indexOf(escaped(goal.task))<sources);
   for(const source of data.sources){assert.ok(markup.indexOf(escaped(source.title),goalSources)>goalSources);assert.ok(markup.indexOf(escaped(source.url),goalSources)>goalSources);}
   const finalSourceText=markup.slice(goalSources);
-  assert.match(finalSourceText,/Lektionszuordnung/);assert.match(finalSourceText,/Kursreferenz/);
-  assert.match(finalSourceText,/keine neue externe Quellenlektüre oder vollständige Fachprüfung sämtlicher Lernziele/);
+  assert.match(finalSourceText,/Lektion: /);assert.match(finalSourceText,/Kurs: /);
+  assert.match(finalSourceText,/Unter «Lektion» stehen die Belege für den jeweiligen Text, unter «Kurs» die allgemeinen Quellen des Kurses/);
+  assert.match(finalSourceText,/Quellen nicht neu gelesen und die Lernziele nicht vollständig fachlich geprüft/);
   assert.match(markup,/Kurscheck umfasst auch andere Lektionen/);assert.match(markup,/keine amtlichen Bestehensregeln/);
   assert.equal((markup.match(/<form\b/g)||[]).length,1);
 });

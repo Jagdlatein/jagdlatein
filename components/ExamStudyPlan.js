@@ -26,10 +26,10 @@ function Sources({ region, federal, alignment, blueprint }) {
   if (region?.includesFederal && federal) groups.push({ name: federal.name, sources: federal.sources, resources: federal.examResources });
   return <details className={styles.sources} id="exam-plan-sources">
     <summary>Originalquellen und Prüfungsunterlagen{region ? ` · ${region.name}` : ""}</summary>
-    {region && <p>Die Prüfstände stammen aus den bestehenden Rechtsnachweisen. Sie sind keine neue vollständige Prüfung der Unterlagen und keine Zusage künftiger Prüfungsfragen.</p>}
+    {region && <p>Die Prüfdaten stammen aus den bisherigen Rechtsnachweisen. Wir haben die Unterlagen hier nicht nochmals vollständig geprüft. Welche Fragen in deiner Prüfung vorkommen, steht damit nicht fest.</p>}
     {alignment?.sources?.length > 0 && <section aria-labelledby="exam-plan-framework-sources">
       <h3 id="exam-plan-framework-sources">Nachweise zum Prüfungsrahmen</h3>
-      <p>Die bezeichneten Abschnitte wurden zu den jeweils genannten Daten abgeglichen. Die Einordnung betrifft ausgewählte Prüfungsbausteine; sie ist keine vollständige Prüfung aller Zulassungs-, Bewertungs- und Anerkennungsregeln. Verbandsangaben sind eigenständig verfasste Erläuterungen und keine amtlichen Originalkataloge.</p>
+      <p>Wir haben die aufgeführten Abschnitte zu den jeweils genannten Daten geprüft. Die Übersicht deckt die Regeln für Zulassung, Bewertung und Anerkennung nur zum Teil ab. Verbände erklären die Regeln in eigenen Worten. Ihre Hinweise sind keine amtlichen Fragenkataloge.</p>
       <ul>{alignment.sources.map(source => <li key={source.id}>
         <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
         <small>{source.publisher} · {source.kind === "norm" ? "Originalregelung" : source.kind === "norm-copy" ? "Originalnorm in bereitgestellter Kopie" : source.kind === "independent-explanation" ? "Eigenständige Erläuterung" : source.kind === "official-explanation" ? "Behördeninformation" : "Ergänzende Einordnung"} · Abschnittsabgleich {formatDate(source.reviewedOn)}</small>
@@ -45,12 +45,12 @@ function Sources({ region, federal, alignment, blueprint }) {
     </section>)}
     {blueprint?.sources?.length > 0 && <section aria-labelledby="exam-plan-goal-sources">
       <h3 id="exam-plan-goal-sources">Nachweise der Ausgangslektionen</h3>
-      <p>Die Lernziele und Selbstkontrollen sind eigene Lernhilfen, keine amtlichen Bewertungskriterien. Datumsangaben und Nachweise werden aus den Ausgangslektionen übernommen. Lektionszuordnungen stammen aus deren konkreten Evidenzabschnitten; Kursreferenzen aus dem allgemeinen Quellenverzeichnis des jeweiligen Kurses. Das ist keine neue externe Quellenlektüre oder vollständige Fachprüfung sämtlicher Lernziele.</p>
+      <p>Jagdlatein hat die Lernziele und Selbstkontrollen zum Üben erstellt. Sie sind keine amtlichen Bewertungskriterien. Prüfdaten und Belege stammen aus den Lektionen. Unter «Lektion» stehen die Belege für den jeweiligen Text, unter «Kurs» die allgemeinen Quellen des Kurses. Wir haben dafür die Quellen nicht neu gelesen und die Lernziele nicht vollständig fachlich geprüft.</p>
       <ul>{blueprint.sources.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a><small>Übernommener Prüfstand {formatDate(source.reviewedOn)}</small>{["lesson", "course"].map(scope => {
         const titles = blueprint.categories.flatMap(category => category.goals).flatMap(goal => goal.sourceContexts
           ? goal.sourceContexts.filter(context => context.sourceScope === scope && context.sourceIds.includes(source.id)).map(context => `${goal.title} · ${context.lessonTitle}`)
           : goal.sourceScope === scope && goal.sourceIds.includes(source.id) ? [goal.title] : []);
-        return titles.length > 0 ? <p key={scope}>{scope === "lesson" ? "Lektionszuordnung" : "Kursreferenz"}: {titles.join(" · ")}</p> : null;
+        return titles.length > 0 ? <p key={scope}>{scope === "lesson" ? "Lektion" : "Kurs"}: {titles.join(" · ")}</p> : null;
       })}</li>)}</ul>
     </section>}
   </details>;
@@ -192,7 +192,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
     draftRevision.current++;
     draftRef.current = emptyDraft();
     setDraft(draftRef.current);
-    setNotice("Prüfungsziel entfernt. Dein Lernwissen und bisherige Antworten bleiben erhalten.");
+    setNotice("Prüfungsziel entfernt. Deine Lerninhalte und bisherigen Antworten bleiben erhalten.");
     setSaveRequest(value => value + 1);
   }
   function openSelection() { if (mounted.current && ready && activeProfile.current === origin) openPageMenu("exam-plan-country"); }
@@ -209,7 +209,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
   const goalSourceIds = new Set(goalCategories.flatMap(category => category.goals.flatMap(goal => goal.sourceIds)));
   const visibleBlueprint = examBlueprint && goalCategories.length ? { categories: goalCategories, sources: examBlueprint.sources.filter(source => goalSourceIds.has(source.id)) } : null;
 
-  return <LearningToolLayout title="Dein Prüfungsplan" description="Wissen, regionale Rechtsübungen und praktische Ausbildung für dein bewusst gewähltes Prüfungsziel verbinden." icon="book" category="pruefung-sprache" headingOnly robots="noindex,follow">
+  return <LearningToolLayout title="Dein Prüfungsplan" description="Plane, was du für deine Prüfung lernen und vor Ort üben möchtest." icon="book" category="pruefung-sprache" headingOnly robots="noindex,follow">
     <PageMenu title="Prüfungsplan">
       <MenuChoice label="Lerngebiet" id="exam-plan-topic" value={topicSelection.topic || ""} disabled={!topicSelection.ready} aria-controls="exam-plan-learning" onChange={event => topicSelection.select(event.target.value)}>
         <option value="" disabled>Lerngebiet wählen</option><option value="alle">Alle Lerngebiete</option>{data.categories.map(category => <option key={category.slug} value={category.slug}>{category.title}</option>)}
@@ -220,21 +220,21 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
       {examBlueprint && <MenuChoice label="Lernstand" id="exam-plan-state" value={stateFilter || ""} disabled={!topicSelection.ready} aria-controls="exam-plan-learning" onChange={event => topicSelection.selectStand(event.target.value)}>
         <option value="" disabled>Lernstand wählen</option><option value="alle">Alle</option><option value="ueben">Üben</option><option value="offen">Offen</option><option value="erklaert">Erklärt</option>
       </MenuChoice>}
-      {examBlueprint && <p className={styles.menuHint}>Das Lerngebiet begrenzt das gemeinsame Fachwissen. Die Aufgabe öffnet einen einzelnen gemeinsamen Lernauftrag. Der Lernstand filtert zusätzlich die Lernziele deiner Region. Die Auswahl verändert keine Markierungen.</p>}
+      {examBlueprint && <p className={styles.menuHint}>Wähle ein Lerngebiet und eine Aufgabe. Mit «Lernstand» filterst du auch die Lernziele deiner Region. Deine Markierungen bleiben erhalten.</p>}
       {topicSelection.error && <p role="alert">{topicSelection.error}</p>}
       <form onSubmit={save} aria-label="Prüfungsziel wählen">
         <label className={styles.field} htmlFor="exam-plan-country">Land<select id="exam-plan-country" value={draft.country} disabled={!ready || accountSaving} onChange={event => changeCountry(event.target.value)}><option value="">Land wählen</option>{examCountries.map(country => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
         <label className={styles.field} htmlFor="exam-plan-region">{draftCountry?.regionLabel || "Region"}<select id="exam-plan-region" value={draft.region} disabled={!ready || !draftCountry || accountSaving} onChange={event => changeRegion(event.target.value)}><option value="">Region wählen</option>{draftCountry?.regions.map(region => <option key={region.code} value={region.code}>{region.name}</option>)}</select></label>
-        <p className={styles.menuHint}>Die Auswahl ist zunächst ein Entwurf. Erst „Prüfungsziel speichern“ übernimmt sie. Deine bisherigen Antworten und andere geöffnete Lernansichten bleiben erhalten.</p>
+        <p className={styles.menuHint}>Deine Auswahl gilt erst nach «Prüfungsziel speichern». Deine Antworten und bereits geöffnete Seiten bleiben erhalten.</p>
         <div className={styles.actions}><button type="submit" className={styles.button} disabled={!ready || !isDraftValid || accountSaving}>{accountSaving ? "Wird gespeichert …" : "Prüfungsziel speichern"}</button>{profile && persistence !== "account" && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!ready} onClick={clear}>Prüfungsziel entfernen</button>}</div>
       </form>
     </PageMenu>
 
     <section className={styles.section} aria-labelledby="exam-plan-target">
       <h2 ref={heading} id="exam-plan-target" tabIndex={-1}>{details ? `${details.region.name} · ${details.country.name}` : "Dein Prüfungsziel"}</h2>
-      <p className={styles.lead}>{details ? "Dein Lernweg verbindet gemeinsames Fachwissen mit den Rechtsübungen deiner gewählten Region." : ready ? "Wähle dein Land und deine Prüfungsregion unten im Menü. Die gemeinsamen Lernkategorien kannst du bereits hier nutzen." : "Dein lokal gespeichertes Prüfungsziel wird geladen. Die gemeinsamen Lernkategorien stehen dir bereits zur Verfügung."}</p>
+      <p className={styles.lead}>{details ? "Hier übst du Fachwissen und das Jagdrecht deiner Region." : ready ? "Wähle dein Land und deine Prüfungsregion. Mit dem Fachwissen kannst du gleich beginnen." : "Dein Prüfungsziel wird geladen. Mit dem Fachwissen kannst du gleich beginnen."}</p>
       <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!ready} onClick={openSelection}>{details ? "Prüfungsziel ändern" : "Prüfungsziel wählen"}</button>
-      {ready && <p className={styles.note}>{persistence === "account" ? "Dein Prüfungsziel ist in deinem Konto gespeichert und nach der Anmeldung auch auf anderen Geräten verfügbar. Eine Änderung gilt für deine künftige Auswahl; bereits ausdrücklich geöffnete Rechtsansichten bleiben erhalten." : persistence === "device" ? "Dein Prüfungsziel ist eine lokale Geräteauswahl." : "Dein Prüfungsziel gilt nur in dieser Sitzung."}</p>}
+      {ready && <p className={styles.note}>{persistence === "account" ? "Dein Konto speichert dein Prüfungsziel auch für andere Geräte. Nach der Anmeldung gilt es für neue Seiten. Bereits geöffnete Rechtstexte bleiben erhalten." : persistence === "device" ? "Dein Prüfungsziel ist nur auf diesem Gerät gespeichert." : "Dein Prüfungsziel gilt nur in dieser Sitzung."}</p>}
       {(notice || accountError) && <p role="status">{notice || accountError}</p>}
     </section>
 
@@ -246,9 +246,9 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
       {examBlueprint && topicSelection.ready && topicSelection.topic && !topicSelection.goal && <p role="status">Diese Aufgabe ist in diesem Lerngebiet nicht verfügbar. Wähle unten im Menü eine Aufgabe oder Alle Aufgaben. Dein Prüfungsziel und deine Markierungen bleiben erhalten.</p>}
       {examBlueprint && topicSelection.ready && !stateFilter && <p role="status">Dieser Lernstand ist nicht verfügbar. Wähle unten im Menü Alle, Üben, Offen oder Erklärt. Deine Markierungen bleiben erhalten.</p>}
       {examBlueprint && stateFilter && !filterReady && <p role="status">{profile ? "Dein Lernstand wird geladen. Danach erscheinen die passenden Lernziele." : "Wähle dein Prüfungsziel, um nach deinem persönlichen Lernstand zu filtern. Unter Alle kannst du die Lernziele bereits lesen."}</p>}
-      {examBlueprint && topicSelection.topic && matchingGoals !== null && <p className={styles.filterCount}>{matchingGoals} von {candidateGoals.length} Lernzielen passen zur Auswahl.{retainedGoals > 0 ? ` ${retainedGoals} geänderte Einträge bleiben zur weiteren Bedienung sichtbar. Wähle den Lernstand im Menü erneut, um die Ansicht zu aktualisieren.` : ""}</p>}
+      {examBlueprint && topicSelection.topic && matchingGoals !== null && <p className={styles.filterCount}>{matchingGoals} von {candidateGoals.length} {candidateGoals.length === 1 ? "Lernziel" : "Lernzielen"} {matchingGoals === 1 ? "passt" : "passen"} zur Auswahl.{retainedGoals > 0 ? ` ${retainedGoals} ${retainedGoals === 1 ? "geänderter Eintrag bleibt" : "geänderte Einträge bleiben"} sichtbar, bis du den Lernstand erneut wählst.` : ""}</p>}
       {examBlueprint && topicSelection.topic && matchingGoals === 0 && !retainedGoals && <p role="status">Keine Lernziele mit diesem Stand in deiner Auswahl. Wähle einen anderen Lernstand oder ein anderes Lerngebiet im Menü.</p>}
-      {examBlueprint && <p className={styles.note}>Prüfungslernziele: Erkennen, Erklären und Begründen. Bearbeite die folgenden eigenen Lernziele mit ihrer Selbstkontrolle. „Lektion lesen &amp; üben“ führt zum genauen Lerntext und dessen Lektionsübung; der Kurscheck umfasst auch andere Lektionen. Die Kriterien sind Lernhilfen und keine amtlichen Bestehensregeln.</p>}
+      {examBlueprint && <p className={styles.note}>Was erkennst du? Wie erklärst und begründest du es? Prüfe dich selbst. «Lektion lesen &amp; üben» öffnet den Text mit der passenden Übung. Der Kurscheck umfasst auch andere Lektionen. Die Kriterien sind Lernhilfen und keine amtlichen Bestehensregeln.</p>}
       {!examBlueprint && <ol className={styles.steps}><li><strong>Verstehen:</strong> Lies den Lerntext und erkläre den Zusammenhang mit eigenen Worten.</li><li><strong>Anwenden:</strong> Löse die zugehörigen Fragen. Prüfe auch bei einem Treffer, warum die anderen Antworten nicht passen.</li><li><strong>Wiederholen:</strong> Kehre zu offenen Fragen zurück und verknüpfe das Wissen mit einem eigenen Prüfungsfall.</li></ol>}
 
       <ul className={`${styles.categoryList}${topicSelection.topic && topicSelection.topic !== "alle" ? ` ${styles.focusedCategory}` : ""}`}>{data.categories.filter(category => (topicSelection.topic === "alle" || topicSelection.topic === category.slug) && (!examBlueprint || goalCategories.some(item => item.slug === category.slug))).map(category => {
@@ -264,7 +264,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
         <h3 id="exam-goal-progress">Meine Selbstkontrolle</h3>
         {goalProgress.ready ? <>
           <dl className={styles.counts}><div><dt>Offen</dt><dd>{goalProgress.counts.offen}</dd></div><div><dt>Üben</dt><dd>{goalProgress.counts.ueben}</dd></div><div><dt>Erklärt</dt><dd>{goalProgress.counts.erklaert}</dd></div></dl>
-          <p className={styles.menuHint}>Hier zählen alle {goalProgress.counts.total} Lernziele, auch aus anderen Lerngebieten; jedes Prüfungsziel hat eine eigene Liste.</p>
+          <p className={styles.menuHint}>Jedes Prüfungsziel hat eine eigene Liste. Hier zählen alle {goalProgress.counts.total} Lernziele, auch aus anderen Lerngebieten.</p>
           <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!readingProgress.ready || !goalProgress.counts.ueben && !goalProgress.counts.erklaert} onClick={readingProgress.reset}>Diesen Stand zurücksetzen</button>
           <p className={styles.menuHint}>Deine Markierungen sind Selbstbewertungen, keine Prüfungsergebnisse; {goalProgress.persistence === "device" ? "sie bleiben nur auf diesem Gerät und werden nach erfolgreichem Abmelden entfernt." : "sie bleiben nur in dieser Sitzung."}</p>
         </> : <p role="status">{profile ? "Deine Selbstkontrolle wird geladen …" : "Wähle dein Prüfungsziel, um deinen persönlichen Stand zu markieren."}</p>}
@@ -272,11 +272,11 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
       </section>}
       <section aria-labelledby="exam-plan-progress" className={styles.progress}>
         <h3 id="exam-plan-progress">Deine Wiederholung</h3>
-        {progress.phase === "loading" ? <p role="status">Dein lokaler Wiederholungsstand wird geladen …</p> : progress.phase === "unavailable" ? <p role="status">Dein Wiederholungsstand ist hier gerade nicht lesbar. Du kannst die Lernkategorien weiterhin öffnen.</p> : <>
+        {progress.phase === "loading" ? <p role="status">Deine Antworten auf diesem Gerät werden geladen …</p> : progress.phase === "unavailable" ? <p role="status">Dein Wiederholungsstand ist hier gerade nicht lesbar. Du kannst die Lernkategorien weiterhin öffnen.</p> : <>
           <dl className={styles.counts}><div><dt>Beantwortet</dt><dd>{progress.summary.total.answered}</dd></div><div><dt>Fällig</dt><dd>{progress.summary.total.due}</dd></div><div><dt>Zuletzt falsch</dt><dd>{progress.summary.total.mistakes}</dd></div></dl>
           <div className={styles.links}>{progress.summary.total.due > 0 && <Link href={examReviewHref("faellig")} prefetch={false}>Fällige Fragen</Link>}{progress.summary.total.mistakes > 0 && <Link href={examReviewHref("fehler")} prefetch={false}>Fehler üben</Link>}<Link href={examReviewHref("gemischt")} prefetch={false}>Kurze Wissensrunde</Link></div>
         </>}
-        <p className={styles.menuHint}>Hier zählen unterschiedliche Fragen aus dem gemeinsamen Wiederholungskatalog, die du in diesem Browser beantwortet hast. Fällige und zuletzt falsche Fragen können sich überschneiden. Frühere Kursabschlüsse, Lernkarten und regionale Rechtsübungen werden nicht hinzugerechnet. Die Zahlen zeigen keine vollständige Prüfungsabdeckung oder Prüfungsreife. Der Verlauf bleibt auf diesem Gerät und wird beim Abmelden entfernt.</p>
+        <p className={styles.menuHint}>Jede in diesem Browser beantwortete Frage aus der gemeinsamen Wiederholung zählt einmal. Eine Frage kann fällig und zuletzt falsch beantwortet sein. Frühere Kursabschlüsse, Lernkarten und regionale Rechtsübungen zählen hier nicht mit. Die Zahlen zeigen weder den gesamten Prüfungsstoff noch deine Prüfungsreife. Der Verlauf bleibt auf diesem Gerät und wird beim Abmelden entfernt.</p>
       </section>
     </section>
 
@@ -293,7 +293,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
     <section className={styles.section} aria-labelledby="exam-plan-practice">
       <h2 id="exam-plan-practice">Wissen verknüpfen</h2>
       <div className={styles.links}><Link href="/quiz-app" prefetch={false}>Quiz</Link><Link href="/lernen/pruefungsgespraech" prefetch={false}>Prüfungsgespräch</Link><Link href="/lernen/lernkarten" prefetch={false}>Lernkarten</Link><Link href="/lernen/wildjahr" prefetch={false}>Wildjahr</Link><Link href="/lernen/spurenwerkstatt" prefetch={false}>Spuren</Link></div>
-      <p>Nutze das Gespräch zum freien Erklären, das Quiz und die Karten zum Abrufen und Wildjahr oder Spuren zum Vergleichen von Beobachtungen. Dein Prüfungsziel ist eine persönliche Orientierung und kein amtlicher Lehrplan.</p>
+      <p>Erkläre im Prüfungsgespräch, was du gelernt hast. Teste dich mit Quiz und Lernkarten. Vergleiche deine Beobachtungen mit dem Wildjahr oder den Spuren. Dein Prüfungsziel ist eine Orientierung und kein amtlicher Lehrplan.</p>
     </section>
 
     <section className={styles.section} aria-labelledby="exam-plan-field">

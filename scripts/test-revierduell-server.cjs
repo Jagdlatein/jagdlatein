@@ -28,9 +28,11 @@ test('The actual reference bank reproduces exact seven-category rounds and answe
 
 test('All11 topic summaries reuse existing labels/counts and supply seven distinct same-topic questions',()=>{
  const catalogue=load('lib/revierduell-topics.js'),bank=server.getDuellBank(),base=server.getDuellPageProps({duell:'topics'});
+ const edits=new Map(require('../data/quiz-plain-wording.json').map(edit=>[edit.id,edit]));
+ const shown=bank.map(item=>{const edit=edits.get(item.id);if(!edit)return item;assert.equal(edit.original,item.prompt);return {...item,prompt:edit.prompt};});
  assert.equal(base.topic,null);assert.equal(base.requestSelection.topicQuery,null);assert.deepEqual(base.topics,catalogue.DUELL_TOPICS.map(topic=>({...topic,count:bank.filter(q=>q.categorySlug===topic.slug).length})));
  assert.ok(base.topics.every(topic=>topic.count>=7));assert.equal(base.topics.length,11);assert.equal(base.topics.reduce((count,topic)=>count+topic.count,0),bank.length);
- for(const {slug} of catalogue.DUELL_TOPICS)for(let i=0;i<12;i++){const query={duell:'topic_'+i,thema:slug},a=server.getDuellPageProps(query),b=server.getDuellPageProps(query);assert.deepEqual(a,b);assert.equal(a.topic,slug);assert.equal(a.requestSelection.topicQuery,slug);assert.equal(a.questions.length,7);assert.equal(new Set(a.questions.map(q=>q.id)).size,7);assert.ok(a.questions.every(q=>q.categorySlug===slug));assert.equal(a.revision,server.duellBankRevision(bank,slug));}
+ for(const {slug} of catalogue.DUELL_TOPICS)for(let i=0;i<12;i++){const query={duell:'topic_'+i,thema:slug},a=server.getDuellPageProps(query),b=server.getDuellPageProps(query);assert.deepEqual(a,b);assert.equal(a.topic,slug);assert.equal(a.requestSelection.topicQuery,slug);assert.equal(a.questions.length,7);assert.equal(new Set(a.questions.map(q=>q.id)).size,7);assert.ok(a.questions.every(q=>q.categorySlug===slug));assert.equal(a.revision,server.duellBankRevision(shown,slug));assert.deepEqual(a.questions,engine.createDuellRound(shown,query.duell,slug));}
 });
 
 test('Theme-bound revisions reject copied mixed/other-topic targets and preserve matching-topic zero',()=>{

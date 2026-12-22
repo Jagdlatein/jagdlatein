@@ -1,0 +1,1797 @@
+[
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q1",
+    "original": "Eigener Rechenfall: 1,2 km Gelände bei 1:30000 entsprechen welcher Kartenlänge?",
+    "prompt": "Wie lang sind 1,2 km auf einer Karte im Massstab 1:30’000?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q10",
+    "original": "Eigener Rechenfall: Welche Höhendifferenz liegt zwischen 600 und 680 m?",
+    "prompt": "Wie viele Höhenmeter liegen zwischen 600 und 680 m?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q12",
+    "original": "Eigener Rechenfall: 720 bis 780 m bei 20 m Äquidistanz sind wie viele Intervalle?",
+    "prompt": "Von 720 auf 780 m sind es je 20 m zwischen zwei Höhenlinien. Wie viele Abstände sind es?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q13",
+    "original": "Wofür steht die kräftigere Index-Höhenlinie im hier beschriebenen Kartensystem?",
+    "prompt": "Was zeigt die dickere Index-Höhenlinie auf der Karte im Beispiel?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q15",
+    "original": "Eigener Rechenfall: Sechs fortlaufend steigende Konturen mit 10 m Stufe ergeben welche Differenz?",
+    "prompt": "Sechs aufeinanderfolgende Höhenlinien steigen um je 10 m an. Wie gross ist der Unterschied zwischen der ersten und der letzten?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q17",
+    "original": "Eigener Rechenfall: Das Profil 500–520–510–540 m enthält wie viel aufsummierten Anstieg?",
+    "prompt": "Dein Weg verläuft von 500 über 520 und 510 bis 540 m. Wie viele Meter steigst du insgesamt auf?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q18",
+    "original": "Eigener Rechenfall: Welchen Abstieg enthält das Profil 500–520–510–540 m?",
+    "prompt": "Dein Weg führt von 500 über 520 und 510 bis 540 m. Wie viele Meter steigst du ab?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q2",
+    "original": "Eigener Rechenfall: 900 m bei 1:15000 entsprechen welcher Kartenlänge?",
+    "prompt": "Wie lang sind 900 m auf einer Karte im Massstab 1:15’000?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q21",
+    "original": "Eigener Rechenfall: 30 m Höhe auf 300 m horizontaler Strecke bedeuten welche mittlere Steigung?",
+    "prompt": "Du gewinnst auf 300 m waagrechter Strecke 30 m Höhe. Wie gross ist die mittlere Steigung?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q27",
+    "original": "Eigener Rechenfall: Ein Höhenpunkt liegt bei 743 m, die Kontur bei 740 m. Wie groß ist die Höhendifferenz?",
+    "prompt": "Ein Punkt liegt auf 743 m, die Höhenlinie auf 740 m. Wie gross ist der Höhenunterschied?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q31",
+    "original": "Was unterscheidet die im Text beschriebene Wald-Flächensignatur von einem einzelnen Höhenpunkt?",
+    "prompt": "Was unterscheidet die Waldsignatur auf einer Karte von einem Höhenpunkt?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q4",
+    "original": "Welche Größe bleibt beim gemeinsamen Vergrößern von Karte und Maßstabsbalken zuverlässig vergleichbar?",
+    "prompt": "Du vergrösserst Karte und Massstabsbalken zusammen. Was kannst du weiterhin zuverlässig vergleichen?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-kartenprofile-2026-q5",
+    "original": "Eigener Rechenfall: 1 cm entspricht 400 m. Welcher Zahlenmaßstab ist das?",
+    "prompt": "1 cm auf der Karte entspricht 400 m im Gelände. Welcher Massstab ist das?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-muskelbiologie-2026-fettlagen-ort",
+    "original": "Wie heißen im hier verwendeten fleischkundlichen Vergleich Fettlager innerhalb eines Muskels und Fettlager zwischen ganzen Muskeln?",
+    "prompt": "Wie heisst Fett im Muskel und wie heisst Fett zwischen den Muskeln?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-muskelbiologie-2026-fettzellen-aufbau",
+    "original": "Wie sind großer Lipidtropfen, Zellkern und Zellplasma im hier beschriebenen weißen Adipozyten angeordnet?",
+    "prompt": "Wie liegen Fetttropfen, Zellkern und Zellplasma in einer typischen weissen Fettzelle?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-muskelbiologie-2026-fettzellen-praeparat",
+    "original": "Warum kann der Bereich des großen Lipidtropfens eines weißen Adipozyten in einem üblichen histologischen Präparat scheinbar leer aussehen?",
+    "prompt": "Warum kann die Stelle des grossen Fetttropfens in einer weissen Fettzelle im üblichen Gewebeschnitt leer aussehen?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-muskelbiologie-2026-q11",
+    "original": "Welches Produkt gehört zum anaeroben Abbau im hier beschriebenen postmortalen Muskel?",
+    "prompt": "Welcher Stoff entsteht im Muskel nach dem Tod beim Abbau ohne Sauerstoff?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-muskelbiologie-2026-q24",
+    "original": "Warum wird hier kein universeller Zeitpunkt für vollständige Totenstarre genannt?",
+    "prompt": "Warum gibt es für den Eintritt der vollständigen Totenstarre keinen einheitlichen Zeitpunkt?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-trichinellenlabor-2026-q2",
+    "original": "Welches Gewebe ist das Ziel der hier erklärten lebensmittelbezogenen Trichinellensuche?",
+    "prompt": "Welches Gewebe wird bei der Untersuchung von Fleisch auf Trichinellen geprüft?"
+  },
+  {
+    "id": "wissen-ausbau-anwendung-trichinellenlabor-2026-q22",
+    "original": "Eigener Lernfall: Von fünf zugesetzten Larven wird eine gefunden. Wie lautet die qualitative Einordnung?",
+    "prompt": "In einem Beispiel wird eine von fünf zugesetzten Larven gefunden. Wie wertest du den Nachweis?"
+  },
+  {
+    "id": "wissen-ausbau-augenschutz-2026-q10",
+    "original": "Bei einer ruhigen Anprobe drückt ein Brillenbügel unter einer Kapsel. Was ist der nächste sachliche Schritt?",
+    "prompt": "Bei der Anprobe drückt der Brillenbügel unter der Kapsel des Gehörschutzes. Was tust du als Nächstes?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-11",
+    "original": "Zwei Waldstücke enthalten jeweils zehn Totholzfunde. Warum ist ihre Lebensraumqualität damit noch nicht gleich beschrieben?",
+    "prompt": "Du findest in zwei Waldstücken je zehn Stücke Totholz. Warum reicht das nicht, um die Lebensräume zu vergleichen?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-3",
+    "original": "Eine Eiche wächst an einem feuchten Graben, die Blätter sind unscharf fotografiert. Welcher Eintrag ist angemessen?",
+    "prompt": "Eine Eiche steht am feuchten Graben. Die Blätter sind auf dem Foto unscharf. Was notierst du?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-4",
+    "original": "Warum sollten bei der Eichenbestimmung mehrere Blätter und möglichst zugehörige Früchte betrachtet werden?",
+    "prompt": "Warum schaust du zur Bestimmung einer Eiche mehrere Blätter und möglichst auch ihre Früchte an?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-5",
+    "original": "Ein großer Baum gedeiht in einer feuchten Mulde. Was folgt für eine Pflanzentscheidung auf dem trockenen Rücken daneben?",
+    "prompt": "In der feuchten Mulde wächst ein Baum gut. Was sagt das über eine Pflanzung auf dem trockenen Rücken daneben aus?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-7",
+    "original": "Zwei Bestände haben die gleichen Baumartenanteile. Warum können ihre Strukturen trotzdem verschieden sein?",
+    "prompt": "Zwei Wälder haben dieselben Baumarten in gleichen Anteilen. Warum kann ihr Aufbau trotzdem abweichen?"
+  },
+  {
+    "id": "wissen-ausbau-baumarten-waldaufbau-9",
+    "original": "Ein kleiner Baum wächst unter einer alten Krone. Welche Schlussfolgerung ist ohne Zusatzdaten zulässig?",
+    "prompt": "Ein kleiner Baum wächst unter einer alten Baumkrone. Was kannst du daraus allein schliessen?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-fortpflanzung-2026-rehdiapause-q2",
+    "original": "In welchem Organ befindet sich die Rehblastozyste während dieser Verzögerungsphase?",
+    "prompt": "In welchem Organ liegt beim Reh die Blastozyste während der Keimruhe?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-fortpflanzung-2026-rehdiapause-q8",
+    "original": "Welche Abfolge beschreibt die frühe Rehentwicklung im hier erläuterten Grundablauf?",
+    "prompt": "Wie verläuft die frühe Entwicklung beim Reh?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-hundesinne-2026-tapetum-lichtreiz",
+    "original": "Welche Voraussetzung braucht die Lichtreflexion am Tapetum lucidum des Hundeauges auch bei geringer Helligkeit?",
+    "prompt": "Was braucht das Tapetum lucidum im Hundeauge auch bei wenig Licht, um Licht zurückzuwerfen?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-verdauungsvergleich-2026-gewoelle-muskelmagen",
+    "original": "Welcher Magenabschnitt formt im hier beschriebenen Eulenbeispiel den Gewölleballen?",
+    "prompt": "Welcher Teil des Eulenmagens formt das Gewölle?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-gegenstrom-waermerichtung",
+    "original": "In welche Richtung wird im beschriebenen Gegenstromsystem des Entenbeins Wärme übertragen?",
+    "prompt": "In welche Richtung fliesst die Wärme beim Gegenstrom im Entenbein?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-gesichtsschleier-schallweg",
+    "original": "Welche Aufgabe erfüllen die äußeren, steiferen Federn des Gesichtsschleiers der Schleiereule für eintreffenden Schall?",
+    "prompt": "Was machen die steifen Federn am Rand des Gesichtsschleiers der Schleiereule mit dem Schall?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-harnwege-verlauf",
+    "original": "Welchen Weg nimmt der in den Nieren gebildete Harn beim hier beschriebenen Huhn?",
+    "prompt": "Welchen Weg nimmt der Harn beim Huhn von den Nieren aus?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-nickhaut-oberflaechenfunktion",
+    "original": "Welcher Vorgang erklärt die Oberflächenfunktion der Nickhaut beim beschriebenen Vogelblinzeln?",
+    "prompt": "Wie wirkt die Nickhaut beim Blinzeln auf die Oberfläche des Vogelauges?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-spechtfuss-bewegliche-haltung",
+    "original": "Eine vereinfachte Kletterzeichnung zeigt die äussere Spechtzehe seitwärts. Welche Erklärung passt zum beschriebenen Grundschema?",
+    "prompt": "In einer Zeichnung zeigt die äussere Zehe eines kletternden Spechts zur Seite. Wie passt das zum Bau des Fusses?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-spechtfuss-grundschema",
+    "original": "Welche Anordnung beschreibt das hier erklärte vierzehige, zygodactyle Grundschema eines Spechtfusses?",
+    "prompt": "Wie stehen die vier Zehen beim zygodactylen Grundbau des Spechtfusses?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-vogelkoerper-2026-syrinx-q7",
+    "original": "Welche Aussage beschreibt die Steuerung beider Syrinxseiten zutreffend?",
+    "prompt": "Was gilt für die Steuerung der beiden Seiten der Syrinx bei Vögeln?"
+  },
+  {
+    "id": "wissen-ausbau-biologie-wiederkaeuer-2026-jungtier-q7",
+    "original": "Welches Referenztier erklärt in dieser Lektion den Milchweg besonders gut?",
+    "prompt": "An welchem Tier erklärt die Lektion den Weg der Milch?"
+  },
+  {
+    "id": "wissen-ausbau-bodenporen-verdichtung-2026-q11",
+    "original": "Eine Fahrspur wurde oberflächlich eingeebnet. Welche Folgerung ist unzulässig?",
+    "prompt": "Eine Fahrspur wurde an der Oberfläche eingeebnet. Was folgt daraus nicht?"
+  },
+  {
+    "id": "wissen-ausbau-bodenporen-verdichtung-2026-q13",
+    "original": "Welche Begleitgröße ist beim Vergleich des Eindringwiderstands besonders wichtig?",
+    "prompt": "Welcher zusätzliche Messwert ist beim Vergleich des Eindringwiderstands von Böden wichtig?"
+  },
+  {
+    "id": "wissen-ausbau-daemmerungssehen-2026-q7",
+    "original": "Was darf aus dem im Kurs beschriebenen NEI-Mausversuch nicht abgeleitet werden?",
+    "prompt": "Was lässt sich aus dem NEI-Versuch an Mäusen zum Dämmerungssehen nicht schliessen?"
+  },
+  {
+    "id": "wissen-ausbau-daemmerungssehen-2026-q8",
+    "original": "Eine Person erkennt nach dem Helligkeitswechsel schon einen Wegumriss. Was bleibt getrennt zu prüfen?",
+    "prompt": "Nach einem Lichtwechsel erkennst du schon die Umrisse eines Wegs. Was prüfst du gesondert?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-fadenfedern-form",
+    "original": "Welcher Bau kennzeichnet eine Fadenfeder im hier beschriebenen Grundmuster?",
+    "prompt": "Wie ist eine Fadenfeder typischerweise aufgebaut?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-fadenfedern-rezeptorort",
+    "original": "Wo liegt bei Fadenfedern der für Bewegungsrückmeldung beschriebene nervöse Empfangsbereich?",
+    "prompt": "Wo nehmen Nerven an der Fadenfeder Bewegungen wahr?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-farbe-q4",
+    "original": "Welche Aussage ist bei einem einzelnen schillernden Gefiederfoto angemessen?",
+    "prompt": "Ein Foto zeigt schillerndes Gefieder. Was lässt sich daraus schliessen?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-federfluren-ueberdeckung",
+    "original": "Warum kann ein Vogel äußerlich dicht befiedert erscheinen, obwohl die Federansätze in getrennten Federfluren liegen?",
+    "prompt": "Warum kann das Gefieder dicht aussehen, obwohl die Federn in getrennten Federfluren wachsen?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-feinbau-q4",
+    "original": "Ein Foto zeigt Schaft und Äste einer Feder, löst aber keine feinen Strahlen auf. Welche Aussage bleibt damit unbelegt?",
+    "prompt": "Auf dem Foto siehst du Schaft und Äste einer Feder, aber keine feinen Strahlen. Was ist auf diesem Foto nicht belegt?"
+  },
+  {
+    "id": "wissen-ausbau-federaufbau-funktion-2026-waerme-q3",
+    "original": "Ein Vogel erscheint aufgeplustert. Was ist durch diesen Eindruck allein nicht bewiesen?",
+    "prompt": "Ein Vogel wirkt aufgeplustert. Was beweist das allein nicht?"
+  },
+  {
+    "id": "wissen-ausbau-gefrieren-auftauen-2026-q11",
+    "original": "Ein Schneidbrett hatte Kontakt mit rohem Fleischsaft. Was ist vor einer anderen Verwendung erforderlich?",
+    "prompt": "Auf einem Schneidbrett war roher Fleischsaft. Was ist nötig, bevor du das Brett anders nutzt?"
+  },
+  {
+    "id": "wissen-ausbau-gewaesser-feuchtgebiete-4",
+    "original": "Zwei Abschnitte unterscheiden sich in Seitenarmen und Uferform. Welche Information fehlt für eine umfassende Bewertung?",
+    "prompt": "Zwei Gewässerabschnitte haben unterschiedliche Seitenarme und Uferformen. Was fehlt für einen vollständigen Vergleich?"
+  },
+  {
+    "id": "wissen-ausbau-gewaesser-sauerstoff-2026-q11",
+    "original": "Welche Information lässt sich aus einer Aufnahme der grün gefärbten Wasseroberfläche allein nicht bestimmen?",
+    "prompt": "Ein Foto zeigt eine grüne Wasseroberfläche. Was lässt sich daraus allein nicht erkennen?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-bluete-samen-frucht-2026-bluetenbau-q8",
+    "original": "Ein Lernmodell zeigt eine Samenanlage innerhalb des Fruchtknotens. Welche Beschreibung trifft die Ebenen?",
+    "prompt": "Wie liegen Samenanlage und Fruchtknoten im Blütenmodell zueinander?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-bodenentwicklung-2026-entstehung-q1",
+    "original": "Zwei Standorte besitzen dasselbe Ausgangsgestein, aber anderes Klima und Relief. Welche Folgerung ist sinnvoll?",
+    "prompt": "Zwei Orte haben dasselbe Ausgangsgestein, aber anderes Klima und Gelände. Was folgt daraus?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-bodenentwicklung-2026-profilmodell-q7",
+    "original": "Was bedeutet AB in den hier benannten österreichischen und Schweizer Beispielen?",
+    "prompt": "Was bedeutet AB in den Beispielen für Bodenprofile aus Österreich und der Schweiz?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-bodenentwicklung-2026-stoffverlagerung-q8",
+    "original": "Wie passt ein heller Bereich über einem dunklen oder rötlichen Anreicherungshorizont zur Podsolierung?",
+    "prompt": "Über einer dunklen oder rötlichen Anreicherungsschicht liegt eine helle Schicht. Wie passt das zur Podsolierung?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-flechtenbiologie-2026-ausbreitung-q6",
+    "original": "Was muss ein typischer allein verbreiteter Flechtenpilz nach Sporenkeimung für neue Flechtenbildung finden?",
+    "prompt": "Was muss typischerweise ein Flechtenpilz nach dem Keimen seiner allein verbreiteten Spore für eine neue Flechte finden?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-flechtenbiologie-2026-standort-q3",
+    "original": "Welche Kombination passt zum beschriebenen Lebensraumanspruch der Lungenflechte?",
+    "prompt": "Welche Bedingungen passen zum Lebensraum der Lungenflechte?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-insektenentwicklung-2026-buchdrucker-eiablage",
+    "original": "Wo legt das Buchdruckerweibchen im beschriebenen Brutsystem seine Eier ab?",
+    "prompt": "Wo legt das Buchdruckerweibchen seine Eier im Brutsystem ab?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-insektenentwicklung-2026-kaeltestrategien-q2",
+    "original": "Was bedeutet Unterkühlung im hier beschriebenen physiologischen Sinn?",
+    "prompt": "Was bedeutet «Unterkühlung» als Kältestrategie bei Insekten?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-insektenentwicklung-2026-kaeltestrategien-q8",
+    "original": "Welche Aussage zum Verhältnis von Diapause und Kältehärte ist richtig?",
+    "prompt": "Wie hängen Diapause und Kältehärte zusammen?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-insektenentwicklung-2026-tracheen-luftweg",
+    "original": "Welchen Weg nimmt Atemluft im beschriebenen offenen Tracheensystem eines landlebenden Insekts?",
+    "prompt": "Welchen Weg nimmt die Luft im offenen Tracheensystem eines Landinsekts?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-insektenentwicklung-2026-tracheen-ventilation",
+    "original": "Wie unterscheiden sich Ventilation und Diffusion im Tracheensystem des beschriebenen Landinsektenmodells?",
+    "prompt": "Wie unterscheiden sich Ventilation und Diffusion im Modell des Tracheensystems eines Landinsekts?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-groessen-q3",
+    "original": "Was gibt die Akkukapazität in Ah im hier verwendeten Sinn an?",
+    "prompt": "Was gibt die Akkukapazität in Ah an?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-groessen-q8",
+    "original": "Eigener Modellakku: 5 Ah bei angenommener konstanter Nennspannung 3,7 V. Welche Nennenergieabschätzung passt?",
+    "prompt": "Wir rechnen mit 5 Ah und konstant 3,7 V. Wie gross ist die Nennenergie ungefähr?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-laufzeit-q1",
+    "original": "Eigener Modellfall: 12 Wh nutzbare Energie, mittlere Aufnahme 3 W. Welche Laufzeit folgt rechnerisch?",
+    "prompt": "12 Wh sind nutzbar. Ein Gerät braucht im Schnitt 3 W. Wie lange läuft es rechnerisch?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-laufzeit-q3",
+    "original": "Eigener Wirkungsgradfall: Von 20 Wh Eingangsenergie werden 80 Prozent am Verbraucher nutzbar. Wie viel ist das?",
+    "prompt": "Von 20 Wh stehen dem Verbraucher 80 Prozent zur Verfügung. Wie viel Energie ist das?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-laufzeit-q8",
+    "original": "Warum sind 5 Ah auf einer Zellseite und 5 Ah auf einer Ausgangsseite mit anderer Spannung nicht automatisch derselbe Energieinhalt?",
+    "prompt": "Für die Zellen und den Ausgang sind je 5 Ah angegeben. Warum kann sich die Energie bei unterschiedlicher Spannung trotzdem unterscheiden?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-mobile-energie-2026-umgang-q8",
+    "original": "Warum ist eigenständiges Öffnen oder Neubestücken eines beschädigten Lithium-Akkupacks keine geeignete Nutzerlösung?",
+    "prompt": "Warum solltest du einen beschädigten Lithium-Akkupack nicht selbst öffnen oder neu bestücken?"
+  },
+  {
+    "id": "wissen-ausbau-habitat-moore-torf-wasser-2026-torfbilanz-q1",
+    "original": "Woraus besteht Torf im hier beschriebenen Entstehungsweg?",
+    "prompt": "Woraus entsteht Torf?"
+  },
+  {
+    "id": "wissen-ausbau-hepatitis-e-2026-q5",
+    "original": "Ein Wildschwein wirkt äußerlich unauffällig. Welche Aussage ist begründet?",
+    "prompt": "Ein Wildschwein sieht unauffällig aus. Was kannst du daraus schliessen?"
+  },
+  {
+    "id": "wissen-ausbau-hepatitis-e-2026-q7",
+    "original": "Ein Studienwert stammt aus einer anderen Region. Was beweist er für ein einzelnes Tier im eigenen Revier?",
+    "prompt": "Was belegt ein Studienwert aus einer anderen Region für ein einzelnes Tier in deinem Revier?"
+  },
+  {
+    "id": "wissen-ausbau-hund-koerpersprache-2026-abstand-q3",
+    "original": "Was verbessert die gedachte Türsituation?",
+    "prompt": "An der Tür drängen sich Menschen um einen Hund. Was verbessert die Situation?"
+  },
+  {
+    "id": "wissen-ausbau-hund-ration-koerperkondition-2026-energiebilanz-q1",
+    "original": "Ein gedachter 100-Einheiten-Plan enthält bereits 8 Einheiten Belohnung. Was bleibt rechnerisch für den anderen Anteil?",
+    "prompt": "Von 100 Einheiten sind 8 als Belohnung eingeplant. Wie viele bleiben übrig?"
+  },
+  {
+    "id": "wissen-ausbau-hund-ration-koerperkondition-2026-energiebilanz-q4",
+    "original": "Was ist der Zweck des gedachten Energiebeispiels?",
+    "prompt": "Was soll das Rechenbeispiel zur Energie in der Hunderation zeigen?"
+  },
+  {
+    "id": "wissen-ausbau-hund-ruhe-schlaf-2026-alter-q1",
+    "original": "Ein älterer Hund wandert neuerdings nachts. Welche Aussage ist angemessen?",
+    "prompt": "Ein älterer Hund wandert seit Kurzem nachts umher. Was ist jetzt sinnvoll?"
+  },
+  {
+    "id": "wissen-ausbau-hund-ruhe-schlaf-2026-messung-q2",
+    "original": "Welche Datenerhebung liefert Informationen zur elektrischen Hirnaktivität bei der Untersuchung des Hundeschlafs?",
+    "prompt": "Mit welcher Messung erfasst man die elektrische Hirnaktivität eines schlafenden Hundes?"
+  },
+  {
+    "id": "wissen-ausbau-hund-ruhe-schlaf-2026-messung-q3",
+    "original": "Warum werden die beiden Forschungsdarstellungen nicht als völlig unabhängige Datensatzwiederholung bezeichnet?",
+    "prompt": "Warum sind die beiden Berichte zum Hundeschlaf keine völlig unabhängige Wiederholung der Messung?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-genetik-2026-meiose-q6",
+    "original": "Zwischen welchen Strukturen findet das hier behandelte Crossing-over statt?",
+    "prompt": "Zwischen welchen Strukturen findet das Crossing-over bei der Meiose statt?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-hundebewegung-2026-wachstum-q2",
+    "original": "Welche Aussage zum Knochenumbau nach Ende des Längenwachstums trifft zu?",
+    "prompt": "Was gilt für den Knochenumbau, wenn der Knochen nicht mehr in die Länge wächst?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-hundeimmunitaet-2026-adaptiv-q5",
+    "original": "Worin unterscheidet sich die hier beschriebene Antigenerkennung von B-Zellen und Helfer-T-Zellen?",
+    "prompt": "Wie unterscheiden sich B-Zellen und T-Helferzellen beim Erkennen von Antigenen?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-hundeimmunitaet-2026-barrieren-q7",
+    "original": "Was bezeichnet ein Antigen im hier behandelten Sinn?",
+    "prompt": "Was ist ein Antigen?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-hundethermik-2026-belastung-q6",
+    "original": "Welche Art von Daten nutzte die hier benannte VetCompass-Auswertung zu 2016?",
+    "prompt": "Welche Daten nutzte die VetCompass-Studie zu Hitzebelastung bei Hunden für 2016?"
+  },
+  {
+    "id": "wissen-ausbau-koerperfunktion-hundethermik-2026-belastung-q8",
+    "original": "Welche Reaktion ist bei Kollaps oder deutlich gestörter Atmung eines hitzebelasteten Hundes angemessen?",
+    "prompt": "Ein Hund bricht bei Hitze zusammen oder atmet auffällig schlecht. Wie reagierst du?"
+  },
+  {
+    "id": "wissen-ausbau-monitoring-11",
+    "original": "Nach einer Pflege steigen Sichtungen bei offenerer Vegetation. Welche Aussage ist angemessen?",
+    "prompt": "Nach der Pflege ist die Fläche offener. Du beobachtest häufiger Tiere. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-ausbau-nachtlebensraum-licht-2026-q9",
+    "original": "Eine Fledermaus jagt an einer Leuchte. Welche Schlussfolgerung ist zu weitgehend?",
+    "prompt": "Eine Fledermaus jagt an einer Leuchte. Welcher Schluss geht zu weit?"
+  },
+  {
+    "id": "wissen-ausbau-notruf-revier-2026-q3",
+    "original": "Du hast noch nicht alle Ortsdetails zusammengestellt. Was gilt bei einem wirklichen medizinischen Notfall?",
+    "prompt": "Es gibt einen medizinischen Notfall. Du hast noch nicht alle Angaben zum Ort. Was hat Vorrang?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-bachlebensgemeinschaft-2026-wissen-ausbau-oekologie-bachlebensgemeinschaft-2026-bioindikation-q5",
+    "original": "Wofür steht IBCH im hier beschriebenen Zusammenhang?",
+    "prompt": "Wofür steht IBCH bei der Beurteilung von Fliessgewässern?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-bachlebensgemeinschaft-2026-wissen-ausbau-oekologie-bachlebensgemeinschaft-2026-wasserland-q7",
+    "original": "Welche Aussage beschreibt die Entwicklungsdauer von Wasserinsekten fachlich angemessen?",
+    "prompt": "Was gilt für die Entwicklungsdauer von Wasserinsekten?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-blattabwurf-abtrennungszone",
+    "original": "Wie löst sich im beschriebenen Laubbaum-Modell ein Blatt beim kontrollierten Blattabwurf vom Spross?",
+    "prompt": "Wie löst sich beim geregelten Blattabwurf eines Laubbaums das Blatt vom Zweig?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-energie-stoffe-kohlenstoff",
+    "original": "Welchen Weg kann ein Kohlenstoffatom aus dem Kohlendioxid der Luft im vereinfachten Waldmodell nehmen?",
+    "prompt": "Welchen Weg kann ein Kohlenstoffatom aus dem CO₂ der Luft im Waldmodell nehmen?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-energie-stoffe-waerme",
+    "original": "In welcher Form geben Organismen im Waldmodell bei Stoffwechselprozessen einen Teil der Energie an ihre Umgebung ab?",
+    "prompt": "In welcher Form geben Lebewesen im Wald beim Stoffwechsel einen Teil der Energie ab?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-guttation-austritt",
+    "original": "Bei einer geeigneten Pflanze wird Guttationsflüssigkeit an Blattspitzen abgegeben. Welche Struktur gehört zu diesem beschriebenen Austrittsweg?",
+    "prompt": "Durch welche Strukturen tritt bei der Guttation Flüssigkeit an den Blattspitzen aus?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-guttation-tau-modell",
+    "original": "Eigenes Vergleichsmodell: Tropfen A wird aus dem Inneren eines Blatts abgegeben. Tropfen B entsteht dort durch Kondensation von Wasserdampf aus der umgebenden Luft. Welche Zuordnung passt?",
+    "prompt": "Tropfen A kommt aus dem Blatt. Tropfen B bildet sich auf dem Blatt aus Wasserdampf der Luft. Wie ordnest du A und B zu?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-blattfunktion-2026-wissen-ausbau-oekologie-blattfunktion-2026-photosynthese-q5",
+    "original": "Aus welchem Ausgangsstoff entsteht der freigesetzte molekulare Sauerstoff im wasserspaltenden Schritt?",
+    "prompt": "Aus welchem Stoff stammt der Sauerstoff, den Pflanzen bei der Fotosynthese freisetzen?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-holzaufbau-2026-gefaessverteilung-ringporige-eiche",
+    "original": "Welches Gefäßmuster kennzeichnet das hier erläuterte ringporige Eichenholz?",
+    "prompt": "Wie sind die Gefässe in ringporigem Eichenholz verteilt?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-holzaufbau-2026-wissen-ausbau-oekologie-holzaufbau-2026-jahrringe-q5",
+    "original": "Wie viele Zuwachsperioden umfasst die Folge Frühholz–Spätholz innerhalb eines vollständigen Jahrrings?",
+    "prompt": "Wie viele Wachstumsperioden umfasst die Folge aus Frühholz und Spätholz in einem ganzen Jahrring?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-leguminosen-stickstoff-2026-wissen-ausbau-oekologie-leguminosen-stickstoff-2026-umsetzungen-q6",
+    "original": "Welche Bedingungen begünstigen den beschriebenen denitrifizierenden Stoffwechsel?",
+    "prompt": "Welche Bedingungen fördern die Denitrifikation?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-optikphysik-2026-wissen-ausbau-oekologie-optikphysik-2026-lichtgrenze-q3",
+    "original": "Wie wird ein schräg einfallender Strahl beim Eintritt in ein Medium mit höherem Brechungsindex abgelenkt?",
+    "prompt": "Ein Lichtstrahl trifft schräg auf einen Stoff mit höherem Brechungsindex. Wie wird er gebrochen?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-optikphysik-2026-wissen-ausbau-oekologie-optikphysik-2026-sehfeld-q5",
+    "original": "Ein eigenes Rechenmodell zeigt 100 Meter Breite auf 1.000 Meter. Welche Breite ergibt derselbe Winkel auf 500 Meter?",
+    "prompt": "Im Beispiel siehst du auf 1’000 m eine Breite von 100 m. Wie breit ist der Ausschnitt bei gleichem Winkel auf 500 m?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-tierbewegungen-2026-seitenliniensinn-wasserbewegung",
+    "original": "Welche Information nimmt das hier beschriebene Seitenliniensystem der Fische unmittelbar auf?",
+    "prompt": "Was nehmen Fische mit der Seitenlinie direkt wahr?"
+  },
+  {
+    "id": "wissen-ausbau-oekologie-tierbewegungen-2026-wissen-ausbau-oekologie-tierbewegungen-2026-einstandswechsel-q7",
+    "original": "Wie heißt ein Tier im hier verwendeten Bewegungsvergleich, wenn es weitgehend ganzjährig denselben Einstand nutzt?",
+    "prompt": "Wie nennt man ein Tier, das fast das ganze Jahr denselben Einstand nutzt?"
+  },
+  {
+    "id": "wissen-ausbau-pilze-lebensweisen-2026-q11",
+    "original": "Was sind Wurzelexsudate im hier behandelten Zusammenhang?",
+    "prompt": "Was sind Wurzelexsudate?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q11",
+    "original": "Ein Leiterfuß ist nach Regen abgesackt. Welcher Teil des Tragmodells hat sich unmittelbar erkennbar verändert?",
+    "prompt": "Ein Leiterfuss ist nach Regen abgesackt. Was hat sich am Halt der Leiter sichtbar verändert?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q13",
+    "original": "Der Sitzboden ist trocken, der Weg zur Leiter vereist. Welcher Bereich bleibt gesondert zu beurteilen?",
+    "prompt": "Der Sitzboden ist trocken, der Weg zur Leiter vereist. Was beurteilst du getrennt?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q16",
+    "original": "Eine Leiter wurde von weichem Boden auf eine glatte Fläche umgesetzt. Welcher Befund am Fuß ist besonders wichtig?",
+    "prompt": "Eine Leiter steht jetzt auf glattem statt auf weichem Boden. Was ist am Leiterfuss besonders wichtig?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q5",
+    "original": "Welche Eigenschaft muss eine Seitenverkleidung besitzen, damit sie auch eine vorgesehene Absturzschutzfunktion erfüllen kann?",
+    "prompt": "Was muss eine Seitenverkleidung können, wenn sie auch vor einem Absturz schützen soll?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q7",
+    "original": "Ein Tritt bewegt sich an seiner Befestigung, seine Holzfläche wirkt intakt. Welche Befundbeschreibung trifft den Fehler am genauesten?",
+    "prompt": "Eine Sprosse bewegt sich an der Befestigung. Das Holz sieht intakt aus. Was beschreibt den Mangel am besten?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-ansitzeinrichtungen-2026-q8",
+    "original": "Welche Veränderung gehört zu einer metallischen Verbindung und verlangt eine Beurteilung ihres Zustands?",
+    "prompt": "Welche Veränderung betrifft ein Verbindungsteil aus Metall, dessen Zustand geprüft werden muss?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-flintenpatronen-geschossladung",
+    "original": "Zwei gedankliche Flintenpatronen enthalten A: mehrere Schrotkugeln, B: ein Flintenlaufgeschoss. Welche Aussage unterscheidet ihre Geschossladungen richtig?",
+    "prompt": "Flintenpatrone A enthält mehrere Schrotkugeln, B ein Flintenlaufgeschoss. Wie unterscheiden sich die Geschossladungen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-flintenpatronen-zwischenmittel",
+    "original": "Auf einem rein gedanklichen Lernblatt bleiben Treibladung und Schrotladung getrennt. Welcher zusätzliche Bauteil gehört zwischen die beiden?",
+    "prompt": "Welcher Teil liegt in einer gedachten Skizze zwischen Treibladung und Schrotladung?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-laufprofil-drehung",
+    "original": "Wie hängen das innere Spiralprofil eines klassisch gezogenen Laufes und die Bewegung des Geschosses zusammen?",
+    "prompt": "Wie hängt das Spiralprofil eines gezogenen Laufs mit der Bewegung des Geschosses zusammen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-laufprofil-zug-feld",
+    "original": "Eine gedankliche Schnittbeschreibung nennt vertiefte Spiralbereiche und erhöhte Bereiche dazwischen. Welche Zuordnung stimmt beim klassischen Laufprofil?",
+    "prompt": "Welche Namen haben die spiralförmigen Vertiefungen und die erhöhten Bereiche dazwischen beim klassischen Laufprofil?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-patrone-gesamtteil",
+    "original": "Auf einem gedachten Lernblatt ist die gesamte konventionelle Zentralfeuer-Kugelpatrone als „Geschoss“ beschriftet. Welche Korrektur passt?",
+    "prompt": "Auf einem Lernblatt steht «Geschoss» für die ganze Zentralfeuer-Kugelpatrone. Welche Korrektur passt?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-q12",
+    "original": "Auf einem alten Datenblatt wurde die Seriennummer durch den Modellnamen ersetzt. Welcher Fehler liegt vor?",
+    "prompt": "Auf dem Datenblatt steht der Modellname statt der Seriennummer. Was ist daran falsch?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-q17",
+    "original": "Eine Originalpackung enthält später Patronen aus mehreren unbekannten Packungen. Welche Fertigungszuordnung lässt sich nicht mehr allein mit dem alten Etikett belegen?",
+    "prompt": "In einer Originalpackung liegen nun Patronen aus mehreren unbekannten Packungen. Was belegt das alte Etikett allein nicht mehr?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-q22",
+    "original": "Welche Frage betrifft neben einem technischen Beschussnachweis eine andere, persönliche Berechtigungsebene?",
+    "prompt": "Welche Frage betrifft die persönliche Berechtigung und geht über den technischen Beschussnachweis hinaus?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-q23",
+    "original": "Eine Waffe weist seit ihrer früheren Prüfung einen neuen sichtbaren Schaden auf. Was sagt der frühere Prüfnachweis darüber aus?",
+    "prompt": "Seit der letzten Prüfung ist ein sichtbarer Schaden an der Waffe entstanden. Was sagt der alte Prüfnachweis darüber aus?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-q6",
+    "original": "Welche Information muss zur Beurteilung einer Munition über einen bloß ungefähr gleichen Geschossdurchmesser hinaus herangezogen werden?",
+    "prompt": "Der Geschossdurchmesser stimmt ungefähr überein. Welche Angabe brauchst du noch, um die Munition zu beurteilen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-beschuss-kennzeichnung-2026-zuendungsart-position",
+    "original": "Welches Merkmal unterscheidet Zentralfeuer- und Randfeuerpatronen im hier beschriebenen Vergleich?",
+    "prompt": "Woran unterscheidest du Zentralfeuer- und Randfeuerpatronen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q10",
+    "original": "Welches der folgenden Organe nennen WHO und EFSA ausdrücklich als Ziel längerfristiger Bleiwirkungen?",
+    "prompt": "Welches Organ nennen WHO und EFSA ausdrücklich als Ziel langfristiger Bleiwirkungen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q11",
+    "original": "Eine Person bemerkt nach einer Mahlzeit keine Beschwerden. Was lässt sich daraus zur Bleiaufnahme folgern?",
+    "prompt": "Du bemerkst nach einer Mahlzeit keine Beschwerden. Was sagt das über die Bleiaufnahme aus?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q13",
+    "original": "Welche Größen werden für die rechnerische Bleimenge einer Portion mit angenommenem gleichmäßigem Gehalt multipliziert?",
+    "prompt": "Welche Werte multiplizierst du, um bei gleichmässigem Bleigehalt die Bleimenge einer Portion zu berechnen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q14",
+    "original": "Eigene Rechenübung: 0,4 mg/kg mal 0,25 kg ergibt welche enthaltene Bleimenge?",
+    "prompt": "Wie viel Blei enthalten 0,25 kg bei einem Bleigehalt von 0,4 mg/kg?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q16",
+    "original": "Weshalb kann eine kleine unauffällige Probe nicht ohne Weiteres jede Portion desselben Stücks beschreiben?",
+    "prompt": "Warum reicht eine kleine, unauffällige Probe nicht immer aus, um alle Portionen eines Stücks zu beurteilen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q17",
+    "original": "Zwei Personen essen gleich große Portionen mit demselben angenommenen Bleigehalt, eine wöchentlich, die andere einmal jährlich. Welche zusätzliche Größe unterscheidet ihre langfristige Exposition?",
+    "prompt": "Zwei Personen essen gleich grosse Portionen mit gleich viel Blei. Eine isst sie jede Woche, die andere einmal im Jahr. Was unterscheidet ihre Bleiaufnahme auf Dauer?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q18",
+    "original": "Welche Aussage über eine rechnerisch bestimmte enthaltene Bleimenge ist fachlich richtig?",
+    "prompt": "Was sagt dir die berechnete Bleimenge in einer Portion?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q4",
+    "original": "Welche Methode machte in dieser Untersuchung räumlich verteilte kleine Metallstücke sichtbar?",
+    "prompt": "Welche Methode zeigte in der Wildbretstudie, wo kleine Metallteile im Fleisch lagen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q6",
+    "original": "Warum beweist das Entfernen ganzer sichtbarer Schrotkugeln keine vollständige Entfernung von Munitionsblei?",
+    "prompt": "Warum kann nach dem Entfernen aller sichtbaren Schrotkugeln noch Blei aus der Munition vorhanden sein?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-blei-wildbret-2026-q9",
+    "original": "Welcher Aspekt erklärt die besondere Empfindlichkeit von Ungeborenen und kleinen Kindern gegenüber Blei?",
+    "prompt": "Warum sind Ungeborene und kleine Kinder besonders empfindlich gegenüber Blei?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q11",
+    "original": "Eine ebene Fläche ist mit 0,6 m Länge und 0,4 m Breite beschrieben. Welche zusätzliche Größe fehlt für ein Quader-Volumen?",
+    "prompt": "Ein Quader ist 0,6 m lang und 0,4 m breit. Was fehlt, um sein Volumen zu berechnen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q12",
+    "original": "Was geschieht mit dem Volumen eines geometrisch ähnlichen Körpers, wenn alle drei Kanten verdoppelt werden?",
+    "prompt": "Länge, Breite und Höhe eines Quaders verdoppeln sich. Wie ändert sich sein Volumen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q15",
+    "original": "Zwei gedachte Proben besitzen dasselbe Volumen. Probe A hat die größere Masse. Welche Folgerung ist zwingend?",
+    "prompt": "Zwei Proben haben dasselbe Volumen. Probe A hat mehr Masse. Was folgt daraus zwingend?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q16",
+    "original": "Eine homogene Probe wird bei gleichen Bedingungen in doppelter Menge betrachtet. Masse und Volumen verdoppeln sich. Was gilt für die Dichte?",
+    "prompt": "Bei einer gleichmässig zusammengesetzten Probe verdoppeln sich Masse und Volumen. Wie ändert sich bei gleichen Bedingungen die Dichte?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q19",
+    "original": "Welche Beziehung beschreibt den Druck p im hier verwendeten einfachen Modell?",
+    "prompt": "Mit welcher Formel berechnest du im einfachen Modell den Druck p?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q22",
+    "original": "Eigener Rechenfall: 200 N wirken gleichmäßig senkrecht auf 0,02 m². Welcher Druck ergibt sich?",
+    "prompt": "200 N wirken gleichmässig und senkrecht auf 0,02 m². Wie hoch ist der Druck?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q3",
+    "original": "Was bleibt beim Transport desselben unveränderten Gegenstands an einen Ort mit anderer Fallbeschleunigung gleich?",
+    "prompt": "Du bringst einen unveränderten Gegenstand an einen Ort mit anderer Fallbeschleunigung. Was bleibt gleich?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-groessen-einheiten-2026-q6",
+    "original": "Eigener Behälterfall: 6,8 kg Gesamtmasse einschließlich 0,8 kg leerem Behälter ergeben welche Inhaltsmasse?",
+    "prompt": "Ein Behälter wiegt voll 6,8 kg und leer 0,8 kg. Wie viel wiegt der Inhalt?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-bakteriensporen-ueberdauern",
+    "original": "Was unterscheidet eine bakterielle Endospore von einer aktiven vegetativen Zelle im beschriebenen Grundmodell?",
+    "prompt": "Was unterscheidet eine bakterielle Endospore von einer aktiven Bakterienzelle?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q11",
+    "original": "Welche Schlussfolgerung ist aus dem bloßen Einfrieren eines salmonellenbelasteten Produkts zulässig?",
+    "prompt": "Was kannst du allein aus dem Einfrieren eines Produkts mit Salmonellen schliessen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q16",
+    "original": "Wo liegt das in den Quellen beschriebene Campylobacter-Reservoir symptomloser Wild- und Nutztiere?",
+    "prompt": "Wo können Wild- und Nutztiere Campylobacter tragen, ohne krank zu wirken?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q18",
+    "original": "Ein verzehrfertiger Salat kommt mit einer Arbeitsfläche in Kontakt, auf der zuvor mit Campylobacter belastetes rohes Geflügelfleisch lag. Welche Einordnung des möglichen Übertragungswegs ist richtig?",
+    "prompt": "Auf der Arbeitsfläche lag rohes Geflügel mit Campylobacter. Jetzt liegt dort fertiger Salat. Wie könnten die Keime auf den Salat gelangen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q19",
+    "original": "Welche Art steht im Mittelpunkt des hier beschriebenen Listeriose-Risikos?",
+    "prompt": "Um welche Erregerart geht es beim beschriebenen Listeriose-Risiko?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q21",
+    "original": "Was unterscheidet Listerien bei geeigneter Produktbeschaffenheit von der Vorstellung „Kühlung verhindert jedes Keimwachstum“?",
+    "prompt": "Was gilt für das Wachstum von Listerien in gekühlten Lebensmitteln bei sonst geeigneten Bedingungen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q22",
+    "original": "Warum kann ein aus bereits hygienisch behandeltem Ausgangsmaterial hergestelltes Produkt später Listerien enthalten?",
+    "prompt": "Warum kann ein Produkt später Listerien enthalten, obwohl seine Zutaten hygienisch behandelt wurden?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q24",
+    "original": "Welcher persönliche Faktor begründet besondere Aufmerksamkeit für einen möglichen schweren Listerioseverlauf?",
+    "prompt": "Welcher persönliche Umstand kann das Risiko für eine schwere Listeriose erhöhen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q6",
+    "original": "Weshalb führt eine vergleichbare Lebensmittelkontamination nicht bei jeder Person zum gleichen Krankheitsverlauf?",
+    "prompt": "Warum kann eine ähnliche Belastung von Lebensmitteln bei Menschen zu verschiedenen Krankheitsverläufen führen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-q8",
+    "original": "Wie sind die Namen Enteritidis und Typhimurium in diesem Zusammenhang einzuordnen?",
+    "prompt": "Wie ordnet man die Namen Enteritidis und Typhimurium bei Salmonellen ein?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-lebensmittelbakterien-2026-vorgebildete-toxine-hitze",
+    "original": "Was ist bei bereits im Lebensmittel gebildeten Enterotoxinen von Staphylococcus aureus gegenüber der späteren Bakterienabtötung zu beachten?",
+    "prompt": "Staphylococcus aureus hat im Lebensmittel schon Enterotoxine gebildet. Was ist zu beachten, wenn die Bakterien später abgetötet werden?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q1",
+    "original": "Wie gelangt eine lauernde Ixodes-Zecke typischerweise von einer Pflanze auf einen vorbeigehenden Menschen?",
+    "prompt": "Wie kommt eine lauernde Ixodes-Zecke meist von der Pflanze auf einen vorbeigehenden Menschen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q10",
+    "original": "Was bedeutet milde Winterwitterung für die Aussage „Im Winter besteht grundsätzlich kein Zeckenkontakt“?",
+    "prompt": "«Im Winter kommt man nie mit Zecken in Kontakt.» Wie beurteilst du das bei mildem Wetter?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q24",
+    "original": "Welche Angaben erleichtern bei Beschwerden nach einem bekannten Zeckenstich die zeitliche und örtliche Einordnung?",
+    "prompt": "Welche Angaben zu Ort und Zeit helfen, Beschwerden nach einem bekannten Zeckenstich einzuordnen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q5",
+    "original": "Über welches beim Blutsaugen abgegebene Material können die beschriebenen Erreger auf Menschen gelangen?",
+    "prompt": "Über welchen Stoff können die beschriebenen Erreger beim Zeckenstich auf Menschen gelangen?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q6",
+    "original": "Worin unterscheiden sich erwachsene Hyalomma-Zecken vom hier beschriebenen Lauerverhalten des Gemeinen Holzbocks?",
+    "prompt": "Wie unterscheidet sich die Wirtssuche erwachsener Hyalomma-Zecken vom Lauern des Gemeinen Holzbocks?"
+  },
+  {
+    "id": "wissen-ausbau-revierpraxis-zecken-menschen-2026-q7",
+    "original": "Welche Aussage zur Kontaktmöglichkeit mit Ixodes neben geschlossenem Wald ist zutreffend?",
+    "prompt": "Was gilt für den Kontakt mit Ixodes-Zecken ausserhalb geschlossener Wälder?"
+  },
+  {
+    "id": "wissen-ausbau-rollenabsprachen-spaetankunft-2",
+    "original": "Eine verspätete Teilnahme lässt sich nicht sicher in den Ablauf aufnehmen. Welche Entscheidung passt?",
+    "prompt": "Heute kommt jemand zu spät, um noch sicher mitzumachen. Wie entscheidest du?"
+  },
+  {
+    "id": "wissen-ausbau-sicherheitskommunikation-bestaetigung-1",
+    "original": "Auf eine wichtige Änderung folgt keine Antwort. Welche Aussage ist zutreffend?",
+    "prompt": "Auf eine wichtige Änderung antwortet niemand. Was bedeutet das?"
+  },
+  {
+    "id": "wissen-ausbau-straeucher-jahreslauf-3",
+    "original": "Eine Gruppe meldet Blühbeginn, eine andere meldet Vollblüte. Was braucht ein gemeinsamer Vergleich zuerst?",
+    "prompt": "Eine Gruppe meldet den Blühbeginn, die andere die Vollblüte. Was klärst du vor dem Vergleich?"
+  },
+  {
+    "id": "wissen-ausbau-straeucher-jahreslauf-4",
+    "original": "Ein Strauch wurde zwei Wochen nicht besucht. Welcher Eintrag beschreibt die Blüte in dieser Lücke korrekt?",
+    "prompt": "Du hast einen Strauch zwei Wochen lang nicht besucht. Was notierst du zur Blüte in dieser Zeit?"
+  },
+  {
+    "id": "wissen-ausbau-straeucher-jahreslauf-7",
+    "original": "Auf einer lichten Waldfläche wachsen Traubenholunder und junge Bäume. Welche Aussage ist angemessen?",
+    "prompt": "Traubenholunder und junge Bäume wachsen im lichten Wald. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-ausbau-straeucher-jahreslauf-9",
+    "original": "Ein Vogel frisst eine unbekannte Beere. Welche Schlussfolgerung für Menschen ist richtig?",
+    "prompt": "Ein Vogel frisst eine unbekannte Beere. Was sagt das über die Beere für Menschen aus?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-11",
+    "original": "Viele Fichten wachsen nach, eine erwünschte Mischbaumart fällt aus. Was ist für die Bewertung wesentlich?",
+    "prompt": "Viele Fichten wachsen nach. Eine gewünschte Mischbaumart fehlt. Worauf kommt es bei der Beurteilung an?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-7",
+    "original": "Im zweiten Jahr wurden viel mehr Pflanzen einer wenig verbissenen Art aufgenommen. Was prüfst du vor einem Vergleich der Gesamtanteile?",
+    "prompt": "Im zweiten Jahr zählst du viel mehr Pflanzen einer selten verbissenen Art. Was prüfst du vor dem Vergleich der gesamten Verbissanteile?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-9",
+    "original": "Ein gezäuntes Waldstück ist heller als die weit entfernte ungeschützte Fläche. Was begrenzt den Vergleich?",
+    "prompt": "Im eingezäunten Waldstück ist es heller als auf der weit entfernten Fläche ohne Zaun. Was erschwert den Vergleich?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-haehersaat-erfolg",
+    "original": "Du beobachtest, wie ein Eichelhäher Eicheln versteckt. Was muss für eine Aussage über erfolgreiche Eichenverjüngung zusätzlich geprüft werden?",
+    "prompt": "Ein Eichelhäher versteckt Eicheln. Was musst du noch prüfen, um zu wissen, ob daraus junge Eichen heranwachsen?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-haehersaat-samenweg",
+    "original": "Ein Eichelhäher versteckt eine Eichel. Sie keimt später ohne menschliche Saat oder Pflanzung. Welcher Verjüngungsweg liegt vor?",
+    "prompt": "Eine vom Eichelhäher versteckte Eichel keimt ohne menschliche Saat oder Pflanzung. Welche Art der Verjüngung ist das?"
+  },
+  {
+    "id": "wissen-ausbau-waldverjuengung-verbiss-vermehrungswege-unterschied",
+    "original": "Wie unterscheiden sich generative und vegetative Verjüngung im hier erklärten Waldmodell?",
+    "prompt": "Was unterscheidet generative und vegetative Verjüngung im Wald?"
+  },
+  {
+    "id": "wissen-ausbau-wetterdaten-verstehen-2026-q16",
+    "original": "Ein Lauf ist trocken, viele andere zeigen Niederschlag. Welche Aussage ist angemessen?",
+    "prompt": "Ein Wettermodell bleibt in einem Lauf trocken. Viele andere Läufe zeigen Niederschlag. Was heisst das?"
+  },
+  {
+    "id": "wissen-ausbau-wildtiergenetik-2026-individuen-q1",
+    "original": "Fünf erfolgreich zugeordnete Proben ergeben A, B, A, C und B. Wie viele verschiedene Profile enthält die Liste?",
+    "prompt": "Fünf Proben ergeben die Profile A, B, A, C und B. Wie viele verschiedene Profile sind es?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q1",
+    "original": "Eigene Rechenübung: 20 von 80 Beobachtungsereignissen betreffen eine Art. Wie groß ist ihr Ereignisanteil?",
+    "prompt": "20 von 80 Beobachtungen betreffen dieselbe Art. Wie gross ist ihr Anteil an den Beobachtungen?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q10",
+    "original": "Du vergleichst dieselbe Messgröße an drei Standorten im selben Zeitraum. Welche Darstellung ist oft übersichtlich?",
+    "prompt": "Wie zeigst du dieselbe Messgrösse für drei Orte im gleichen Zeitraum übersichtlich?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q13",
+    "original": "Eigene Rechenübung: 2, 3, 3, 4 und 18 Minuten. Wie groß ist das arithmetische Mittel?",
+    "prompt": "Du misst 2, 3, 3, 4 und 18 Minuten. Wie gross ist der Durchschnitt (arithmetisches Mittel)?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q14",
+    "original": "Eigene Rechenübung: 2, 3, 3, 4 und 18 Minuten. Wie groß ist der Median?",
+    "prompt": "Du misst 2, 3, 3, 4 und 18 Minuten. Wie gross ist der Median?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q16",
+    "original": "Eigene Rechenübung: 2, 4, 4 und 10. Welche Kombination ist richtig?",
+    "prompt": "Die Werte sind 2, 4, 4 und 10. Welche Angaben zu Mittelwert und Median stimmen?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q2",
+    "original": "Eigene Rechenübung: 12 von 60 Karten wurden wiederholt. Welcher Anteil ist das?",
+    "prompt": "Du hast 12 von 60 Karten wiederholt. Wie gross ist der Anteil?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q5",
+    "original": "Eigene Rechenübung: Ein Anteil steigt von 20 auf 30 Prozent. Wie groß ist die Differenz?",
+    "prompt": "Ein Anteil steigt von 20 auf 30 Prozent. Wie gross ist der Unterschied?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q6",
+    "original": "Eigene Rechenübung: Ein Anteil steigt von 20 auf 30 Prozent. Wie groß ist die relative Zunahme?",
+    "prompt": "Ein Anteil steigt von 20 auf 30 Prozent. Wie gross ist die relative Zunahme?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q7",
+    "original": "Eigene Rechenübung: Ein Anteil sinkt von 30 auf 20 Prozent. Wie groß ist die relative Abnahme gerundet?",
+    "prompt": "Ein Anteil sinkt von 30 auf 20 Prozent. Wie gross ist die relative Abnahme auf eine Nachkommastelle gerundet?"
+  },
+  {
+    "id": "wissen-ausbau-zahlen-diagramme-pruefung-2026-q8",
+    "original": "Eigene Rechenübung: Ein Anteil steigt von 40 auf 50 Prozent. Welche Kombination ist richtig?",
+    "prompt": "Ein Anteil steigt von 40 auf 50 Prozent. Welche Angaben passen zusammen?"
+  },
+  {
+    "id": "wissen-ausbau-zahnalter-beweisgrenzen-2026-kalibrierung-q2",
+    "original": "Ein vierjähriges Präparat wird im eigenen Beispiel auf fünf Jahre geschätzt. Welche Abweichung liegt vor?",
+    "prompt": "Im Beispiel schätzt du ein vierjähriges Präparat auf fünf Jahre. Wie gross ist der Schätzfehler?"
+  },
+  {
+    "id": "wissen-ausbau-zahnalter-beweisgrenzen-2026-uebertragung-q3",
+    "original": "Zwei Zahnkronen sind unterschiedlich hoch. Welche Zusatzinformation ist beim Altersvergleich wichtig?",
+    "prompt": "Zwei Zahnkronen sind unterschiedlich hoch. Was musst du für den Altersvergleich noch wissen?"
+  },
+  {
+    "id": "wissen-federwild-beobachtung-vogel-q2",
+    "original": "Ein vermuteter Fasan verschwindet rasch in Deckung; der Kopf war nicht sichtbar. Welche Notiz ist am besten?",
+    "prompt": "Du siehst kurz einen Vogel mit langem Schwanz, aber seinen Kopf nicht. Er verschwindet in Deckung. Du vermutest einen Fasan. Was notierst du?"
+  },
+  {
+    "id": "wissen-federwild-beobachtung-vogel-q4",
+    "original": "Eine Ente gründelt im flachen Wasser. Welche Aussage ist angemessen?",
+    "prompt": "Eine Ente gründelt im flachen Wasser. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-jagdhunde-aufgaben-ausbildung-hund-q4",
+    "original": "Eine bekannte Übung misslingt nach gleichzeitiger Änderung von Ort, Entfernung und Ablenkung. Was ist sinnvoll?",
+    "prompt": "Ort, Abstand und Ablenkung ändern sich zugleich. Eine vertraute Übung misslingt. Was nun?"
+  },
+  {
+    "id": "wissen-labrador-dnm1-eic-testgrenzen-2026-auswahl-der-studienhunde",
+    "original": "Warum liefert die beschriebene Vergleichsstudie von Furrow und anderen allein keinen Erkrankungsanteil für die gesamte Labradorpopulation?",
+    "prompt": "Warum zeigt die Studie von Furrow und anderen allein nicht, wie häufig Belastungskollaps bei Labradoren ist?"
+  },
+  {
+    "id": "wissen-labrador-dnm1-eic-testgrenzen-2026-gen-zuordnen",
+    "original": "Welches Gen gehört zu der hier beschriebenen erblichen EIC-Form beim Labrador Retriever?",
+    "prompt": "Welches Gen spielt bei der erblichen Form von EIC beim Labrador Retriever eine Rolle?"
+  },
+  {
+    "id": "wissen-labrador-dnm1-eic-testgrenzen-2026-negativer-test-und-kollaps",
+    "original": "Ein Labrador ist im Test auf die beschriebene DNM1-Variante variantenfrei; dennoch wird ein Kollaps nach Belastung berichtet. Wie passen die beiden Angaben zusammen?",
+    "prompt": "Ein Labrador bricht nach Belastung zusammen. Der Test findet die untersuchte DNM1-Variante nicht. Wie passt das zusammen?"
+  },
+  {
+    "id": "wissen-lebensraeume-biotopverbund-biotop-q6",
+    "original": "Du entdeckst eine mögliche Engstelle an einem Zaun. Was ist der richtige nächste Schritt der Lernaufgabe?",
+    "prompt": "Am Zaun fällt dir eine mögliche Engstelle auf. Was ist der nächste Schritt der Übung?"
+  },
+  {
+    "id": "wissen-nachsuche-8",
+    "original": "Ein Tier zeigt keine deutlich sichtbare Reaktion. Welche Schlussfolgerung ist zulässig?",
+    "prompt": "Du erkennst bei einem Tier keine deutliche Reaktion. Was lässt sich daraus schliessen?"
+  },
+  {
+    "id": "wissen-optik-fernglas-fokus",
+    "original": "Womit wird bei einem Zentralfokus-Fernglas nach eingestelltem Dioptrienausgleich auf ein anders weit entferntes Objekt scharf gestellt?",
+    "prompt": "Der Dioptrienausgleich ist eingestellt. Womit stellst du beim Fernglas mit Zentralfokus auf eine andere Entfernung scharf?"
+  },
+  {
+    "id": "wissen-pruefung-blutstillung-round4-2026-wissen-pruefung-blutstillung-round4-2026-q2",
+    "original": "Ein Lernschema zeigt Fibrinogenbrücken zwischen aktivierten Blutplättchen. Welcher Vorgang wird dargestellt?",
+    "prompt": "Fibrinogen verbindet aktivierte Blutplättchen. Wie heisst dieser Vorgang?"
+  },
+  {
+    "id": "wissen-pruefung-bodenwasser-wurzelraum-2026-q10",
+    "original": "Welche zusätzliche Angabe ist nötig, um aus einem Speichervermögen je Bodenvolumen den nutzbaren Wurzelraumvorrat abzuleiten?",
+    "prompt": "Die Wasserspeicherung je Bodenvolumen ist bekannt. Was fehlt, um den nutzbaren Vorrat im Wurzelraum zu berechnen?"
+  },
+  {
+    "id": "wissen-pruefung-bodenwasser-wurzelraum-2026-q12",
+    "original": "Ein gleichförmiges Lernprofil hat 20 Volumenprozent nFK über 50 Zentimeter durchwurzelte Tiefe. Wie groß ist seine Speicherkapazität?",
+    "prompt": "Ein Boden hat auf 50 cm durchwurzelter Tiefe durchgehend 20 Volumenprozent nFK. Wie viel Wasser kann er für Pflanzen nutzbar speichern?"
+  },
+  {
+    "id": "wissen-pruefung-bodenwasser-wurzelraum-2026-q16",
+    "original": "Zwei Böden besitzen dieselbe nutzbare Feldkapazität. Welche Größe kann trotzdem unterschiedlich sein?",
+    "prompt": "Zwei Böden haben die gleiche nutzbare Feldkapazität. Was kann sich trotzdem unterscheiden?"
+  },
+  {
+    "id": "wissen-pruefung-bodenwasser-wurzelraum-2026-q4",
+    "original": "Warum kann ein trockener werdender Boden trotz vorhandenen Wassers die Pflanzenversorgung erschweren?",
+    "prompt": "Warum kann es für Pflanzen schwerer werden, das Wasser im trocknenden Boden zu nutzen?"
+  },
+  {
+    "id": "wissen-pruefung-bodenwasser-wurzelraum-2026-q9",
+    "original": "Warum bedeutet hoher Gesamtwassergehalt eines tonreichen Bodens nicht automatisch hohen pflanzenverfügbaren Vorrat?",
+    "prompt": "Warum können Pflanzen nicht immer viel Wasser nutzen, obwohl ein tonreicher Boden viel davon enthält?"
+  },
+  {
+    "id": "wissen-pruefung-leber-galle-round3-2026-wissen-pruefung-leber-galle-round3-2026-q11",
+    "original": "In welche Verbindung überführt der hepatische Harnstoffzyklus Stickstoff aus Ammoniak beziehungsweise Ammonium?",
+    "prompt": "In welche Verbindung wandelt die Leber im Harnstoffzyklus den Stickstoff aus Ammoniak oder Ammonium um?"
+  },
+  {
+    "id": "wissen-pruefung-milchbildung-round4-2026-wissen-pruefung-milchbildung-round4-2026-q1",
+    "original": "Welche Zellgruppe unterstützt durch Kontraktion den Transport bereits gebildeter Milch aus den Alveolen?",
+    "prompt": "Welche Zellen ziehen sich zusammen und befördern so Milch aus den Drüsenbläschen?"
+  },
+  {
+    "id": "wissen-pruefung-milchbildung-round4-2026-wissen-pruefung-milchbildung-round4-2026-q3",
+    "original": "Woran unterscheidet sich die Abgabe eines Milchfettglobulus von der exozytotischen Abgabe von Milchproteinen?",
+    "prompt": "Wie unterscheiden sich die Abgabe eines Milchfettkügelchens und die Abgabe von Milchproteinen durch Exozytose?"
+  },
+  {
+    "id": "wissen-pruefung-nebennieren-round5-2026-wissen-pruefung-nebennieren-round5-2026-q1",
+    "original": "Welcher Bereich der Nebenniere ist im Säugermodell einschließlich Hund besonders mit der Bildung von Cortisol verbunden?",
+    "prompt": "Wo in der Nebenniere entsteht bei Säugetieren wie dem Hund vor allem Cortisol?"
+  },
+  {
+    "id": "wissen-pruefung-nebennieren-round5-2026-wissen-pruefung-nebennieren-round5-2026-q2",
+    "original": "Über welchen Weg regt der Sympathikus im Säugermodell die Katecholaminabgabe des Nebennierenmarks an?",
+    "prompt": "Wie regt der Sympathikus im Säugermodell das Nebennierenmark zur Abgabe von Katecholaminen an?"
+  },
+  {
+    "id": "wissen-pruefung-nebennieren-round5-2026-wissen-pruefung-nebennieren-round5-2026-q3",
+    "original": "Aus welcher chemischen Vorstufe bilden die Zellen der Säuger-Nebennierenrinde das Steroidhormon Cortisol?",
+    "prompt": "Aus welchem Stoff bildet die Nebennierenrinde von Säugetieren Cortisol?"
+  },
+  {
+    "id": "wissen-pruefung-nebennieren-round5-2026-wissen-pruefung-nebennieren-round5-2026-q4",
+    "original": "Wie wirkt Cortisol im Säuger-Regelkreis durch negative Rückkopplung auf die übergeordneten Signale CRH und ACTH?",
+    "prompt": "Wie wirkt Cortisol bei Säugetieren über die negative Rückkopplung auf CRH und ACTH?"
+  },
+  {
+    "id": "wissen-pruefung-nervensystem-round2-2026-nervensystem-r2-q11",
+    "original": "Wie reagiert der gedehnte Muskel auf die direkte erregende Motoneuronantwort des klassischen Dehnungsreflexes?",
+    "prompt": "Wie reagiert ein gedehnter Muskel beim klassischen Dehnungsreflex auf das direkte Signal des erregenden Motoneurons?"
+  },
+  {
+    "id": "wissen-pruefung-nervensystem-round2-2026-nervensystem-r2-q2",
+    "original": "Welche Fortsätze sind bei einer typischen multipolaren Nervenzelle wichtige Empfänger synaptischer Eingänge?",
+    "prompt": "Welche Fortsätze einer multipolaren Nervenzelle empfangen typischerweise Signale an Synapsen?"
+  },
+  {
+    "id": "wissen-pruefung-saeugeratmung-round2-2026-saeugeratmung-r2-q1",
+    "original": "Welche Reihenfolge beschreibt den Luftweg nach der Luftröhre bis zur Austauschregion der Säugetierlunge?",
+    "prompt": "Welchen Weg nimmt die Luft bei Säugetieren von der Luftröhre bis zum Gasaustausch?"
+  },
+  {
+    "id": "wissen-pruefung-saeugeratmung-round2-2026-saeugeratmung-r2-q3",
+    "original": "In welche Richtung transportieren Flimmerhärchen den partikelbeladenen Schleim entsprechend ausgestatteter Luftwege?",
+    "prompt": "Wohin bewegen Flimmerhärchen in den Atemwegen den Schleim mit den darin gefangenen Teilchen?"
+  },
+  {
+    "id": "wissen-pruefung-schilddruese-round5-2026-wissen-pruefung-schilddruese-round5-2026-q1",
+    "original": "Wo liegt im Säuger-Schilddrüsenfollikel der Vorrat an Thyreoglobulin mit daran gebundenen Schilddrüsenhormonen?",
+    "prompt": "Wo im Schilddrüsenfollikel von Säugetieren liegt der Vorrat an Thyreoglobulin mit den gebundenen Hormonen?"
+  },
+  {
+    "id": "wissen-pruefung-schilddruese-round5-2026-wissen-pruefung-schilddruese-round5-2026-q2",
+    "original": "Ein Molekül Thyroxin wird als T4 bezeichnet. Wofür steht die Zahl vier in dieser Hormonbezeichnung?",
+    "prompt": "Das Hormon Thyroxin heisst auch T4. Wofür steht die Vier?"
+  },
+  {
+    "id": "wissen-pruefung-schilddruese-round5-2026-wissen-pruefung-schilddruese-round5-2026-q3",
+    "original": "Welcher Umwandlungsweg aktiviert T4 im Säuger-Zielgewebe zu einem stärker wirksamen Schilddrüsenhormon?",
+    "prompt": "Wie wird T4 im Zielgewebe von Säugetieren in ein stärker wirksames Schilddrüsenhormon umgewandelt?"
+  },
+  {
+    "id": "wissen-pruefung-vogelembryo-schlupf-2026-vogelschlupf-q7",
+    "original": "In welche Richtungen werden die Atemgase über die Chorioallantoismembran des Hühnereies ausgetauscht?",
+    "prompt": "In welche Richtungen gelangen Sauerstoff und Kohlendioxid durch die Chorioallantoismembran im Hühnerei?"
+  },
+  {
+    "id": "wissen-rehwild-jahreslauf-reh-abwurf-bastvergleich",
+    "original": "Ein Schema zeigt abgelöste Basthaut, während die knöcherne Stange noch am Rosenstock sitzt. Welchen weiteren Gewebevorgang müsste es für den späteren Stangenabwurf darstellen?",
+    "prompt": "Der Bast ist ab, die Geweihstange sitzt noch am Rosenstock. Was muss im Gewebe passieren, damit die Stange abfällt?"
+  },
+  {
+    "id": "wissen-rehwild-jahreslauf-reh-abwurf-knochenzone",
+    "original": "Ein Lernschema zeigt zunehmende Abbauhohlräume in der Abwurfregion eines Rehbocks. Welcher Zusammenhang erklärt die spätere Trennung der Stange?",
+    "prompt": "In einer Skizze bilden sich beim Rehbock immer mehr Hohlräume in der Abwurfzone. Warum löst sich später die Geweihstange?"
+  },
+  {
+    "id": "wissen-rehwild-jahreslauf-reh-q6",
+    "original": "Zwei gleich große Flächen sind grün. Welche zusätzliche Prüfung hilft beim Vergleich als Rehlebensraum?",
+    "prompt": "Zwei grüne Flächen sind gleich gross. Was prüfst du noch, um sie als Lebensraum für Rehe zu vergleichen?"
+  },
+  {
+    "id": "wissen-rehwild-milchpraemolar-2026-milchform-dauerform",
+    "original": "Wie unterscheiden sich beim Rehwild die Krone des hintersten unteren Milchprämolaren und die seines bleibenden Ersatzes?",
+    "prompt": "Wie unterscheidet sich beim Reh die Krone des letzten unteren Milchprämolaren von der des bleibenden Zahns an seiner Stelle?"
+  },
+  {
+    "id": "wissen-rotwild-sozialverhalten-rot-flehmen-haltung",
+    "original": "Ein Rothirsch hebt das Haupt, streckt den Hals und zieht bei geöffnetem Maul die Oberlippe zurück. Wie heisst das beschriebene Verhalten?",
+    "prompt": "Ein Rothirsch hebt das Haupt, streckt den Hals und zieht bei offenem Maul die Oberlippe zurück. Wie heisst dieses Verhalten?"
+  },
+  {
+    "id": "wissen-rotwild-sozialverhalten-rot-q4",
+    "original": "Ein Hirsch trägt das größte sichtbare Geweih. Welche Schlussfolgerung ist gerechtfertigt?",
+    "prompt": "Ein Hirsch trägt das grösste sichtbare Geweih. Was kannst du daraus schliessen?"
+  },
+  {
+    "id": "wissen-rotwild-stimme-formanten-2026-grundfrequenz-quelle",
+    "original": "Was bezeichnet die Grundfrequenz eines regelmäßig stimmhaften Rothirschrufs im hier verwendeten Modell?",
+    "prompt": "Was bedeutet die Grundfrequenz bei einem gleichmässig stimmhaften Rothirschruf im Modell?"
+  },
+  {
+    "id": "wissen-schwarzwild-lebensweise-sau-q3",
+    "original": "Jemand leitet aus einer einzelnen Rottenaufnahme eine feste Fortpflanzungsregel ab. Wie bewertest du das?",
+    "prompt": "Jemand leitet aus einem einzigen Foto einer Rotte eine feste Regel zur Fortpflanzung ab. Wie beurteilst du das?"
+  },
+  {
+    "id": "wissen-vertiefung-ameisenstaaten-round6-2026-koloniegruendung",
+    "original": "Wodurch unterscheidet sich ein Kolonieableger von der hier beschriebenen selbständigen Gründung einer einzelnen Ameisenkönigin?",
+    "prompt": "Was unterscheidet einen Kolonieableger vom Fall, dass eine Ameisenkönigin allein eine neue Kolonie gründet?"
+  },
+  {
+    "id": "wissen-vertiefung-ansitz-entscheidungsprotokoll-abbruchfenster-1",
+    "original": "Rückmeldung spätestens 21:00 Uhr, Rückweg 35 Minuten, Reserve 15 Minuten: Welcher geplante späteste Aufbruch folgt aus diesen Annahmen?",
+    "prompt": "Du musst dich bis 21:00 Uhr zurückmelden. Der Rückweg dauert 35 Minuten, die Reserve beträgt 15 Minuten. Wann gehst du spätestens los?"
+  },
+  {
+    "id": "wissen-vertiefung-ansitz-entscheidungsprotokoll-abbruchfenster-2",
+    "original": "Nach rechtzeitigem Abbruch wegen aufziehenden Gewitters bleibt es am Ort später trocken. Wie wird die Entscheidung beurteilt?",
+    "prompt": "Du brichst wegen eines nahenden Gewitters rechtzeitig ab. Später bleibt es dort trocken. Wie beurteilst du deine Entscheidung?"
+  },
+  {
+    "id": "wissen-vertiefung-ansitz-entscheidungsprotokoll-beobachtungsaufwand-1",
+    "original": "Nach zehn Minuten mit engem Blickbereich und anschließendem Nebel wurde kein Tier erkannt. Was ist belegt?",
+    "prompt": "Zehn Minuten lang siehst du nur einen kleinen Bereich, dann kommt Nebel. Du erkennst kein Tier. Was ist sicher?"
+  },
+  {
+    "id": "wissen-vertiefung-ansitz-entscheidungsprotokoll-merkmal-luecke-1",
+    "original": "Ein Tier ist teilweise verdeckt; wichtige Merkmale bleiben unsichtbar. Welches zusätzliche Wissen schließt diese Sichtlücke nicht?",
+    "prompt": "Ein Tier ist teilweise verdeckt. Welche Information kann den Blick auf die fehlenden Merkmale nicht ersetzen?"
+  },
+  {
+    "id": "wissen-vertiefung-ansitz-entscheidungsprotokoll-zugang-1",
+    "original": "An einer Hochsitzsprosse fällt eine Veränderung auf; die Stabilität ist ungeklärt. Welche Entscheidung passt?",
+    "prompt": "Eine Hochsitzsprosse hat sich verändert. Du weisst nicht, ob sie noch hält. Wie entscheidest du?"
+  },
+  {
+    "id": "wissen-vertiefung-farnbau-2026-q2",
+    "original": "Zu welcher Generation gehört die große, gewöhnlich sichtbare Farnpflanze im geschlechtlichen Lebenszyklus?",
+    "prompt": "Zu welcher Generation im geschlechtlichen Lebenszyklus gehört die grosse Farnpflanze, die du meist siehst?"
+  },
+  {
+    "id": "wissen-vertiefung-farnbau-2026-q8",
+    "original": "Wie heißen die kleineren Abschnitte, in die eine Fieder bei einem doppelt gefiederten Farnwedel weiter unterteilt ist?",
+    "prompt": "Wie heissen die kleinen Teile einer Fieder beim doppelt gefiederten Farnwedel?"
+  },
+  {
+    "id": "wissen-vertiefung-feldlandschaft-koordination-2",
+    "original": "Mehrere benachbarte Flächen werden kurz nacheinander geerntet. Was wird für eine mögliche Funktionslücke geprüft?",
+    "prompt": "Benachbarte Felder werden kurz nacheinander abgeerntet. Wie prüfst du, ob dann etwas im Lebensraum fehlt?"
+  },
+  {
+    "id": "wissen-vertiefung-feldlandschaft-koordination-5",
+    "original": "Eine Studie findet keine Unterschiede der Pflanzenzusammensetzung zwischen zwei Verfahren. Was folgt daraus nicht?",
+    "prompt": "Eine Studie findet bei zwei Verfahren keinen Unterschied in der Pflanzenzusammensetzung. Was folgt daraus nicht?"
+  },
+  {
+    "id": "wissen-vertiefung-feldlandschaft-koordination-8",
+    "original": "Nach der Ernte sind weniger Tiere sichtbar. Welche Schlussfolgerung passt?",
+    "prompt": "Nach der Ernte siehst du weniger Tiere. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-vertiefung-fleischfarbe-oxidation-round6-2026-wissen-vertiefung-fleischfarbe-oxidation-round6-2026-q3",
+    "original": "Welche Verbindung entsteht bei frühen Schritten der Lipidoxidation und kann anschließend weiter zerfallen?",
+    "prompt": "Welcher Stoff bildet sich am Anfang der Fettoxidation und kann danach weiter zerfallen?"
+  },
+  {
+    "id": "wissen-vertiefung-fleischfarbe-oxidation-round6-2026-wissen-vertiefung-fleischfarbe-oxidation-round6-2026-q4",
+    "original": "Welcher Vorgang erklärt eine rötere Fleischoberfläche nach Kontakt eines sauerstoffarmen Stücks mit Luft?",
+    "prompt": "Ein sauerstoffarmes Stück Fleisch wird an der Luft aussen röter. Warum?"
+  },
+  {
+    "id": "wissen-vertiefung-flussbett-sediment-2026-q1",
+    "original": "Wie heißt Feststoffmaterial, das in einem Fluss sohlennah rollend, gleitend oder springend transportiert wird?",
+    "prompt": "Wie heisst Material, das nahe am Flussbett rollt, gleitet oder springt?"
+  },
+  {
+    "id": "wissen-vertiefung-flussbett-sediment-2026-q4",
+    "original": "Welche Einordnung trifft auf die Transportwege von Sand in Fließgewässern zu?",
+    "prompt": "Wie kann Sand in einem Fluss transportiert werden?"
+  },
+  {
+    "id": "wissen-vertiefung-funkwellen-round6-2026-frequenz-wellenlaenge",
+    "original": "Wie verändert sich die Wellenlänge, wenn sich die Frequenz einer freien Welle bei gleicher Ausbreitungsgeschwindigkeit verdoppelt?",
+    "prompt": "Die Frequenz einer freien Welle verdoppelt sich, ihre Geschwindigkeit bleibt gleich. Wie ändert sich die Wellenlänge?"
+  },
+  {
+    "id": "wissen-vertiefung-funkwellen-round6-2026-polarisation",
+    "original": "Welches Verhalten zeigt das elektrische Feld einer linear polarisierten freien Welle an einem festen Ort?",
+    "prompt": "Wie verändert sich das elektrische Feld einer linear polarisierten freien Welle an einem festen Ort?"
+  },
+  {
+    "id": "wissen-vertiefung-gallen-blattminen-round5-2026-q2",
+    "original": "Welche Rolle hat eine Larve, die sich vom Gewebe einer bereits durch ein anderes Tier hervorgerufenen Galle ernährt?",
+    "prompt": "Eine Larve frisst Gewebe einer Galle, die ein anderes Tier ausgelöst hat. Welche Rolle hat die Larve?"
+  },
+  {
+    "id": "wissen-vertiefung-geweih-horn-gewebe-2026-q2",
+    "original": "Ein Präparat zeigt nur einen dunklen gebogenen Kopfaufsatz. Welche Zusatzinformation hilft bei der Materialzuordnung?",
+    "prompt": "Du siehst nur einen dunklen, gebogenen Kopfaufsatz. Was hilft dir, sein Material zu bestimmen?"
+  },
+  {
+    "id": "wissen-vertiefung-geweih-horn-gewebe-2026-q6",
+    "original": "Warum wird aus einem allgemeinen Geweihporträt kein genauer Abwurfmonat für alle heimischen Hirsche übernommen?",
+    "prompt": "Warum lässt sich aus einem Geweihporträt kein Abwurfmonat für alle heimischen Hirscharten ableiten?"
+  },
+  {
+    "id": "wissen-vertiefung-hund-belohnungswert-2026-q3",
+    "original": "Ein Artikel behauptet: Wechselnde Futterangebote sind immer überlegen. Wie passt das zur Berner Studie?",
+    "prompt": "«Wechselndes Futter ist immer besser.» Passt das zur Berner Studie über Hunde?"
+  },
+  {
+    "id": "wissen-vertiefung-hund-naehrstoffe-round6-2026-wissen-vertiefung-hund-naehrstoffe-round6-2026-q1",
+    "original": "Welche Merkmale ergänzen die reine Proteinmenge bei der Beurteilung einer Proteinquelle für den Hund?",
+    "prompt": "Was zählt bei einer Eiweissquelle für den Hund ausser der Menge an Eiweiss?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-bracken-nordische-wissen-vertiefung-hunde-bracken-nordische-herkunft-kontext-frage-1",
+    "original": "Ein FCI-Standard nennt Elchjagd. Welche Schlussfolgerung ist zulässig?",
+    "prompt": "Ein FCI-Standard nennt die Elchjagd. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-klare-lernsignale-wissen-vertiefung-hunde-klare-lernsignale-extinktion-erholung-frage-2",
+    "original": "Eine gedachte Verlaufsnotiz beschreibt eine zuvor verstärkte Reaktion, ihre Abnahme bei ausbleibender Verstärkung und erneutes Auftreten nach einer Pause. Welche Einordnung passt?",
+    "prompt": "Eine verstärkte Reaktion lässt nach, wenn die Verstärkung ausbleibt. Nach einer Pause tritt sie wieder auf. Was passt dazu?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-klare-lernsignale-wissen-vertiefung-hunde-klare-lernsignale-gewoehnung-frage-2",
+    "original": "Eine fiktive Notiz beschreibt immer heftigere Reaktionen auf einen wiederkehrenden Reiz. Welche Einordnung passt?",
+    "prompt": "Eine erfundene Notiz beschreibt immer stärkere Reaktionen auf denselben Reiz. Was passt dazu?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-klare-lernsignale-wissen-vertiefung-hunde-klare-lernsignale-lernverknuepfungen-frage-2",
+    "original": "Ein gedachter Verlauf beschreibt häufigeres freiwilliges Hinlegen nach einer darauf folgenden attraktiven Konsequenz. Welche Lernverknüpfung wird betrachtet?",
+    "prompt": "Ein Hund legt sich häufiger von selbst hin, seit darauf etwas Angenehmes folgt. Welche Art des Lernens passt dazu?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-nase-spur-laut-wissen-vertiefung-hunde-nase-spur-laut-ausatemrichtung-frage-1",
+    "original": "In welche Richtungen bewegt sich die Luft außen an der Nase beim beschriebenen aktiven Schnüffeln?",
+    "prompt": "Wohin strömt die Luft aussen an der Hundenase beim aktiven Schnüffeln?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-nase-spur-laut-wissen-vertiefung-hunde-nase-spur-laut-fundkontrolle-frage-1",
+    "original": "Der Zielgeruch fehlt und es wird keine Anzeige gemeldet. Wie wird das im kontrollierten Lernmodell eingeordnet?",
+    "prompt": "Im Lernmodell fehlt der Zielgeruch. Es wird keine Anzeige gemeldet. Wie wertest du das?"
+  },
+  {
+    "id": "wissen-vertiefung-hunde-nase-spur-laut-wissen-vertiefung-hunde-nase-spur-laut-lautbegriffe-frage-1",
+    "original": "Was unterscheidet Spurlaut im genannten JGHV-Kontext von Sichtlaut?",
+    "prompt": "Wie unterscheidet der JGHV Spurlaut und Sichtlaut?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-alltag-1",
+    "original": "Ein Hund hat eine kurze Übung gut bewältigt und soll danach lange unbeaufsichtigt im Auto warten. Was ist am Plan offen?",
+    "prompt": "Der Hund schafft die kurze Übung gut. Danach soll er lange allein im Auto warten. Was ist noch ungeklärt?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-belastungsprofil-1",
+    "original": "Zwei Hundeübungen dauern gleich lang, unterscheiden sich aber in Anreise und Umgebung. Welche Schlussfolgerung ist belastbar?",
+    "prompt": "Zwei Hundeübungen dauern gleich lang. Anreise und Umgebung sind verschieden. Was kannst du daraus schliessen?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-beobachtungsbogen-2",
+    "original": "Bei einem akuten Notfall soll noch ein ausführlicher Beobachtungsbogen fertiggestellt werden. Welche Priorität gilt?",
+    "prompt": "Ein akuter Notfall tritt ein. Der Beobachtungsbogen ist noch nicht fertig. Was hat Vorrang?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-qualifikationsgrenzen-1",
+    "original": "Ein Team hat eine Prüfung bestanden und soll später eine andere Aufgabe in einer anderen Region übernehmen. Was ist zu prüfen?",
+    "prompt": "Ein Team hat eine Prüfung bestanden. Was muss vor einer anderen Aufgabe in einer neuen Region geprüft werden?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-teamkarte-1",
+    "original": "Eine Anfängerin kennt die Anforderungen einer geplanten Hundeübung noch nicht. Welche Vorbereitung hilft?",
+    "prompt": "Eine Anfängerin weiss noch nicht, was die Hundeübung verlangt. Wie kann sie sich vorbereiten?"
+  },
+  {
+    "id": "wissen-vertiefung-hundeteam-belastung-waerme-ruhe-1",
+    "original": "Während einer Verzögerung liegt der Warteplatz plötzlich in voller Sonne. Was passt zur geplanten Erholung?",
+    "prompt": "Der Warteplatz für deinen Hund liegt nach einer Verzögerung in der prallen Sonne. Wie planst du die Pause?"
+  },
+  {
+    "id": "wissen-vertiefung-jagdhunderassen-passende-auswahl-1",
+    "original": "Ein Rasseporträt gefällt, aber tägliche Betreuung und erforderliche Ausbildungsangaben sind ungeklärt. Welche Entscheidung ist begründet?",
+    "prompt": "Dir gefällt eine Hunderasse. Betreuung im Alltag und Ausbildung sind noch ungeklärt. Wie entscheidest du?"
+  },
+  {
+    "id": "wissen-vertiefung-jagdhunderassen-schweisshunde-1",
+    "original": "Was haben Hannoverscher Schweißhund und Bayerischer Gebirgsschweißhund in ihrer FCI-Einordnung gemeinsam?",
+    "prompt": "Was haben Hannoverscher Schweißhund und Bayerischer Gebirgsschweißhund laut FCI gemeinsam?"
+  },
+  {
+    "id": "wissen-vertiefung-jagdhunderassen-wachtelhund-1",
+    "original": "Bei zwei Wachtelhunden wird allein aus Braun beziehungsweise Braunschimmel eine sichere unterschiedliche Arbeitsweite abgeleitet. Wie ist das einzuordnen?",
+    "prompt": "Ein Wachtelhund ist braun, der andere ein Braunschimmel. Lässt sich allein daran sicher erkennen, wie weit die Hunde suchen?"
+  },
+  {
+    "id": "wissen-vertiefung-kiefernzapfen-round6-2026-samen-gewebe",
+    "original": "Welches Gewebe stellt im hier betrachteten Kiefernsamen die umgebenden Nahrungsreserven für den Embryo bereit?",
+    "prompt": "Welches Gewebe um den Embryo eines Kiefernsamens liefert ihm Nährstoffe?"
+  },
+  {
+    "id": "wissen-vertiefung-kompass-nordrichtungen-2026-q11",
+    "original": "Ein störungsfrei auf magnetisch Nord bezogener Winkel beträgt im Lernbeispiel 100 Grad; die Deklination ist plus 8 Grad. Wie groß ist der geografische Winkel?",
+    "prompt": "Du misst störungsfrei 100 Grad ab magnetisch Nord. Die Deklination beträgt plus 8 Grad. Wie gross ist der Winkel ab geografisch Nord?"
+  },
+  {
+    "id": "wissen-vertiefung-kompass-nordrichtungen-2026-q16",
+    "original": "Welche Aufgabe bleibt neben einer großräumigen modellierten Deklination bei einer Kompassmessung bestehen?",
+    "prompt": "Die Deklination ist für das grössere Gebiet berechnet. Was musst du bei der Kompassmessung noch beachten?"
+  },
+  {
+    "id": "wissen-vertiefung-kompass-nordrichtungen-2026-q4",
+    "original": "Welche Zusatzangabe macht einen notierten Richtungswinkel hinsichtlich seiner Nullrichtung eindeutig?",
+    "prompt": "Was notierst du zum Winkel, damit klar ist, ab welcher Richtung du gemessen hast?"
+  },
+  {
+    "id": "wissen-vertiefung-kompass-nordrichtungen-2026-q7",
+    "original": "Ein Pfeil zeigt auf einer ebenen Lernskizze nach 070 Grad. Welchen Winkel hat seine entgegengesetzte Richtung bei derselben Nordreferenz?",
+    "prompt": "Ein Pfeil zeigt auf der Karte nach 070 Grad. In welche Richtung zeigt der Gegenpfeil bei gleichem Nordbezug?"
+  },
+  {
+    "id": "wissen-vertiefung-kompass-nordrichtungen-2026-q8",
+    "original": "Eine Richtung wird von 355 Grad um 10 Grad im Uhrzeigersinn gedreht. Welcher Vollkreiswinkel ergibt sich?",
+    "prompt": "Du drehst dich von 355 Grad um 10 Grad im Uhrzeigersinn. Welchen Winkel liest du auf dem Vollkreis ab?"
+  },
+  {
+    "id": "wissen-vertiefung-korrosion-metalle-round4-2026-q1",
+    "original": "Eine Lernskizze zeigt Eisenatome, die in Bereich A als Fe²⁺ in einen Wasserfilm übergehen und Elektronen abgeben. Welche Funktion hat A?",
+    "prompt": "In Bereich A geben Eisenatome Elektronen ab und gelangen als Fe²⁺ in den Wasserfilm. Welche Rolle hat A?"
+  },
+  {
+    "id": "wissen-vertiefung-korrosion-metalle-round4-2026-q2",
+    "original": "Welche Kombination aus Werkstoffen, Verbindung und Umgebung kennzeichnet ein galvanisches Korrosionspaar?",
+    "prompt": "Welche Werkstoffe, Verbindung und Umgebung gehören zu einem galvanischen Korrosionspaar?"
+  },
+  {
+    "id": "wissen-vertiefung-korrosion-metalle-round4-2026-q3",
+    "original": "Zwei Querschnittsskizzen zeigen A mit breitem gleichmäßigem Dickenverlust und B mit einer schmalen tiefen Vertiefung. Welche Beschreibung passt zu B?",
+    "prompt": "Skizze A zeigt gleichmässigen Materialverlust auf grosser Fläche, B tiefen Materialverlust an einer schmalen Stelle. Was passt zu B?"
+  },
+  {
+    "id": "wissen-vertiefung-korrosion-metalle-round4-2026-q4",
+    "original": "Im Konzentrationszellenmodell bleibt Wasser unter einer Auflage zurück; Sauerstoff gelangt dort langsamer nach als an der offenen Oberfläche. Was kann den örtlichen Spaltangriff erklären?",
+    "prompt": "Unter einer Auflage bleibt Wasser. Sauerstoff gelangt langsamer dorthin als an die freie Oberfläche. Was erklärt im Modell die Korrosion im Spalt?"
+  },
+  {
+    "id": "wissen-vertiefung-krautpflanzen-lebensdauer-round4-2026-q1",
+    "original": "Ein Pflanzenindividuum bildet zuerst eine Rosette, überwintert, trägt in der zweiten Vegetationsperiode Samen und stirbt danach. Welchem Grundmodell entspricht dieser Verlauf?",
+    "prompt": "Eine Pflanze bildet eine Blattrosette und überwintert. In der zweiten Wachstumszeit bildet sie Samen und stirbt. Wie nennt man diesen Lebenszyklus?"
+  },
+  {
+    "id": "wissen-vertiefung-krautpflanzen-lebensdauer-round4-2026-q2",
+    "original": "Eine Pflanze bildet nach ihrer niedrigen Rosettenphase eine stark verlängerte blütentragende Achse. Wie heißt dieser Entwicklungsschritt?",
+    "prompt": "Aus einer niedrigen Blattrosette wächst eine lange Achse mit Blüten. Wie heisst dieser Schritt?"
+  },
+  {
+    "id": "wissen-vertiefung-krautpflanzen-lebensdauer-round4-2026-q3",
+    "original": "Ein Organmodell zeigt fleischige Blattschichten um eine kurze Sprossbasis, ein zweites einen massiven verdickten Spross mit trockener Hülle. Welches Paar ordnet die Modelle richtig zu?",
+    "prompt": "Ein Modell zeigt fleischige Blätter um eine kurze Sprossbasis, das zweite einen dicken, massiven Spross mit trockener Hülle. Was ist was?"
+  },
+  {
+    "id": "wissen-vertiefung-krautpflanzen-lebensdauer-round4-2026-q4",
+    "original": "Welche Organpaarung beschreibt Kartoffel und Süßkartoffel in dieser Reihenfolge?",
+    "prompt": "Welche Pflanzenorgane sind Kartoffel und Süsskartoffel, in dieser Reihenfolge?"
+  },
+  {
+    "id": "wissen-vertiefung-laserklassen-round6-2026-q1",
+    "original": "Was erklärt bei einem vollständig eingehausten Lasergerät die Klassifizierung der zugänglichen Emission?",
+    "prompt": "Was beschreibt die Einstufung eines vollständig umschlossenen Lasergeräts?"
+  },
+  {
+    "id": "wissen-vertiefung-laubblatt-merkmale-round4-2026-q1",
+    "original": "In einem Blattmodell strahlen fünf getrennte Blättchen vom Ende eines gemeinsamen Blattstiels aus. Wie heißt diese Blattgliederung?",
+    "prompt": "Fünf einzelne Blättchen gehen vom Ende eines gemeinsamen Blattstiels aus. Wie heisst diese Blattform?"
+  },
+  {
+    "id": "wissen-vertiefung-laubblatt-merkmale-round4-2026-q2",
+    "original": "Zwei Blätter sitzen je Knoten gegenüber; das nächste Blattpaar ist um ungefähr 90 Grad gedreht. Wie heißt diese Stellung?",
+    "prompt": "An jedem Knoten stehen sich zwei Blätter gegenüber. Das nächste Paar ist um etwa 90 Grad gedreht. Wie heisst diese Blattstellung?"
+  },
+  {
+    "id": "wissen-vertiefung-laubblatt-merkmale-round4-2026-q3",
+    "original": "Eine einfache Blattspreite besitzt eine Hauptader mit seitlich abzweigenden Adern. Welche Nervatur beschreibt dieses Modell?",
+    "prompt": "Von der Hauptader eines einfachen Blatts zweigen seitliche Adern ab. Wie heisst diese Blattaderung?"
+  },
+  {
+    "id": "wissen-vertiefung-laubblatt-merkmale-round4-2026-q4",
+    "original": "Ein Blatt besitzt spitze Randzähne, die überwiegend zur Blattspitze zeigen. Wie heißt dieser Rand?",
+    "prompt": "Spitze Zähne am Blattrand zeigen meist zur Blattspitze. Wie heisst dieser Blattrand?"
+  },
+  {
+    "id": "wissen-vertiefung-laubmoose-2026-q13",
+    "original": "Was kann bei geeigneten Bedingungen aus einem abgelösten Blatt- oder Stämmchenfragment eines Laubmooses entstehen?",
+    "prompt": "Was kann unter passenden Bedingungen aus einem abgelösten Blatt- oder Stämmchenstück eines Laubmooses wachsen?"
+  },
+  {
+    "id": "wissen-vertiefung-laubmoose-2026-q14",
+    "original": "Wie heißen eigens gebildete kleine Zellgruppen, mit denen sich manche Laubmoose vegetativ verbreiten?",
+    "prompt": "Wie heissen die kleinen Zellgruppen, die manche Laubmoose zur vegetativen Vermehrung bilden?"
+  },
+  {
+    "id": "wissen-vertiefung-laubmoose-2026-q15",
+    "original": "Wie viele Elternorganismen sind für die vegetative Entstehung einer neuen Moospflanze aus einem Fragment erforderlich?",
+    "prompt": "Aus einem Moosstück wächst eine neue Pflanze. Wie viele Eltern braucht diese vegetative Vermehrung?"
+  },
+  {
+    "id": "wissen-vertiefung-laubmoose-2026-q16",
+    "original": "An welchen fadenartigen Strukturen können einige Laubmoose knöllchenartige vegetative Brutkörper bilden?",
+    "prompt": "An welchen Fäden können manche Laubmoose kleine Knöllchen zur vegetativen Vermehrung bilden?"
+  },
+  {
+    "id": "wissen-vertiefung-laubmoose-2026-q8",
+    "original": "Was entsteht im geschlechtlichen Laubmooszyklus unmittelbar aus der Verschmelzung von Ei- und Spermienzelle?",
+    "prompt": "Was entsteht beim Laubmoos direkt nach der Verschmelzung von Ei- und Spermienzelle?"
+  },
+  {
+    "id": "wissen-vertiefung-lichtmessgroessen-round4-2026-q1",
+    "original": "120 Lumen treffen in einem Lernmodell vollständig und gleichmäßig auf 4 m². Welche Beleuchtungsstärke entsteht?",
+    "prompt": "Im Modell verteilen sich 120 Lumen gleichmässig und vollständig auf 4 m². Wie hoch ist die Beleuchtungsstärke?"
+  },
+  {
+    "id": "wissen-vertiefung-lichtmessgroessen-round4-2026-q2",
+    "original": "Eine unveränderte Punktquelle liefert im reflexionsfreien Lernmodell bei senkrechtem Einfall 80 Lux in 2 m Abstand. Welcher Wert folgt in derselben Richtung bei 4 m?",
+    "prompt": "Eine unveränderte Punktquelle liefert bei 2 m Abstand 80 Lux. Wie viel sind es bei 4 m in gleicher Richtung, bei senkrechtem Lichteinfall und ohne Reflexionen?"
+  },
+  {
+    "id": "wissen-vertiefung-lichtmessgroessen-round4-2026-q3",
+    "original": "Zwei ganze Leuchten liefern im Datenblattmodell jeweils 600 Lumen; A benötigt 6 Watt, B 10 Watt. Wie unterscheiden sich ihre Lichtausbeuten?",
+    "prompt": "Zwei Leuchten liefern je 600 Lumen. A braucht 6 Watt, B 10 Watt. Wie hoch ist die Lichtausbeute jeweils?"
+  },
+  {
+    "id": "wissen-vertiefung-lichtmessgroessen-round4-2026-q4",
+    "original": "Zwei weiße Leuchten besitzen dieselbe CCT, aber unterschiedliche Farbwiedergabeangaben. Was beschreibt ihre gemeinsame Kelvinzahl?",
+    "prompt": "Zwei weisse Leuchten haben dieselbe CCT, aber unterschiedliche Angaben zur Farbwiedergabe. Was sagt die Kelvinzahl aus?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q1",
+    "original": "Welche Größen werden für die relative Feuchte bei festgelegtem Sättigungsbezug miteinander verglichen?",
+    "prompt": "Welche beiden Grössen vergleichst du für die relative Luftfeuchte bei gleichem Sättigungsbezug?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q10",
+    "original": "Welcher Prozess kann eine offen liegende Oberfläche in einer klaren, ruhigen Nacht unter die Lufttemperatur der Messhöhe abkühlen?",
+    "prompt": "Warum kann eine freie Oberfläche in einer klaren, windstillen Nacht kälter werden als die Luft in Messhöhe?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q11",
+    "original": "Eine ausgekühlte Außenlinse wird in warme feuchte Luft gebracht und liegt unter deren Taupunkt. Welcher Vorgang erklärt einen dort neu entstehenden flüssigen Beschlag?",
+    "prompt": "Eine kalte Aussenlinse kommt in warme, feuchte Luft. Sie ist kälter als der Taupunkt. Warum bilden sich darauf Tröpfchen?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q2",
+    "original": "Ein Lernbeispiel gibt 10 hPa tatsächlichen Dampfdruck und 20 hPa Sättigungsdampfdruck vor. Welche relative Feuchte folgt?",
+    "prompt": "Der Dampfdruck beträgt 10 hPa, der Sättigungsdampfdruck 20 hPa. Wie hoch ist die relative Luftfeuchte?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q6",
+    "original": "Wie ändert sich die relative Feuchte ungesättigter Luft beim Abkühlen mit konstantem Druck und unverändertem Wasserdampfanteil bis zur Sättigung?",
+    "prompt": "Ungesättigte Luft kühlt bis zur Sättigung ab. Druck und Wasserdampfanteil bleiben gleich. Was passiert mit der relativen Luftfeuchte?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q7",
+    "original": "Was geschieht beim Erwärmen einer Luftmenge mit konstantem Druck und unverändertem Wasserdampfanteil mit ihrem Taupunkt?",
+    "prompt": "Luft erwärmt sich. Druck und Wasserdampfanteil bleiben gleich. Was passiert mit dem Taupunkt?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q8",
+    "original": "Was kennzeichnet ein kleiner Temperatur-Taupunkt-Abstand bei derselben Luftmenge und Bezug auf flüssiges Wasser?",
+    "prompt": "Temperatur und Taupunkt derselben Luftmenge liegen nah beieinander. Was bedeutet das bezogen auf flüssiges Wasser?"
+  },
+  {
+    "id": "wissen-vertiefung-luftfeuchte-taupunkt-round3-2026-q9",
+    "original": "Welche Temperaturen werden für die Bildung von Tauwasser auf einem Gegenstand unmittelbar verglichen?",
+    "prompt": "Welche Temperaturen vergleichst du, um zu beurteilen, ob sich Tau auf einem Gegenstand bildet?"
+  },
+  {
+    "id": "wissen-vertiefung-outdoor-reserven-ausfallkarte-1",
+    "original": "Das Haupttelefon ist beschädigt. Eine Powerbank liegt bereit. Welche Aussage ist zutreffend?",
+    "prompt": "Dein wichtigstes Handy ist kaputt. Du hast eine Powerbank dabei. Was stimmt?"
+  },
+  {
+    "id": "wissen-vertiefung-outdoor-reserven-funktionsplan-1",
+    "original": "Karte, Licht und Kontakt laufen ausschließlich über dasselbe Telefon. Was muss die Ausfallplanung berücksichtigen?",
+    "prompt": "Karte, Licht und Kontakt hängen alle vom selben Handy ab. Woran musst du bei einem Ausfall denken?"
+  },
+  {
+    "id": "wissen-vertiefung-outdoor-reserven-wetterfenster-1",
+    "original": "Ein Wetterportal zeigt keine aktive Warnung. Welche Aussage ist richtig?",
+    "prompt": "Das Wetterportal zeigt keine aktuelle Warnung. Was bedeutet das?"
+  },
+  {
+    "id": "wissen-vertiefung-outdoor-reserven-zeitreserve-1",
+    "original": "Rückkehr bis 18:30 Uhr, Rückweg 50 Minuten und Reserve 20 Minuten: Welcher geplante späteste Start folgt?",
+    "prompt": "Du willst bis 18:30 Uhr zurück sein. Der Rückweg dauert 50 Minuten. Du planst 20 Minuten Reserve ein. Wann gehst du spätestens los?"
+  },
+  {
+    "id": "wissen-vertiefung-outdoor-reserven-zeitreserve-2",
+    "original": "Der geschätzte Rückweg steigt im selben Fall von 50 auf 65 Minuten. Rückkehrzeit und Reserve bleiben gleich. Welcher Start folgt?",
+    "prompt": "Du willst um 18:30 Uhr zurück sein. Der Rückweg dauert jetzt 65 statt 50 Minuten. Du planst 20 Minuten Reserve ein. Wann gehst du los?"
+  },
+  {
+    "id": "wissen-vertiefung-pflanzenfamilien-vier-round4-2026-q1",
+    "original": "Vier kreuzförmig angeordnete freie Kronblätter, vier lange und zwei kurze Staubblätter sowie eine längliche zweiklappige Frucht passen zu welchem typischen Familienbau?",
+    "prompt": "Welche Pflanzenfamilie hat typischerweise vier freie Kronblätter im Kreuz, vier lange und zwei kurze Staubblätter und eine längliche Frucht mit zwei Klappen?"
+  },
+  {
+    "id": "wissen-vertiefung-pflanzenfamilien-vier-round4-2026-q2",
+    "original": "Gegenständige Blätter, ein vierkantiger Stängel und eine verwachsene zweilippige Krone passen gemeinsam zu welchem häufigen Familienbau?",
+    "prompt": "Gegenständige Blätter, vierkantiger Stängel und eine verwachsene Krone mit zwei Lippen. Zu welcher Pflanzenfamilie passt das?"
+  },
+  {
+    "id": "wissen-vertiefung-pflanzenfamilien-vier-round4-2026-q3",
+    "original": "Ein Korbblütler-Köpfchen trägt innen Röhrenblüten und außen Zungenblüten. Wie sind diese beiden Gruppen im beschriebenen Modell einzuordnen?",
+    "prompt": "Ein Korbblütler trägt innen Röhrenblüten und aussen Zungenblüten. Was sind diese beiden Gruppen im Blütenkopf?"
+  },
+  {
+    "id": "wissen-vertiefung-pflanzenfamilien-vier-round4-2026-q4",
+    "original": "Die ersten Strahlen eines Blütenstandes tragen jeweils ein Döldchen mit mehreren gestielten Blüten. Wie heißt diese zweistufige Bauform?",
+    "prompt": "Jeder Hauptstrahl trägt ein Döldchen mit mehreren gestielten Blüten. Wie heisst dieser Blütenstand?"
+  },
+  {
+    "id": "wissen-vertiefung-populationsoekologie-1",
+    "original": "Eine vollständig bekannte Modellpopulation beginnt mit 100 Tieren: 30 Geburten, 10 Zuwanderer, 20 Sterbefälle und 15 Abwanderer. Wie viele bleiben?",
+    "prompt": "Ein Bestand hat 100 Tiere. 30 werden geboren, 10 wandern zu, 20 sterben und 15 wandern ab. Wie viele bleiben?"
+  },
+  {
+    "id": "wissen-vertiefung-populationsoekologie-2",
+    "original": "Ein Tier wandert von Revier A nach B; beide liegen innerhalb desselben Untersuchungsgebiets. Wie zählt diese Bewegung für das Gesamtgebiet?",
+    "prompt": "Ein Tier wechselt von Revier A nach B. Beide liegen im selben Untersuchungsgebiet. Wie zählt der Wechsel für das Gesamtgebiet?"
+  },
+  {
+    "id": "wissen-vertiefung-populationsoekologie-5",
+    "original": "Bei unverändert 100 Tieren steigt im Gedankenmodell die Nachweiswahrscheinlichkeit von 40 auf 60 Prozent. Was erklärt die Zunahme der im Mittel erwarteten Nachweise?",
+    "prompt": "Der Bestand bleibt bei 100 Tieren. Die Chance, ein Tier zu erfassen, steigt von 40 auf 60 Prozent. Warum sind im Mittel mehr Nachweise zu erwarten?"
+  },
+  {
+    "id": "wissen-vertiefung-populationsoekologie-artenbeziehungen-parasitismus",
+    "original": "Im ausdrücklich angenommenen Papierfall lebt A längerfristig auf dem lebenden Wirt B, bezieht von ihm Nährstoffe und schädigt B. Welche Artenbeziehung wird beschrieben?",
+    "prompt": "Art A lebt längere Zeit auf dem lebenden Wirt B, entzieht ihm Nährstoffe und schadet ihm. Wie nennt man diese Beziehung?"
+  },
+  {
+    "id": "wissen-vertiefung-pruefung-lernwerkstatt-wissen-vertiefung-pruefung-lernwerkstatt-fehler-frage-1",
+    "original": "Du beantwortest regionale Rechtsfälle wiederholt mit der Regel eines anderen Landes. Welche Gegenübung passt?",
+    "prompt": "Bei Rechtsfragen verwechselst du immer wieder die Länderregeln. Welche Übung hilft?"
+  },
+  {
+    "id": "wissen-vertiefung-saeugerohr-gleichgewicht-round6-2026-wissen-vertiefung-saeugerohr-gleichgewicht-round6-2026-q1",
+    "original": "Welche Struktur übernimmt im Säugerohr die Umwandlung mechanischer Bewegung in ein elektrisches Sinneszellsignal?",
+    "prompt": "Was wandelt im Ohr von Säugetieren Bewegung in ein elektrisches Signal der Sinneszelle um?"
+  },
+  {
+    "id": "wissen-vertiefung-samenruhe-keimung-round5-2026-q1",
+    "original": "Ein Keimungsmodell zeigt zuerst einen aufgequollenen Samen und später den Austritt einer kleinen Wurzel durch die Samenhülle. Welche embryonale Struktur tritt im zweiten Schritt hervor?",
+    "prompt": "Ein Samen quillt auf. Dann durchbricht eine kleine Wurzel die Samenhülle. Wie heisst sie?"
+  },
+  {
+    "id": "wissen-vertiefung-samenruhe-keimung-round5-2026-q2",
+    "original": "Ein nachweislich lebensfähiger Samen bleibt unter den für ihn sonst geeigneten äußeren Keimbedingungen gehemmt. Wie heißt dieser Zustand?",
+    "prompt": "Ein lebensfähiger Samen keimt trotz geeigneter äusserer Bedingungen nicht. Wie heisst dieser Zustand?"
+  },
+  {
+    "id": "wissen-vertiefung-samenruhe-keimung-round5-2026-q3",
+    "original": "Bei einem Samenmodell hält eine wasserundurchlässige Hülle das Wasser vom Embryo fern. Welcher Mechanismus steht im Mittelpunkt?",
+    "prompt": "Die Samenhülle lässt kein Wasser zum Embryo durch. Welche Form der Keimhemmung ist das?"
+  },
+  {
+    "id": "wissen-vertiefung-samenruhe-keimung-round5-2026-q4",
+    "original": "Ein Keimlingsmodell behält seine Keimblätter unter der Substratoberfläche; der obere Sprossabschnitt mit Laubblättern wächst darüber hinaus. Welches Auflaufmuster zeigt es?",
+    "prompt": "Die Keimblätter bleiben in der Erde. Der obere Spross mit den Laubblättern wächst darüber hinaus. Wie nennt man diese Art der Keimung?"
+  },
+  {
+    "id": "wissen-vertiefung-schall-pegel-ausbreitung-round3-2026-q11",
+    "original": "Eine unveränderte Punktquelle liefert im idealen Freifeld außerhalb des Nahfelds 72 dB bei 10 m Abstand. Welcher Pegel folgt im Modell bei 20 m?",
+    "prompt": "Eine unveränderte Punktquelle liefert im idealen Freifeld ausserhalb des Nahfelds bei 10 m Abstand 72 dB. Welcher Pegel ergibt sich bei 20 m?"
+  },
+  {
+    "id": "wissen-vertiefung-schall-pegel-ausbreitung-round3-2026-q3",
+    "original": "Wie ändert sich die Wellenlänge von Luftschall bei höherer Frequenz und gleicher Ausbreitungsgeschwindigkeit?",
+    "prompt": "Die Frequenz von Schall in Luft steigt, die Schallgeschwindigkeit bleibt gleich. Was passiert mit der Wellenlänge?"
+  },
+  {
+    "id": "wissen-vertiefung-schall-pegel-ausbreitung-round3-2026-q4",
+    "original": "In einem Schall-Lernmodell gelten v=340 m/s und f=680 Hz. Welche Wellenlänge folgt aus λ=v/f?",
+    "prompt": "Im Beispiel für Schall gilt v = 340 m/s und f = 680 Hz. Wie gross ist die Wellenlänge nach λ = v/f?"
+  },
+  {
+    "id": "wissen-vertiefung-schall-pegel-ausbreitung-round3-2026-q6",
+    "original": "Eine Schallintensität wird bei gleicher Vergleichsart um den Faktor 10 größer. Um wie viel steigt ihr Intensitätspegel?",
+    "prompt": "Die Schallintensität verzehnfacht sich. Um wie viel steigt bei gleichem Bezug der Intensitätspegel?"
+  },
+  {
+    "id": "wissen-vertiefung-schall-pegel-ausbreitung-round3-2026-q7",
+    "original": "Zwei unabhängige, unkorrelierte Geräuschquellen ergeben am selben Ort einzeln je 60 dB Schalldruckpegel bei gleicher Frequenzbewertung und gleichem Zeitbezug. Welcher gemeinsame Pegel folgt im Lernmodell?",
+    "prompt": "Zwei unabhängige, unkorrelierte Schallquellen liefern am selben Ort je 60 dB Schalldruckpegel. Welchen Gesamtpegel ergibt das Modell bei gleicher Frequenzbewertung und gleichem Zeitbezug?"
+  },
+  {
+    "id": "wissen-vertiefung-sicherheitsroutine-stand-aufsichtsgrenze-1",
+    "original": "Ein erfahrener Teilnehmer sagt bei ungeklärter Ablösung: ‚Ich passe schon auf.‘ Was ist damit noch nicht nachgewiesen?",
+    "prompt": "Die Ablösung ist unklar. Ein erfahrener Teilnehmer sagt «Ich passe schon auf.» Was bleibt offen?"
+  },
+  {
+    "id": "wissen-vertiefung-sicherheitsroutine-stand-beinaheereignis-1",
+    "original": "Eine Rückfrage verhindert Folgen einer unvollständig übermittelten Änderung. Was soll die Auswertung unterscheiden?",
+    "prompt": "Eine Änderung wurde nur zum Teil weitergegeben. Eine Rückfrage verhindert Folgen. Was wertest du getrennt aus?"
+  },
+  {
+    "id": "wissen-vertiefung-sicherheitsroutine-stand-menschliche-faktoren-1",
+    "original": "Ein Teilnehmer ist nach der Anreise deutlich unkonzentriert, hat aber früher gute Ergebnisse erzielt. Welche Aussage passt?",
+    "prompt": "Ein sonst erfolgreicher Teilnehmer ist nach der Anreise unkonzentriert. Was zählt jetzt?"
+  },
+  {
+    "id": "wissen-vertiefung-sicherheitsroutine-stand-phasenkarte-1",
+    "original": "Nach einer angeordneten Unterbrechung ist die Wiederaufnahme noch nicht eindeutig geklärt. Welche Grundlage zählt?",
+    "prompt": "Nach einer angeordneten Pause ist noch unklar, ob es weitergeht. Was ist entscheidend?"
+  },
+  {
+    "id": "wissen-vertiefung-sicherheitsroutine-stand-routinenachweis-1",
+    "original": "Zwei Termine enden ohne Zwischenfall; nur bei einem wurden die vorgesehenen Rückmeldungen beobachtet. Was folgt daraus?",
+    "prompt": "Zwei Termine verlaufen ohne Zwischenfall. Nur bei einem siehst du die geplanten Rückmeldungen. Was folgt daraus?"
+  },
+  {
+    "id": "wissen-vertiefung-tiernamen-taxonomie-round6-2026-q3",
+    "original": "Welche Änderung zeigt ein rund eingeklammertes zoologisches Autorenzitat nach der Grundregel des ICZN an?",
+    "prompt": "Was bedeuten nach der ICZN-Grundregel runde Klammern um den Autorennamen bei einer Tierart?"
+  },
+  {
+    "id": "wissen-vertiefung-tierwohl-empfindung-round6-2026-wissen-vertiefung-tierwohl-empfindung-round6-2026-q1",
+    "original": "Was bezeichnet Tierwohl im hier verwendeten fachlichen Verständnis?",
+    "prompt": "Was bedeutet Tierwohl?"
+  },
+  {
+    "id": "wissen-vertiefung-tierwohl-empfindung-round6-2026-wissen-vertiefung-tierwohl-empfindung-round6-2026-q2",
+    "original": "Welcher Begriff bezeichnet die neuronale Codierung tatsächlich oder potenziell gewebeschädigender Reize?",
+    "prompt": "Wie heisst es, wenn Nervenzellen Reize codieren, die Gewebe schädigen oder schädigen können?"
+  },
+  {
+    "id": "wissen-vertiefung-tierwohl-empfindung-round6-2026-wissen-vertiefung-tierwohl-empfindung-round6-2026-q3",
+    "original": "Welchen zusätzlichen Schwerpunkt setzen positive Wohlergehensansätze neben der Vermeidung belastender Zustände?",
+    "prompt": "Was gehört zum positiven Wohlbefinden eines Tiers ausser dem Vermeiden von Belastungen?"
+  },
+  {
+    "id": "wissen-vertiefung-tierwohl-empfindung-round6-2026-wissen-vertiefung-tierwohl-empfindung-round6-2026-q4",
+    "original": "Was bedeutet Kontrolle im hier verwendeten tierwohlbezogenen Verständnis?",
+    "prompt": "Was bedeutet «Kontrolle» für das Wohlbefinden eines Tiers?"
+  },
+  {
+    "id": "wissen-vertiefung-totholz-mikrohabitate-2026-q5",
+    "original": "Ein junger Baum mit Verletzung wird neben einem alten Höhlenbaum erfasst. Welche Aussage passt?",
+    "prompt": "Neben einem alten Höhlenbaum steht ein verletzter Jungbaum. Was passt dazu?"
+  },
+  {
+    "id": "wissen-vertiefung-verantwortung-fundtiere-wissen-vertiefung-verantwortung-fundtiere-jungtiere-frage-1",
+    "original": "Du siehst ein unauffälliges Jungtier ohne Elterntier. Welche Schlussfolgerung ist richtig?",
+    "prompt": "Du siehst ein unauffälliges Jungtier. Kein Elterntier ist zu sehen. Was kannst du daraus schliessen?"
+  },
+  {
+    "id": "wissen-vertiefung-waldstruktur-standort-2",
+    "original": "Zwei Wälder besitzen ähnliche Baumarten. Welche Schlussfolgerung ist zulässig?",
+    "prompt": "Zwei Wälder haben ähnliche Baumarten. Was sagt das aus?"
+  },
+  {
+    "id": "wissen-vertiefung-waldstruktur-standort-3",
+    "original": "Ein kleiner Baum steht unter einem höheren Nachbarn. Was lässt sich ohne weitere Daten nicht sicher bestimmen?",
+    "prompt": "Ein kleiner Baum steht unter einem höheren. Was kannst du daraus allein nicht sicher ableiten?"
+  },
+  {
+    "id": "wissen-vertiefung-waldstruktur-standort-4",
+    "original": "Zwei Bestände haben gleich viel offene Fläche. Warum kann ihre Funktion dennoch unterschiedlich sein?",
+    "prompt": "Zwei Bestände haben gleich viel offene Fläche. Warum kann diese Fläche verschiedene Aufgaben erfüllen?"
+  },
+  {
+    "id": "wissen-vertiefung-waldstruktur-standort-5",
+    "original": "Viele Keimlinge sind vorhanden. Was muss für die nächste Baumgeneration zusätzlich betrachtet werden?",
+    "prompt": "Viele Keimlinge sind da. Was prüfst du noch für die nächste Baumgeneration?"
+  },
+  {
+    "id": "wissen-vertiefung-wasseraktivitaet-ph-round4-2026-q1",
+    "original": "Eine Probe erreicht bei gleicher Temperatur im geschlossenen Messraum 82 Prozent Gleichgewichtsfeuchte. Welcher aw-Wert gehört dazu?",
+    "prompt": "Eine Probe erreicht im geschlossenen Messraum bei gleicher Temperatur 82 Prozent Gleichgewichtsfeuchte. Wie gross ist ihr aw-Wert?"
+  },
+  {
+    "id": "wissen-vertiefung-wasseraktivitaet-ph-round4-2026-q2",
+    "original": "Zwei Modellbestandteile mit aw 0,90 und aw 0,60 stehen bei gleicher Temperatur über einen gemeinsamen Luftraum im Feuchteaustausch. In welche Richtung wirkt das anfängliche Gefälle?",
+    "prompt": "Zwei Proben mit aw 0,90 und aw 0,60 tauschen bei gleicher Temperatur Feuchtigkeit über die Luft aus. In welche Richtung fliesst sie zuerst?"
+  },
+  {
+    "id": "wissen-vertiefung-wasseraktivitaet-ph-round4-2026-q3",
+    "original": "Zwei gedachte wässrige Phasen haben bei gleicher Temperatur pH 5 und pH 6. Wie verhält sich die Wasserstoffionenaktivität der pH 5-Phase zur pH 6-Phase?",
+    "prompt": "Zwei wässrige Lösungen haben die gleiche Temperatur. Wie hoch ist die Aktivität der Wasserstoffionen bei pH 5 im Vergleich zu pH 6?"
+  },
+  {
+    "id": "wissen-vertiefung-wasseraktivitaet-ph-round4-2026-q4",
+    "original": "Ein Vergleich nennt aw und pH des Produkts sowie Temperatur und Gasatmosphäre der Lagerung. Wie lassen sich diese Faktoren zuordnen?",
+    "prompt": "Wie ordnest du aw und pH des Produkts sowie Temperatur und Gasgemisch bei der Lagerung ein?"
+  },
+  {
+    "id": "wissen-vertiefung-wild-alpine-winterstrategien-winterschlaf-regelung",
+    "original": "Wodurch unterscheidet sich der Winterschlaf des Alpenmurmeltiers vom bloßen unkontrollierten Auskühlen?",
+    "prompt": "Was unterscheidet den Winterschlaf des Alpenmurmeltiers vom unkontrollierten Auskühlen?"
+  },
+  {
+    "id": "wissen-vertiefung-wild-huehner-nachwuchs-auerhuhn-zehenstifte-vergleich",
+    "original": "Was unterscheidet die seitlichen Zehenstifte des Auerhuhns von der dichten Zehenbefiederung des Alpenschneehuhns?",
+    "prompt": "Was unterscheidet die seitlichen Zehenstifte des Auerhuhns von den Zehenfedern des Alpenschneehuhns?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q1",
+    "original": "Welche Ausgangsdaten helfen zu prüfen, ob eine neue Wildtierquerung die frühere Durchlässigkeit einer Landschaft erhält?",
+    "prompt": "Welche Ausgangsdaten helfen zu prüfen, ob Wildtiere die Landschaft nach dem Bau eines Übergangs so gut durchqueren wie zuvor?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q11",
+    "original": "Was untersuchte die hier behandelte Schweizer Rehwildstudie von Hepenstrick und Kollegen?",
+    "prompt": "Was untersuchten Hepenstrick und sein Team in der Schweizer Rehwildstudie?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q2",
+    "original": "Nach dem Bau eines Leitzauns zählt eine Kamera an einer Passage mehr Querungsereignisse. Welche Erklärung muss zusätzlich geprüft werden?",
+    "prompt": "Seit ein Leitzaun steht, erfasst die Kamera am Übergang mehr Querungen. Was könnte das zusätzlich erklären?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q3",
+    "original": "Was liefert eine standardisierte Zählung von Querungsspuren ohne individuelle Tiererkennung unmittelbar?",
+    "prompt": "Was zeigt eine einheitliche Zählung von Querungsspuren, wenn du die Tiere nicht einzeln erkennst?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q4",
+    "original": "Eine Rotwildpassage wird genutzt. Im vergleichbaren Monitoring bleiben jedoch weniger Querungen als vor dem Straßenbau nachweisbar. Welche Aussage passt dazu?",
+    "prompt": "Rotwild nutzt einen Übergang. Vergleichbare Zählungen zeigen weniger Querungen als vor dem Strassenbau. Was folgt daraus?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q6",
+    "original": "In einem Lernfall sinken die Unfallraten sowohl am Maßnahmenabschnitt als auch am unbehandelten Referenzabschnitt. Was ist für die Wirkungsbewertung entscheidend?",
+    "prompt": "Die Unfallrate sinkt auf der Strecke mit der Massnahme und auf der Vergleichsstrecke ohne sie. Worauf kommt es bei der Auswertung an?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q7",
+    "original": "Welche Angaben braucht ein sinnvoller Vergleich von Wildunfall-Erfassungen unterschiedlich langer Straßenabschnitte?",
+    "prompt": "Was brauchst du, um Wildunfälle auf unterschiedlich langen Strassenabschnitten zu vergleichen?"
+  },
+  {
+    "id": "wissen-vertiefung-wildtierquerungen-erfolgskontrolle-2026-q8",
+    "original": "In einer Querungsstudie werden für eine seltene Tierart nur sehr wenige Unfälle erfasst. Ein klarer Maßnahmeneffekt ist nicht nachweisbar. Was folgt daraus?",
+    "prompt": "Bei einer seltenen Tierart wurden nur wenige Unfälle erfasst. Die Studie zeigt keine klare Wirkung der Querungshilfe. Was folgt daraus?"
+  },
+  {
+    "id": "wissen-wachstum-gps-wald-2026-q10",
+    "original": "Ein Telefon wird kurz im Wald, ein anderes länger auf einer Lichtung geprüft. Welche Schlussfolgerung passt?",
+    "prompt": "Du testest ein Handy kurz im Wald, das andere länger auf einer Lichtung. Was sagt der Vergleich aus?"
+  },
+  {
+    "id": "wissen-wachstum-gps-wald-2026-q7",
+    "original": "Zwei gleich enge Punktwolken liegen unterschiedlich weit von einer bekannten Referenz entfernt. Was folgt im Lernbeispiel?",
+    "prompt": "Zwei Gruppen von Messpunkten streuen gleich wenig, sind aber unterschiedlich weit vom Referenzpunkt entfernt. Was bedeutet das?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q1",
+    "original": "Ein Hund setzt sich auf ein gesprochenes Signal mit gleichzeitigem Handzeichen. Was ist durch diese Beobachtung belegt?",
+    "prompt": "Ein Hund setzt sich, wenn du zugleich ein Wort und ein Handzeichen gibst. Was zeigt das?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q10",
+    "original": "Welche Notiz macht einen Unterschied zwischen Reaktion auf das erste Signal und Reaktion nach Hilfen sichtbar?",
+    "prompt": "Wie hältst du fest, ob der Hund schon beim ersten Signal oder erst mit Hilfe reagiert?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q11",
+    "original": "Fiktives Lernjournal: In Block A gelingen 6 von 8, in Block B 6 von 12 vergleichbar bewerteten Versuchen. Welche Quoten gehören dazu?",
+    "prompt": "In Übung A gelingen 6 von 8 Versuchen, in B 6 von 12. Wie viel Prozent sind das jeweils?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q12",
+    "original": "Welchen Schluss erlaubt es, wenn ein Hund in einem Hinweisversuch nur den Kopf zum bezeichneten Ziel dreht?",
+    "prompt": "Im Versuch dreht ein Hund nach einem Hinweis nur den Kopf zum Ziel. Was zeigt das?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q2",
+    "original": "Welche Gegenüberstellung untersucht am gezieltesten den zusätzlichen Einfluss eines Handzeichens bei einem bekannten Alltagssignal?",
+    "prompt": "Wie prüfst du, welchen Unterschied ein zusätzliches Handzeichen bei einem bekannten Signal macht?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q7",
+    "original": "Ort, führende Person und Abstand werden zugleich verändert; das bekannte Signal gelingt seltener. Welche Aussage ist zunächst zulässig?",
+    "prompt": "Ort, Hundeführer und Abstand ändern sich zugleich. Der Hund reagiert seltener auf ein bekanntes Signal. Was kannst du daraus schliessen?"
+  },
+  {
+    "id": "wissen-wachstum-hund-signale-kontext-2026-q8",
+    "original": "Ein Alltagssignal gelingt im Wohnzimmer. Was bleibt vor einer Aussage über seine Übertragung an andere Orte zu prüfen?",
+    "prompt": "Der Hund folgt einem Signal im Wohnzimmer. Wie prüfst du, ob es auch anderswo klappt?"
+  },
+  {
+    "id": "wissen-weimaraner-slc2a9-huu-testgrenzen-2026-hu-hu-ohne-steinbefund",
+    "original": "Ein Weimaraner hat im SLC2A9-Test den Befund HU/HU; ein Steinnachweis liegt nicht vor. Was sagt das Testblatt über vorhandene Uratsteine aus?",
+    "prompt": "Beim Weimaraner zeigt der SLC2A9-Test HU/HU. Bisher wurden keine Steine nachgewiesen. Was sagt das Testblatt über vorhandene Uratsteine?"
+  },
+  {
+    "id": "wissen-weimaraner-slc2a9-huu-testgrenzen-2026-n-hu-traegerstatus",
+    "original": "Was bezeichnet N/HU in der hier verwendeten SLC2A9-Testnotation von UC Davis?",
+    "prompt": "Was bedeutet N/HU im SLC2A9-Gentest von UC Davis?"
+  },
+  {
+    "id": "wissen-wildbrethygiene-temperatur-kuehlgeraet",
+    "original": "Worin unterscheiden sich die Lufttemperaturanzeige eines Kühlgeräts und eine geeignete Temperaturmessung im Inneren eines Fleischstücks?",
+    "prompt": "Was zeigt die Lufttemperatur am Kühlgerät im Vergleich zur Messung im Fleischinneren?"
+  }
+]

@@ -33,7 +33,7 @@ function ShareLink() {
       </svg>
       <span aria-live="polite">{result === "copied" ? "Link kopiert" : "Teilen"}</span>
     </button>
-    {result === "manual" && <p role="status">Zum Kopieren gedrückt halten <span>{address}</span></p>}
+    {result === "manual" && <p role="status">Kopiere diesen Link. <span>{address}</span></p>}
   </div>;
 }
 
@@ -57,7 +57,8 @@ export default function AppDownload() {
           </header>
           <div className={styles.intro}>
             <h1 id="app-title">Jagdwissen für <em>unterwegs.</em></h1>
-            <p>Übe mit Tierstimmen, Lernkarten und Quizfragen für die Jagdprüfung in Deutschland, Österreich und der Schweiz. In «Mein Revier» markierst du Hochsitze und Sichtungen auf deiner Karte.</p>
+            <p><strong>Jagdprüfung</strong> · Übe mit Tierstimmen, Lernkarten und Quizfragen für Deutschland, Österreich und die Schweiz.</p>
+            <p><strong>Mein Revier</strong> · Markiere Hochsitze und Sichtungen auf deiner Karte.</p>
             <AppStoreLinks />
             <a className={styles.web} href="https://www.jagdlatein.de/" rel="noreferrer">
               www.jagdlatein.de

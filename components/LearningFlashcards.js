@@ -392,7 +392,10 @@ export default function LearningFlashcards({ cards = [], categories = [], select
     <PageMenu title="Lernkarten drucken und speichern"><nav className={`${styles.exportLinks} ${styles.cardExports}`} aria-label="Lernkarten drucken und speichern">{!selection?.invalid && <Link href={printHref} aria-label="Diese Auswahl drucken" onClick={event => rememberBeforeLeaving(event, printHref)}><AppIcon name="book" size={21} />Drucken</Link>}<a href="/lernen/lernkarten/jagdlatein-lernkarten.pdf" download aria-label="Starterset als PDF">PDF-Starterset</a></nav></PageMenu>
     <div className={styles.status} role="status" aria-live="polite">{loadError || (loading && !choosingCategory ? (current ? "Weitere Lernkarten werden geladen. Du kannst die erste Karte schon beantworten." : "Weitere Lernkarten werden geladen.") : message)}{loadError && onReload && <button className={styles.textButton} type="button" disabled={!routeOriginReady} onClick={() => { if (live(false)) onReload(); }}>Erneut laden</button>}</div>
     {current ? <article className={styles.card} aria-labelledby="lernkarten-frage" key={current.id}>
-      <div className={styles.cardTop}><span><AppIcon name={current.categoryId} size={22} />{current.categoryTitle}</span><span>Lernkarte</span></div>
+      <div className={styles.cardTop}>
+        <span><AppIcon name={current.categoryId} size={22} />{current.categoryTitle}</span>
+        {!answerShown && <span>{choices ? "Antwort auswählen" : "Erst selbst überlegen"}</span>}
+      </div>
       <h2 id="lernkarten-frage" ref={headingRef} tabIndex={-1}>{current.question}</h2>
       <FlashcardImage image={current.image} showCredit={false} />
       <div className={styles.back}>
@@ -414,14 +417,20 @@ export default function LearningFlashcards({ cards = [], categories = [], select
             {choices && <h3 className={styles.feedbackTitle} ref={feedbackRef} tabIndex={-1}>{selectedChoice === null ? "Auflösung" : selectedChoice === current.answer ? "Richtig beantwortet" : "Das ist noch nicht richtig"}</h3>}
             <p className={styles.answer}>{current.answer}</p>
             <p className={styles.explanation}>{current.explanation}</p>
-            <div className={styles.rating} aria-label="Freiwillige Selbsteinschätzung"><button type="button" onClick={() => rate("again")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.secondary}>Noch üben</button><button type="button" onClick={() => rate("known")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.primary}>Gewusst</button></div>
+            <div className={styles.rating} role="group" aria-label="Freiwillige Selbsteinschätzung"><button type="button" onClick={() => rate("again")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.secondary}>Noch üben</button><button type="button" onClick={() => rate("known")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.primary}>Gewusst</button></div>
             {current.lessonTitle && current.lessonTitle !== current.moduleTitle && (!selection?.lessonId || selection.lessonId !== current.lessonId) && <p className={styles.context}>{current.lessonTitle}</p>}
             <Link href={current.courseHref} className={styles.courseLink} onClick={event => rememberBeforeLeaving(event, current.courseHref)}>{current.moduleTitle}<AppIcon name="arrow-right" size={19} /></Link>
           </>}
         </div>
         <button type="button" onClick={nextWithoutRating} disabled={!canInteract || !canAdvance} className={styles.nextCard}>Weiter ohne Bewertung</button>
       </div>
-    </article> : !choosingCategory && <section className={styles.empty} aria-labelledby="lernkarten-leer"><h2 id="lernkarten-leer" ref={headingRef} tabIndex={-1}>{!routeReady || unknownCard ? "Diese Lernkartenauswahl wurde nicht gefunden." : incomplete ? "Deine Auswahl wird vollständig geladen." : filtered.length ? "Für jetzt ist deine Auswahl wiederholt." : "Keine passenden Karten gefunden."}</h2><p>{!routeReady || unknownCard ? "Wähle die Kategorie oder den Filter erneut. Es wird keine andere Karte für diesen Link eingesetzt." : incomplete ? "Die Suche berücksichtigt den vollständigen Bestand, sobald der Abruf abgeschlossen ist." : filtered.length ? "Deine Bewertungen sind eine Selbsteinschätzung. Im unteren Menü kannst du den Filter ausschalten und alle passenden Karten erneut ansehen." : "Wähle eine andere Kategorie oder verkürze deinen Suchbegriff."}</p></section>}
+    </article> : !choosingCategory && <section className={styles.empty} aria-labelledby="lernkarten-leer">
+      <h2 id="lernkarten-leer" ref={headingRef} tabIndex={-1}>{!routeReady || unknownCard ? "Diese Lernkartenauswahl wurde nicht gefunden." : incomplete ? "Deine Auswahl wird vollständig geladen." : filtered.length ? "Für jetzt ist deine Auswahl wiederholt." : "Keine passenden Karten gefunden."}</h2>
+      {!routeReady || unknownCard ? <p>{selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie oder ändere den Filter im Menü."}</p>
+        : incomplete ? <p>Sobald alle Karten geladen sind, siehst du das Ergebnis.</p>
+        : filtered.length ? <p>Deine Bewertung ist eine Selbsteinschätzung. Für alle passenden Karten schalte im Menü «Nur offene und fällige Karten» aus.</p>
+        : <p>{query.trim() ? "Versuche im Menü ein kürzeres Suchwort." : selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie."}</p>}
+    </section>}
     <p className={styles.deviceNote}>{canSave ? "Deine Bewertungen werden nur in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht als Prüfungs- oder Ranglistenpunkte gewertet." : "Dieser Browser lässt das Speichern gerade nicht zu. Deine Bewertungen gelten nur für diese geöffnete Sitzung."}</p>
     {current && (answerShown || current.image) && <details className={styles.sources} key={`sources-${current.id}-${answerShown}`}>
       <summary>{current.sourceScope === "photo" ? (answerShown ? "Bildnachweis und Artenporträt" : "Bildnachweis") : current.sourceScope === "lesson" ? "Quellen der Ausgangslektion und Prüfstand" : "Quellen des Ausgangskurses und Prüfstand"}</summary>

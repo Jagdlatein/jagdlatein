@@ -302,7 +302,7 @@ export default function QuizClient() {
   }
   function savedNotice() {
     return timestamp(round?.finishedAt) ? <aside role="status" style={{ marginTop: 20, padding: 16, borderRadius: 12, background: "#eaf4e9", lineHeight: 1.5 }}>
-      Dein Ranglistenergebnis und deine Auswertung wurden gespeichert. Die Rangliste zeigt deinen besten Durchlauf.
+      Ergebnis und Auswertung gespeichert. Für die Rangliste zählt deine beste Runde.
     </aside> : null;
   }
 
@@ -328,6 +328,7 @@ export default function QuizClient() {
   const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
   const feedback = round.phase === "feedback" ? round.feedback : null;
   const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
+  const last = round.index === round.total - 1;
   const locked = round.phase !== "asking" || !!busy || !!error || !!pending.current;
   return <main className={styles.main}><div className={styles.wrap}>
     <header className={styles.header}>{(isCountryQuizTopic(topic) || category !== topic) && <p className={styles.eyebrow}>{isCountryQuizTopic(topic) ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · Recht` : topic === "Alle" ? "Alle Lernbereiche" : topic}</p>}<h1><AppIcon name="quiz" size={34} />Jagdquiz mit Rangliste</h1></header>
@@ -337,7 +338,7 @@ export default function QuizClient() {
       <span className={seconds <= 5 && round.phase === "asking" ? styles.timeLow : styles.time} role="timer" aria-live="off">{round.phase === "feedback" ? "Antwort ausgewertet" : `${seconds} Sekunden`}</span>
     </div>
     <p className={styles.score}>{round.points} Punkte · {username}</p>
-    <section className={styles.card} aria-labelledby="ranked-question-title">
+    <section className={styles.exercise} aria-labelledby="ranked-question-title">
       <h2 id="ranked-question-title" tabIndex={-1} ref={questionHeading}>
         {category && <span className={styles.category} data-quiz-category="">
           {subcategory ? <>{category} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${category}`}
@@ -349,17 +350,20 @@ export default function QuizClient() {
     {busy === "answer" && <p role="status">Deine Antwort wird geprüft …</p>}
     {feedback && <section role="status" aria-live="polite" className={styles.feedback}>
       <strong>{feedback.timedOut ? "Zeit abgelaufen." : feedback.correct ? "Richtig!" : "Leider falsch."}</strong>
-      <p style={{ margin: "8px 0" }}><b>Richtige Antwort:</b>{" "}{question.answers.filter(option => feedback.correctAnswerIds.includes(option.id)).map(option => option.text).join("; ")}</p>
+      <p className={styles.announced}><b>Richtige Antwort:</b>{" "}{question.answers.filter(option => feedback.correctAnswerIds.includes(option.id)).map(option => option.text).join("; ")}</p>
       {feedback.explain && <p style={{ margin: "8px 0" }}>{feedback.explain}</p>}
-      {feedback.source?.startsWith("https://") && <div style={{ marginTop: 12 }}>
+      {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
+      {!feedback.source && learningHref
+        ? <p><Link href={learningHref}>{learningHref.includes("#lesson-") ? "Passende Lektion nachlesen" : "Lerneinheit und zugehörige Quellen öffnen"}</Link></p>
+        : <p><Link href="/lernen">Im Lernwissen nachlesen</Link></p>}
+      <button type="button" disabled={!!busy || !!error} onClick={() => next(round)} className={styles.primary}>{last ? "Ergebnis anzeigen" : "Weiter"}</button>
+      <p className={styles.note}>{busy === "next" || busy === "sync" ? "Quizrunde wird geladen …" :
+        last ? "Lies in Ruhe nach. Das war die letzte Frage." : "Lies in Ruhe nach. Erst mit «Weiter» läuft die Zeit wieder."}</p>
+      {feedback.source?.startsWith("https://") && <details key={question.id} className={styles.sources}>
+        <summary>Quelle zur Frage</summary>
         <a href={feedback.source} target="_blank" rel="noopener noreferrer">{feedback.sourceTitle || "Quelle nachlesen"} (neuer Tab)</a>
-        {/^\d{4}-\d{2}-\d{2}$/.test(feedback.sourceCheckedAt || "") && <p style={{ margin: "8px 0", fontSize: 14 }}>Quellenabgleich: {feedback.sourceCheckedAt.split("-").reverse().join(".")}</p>}
-        {feedback.sourceScope && <p style={{ margin: "8px 0", fontSize: 14 }}>{feedback.sourceScope}</p>}
-      </div>}
-      {!feedback.source && learningHref && <p style={{ margin: "8px 0" }}><Link href={learningHref}>{learningHref.includes("#lesson-") ? "Passende Lektion nachlesen" : "Lerneinheit und zugehörige Quellen öffnen"}</Link></p>}
-      <p style={{ margin: "8px 0" }}><Link href="/lernen">Im Lernwissen nachlesen</Link></p>
-      <button type="button" disabled={!!busy || !!error} onClick={() => next(round)} className={styles.primary}>{round.index === round.total - 1 ? "Ergebnis anzeigen" : "Weiter"}</button>
-      <p className={styles.note}>{busy === "next" || busy === "sync" ? "Quizrunde wird geladen …" : "Lies in Ruhe nach. Die nächste Antwortzeit beginnt erst mit Weiter."}</p>
+        {/^\d{4}-\d{2}-\d{2}$/.test(feedback.sourceCheckedAt || "") && <p className={styles.note}>Quellenabgleich: {feedback.sourceCheckedAt.split("-").reverse().join(".")}</p>}
+      </details>}
     </section>}
     {errorNotice()}
     {savedNotice()}

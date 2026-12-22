@@ -83,7 +83,7 @@ test('Hour selection contains only real model times, including gaps, and only em
 
 test('Learning limits remain visible before closed sources and source links are grouped at the bottom',async t=>{
   const h=await fixture(t),aside=h.container.querySelector('aside'),details=h.container.querySelector('details');assert.equal(details.hasAttribute('open'),false);assert.equal(aside.lastElementChild,details);assert.match(h.container.querySelector('.pointLimit').textContent,/Modellprognose.*gerundeten Flächenmittelpunkt.*Keine Live-Messung.*Gelände und Wald/s);
-  assert.match(details.textContent,/Temperaturprognose für 2 m, Wind für 10 m/);assert.match(details.textContent,/kein flächiges Windfeld/);assert.match(details.textContent,/ausserhalb.*Reviergrenze/);assert.match(details.textContent,/ersetzt keine amtlichen Warninformationen/);assert.ok(details.querySelector('a[href="https://api.met.no/"]'));assert.ok(details.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]'));
+  assert.match(details.textContent,/Temperaturprognose für 2 m, Wind für 10 m/);assert.match(details.textContent,/Die Vorhersage gilt für einen Punkt.*Wind kann im übrigen Revier anders sein/);assert.match(details.textContent,/unregelmässigen Grenzen ausserhalb des Reviers/);assert.match(details.textContent,/ersetzt keine amtlichen Warninformationen/);assert.ok(details.querySelector('a[href="https://api.met.no/"]'));assert.ok(details.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]'));
   const order=[...aside.children];assert.ok(order.indexOf(h.container.querySelector('.metrics'))<order.indexOf(details));assert.ok(order.indexOf(h.container.querySelector('.time'))<order.indexOf(details));assert.equal(h.container.querySelectorAll('iframe,img,script[src],link[rel="preconnect"]').length,0);
 });
 
@@ -114,7 +114,7 @@ test('Disabled controls cannot request, select or fit while the explicit close a
 
 test('Model, fetch, check and next-fetch timestamps stay separate; deprecation is explained without inventing a date',async t=>{
   const h=await fixture(t,{weather:{phase:'ready',point:{lat:47.01,lon:8.01},data:{...model(),deprecated:true},error:''}}),meta=h.container.querySelector('.meta').textContent;
-  assert.match(meta,/Modellstand 29\.11\., 17:00.*Datenabruf 29\.11\., 19:00.*Abruf geprüft 29\.11\., 19:01.*frühestens 29\.11\., 19:31/s);assert.match(meta,/API-Version als auslaufend/);assert.equal(h.events.length,0);
+  assert.match(meta,/Modellstand 29\.11\., 17:00.*Datenabruf 29\.11\., 19:00.*Abruf geprüft 29\.11\., 19:01.*frühestens 29\.11\., 19:31/s);assert.match(meta,/Laut MET Norway läuft dieser Zugang zu den Wetterdaten aus/);assert.equal(h.events.length,0);
 });
 
 test('Hidden or unmounted presentation removes every overlay without a retained model being rendered elsewhere',async t=>{

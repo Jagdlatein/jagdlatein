@@ -101,7 +101,7 @@ test('Changing a visible mark retains its exact focused control, reports true ma
   const control = document.querySelector('select[aria-label="Wildmerkmale: Mein Stand"]'); control.focus(); const focus = h.focuses.length, scroll = h.scrolls.length;
   await React.act(async () => { nativeProps(control).onChange({ target: { value: 'erklaert' } }); await settle(); });
   assert.equal(document.activeElement, control); assert.equal(document.querySelector('select[aria-label="Wildmerkmale: Mein Stand"]'), control); assert.equal(control.value, 'erklaert'); assert.equal(h.focuses.length, focus); assert.equal(h.scrolls.length, scroll);
-  assert.match(h.text(), /0 von 3 Lernzielen passen/); assert.match(h.text(), /1 geänderte Einträge/); assert.match(h.text(), /Stand geändert/); assert.ok(h.text().includes(wild.task));
+  assert.match(h.text(), /0 von 3 Lernzielen passen/); assert.match(h.text(), /1 geänderter Eintrag bleibt sichtbar, bis du den Lernstand erneut wählst/); assert.match(h.text(), /Stand geändert/); assert.ok(h.text().includes(wild.task));
   const pushes = h.navigation.length; await h.change('exam-plan-state', 'ueben'); assert.equal(h.navigation.length, pushes); assert.ok(!h.text().includes(wild.task)); assert.equal(document.activeElement.id, 'page-start');
   const saved = JSON.parse(h.values.get('jagdlatein-exam-goals-v1')); assert.equal(saved.profiles['CH:ZH'][wild.id], 'erklaert');
 });
@@ -133,7 +133,7 @@ test('An external storage update keeps the actually focused goal without rewriti
   const control = document.querySelector('select[aria-label="Wildmerkmale: Mein Stand"]'); await React.act(async () => control.focus());
   const key = 'jagdlatein-exam-goals-v1', raw = JSON.stringify({ version: 1, profiles: { 'CH:ZH': { [wild.id]: 'erklaert', [dog.id]: 'erklaert' } } });
   h.values.set(key, raw); await React.act(async () => { const event = new h.dom.window.Event('storage'); for (const [name, value] of Object.entries({ key, newValue: raw, storageArea: h.dom.window.localStorage })) Object.defineProperty(event, name, { value }); h.dom.window.dispatchEvent(event); await settle(); });
-  assert.equal(document.activeElement, control); assert.equal(control.value, 'erklaert'); assert.ok(h.text().includes(wild.task)); assert.ok(!h.text().includes(dog.task)); assert.match(h.text(), /0 von 3 Lernzielen passen/); assert.match(h.text(), /1 geänderte Einträge/);
+  assert.equal(document.activeElement, control); assert.equal(control.value, 'erklaert'); assert.ok(h.text().includes(wild.task)); assert.ok(!h.text().includes(dog.task)); assert.match(h.text(), /0 von 3 Lernzielen passen/); assert.match(h.text(), /1 geänderter Eintrag bleibt sichtbar, bis du den Lernstand erneut wählst/);
   assert.equal(h.values.get(key), raw); assert.equal(h.writes.length, 0); await h.change('exam-plan-state', 'ueben'); assert.ok(!h.text().includes(wild.task));
 });
 

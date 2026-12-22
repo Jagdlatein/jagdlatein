@@ -69,8 +69,8 @@ export default function QuizSetup({ commonOptions, countryOptions, initialCountr
         )}
         <p id="quiz-scope" className={styles.hint}>
           {countryTopic
-            ? "Allgemeine Rechtsfragen zum gewählten Land, keine Prüfungssimulation für einen bestimmten Kanton oder ein Bundesland."
-            : "Gemeinsames Wissen für Deutschland, Österreich und die Schweiz."}
+            ? "Du übst das Recht des gewählten Landes. Das ist keine Prüfungssimulation für einen bestimmten Kanton oder ein Bundesland."
+            : "Für Deutschland, Österreich und die Schweiz."}
         </p>
         <div className={styles.round}>
           <p id="quiz-round" role="status">
@@ -86,8 +86,8 @@ export default function QuizSetup({ commonOptions, countryOptions, initialCountr
           )}
         </div>
         <div className={styles.notes}>
-          <p>Nach jeder Antwort siehst du die Erklärung und gehst selbst weiter.</p>
-          <p>Deine beste vollständig abgeschlossene Runde zählt für die Gesamtrangliste. Beim ersten Start wählst du deinen öffentlichen Quiznamen.</p>
+          <p>Nach jeder Antwort liest du die Erklärung in Ruhe.</p>
+          <p>Für die Rangliste zählt deine beste vollständig abgeschlossene Runde. Beim ersten Start wählst du deinen öffentlichen Quiznamen.</p>
         </div>
         {countryTopic && !waitingForProfile && profileDetails && selectedCountry.code === profileDetails.country.code && (
           <Link href={examProfileLawHref(exam.profile, "uebung")} className={styles.regional}>Recht für {profileDetails.region.name} üben</Link>
