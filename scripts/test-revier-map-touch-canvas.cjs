@@ -26,11 +26,11 @@ async function twist(h, first, second) {
 }
 async function release(h) { await h.pointer('pointerup', 41); await h.pointer('pointerup', 93); }
 async function turn(h, value) {
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   const slider = h.container.querySelector('[aria-label="Kartendrehung"]');
   assert.ok(slider);
   await h.act(() => propsOf(slider).onChange({ target: { value: String(value) } }));
-  await h.click('Kartenebenen schliessen');
+  await h.click('Kartenwerkzeuge schliessen');
 }
 
 for (const [degrees, first, second] of [[90, [150, 200], [150, 300]], [180, [200, 250], [100, 250]], [270, [150, 300], [150, 200]]]) {

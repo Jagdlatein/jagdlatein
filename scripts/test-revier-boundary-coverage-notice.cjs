@@ -53,7 +53,7 @@ for (const missing of [1, 2]) test(`The incomplete geometry warning names ${miss
   assert.equal(warning.textContent, `${missing + 1} Grenzobjekte nicht darstellbar · Teilabdeckung`);
   assert.equal(Boolean(warning.closest('footer')), true); assert.equal(Boolean(warning.closest('details')), false);
   assert.equal(h.container.querySelector('footer details').open, false);
-  assert.equal(Boolean(h.container.querySelector('aside[aria-label="Kartenebenen"]')), false);
+  assert.equal(Boolean(h.container.querySelector('aside[aria-label="Kartenebenen"], aside[aria-label="Kartenwerkzeuge"]')), false);
   assert.deepEqual(h.props.territory, original); assert.equal(h.created.length, 0);
   const officialShapes = [...h.sdk.layers.at(-1).features.values()].filter(feature => feature.getProperty('role') === 'official');
   assert.equal(officialShapes.length, 117, 'The overview draws the eleven existing supported originals, all 87 synthetic HE territory drawings and the 19 SN territories, never the separate reference or excluded SH geometries');
@@ -69,7 +69,7 @@ test('A fully supported SH catalogue does not show a missing-geometry warning', 
 test('Hiding the official layer immediately hides its warning and enabling it restores the current count', async t => {
   const h = await ready(t, 2), original = structuredClone(h.props.territory);
   assert.ok(Boolean(h.container.querySelector('[aria-label="Grenzabdeckung"]')));
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   const checkbox = [...h.container.querySelectorAll('input[type="checkbox"]')].find(input => input.parentElement.textContent.includes('Amtliche Grenzobjekte'));
   assert.ok(Boolean(checkbox));
   await h.act(() => propsOf(checkbox).onChange({ target: { checked: false } }));

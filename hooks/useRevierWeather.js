@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getRevierWeatherPoint, presentRevierForecast } from '../lib/revier-weather';
+import { getRevierWeatherPoint, normalizeRevierWeatherPoint, presentRevierForecast } from '../lib/revier-weather';
 
 const ACCOUNT = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const LIMIT = 64 * 1024, TIMEOUT = 18000;
@@ -31,14 +31,17 @@ function cancelBody(body) { try { Promise.resolve(body?.cancel()).catch(() => {}
 // when the device has no explicit choice. Automatic loads stay foreground-only
 // and respect nextFetchAt plus bounded pauses. Only explicit Boolean choices
 // are persisted; rendering the default never writes device preferences.
-export default function useRevierWeather({ territory, accountKey, scopeKey = null, routePath, disabled = false, allowAutomatic = false, defaultAutomatic = false, isCurrent = alwaysCurrent, onSessionInvalid } = {}) {
+export default function useRevierWeather({ territory, accountKey, target = null, scopeKey = null, routePath, disabled = false, allowAutomatic = false, defaultAutomatic = false, isCurrent = alwaysCurrent, onSessionInvalid } = {}) {
   const boundaryKey = boundaryIdentity(territory?.boundary);
   // Camera/UI renders do not repeat full topology/centroid work. The complete
   // serialized boundary still changes on an in-place coordinate mutation.
-  const point = useMemo(() => getRevierWeatherPoint(territory), [territory?.country, boundaryKey]);
+  const areaPoint = useMemo(() => getRevierWeatherPoint(territory), [territory?.country, boundaryKey]);
+  // A chosen map/GPS point is a snapshot. Camera motion and GPS updates must
+  // never change the forecast location or trigger a new weather request.
+  const point = useMemo(() => target && target.kind !== 'area' ? normalizeRevierWeatherPoint(target.point) : areaPoint, [target, areaPoint]);
   const rawPath = pathNow();
   const expectedPath = routePath === undefined ? rawPath : routePath;
-  const signature = [accountKey, territory?.id, territory?.country, territory?.region, boundaryKey, point?.lat, point?.lon, rawPath, expectedPath, scopeKey];
+  const signature = [accountKey, territory?.id, territory?.country, territory?.region, boundaryKey, point?.lat, point?.lon, target, rawPath, expectedPath, scopeKey];
   const identity = useRef(null);
   if (!identity.current || signature.some((value, index) => !Object.is(value, identity.current.signature[index]))) identity.current = { signature };
   const origin = identity.current, mounted = useRef(null), operation = useRef(null), latest = useRef(null), invalid = useRef(false), previousAccount = useRef(accountKey);
@@ -174,6 +177,11 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     return () => { window.removeEventListener('storage', changed); window.removeEventListener(preferenceEvent, localChanged); };
   }, [origin, preferenceScope]);
   useEffect(() => {
+    // An explicit tap is also a single request when auto refresh is off.
+    // Never replay the tap on focus, when changing accounts or on a timer.
+    if (target && point && !automaticCurrent() && foreground() && active() && !latest.current.disabled) void requestForecast(false);
+  }, [target]);
+  useEffect(() => {
     if (!automatic || !automaticCurrent() || !point || !foreground() || latest.current.disabled) { cancelAutomatic(); return; }
     if (operation.current) return;
     const now = Date.now(), pause = quotaPause.current?.accountKey === accountKey ? quotaPause.current.until : 0;
@@ -269,5 +277,5 @@ export default function useRevierWeather({ territory, accountKey, scopeKey = nul
     if (!active() || !automaticAvailable || preferenceOwner.current !== preferenceScope) return false;
     return setAutomatic((event.currentTarget?.checked ?? event.target?.checked) === true);
   }
-  return { phase, point, data, forecastRevision: data ? forecastRevision : null, error, load, automaticAvailable, automatic, automaticMemoryOnly, setAutomatic, changeAutomatic };
+  return { phase, point, areaPoint, data, forecastRevision: data ? forecastRevision : null, error, load, automaticAvailable, automatic, automaticMemoryOnly, setAutomatic, changeAutomatic };
 }

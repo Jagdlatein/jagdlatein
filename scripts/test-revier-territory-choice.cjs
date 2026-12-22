@@ -21,7 +21,7 @@ function assertDestination(h, navigation, view = 'einrichten', id = 'wald') { as
 async function commit(h, navigation) { await h.act(() => navigation.resolve(true)); const url = navigation.href.pathname + '?' + new URLSearchParams(navigation.href.query); h.dom.window.history.pushState({}, '', url); await h.route(navigation.href.query); }
 async function activate(h) { if (h.container.querySelector('button[aria-label="Nur Grenzen anzeigen"]')) await click(h, 'Nur Grenzen anzeigen'); }
 async function entry(h, name = 'Unaccepted local entry') { await activate(h); await click(h, 'Neuen Eintrag auf der Karte anlegen'); await click(h, 'Mittelpunkt wählen'); const panel = h.container.querySelector('[data-map-entry-panel]'); assert.ok(panel); await h.act(() => h.nativeProps(panel.querySelector('input[maxlength="80"]')).onChange({ target: { value: name } })); return panel; }
-async function boundary(h) { await activate(h); await click(h, 'Kartenebenen'); await click(h, 'Reviergrenze verwalten'); const node = h.container.querySelector('details.boundaryTools[open]'); assert.ok(node); return node; }
+async function boundary(h) { await activate(h); await click(h, 'Kartenwerkzeuge'); await click(h, 'Reviergrenze verwalten'); const node = h.container.querySelector('details.boundaryTools[open]'); assert.ok(node); return node; }
 async function preview(h, input, name, x = 8) { const text = JSON.stringify({ type: 'Polygon', coordinates: [[[x,47],[x+.01,47],[x+.01,47.01],[x,47.01],[x,47]]] }); await React.act(async () => h.nativeProps(input).onChange({ target: { value: 'synthetic', files: [{ name, size: text.length, text: async () => text }] } })); }
 
 test('One saved territory has a real additional choice and native change opens only the existing setup route', async t => {
@@ -87,7 +87,7 @@ test('Replacing an import retires its old add prompt; a refused setup switch pre
 });
 
 test('A cancelled sketch retires its add prompt and an actual setup commit discards only the confirmed new sketch', async t => {
-  const h = await ready(t); async function draw() { await activate(h); await click(h, 'Kartenebenen'); await click(h, 'Eigene Grenze zeichnen'); const node = h.container.querySelector('svg.sketchOverlay'); assert.ok(node); return node; }
+  const h = await ready(t); async function draw() { await activate(h); await click(h, 'Kartenwerkzeuge'); await click(h, 'Eigene Grenze zeichnen'); const node = h.container.querySelector('svg.sketchOverlay'); assert.ok(node); return node; }
   const first = await draw(); await choose(h); const old = h.nativeProps(button(h, 'Offene Eingaben verwerfen und wechseln')).onClick; await click(h, 'Abbrechen'); assert.equal(Boolean(prompt(h)), false); const second = await draw(); assert.equal(first === second, false); await h.act(() => old()); assert.equal(h.navigations.length, 0);
   await choose(h); await confirm(h); await h.act(() => h.navigations[0].resolve(false)); assert.equal(second.isConnected, true); await confirm(h); await commit(h, h.navigations[1]); assert.equal(Boolean(h.container.querySelector('svg.sketchOverlay')), false); assert.equal(Boolean(prompt(h)), false); assert.equal(puts(h).length, 0);
 });

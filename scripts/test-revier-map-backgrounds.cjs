@@ -1,7 +1,8 @@
 // Synthetic XYZ inputs only. Constructing URLs must never request an image.
 const test = require('node:test'), assert = require('node:assert/strict');
 const { createLoader } = require('./helpers/project-module.cjs');
-const { getRevierMapBackgrounds, getRevierMapTileUrl } = createLoader()('lib/revier-map-backgrounds.js');
+const { getRevierGoogleMapBackground, getRevierMapBackgrounds, getRevierMapTileUrl } = createLoader()('lib/revier-map-backgrounds.js');
+const googleTypes = ['hybrid', 'satellite', 'terrain', 'roadmap'];
 const ids = value => getRevierMapBackgrounds(value).map(source => source.id);
 const all = [...new Map(['CH', 'AT', 'DE'].flatMap(country => getRevierMapBackgrounds({ country, region: 'NW' })).map(source => [source.id, source])).values()];
 
@@ -10,15 +11,32 @@ test('Google is offered only by the strict rollout gate, ahead of all preserved 
     const standard = ids(profile);
     for (const off of [undefined,false,'true',1,{}]) assert.deepEqual(getRevierMapBackgrounds(profile,off).map(item=>item.id),standard);
     const enabled = getRevierMapBackgrounds(profile,true);
-    assert.deepEqual(enabled.map(item=>item.id),['google-hybrid',...standard]);
-    assert.ok(Object.isFrozen(enabled) && Object.isFrozen(enabled[0]));
-    assert.equal(enabled[0].kind,'google'); assert.match(enabled[0].dateHint,/kein Livebild/);
+    assert.deepEqual(enabled.map(item=>item.id),[...googleTypes.map(type => `google-${type}`), ...standard]);
+    assert.ok(Object.isFrozen(enabled));
+    assert.deepEqual(enabled.filter(item => item.kind === 'google').map(item => item.mapTypeId), googleTypes);
   }
 });
 
+test('Google styles retain source credits and distinguish imagery from drawn maps', () => {
+  const styles = googleTypes.map(getRevierGoogleMapBackground);
+  assert.deepEqual(styles.map(item => item.label), ['Google Maps · Satellit', 'Google Maps · Satellit ohne Beschriftung', 'Google Maps · Gelände', 'Google Maps · Strassenkarte']);
+  for (const item of styles) {
+    assert.ok(Object.isFrozen(item));
+    assert.equal(item.id, `google-${item.mapTypeId}`);
+    assert.equal(item.attribution, 'Google Maps');
+    for (const key of ['sourceUrl', 'termsUrl', 'attributionUrl']) assert.equal(new URL(item[key]).protocol, 'https:');
+    assert.equal(item.minZoom, 3); assert.equal(item.maxZoom, 18);
+    if (['hybrid', 'satellite'].includes(item.mapTypeId)) assert.match(item.dateHint, /kein Livebild/);
+    else { assert.equal(item.nativeResolution, null); assert.match(item.dateHint, /kein Luftbild/); }
+  }
+  for (const input of [undefined, null, ['terrain'], {}, 'google-roadmap', 'osm', '__proto__', 'https://example.invalid']) assert.equal(getRevierGoogleMapBackground(input), styles[0]);
+});
+
 test('Google never passes through the public XYZ/WMS URL builder or leaks a key into another provider', () => {
-  assert.equal(getRevierMapTileUrl('google-hybrid',{z:12,x:1234,y:1567}),null);
-  assert.equal(getRevierMapTileUrl('google-hybrid',{z:12,x:1234,y:1567,key:'SYNTHETIC'}),null);
+  for (const type of googleTypes) {
+    assert.equal(getRevierMapTileUrl(`google-${type}`,{z:12,x:1234,y:1567}),null);
+    assert.equal(getRevierMapTileUrl(`google-${type}`,{z:12,x:1234,y:1567,key:'SYNTHETIC'}),null);
+  }
   assert.equal(getRevierMapTileUrl('Google Maps',{z:12,x:1234,y:1567}),null);
   assert.equal(new URL(getRevierMapTileUrl('osm',{z:12,x:1234,y:1567,key:'SYNTHETIC'})).search,'');
 });

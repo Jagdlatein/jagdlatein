@@ -77,13 +77,14 @@ for (const svg of [false, true]) test(`${svg ? 'SVG' : 'Google'} shows all16 ori
   assert.doesNotMatch(panel.querySelector(':scope>p').textContent, /Banngebiet|Schongebiet|kein Schutzgebiet/);
   assert.equal([...panel.querySelectorAll('button')].some(button => /Revier öffnen/.test(button.textContent)), false);
   assert.equal(h.adopted.length, 0);
-  await h.click('Reviergrenze schliessen'); await h.click('Kartenebenen');
-  const layers = h.container.querySelector('aside[aria-label="Kartenebenen"]'); assert.ok(layers);
-  assert.match(layers.textContent, /17 Wildräume/); assert.match(layers.textContent, /1 ohne unterstützte Geometrie/);
+  await h.click('Reviergrenze schliessen'); await h.click('Kartenwerkzeuge');
+  const layers = h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]'); assert.ok(layers);
+  const counts = h.container.querySelector('footer details [data-revier-layer-counts]');
+  assert.match(counts.textContent, /17 Wildräume/); assert.match(counts.textContent, /1 ohne unterstützte Geometrie/);
   const labels = [...layers.querySelectorAll('label')].map(node => node.textContent);
   assert.ok(labels.includes('Wildräume · keine Pachtreviere'));
   assert.ok(labels.every(text => !/Banngebiete|Schongebiete|gesonderte Schutzflächen/.test(text)));
-  await h.click('Kartenebenen schliessen'); const legend = await openLegend(h); assert.ok(legend);
+  await h.click('Kartenwerkzeuge schliessen'); const legend = await openLegend(h); assert.ok(legend);
   assert.match(legend.textContent, /Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung/);
   assert.doesNotMatch(legend.textContent, /Rot:|Bann- und Schongebiete/);
   assert.match(h.container.querySelector('[aria-label="Grenzabdeckung"]').textContent, /1 Grenzobjekt nicht darstellbar/);
@@ -102,7 +103,7 @@ test('A Bern role forgery cannot turn a Wildraum into an adoptable territory or 
   forged.completeness.referenceAreas--; forged.completeness.territories++;
   await h.render({ boundaryCatalogue: catalogue(h.origin, forged) });
   assert.equal(referenceFeatures(h).length, 0); assert.equal(h.adopted.length, 0);
-  await h.click('Kartenebenen'); assert.match(h.container.textContent, /nicht vollständig geprüft/);
+  await h.click('Kartenwerkzeuge'); assert.match(h.container.textContent, /nicht vollständig geprüft/);
 });
 
 async function choice(t, initial = {}) {

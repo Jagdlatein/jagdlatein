@@ -34,7 +34,7 @@ async function ready(t,{renderer='google',initial={},onSketchBoundary=()=>true}=
   if(renderer==='google')await h.finish();else await h.click('Nur Grenzen anzeigen');
   return h;
 }
-async function tools(h){if(!h.container.querySelector('aside[aria-label="Kartenebenen"]'))await h.click('Kartenebenen');}
+async function tools(h){if(!h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]'))await h.click('Kartenwerkzeuge');}
 async function start(h){await tools(h);await h.click('Eigene Grenze zeichnen');assert.ok(sketchPanel(h));assert.equal(count(h),0);assert.match(sketchPanel(h).textContent,/Eigene Skizze, keine amtliche Grenze/);}
 async function triangle(h){for(const point of TRIANGLE)await googlePoint(h,point);assert.equal(count(h),3);}
 

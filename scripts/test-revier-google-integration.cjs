@@ -101,7 +101,7 @@ test('Configured Google is the offered default but no SDK, image or map starts b
 });
 
 test('Google mode receives complete local and catalogue geometry, all holes, own entries and an honest coverage legend', async t => {
-  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen'); const json = h.layer.imports.at(-1), areas = json.features.filter(item => item.geometry.type !== 'Point'), points = json.features.filter(item => item.geometry.type === 'Point');
+  const h = await fixture(t); await h.activate(); await h.click('Kartenwerkzeuge'); await h.click('Alle Grenzen anzeigen'); const json = h.layer.imports.at(-1), areas = json.features.filter(item => item.geometry.type !== 'Point'), points = json.features.filter(item => item.geometry.type === 'Point');
   assert.equal(areas.length, 4); assert.deepEqual(areas.find(item => item.properties.role === 'active').geometry, h.props.territory.boundary); assert.deepEqual(areas.find(item => item.properties.role === 'own').geometry, h.props.territories[1].boundary); assert.equal(areas.filter(item => item.properties.role === 'official').length, 1); assert.equal(areas.filter(item => item.properties.role === 'protected').length, 1); assert.equal(points.length, 1); assert.equal(points[0].properties.role, 'cluster');
   assert.doesNotMatch(JSON.stringify(json), /Privat|privat|Kommentar|11111111|synthetic-active|synthetic-own-other/); assert.equal(h.images().length, 0); assert.match(h.container.querySelector('footer').textContent, /Google Maps/); assert.match(h.container.querySelector('footer').textContent, /Teilabdeckung Kreis Wesel/);
 });
@@ -115,14 +115,14 @@ test('Google cluster and official boundary selections open a single local panel 
 const { openLegend } = require('./helpers/revier-legend.cjs');
 
 test('Explicit own-boundary inspection through the map legend changes territory only after its open action', async t => {
-  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen');
+  const h = await fixture(t); await h.activate(); await h.click('Kartenwerkzeuge'); await h.click('Alle Grenzen anzeigen');
   const select = await openLegend({ container: h.container, act: h.call }); assert.ok(select); select.value = 'own:synthetic-own-other';
   assert.equal(select.value, 'own:synthetic-own-other'); await h.call(() => select.dispatchEvent(new h.window.Event('change', { bubbles: true }))); assert.equal(h.selections.length, 0);
   await h.click('Dieses Revier öffnen'); assert.deepEqual(h.selections, ['synthetic-own-other']); assert.equal(h.created.length, 0); assert.equal(h.sdk.maps.length, 1);
 });
 
 test('A Google own-boundary SDK tap selects exactly once without an inspection popup or second open button', async t => {
-  const h = await fixture(t); await h.activate(); await h.click('Kartenebenen'); await h.click('Alle Grenzen anzeigen');
+  const h = await fixture(t); await h.activate(); await h.click('Kartenwerkzeuge'); await h.click('Alle Grenzen anzeigen');
   const own = [...h.layer.features.values()].find(item => item.getProperty('role') === 'own'); assert.ok(own);
   await h.call(h.layer.handler('click'), { feature: own }); assert.deepEqual(h.selections, ['synthetic-own-other']);
   assert.equal(Boolean(h.container.querySelector('[aria-label="Ausgewählte Reviergrenze"]')), false);
@@ -171,4 +171,169 @@ test('Authentication failure is still observed while Canvas is temporarily disab
   const h = await fixture(t); await h.activate(); const oldLayer = h.layer; await h.render({ disabled: true }); assert.equal(h.map.options.gestureHandling, 'none');
   await h.call(h.window.gm_authFailure); assert.equal(oldLayer.map, null); assert.ok(h.container.querySelector('[role="alert"]'));
   await h.render({ disabled: false }); assert.equal(h.sdk.maps.length, 1); await h.click('Kartenebenen'); await h.click('Strassenkarte laden'); assert.ok(h.images().length); assert.equal(h.googleHost(), null); assert.ok(h.sdk.listeners.every(item => item.removed));
+});
+
+// Drive the real picker with local SVG previews and an isolated vector SDK.
+const basePicker = h => h.container.querySelector('[data-revier-basemaps]');
+const baseChoice = (h, id) => basePicker(h).querySelector(`button[data-map-choice="${id}"]`);
+const activeBase = h => [...basePicker(h).querySelectorAll('[data-map-choice][aria-pressed="true"]')].map(node => node.dataset.mapChoice);
+const pickBase = (h, id) => h.call(() => baseChoice(h, id).click());
+function useVectorRenderer(h) {
+  Object.assign(h.sdk.namespace.Map.prototype, {
+    getRenderingType() { return 'VECTOR'; },
+    getHeading() { return this.options.heading; },
+    setHeading(value) { this.options.heading = value; },
+  });
+}
+
+test('Ebenen offers only local illustrated maps, no tools, source lists, location or network side effects', async t => {
+  const h = await fixture(t);
+  await h.click('Kartenebenen');
+  const panel = basePicker(h), choices = [...panel.querySelectorAll('[data-map-choice]')];
+  assert.equal(h.window.document.activeElement, h.button('Kartenebenen schliessen'));
+  assert.equal(h.button('Kartenebenen').getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.querySelectorAll('a, img, image, input, details, select, iframe, [href], [src]').length, 0);
+  assert.equal(panel.querySelectorAll('button').length, choices.length + 1);
+  assert.deepEqual(choices.map(node => node.textContent), ['Hybrid', 'Satellit', 'Gelände', 'Strassen', 'Luftbild CH', 'Europa 2021', 'OpenStreetMap', 'Nur Grenzen']);
+  assert.deepEqual(activeBase(h), ['none']);
+  assert.equal(new Set(choices.map(node => node.querySelector('svg[aria-hidden="true"]').outerHTML)).size, choices.length);
+  assert.equal(new Set(choices.map(node => node.getAttribute('aria-label'))).size, choices.length);
+  assert.doesNotMatch(panel.outerHTML, /Privater|Testwald|Testrevier|11111111|Kommentar|synthetic|AIza/);
+  assert.match(panel.textContent, /IP-Adresse.*Kartenausschnitt.*Koordinaten/);
+  assert.equal(h.scripts().length + h.images().length + h.geolocation.length + h.network.length, 0);
+  const obsolete = propsOf(baseChoice(h, 'google-terrain')).onClick;
+  await h.call(() => panel.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  assert.equal(basePicker(h), null);
+  assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
+  await h.click('Kartenwerkzeuge');
+  await h.call(obsolete);
+  assert.equal(h.scripts().length, 0);
+  assert.equal(h.container.querySelectorAll('[data-map-choice]').length, 0);
+  assert.equal(h.window.document.activeElement, h.button('Kartenwerkzeuge schliessen'));
+  await h.click('Kartenwerkzeuge schliessen');
+  assert.equal(h.window.document.activeElement, h.button('Kartenwerkzeuge'));
+});
+
+test('One tap changes each Google map type and keeps vector bearing, center, zoom, entries and search on one SDK map', async t => {
+  const h = await fixture(t);
+  useVectorRenderer(h);
+  await h.activate();
+  const { map, layer } = h;
+  assert.equal(map.options.mapTypeId, 'hybrid');
+  const center = { lng: 8.008, lat: 47.009 };
+  map.setCenter(center);
+  map.setZoom(14);
+  map.setHeading(115);
+  await h.call(map.handler('heading_changed'));
+  assert.equal(h.container.querySelector('[data-revier-map]').dataset.mapNorthUp, 'false');
+  let previous = 'hybrid';
+  for (const type of ['terrain', 'satellite', 'roadmap', 'hybrid']) {
+    const staleIdle = map.handler('idle');
+    await h.click('Kartenebenen');
+    assert.deepEqual(activeBase(h), ['google-' + previous]);
+    await pickBase(h, 'google-' + type);
+    await h.call(staleIdle);
+    assert.equal(basePicker(h), null);
+    assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
+    assert.equal(h.button('Kartenebenen').getAttribute('aria-expanded'), 'false');
+    assert.equal(h.map, map);
+    assert.equal(map.options.mapTypeId, type);
+    assert.equal(h.layer, layer);
+    assert.equal(layer.map, map);
+    assert.ok([...layer.features.values()].some(item => item.getProperty('role') === 'cluster'));
+    assert.deepEqual(map.center, center);
+    assert.equal(map.zoom, 14);
+    assert.equal(map.getHeading(), 115);
+    assert.equal(h.button('Ort suchen').disabled, false);
+    assert.equal(h.scripts().length, 1);
+    assert.equal(h.images().length, 0);
+    previous = type;
+  }
+  await h.click('Kartenwerkzeuge');
+  assert.equal(h.container.querySelector('[aria-label="Kartendrehung"]').value, '115');
+  await h.click('Kartenwerkzeuge schliessen');
+  await h.click('Karte nach Norden ausrichten');
+  assert.equal(map.getHeading(), 0);
+  assert.equal(h.created.length + h.selections.length, 0);
+});
+
+test('A direct terrain choice works as first load, switching to OSM and boundaries cancels previous picker actions', async t => {
+  const h = await fixture(t);
+  useVectorRenderer(h);
+  await h.click('Kartenebenen');
+  await pickBase(h, 'google-terrain');
+  await h.finish();
+  assert.equal(h.map.options.mapTypeId, 'terrain');
+  const old = h.layer;
+  await h.click('Kartenebenen');
+  const stale = propsOf(baseChoice(h, 'google-satellite')).onClick;
+  await pickBase(h, 'osm');
+  assert.equal(old.map, null);
+  assert.ok(h.images().length);
+  assert.equal(h.googleHost(), null);
+  await h.click('Kartenebenen');
+  await h.call(stale);
+  assert.deepEqual(activeBase(h), ['osm']);
+  await pickBase(h, 'none');
+  assert.equal(h.googleHost(), null);
+  assert.equal(h.images().length, 0);
+  assert.ok(h.container.querySelector('path.boundary'));
+  assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
+  assert.equal(h.sdk.maps.length, 1);
+  assert.equal(h.scripts().length, 1);
+});
+
+test('No Google option or traffic without configuration and the regional aerial preview follows the active region', async t => {
+  const h = await fixture(t, { configured: false });
+  for (const [country, region, aerial] of [['CH', 'LU', 'ch-swissimage'], ['AT', 'K', 'at-orthofoto'], ['DE', 'NW', 'de-nrw-dop'], ['DE', 'BY', null]]) {
+    const current = { ...territory(), id: 'synthetic-' + region, country, region };
+    await h.render({ territory: current, territories: [current] });
+    await h.click('Kartenebenen');
+    assert.deepEqual([...basePicker(h).querySelectorAll('[data-map-choice]')].map(node => node.dataset.mapChoice), [aerial, 'eu-sentinel2021', 'osm', 'none'].filter(Boolean));
+    assert.equal(h.scripts().length + h.images().length + h.network.length, 0);
+    await h.click('Kartenebenen schliessen');
+  }
+});
+
+test('Tapping the selected healthy Google preview closes the picker without recreating or rotating the map', async t => {
+  const h = await fixture(t);
+  useVectorRenderer(h);
+  await h.activate();
+  const { map, layer } = h;
+  map.setHeading(192);
+  await h.call(map.handler('heading_changed'));
+  assert.equal(h.container.querySelector('[data-revier-map]').dataset.mapNorthUp, 'false');
+  await h.click('Kartenebenen');
+  assert.deepEqual(activeBase(h), ['google-hybrid']);
+  await pickBase(h, 'google-hybrid');
+  assert.equal(basePicker(h), null);
+  assert.equal(h.sdk.maps.length, 1);
+  assert.equal(h.sdk.layers.length, 1);
+  assert.equal(layer.map, map);
+  assert.equal(map.getHeading(), 192);
+  assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
+});
+
+for (const retry of ['terrain', 'satellite']) test(`A failed switch from a known bearing to terrain recovers when choosing Google ${retry}`, async t => {
+  const h = await fixture(t);
+  useVectorRenderer(h);
+  await h.activate();
+  const { map, layer } = h;
+  const original = map.setOptions.bind(map);
+  map.setOptions = options => {
+    if (options.mapTypeId === 'terrain') throw Error('Synthetic map type failure');
+    original(options);
+  };
+  await h.click('Kartenebenen');
+  await pickBase(h, 'google-terrain');
+  assert.equal(layer.map, null);
+  assert.match(h.container.querySelector('[role="alert"]').textContent, /Google Maps/);
+  await h.click('Kartenebenen');
+  await pickBase(h, 'google-' + retry);
+  assert.equal(h.sdk.maps.length, 2);
+  assert.equal(h.scripts().length, 1);
+  assert.equal(h.map.options.mapTypeId, retry);
+  assert.equal(h.layer.map, h.map);
+  assert.equal(h.container.querySelector('[role="alert"]'), null);
+  assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
 });

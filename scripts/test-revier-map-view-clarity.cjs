@@ -12,7 +12,7 @@ function fixtureOnly(name, stop, exports) {
 const { fixture: mapFixture, propsOf } = fixtureOnly('test-revier-map-cleanup.cjs', '\ntest(', 'fixture,propsOf');
 const { fixture: cameraFixture } = fixtureOnly('test-revier-boundary-camera-menu.cjs', '\nfor(const mode of', 'fixture');
 const { fixture: mainFixture, React: MainReact, dto, A, B } = fixtureOnly('test-revier-ui-dom.cjs', '\ntest(', 'fixture,React,dto,A,B');
-const layer = h => h.container.querySelector('aside[aria-label="Kartenebenen"]');
+const layer = h => h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
 const selection = h => h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');
 const sketch = h => h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]:not(button)');
 const buttons = (root, label) => [...root.querySelectorAll('button')].filter(n => n.getAttribute('aria-label') === label || n.textContent.trim() === label);
@@ -26,9 +26,11 @@ const replacement = previous => ({ ...previous, facilities: [{ id: 'new-seat', n
 
 test('Map tools have short visible labels, distinct symbols and one group for the four visibility switches', async t => {
   const h = await mapFixture(t, { google: true, width: 360, height: 682 }); await activate(h, true);
+  const rail = h.container.querySelector('[role="group"][aria-label="Kartensteuerung"]');
+  assert.ok(rail); oneButton(rail, 'Kartenebenen'); oneButton(rail, 'Kartenwerkzeuge');
   const symbols = new Set();
   for (const [name, label] of [
-    ['Mein Standort anzeigen', 'GPS'], ['Ort suchen', 'Ort'], ['Kartenebenen', 'Ebenen'],
+    ['Mein Standort anzeigen', 'GPS'], ['Ort suchen', 'Ort'], ['Kartenebenen', 'Ebenen'], ['Kartenwerkzeuge', 'Extras'],
     ['Ganzes Revier anzeigen', 'Revier'], ['Region anzeigen', 'Region'],
     ['Neuen Eintrag auf der Karte anlegen', 'Neu'], ['Karte vergrössern'], ['Karte verkleinern'],
   ]) {
@@ -38,14 +40,15 @@ test('Map tools have short visible labels, distinct symbols and one group for th
     assert.ok(icon && !symbols.has(icon), name);
     symbols.add(icon);
   }
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   const page = layer(h), switches = page.querySelectorAll('input[type=checkbox]');
   const title = caption => [...page.querySelectorAll('h3')].find(node => node.textContent === caption);
   assert.equal(switches.length, 4);
   for (const toggle of switches) {
     assert.ok(title('Auf der Karte').compareDocumentPosition(toggle) & h.window.Node.DOCUMENT_POSITION_FOLLOWING);
-    assert.ok(title('Hintergrund').compareDocumentPosition(toggle) & h.window.Node.DOCUMENT_POSITION_PRECEDING);
+    assert.ok(toggle.closest('.layerList'));
   }
+  assert.equal(title('Hintergrund'), undefined);
 });
 
 test('The quick entry chooser focuses the selected mode and returns to Neu on cancel without creating an entry', async t => {
@@ -68,16 +71,16 @@ test('The quick entry chooser focuses the selected mode and returns to Neu on ca
   assert.deepEqual(h.created, []);
 });
 
-for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} default map keeps everyday actions while boundary management and drawing belong to the existing layer page`, async t => {
+for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} default map keeps everyday actions while boundary management and drawing belong to the map tools`, async t => {
   const h = await mapFixture(t, { google, height: 524, footerHeight: 150, initial: { onSketchBoundary: () => true } }); await activate(h, google);
   assert.equal(buttons(h.container.querySelector('.quickTools'), boundaryLabel).length, 0, 'Boundary management must not occupy the default quick bar');
   assert.equal(buttons(h.container.querySelector('.tools'), drawLabel).length, 0, 'Drawing must not occupy the default rail');
   assert.equal(h.container.querySelector('button[title="Reviergrenze verwalten"]'), null, 'The moved action is not duplicated outside its closed page');
   assert.equal(buttons(h.container, drawLabel).length, 0);
-  for (const label of ['Ort suchen', 'Kartenebenen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Mein Standort anzeigen', 'Neuen Eintrag auf der Karte anlegen']) oneButton(h.container, label);
+  for (const label of ['Ort suchen', 'Kartenebenen', 'Kartenwerkzeuge', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Mein Standort anzeigen', 'Neuen Eintrag auf der Karte anlegen']) oneButton(h.container, label);
   oneButton(h.container, 'Wind & Wetter');
   const host = google ? h.container.querySelector('[data-cleanup-google-double]') : h.surface(), session = google ? h.google.session : null, original = structuredClone(h.props.territory);
-  await h.click('Kartenebenen'); const page = layer(h); assert.ok(page);
+  await h.click('Kartenwerkzeuge'); const page = layer(h); assert.ok(page);
   const boundary = oneButton(page, boundaryLabel), draw = oneButton(page, drawLabel);
   assert.equal(boundary.title, boundaryLabel); assert.equal(draw.title, drawLabel);
   assert.equal(buttons(h.container, boundaryLabel).length, 1); assert.equal(buttons(h.container, drawLabel).length, 1);
@@ -88,40 +91,43 @@ for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} default
   assert.deepEqual(h.props.territory, original); assert.equal(h.created.length + h.boundaryActions.length + h.selections.length, 0);
 });
 
-test('The layer page shows the current territory without a second picker and keeps the disclosure before every load choice', async t => {
-  const h = await cameraFixture(t, { mode: 'google', vector: true, initial: { onSketchBoundary: () => true } }); await h.open(); const page = layer(h), current = page.querySelector('[aria-label="Revierwerkzeuge"] h3');
-  const disclosure = [...page.querySelectorAll('p')].find(n => n.textContent.includes('Mit «Laden» erhält'));
-  assert.equal(page.querySelector('select'), null); assert.equal(h.menu(), null);
-  assert.ok(current); assert.equal(current.textContent, h.props.territory.name); assert.ok(disclosure);
-  assert.ok(current.compareDocumentPosition(disclosure) & h.window.Node.DOCUMENT_POSITION_FOLLOWING, 'The current territory is above supplemental provider controls');
-  for (const label of [boundaryLabel, drawLabel]) {
-    const action = oneButton(page, label); assert.ok(action.compareDocumentPosition(disclosure) & h.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  }
-  const provider = page.querySelector('[aria-label="Kartenhintergrund wählen"]'); assert.ok(provider);
+test('Map tools show the current territory, while the separate background picker discloses data sharing before loading', async t => {
+  const h = await cameraFixture(t, { mode: 'google', vector: true, initial: { onSketchBoundary: () => true } });
+  const page = await h.open(), current = page.querySelector('[aria-label="Revierwerkzeuge"] h3');
+  assert.equal(page.querySelector('select, details, [aria-label="Kartenhintergrund wählen"]'), null); assert.equal(h.menu(), null);
+  assert.ok(current); assert.equal(current.textContent, h.props.territory.name);
+  for (const label of [boundaryLabel, drawLabel]) oneButton(page, label);
+  await h.click('Kartenwerkzeuge schliessen'); await h.click('Kartenebenen');
+  const picker = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+  assert.equal(layer(h), null); assert.equal(picker.querySelector('details'), null);
+  const disclosure = [...picker.querySelectorAll('p')].find(n => n.textContent.includes('IP-Adresse'));
+  assert.ok(disclosure); assert.match(disclosure.textContent, /Kartenausschnitt/);
+  const provider = picker.querySelector('[aria-label="Kartenhintergrund wählen"]'); assert.ok(provider);
   assert.ok(disclosure.compareDocumentPosition(provider) & h.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.match(disclosure.textContent, /Google Maps.*genauen.*Grenz- und Eintragskoordinaten/);
-  const sources = [...page.querySelectorAll('details')].find(n => n.querySelector('summary')?.textContent === 'Quellen');
-  assert.ok(sources); assert.equal(sources.open, false); assert.equal(page.lastElementChild, sources, 'Supplementary source links remain at the end');
+  const sources = h.container.querySelector('footer .creditLine > details');
+  assert.ok(sources); assert.equal(sources.open, false);
+  assert.match(sources.textContent, /Google Maps.*genauen.*Grenz- und Eintragskoordinaten/);
+  assert.ok(sources.querySelector('a[href="https://www.google.com/help/terms_maps/"]'));
 });
 
-for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} current layer boundary and drawing choices replace the layer page without saving or changing geometry`, async t => {
+for (const google of [false, true]) test(`${google ? 'Google' : 'Local'} current boundary and drawing choices replace the map tools without saving or changing geometry`, async t => {
   const h = await mapFixture(t, { google, initial: { onSketchBoundary: () => true } }); await activate(h, google);
   const before = structuredClone(h.props.territory), imports = h.api.length;
-  await h.click('Kartenebenen'); await h.click(boundaryLabel);
+  await h.click('Kartenwerkzeuge'); await h.click(boundaryLabel);
   assert.equal(h.boundaryActions.length, 1); assert.equal(layer(h), null); assert.equal(sketch(h), null);
-  await h.click('Kartenebenen'); await h.click(drawLabel);
+  await h.click('Kartenwerkzeuge'); await h.click(drawLabel);
   assert.equal(layer(h), null); assert.ok(sketch(h)); assert.equal(h.container.querySelectorAll('svg.sketchOverlay circle').length, 0);
   assert.match(sketch(h).textContent, /Eigene Skizze, keine amtliche Grenze/);
   assert.equal(h.boundaryActions.length, 1); assert.equal(h.created.length + h.selections.length, 0); assert.equal(h.api.length, imports);
   assert.deepEqual(h.props.territory, before);
 });
 
-for (const transition of ['close-reopen', 'weather', 'account', 'raw-path', 'disabled', 'unmount']) test(`Retained layer actions cannot start drawing or management after ${transition}`, async t => {
-  const h = await mapFixture(t, { google: true, initial: { onSketchBoundary: () => true } }); await activate(h, true); await h.click('Kartenebenen');
+for (const transition of ['close-reopen', 'weather', 'account', 'raw-path', 'disabled', 'unmount']) test(`Retained tool actions cannot start drawing or management after ${transition}`, async t => {
+  const h = await mapFixture(t, { google: true, initial: { onSketchBoundary: () => true } }); await activate(h, true); await h.click('Kartenwerkzeuge');
   const oldBoundary = propsOf(oneButton(layer(h), boundaryLabel)).onClick, oldDraw = propsOf(oneButton(layer(h), drawLabel)).onClick;
   let currentPage;
-  if (transition === 'close-reopen') { await h.click('Kartenebenen schliessen'); await h.click('Kartenebenen'); currentPage = layer(h); }
-  if (transition === 'weather') { await h.click('Kartenebenen schliessen'); await h.click('Wind & Wetter'); currentPage = h.container.querySelector('[aria-label="Wind und Temperatur"]'); }
+  if (transition === 'close-reopen') { await h.click('Kartenwerkzeuge schliessen'); await h.click('Kartenwerkzeuge'); currentPage = layer(h); }
+  if (transition === 'weather') { await h.click('Kartenwerkzeuge schliessen'); await h.click('Wind & Wetter'); currentPage = h.container.querySelector('[aria-label="Wind und Temperatur"]'); }
   if (transition === 'account') await h.render({ accountKey: '22222222-2222-4222-8222-222222222222' });
   if (transition === 'raw-path') h.window.history.replaceState({}, '', '/mein-revier?ansicht=karte#new-origin');
   if (transition === 'disabled') { await h.render({ disabled: true }); currentPage = layer(h); }

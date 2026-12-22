@@ -15,7 +15,7 @@ const { fixture, territory, propsOf, OTHER } = harness.exports;
 
 const size = { width: 360, height: 640 };
 const label = 'Einträge anzeigen';
-const panel = h => h.container.querySelector('aside[aria-label="Kartenebenen"]');
+const panel = h => h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
 const action = h => panel(h)?.querySelector('button[aria-label="Einträge anzeigen"]');
 const sample = () => territory({
   facilities: [{ id: 'f1', name: 'Hütte', type: 'huette', position: [8.0002, 47.001], note: 'Testnotiz' }],
@@ -25,7 +25,7 @@ async function ready(t, google = true, initial = {}) {
   const h = await fixture(t, { ...size, google, initial: { territory: sample(), ...initial } });
   await h.click(google ? 'Google Maps · Satellit laden' : 'Nur Grenzen anzeigen');
   if (google) await h.act(() => h.google.onOrientationChange({ heading: 0, supported: true, known: true }));
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   assert.ok(panel(h));
   return h;
 }
@@ -80,10 +80,10 @@ for (const google of [true, false]) test((google ? 'Google' : 'SVG') + ' fits on
   await h.act(() => propsOf(slider).onChange({ target: { value: '90' } }));
   assert.equal(h.container.querySelector('[data-revier-map]').dataset.mapNorthUp, 'false');
   await show(h, [...facilities, ...observations]);
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   await toggle(h, 'facilities');
   await show(h, observations);
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   await toggle(h, 'observations');
   assert.equal(action(h).disabled, true, 'No visible entry layer');
   await h.act(() => propsOf(action(h)).onClick());
@@ -95,14 +95,14 @@ for (const google of [true, false]) test((google ? 'Google' : 'SVG') + ' fits on
 test('Framing resolves an offscreen cluster from active records and retires the previous camera', async t => {
   const other = territory({ id: 'other', name: 'Neighbour', facilities: [{ id: 'other-f1', name: 'Test', type: 'huette', position: [9, 48] }] });
   const h = await ready(t, true, { territories: [other] });
-  await h.click('Kartenebenen schliessen');
+  await h.click('Kartenwerkzeuge schliessen');
   const far = { center: [14, 51], zoom: 8 };
   await h.act(() => h.google.onViewChange(far));
   const stale = h.google.onViewChange;
   assert.deepEqual(h.google.markers.map(item => item.role), ['cluster']);
   const { facilities, observations } = h.props.territory;
   assert.ok(revierPointToMapViewport(h.google.view, size, facilities[0].position)[1] > size.height);
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   await show(h, [...facilities, ...observations]);
   const focused = h.google.view;
   await h.act(() => stale({ center: [12, 50], zoom: 6 }));
@@ -132,9 +132,9 @@ test('Framing entries temporarily clears the missing-boundary controls and retur
   [data.facilities[0].position, data.observations[0].position] = points;
   const h = await ready(t, true, { territory: { ...data, boundary: null, region: 'SG' } });
   const controls = () => h.container.querySelectorAll('.boundaryHint, .officialMapLink').length;
-  await h.click('Kartenebenen schliessen');
+  await h.click('Kartenwerkzeuge schliessen');
   assert.equal(controls(), 2);
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   await h.click(label);
   const [, y] = revierPointToMapViewport(h.google.view, size, points[1]);
   assert.ok(y > 80 && y < 124);
@@ -165,11 +165,11 @@ for (const change of ['filter', 'records', 'viewport', 'reopen', 'scope', 'accou
     dimensions = { width: 690, height: 360 };
     await h.resize(dimensions.width, dimensions.height);
   }
-  if (change === 'reopen') { await h.click('Kartenebenen schliessen'); await h.click('Kartenebenen'); }
+  if (change === 'reopen') { await h.click('Kartenwerkzeuge schliessen'); await h.click('Kartenwerkzeuge'); }
   if (change === 'scope' || change === 'account') {
     await h.render(change === 'scope' ? { scopeKey: 'new-view' } : { accountKey: OTHER });
     await h.click('Google Maps · Satellit laden');
-    await h.click('Kartenebenen');
+    await h.click('Kartenwerkzeuge');
   }
   if (change === 'unmount') await h.unmount();
   const current = panel(h), before = h.google.view, requests = h.api.length;

@@ -48,7 +48,7 @@ for(const panel of['layers','legend','boundary','entry'])test('A retained map ic
  const h=await readyMain(t),held=h.nativeProps(save(h)).onClick;
  if(panel==='legend'){const summary=legend(h).querySelector('summary');await h.act(()=>summary.dispatchEvent(new h.dom.window.MouseEvent('click',{bubbles:true,cancelable:true})));}
  else if(panel==='entry'){await click(h,'Neuen Eintrag auf der Karte anlegen');await click(h,'Mittelpunkt wählen');assert.ok(h.container.querySelector('[data-map-entry-panel]'));}
- else{await click(h,'Kartenebenen');if(panel==='boundary'){await click(h,'Reviergrenze verwalten');assert.equal(h.container.querySelector('details.boundaryTools').open,true);}}
+ else{await click(h,panel==='boundary'?'Kartenwerkzeuge':'Kartenebenen');if(panel==='boundary'){await click(h,'Reviergrenze verwalten');assert.equal(h.container.querySelector('details.boundaryTools').open,true);}}
  await h.act(()=>held());assert.equal(puts(h).length,0);assert.match(h.container.textContent,/Ungespeicherter Entwurf/);
  await click(h,{layers:'Kartenebenen schliessen',legend:'Kartenlegende schliessen',boundary:'Grenzverwaltung schliessen',entry:'Karteneintrag schliessen'}[panel]);
  const request=await startSave(h);assert.equal(puts(h).length,1);await h.respond(request,dto(JSON.parse(request.options.body),A,4));assert.ok(h.container.querySelector('.mapFeedback'));

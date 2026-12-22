@@ -118,7 +118,7 @@ test('Canvas first StrictMode mount starts the catalogue and displays every visi
 test('Whole-boundary culling and fit show far originals without removing any ring or copying a boundary to the draft',async t=>{
   const h=await fixture(t);await h.reply(h.pending());const originalActive=h.currentBoundary();
   assert.equal(h.findPath('FERNES-KANTONALES-BANNGEBIET'),undefined);
-  await h.click('Kartenebenen');await h.click('Alle Grenzen anzeigen');
+  await h.click('Kartenwerkzeuge');await h.click('Alle Grenzen anzeigen');
   assert.ok(h.findPath('FERNES-KANTONALES-BANNGEBIET'));assert.ok(h.findPath('FERNES-EIGENES-REVIER'));
   assert.equal(h.paths().length,5,'three ready source geometries and two other own geometries');
   assert.equal((h.findPath('MULTI-ORIGINAL').getAttribute('d').match(/M/g)||[]).length,3);
@@ -155,12 +155,12 @@ test('Closing or hiding a boundary panel makes its retained Open action inactive
   await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());const open=nativeProps(h.button('Dieses Revier öffnen')).onClick;
   await h.click('Reviergrenze schliessen');await h.act(()=>open());assert.equal(h.selected.length,0,'a closed selection must not navigate through its old control');
   await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>open());assert.equal(h.selected.length,0,'an earlier panel cannot adopt a new selection of the same ID');const second=nativeProps(h.button('Dieses Revier öffnen')).onClick;
-  await h.click('Kartenebenen');await h.change('Weitere eigene Reviere',false);await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden own-boundary layer must not navigate through its old control');
-  await h.change('Weitere eigene Reviere',true);await h.click('Kartenebenen schliessen');await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden then re-enabled layer does not revive a previous selection session');
+  await h.click('Kartenwerkzeuge');await h.change('Weitere eigene Reviere',false);await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden own-boundary layer must not navigate through its old control');
+  await h.change('Weitere eigene Reviere',true);await h.click('Kartenwerkzeuge schliessen');await inspectOwnNeighbour(h);await h.act(()=>nativeProps(h.findPath('EIGENES-NACHBARREVIER')).onClick());await h.act(()=>second());assert.equal(h.selected.length,0,'a hidden then re-enabled layer does not revive a previous selection session');
 });
 
 test('Turning the official layer off aborts its request; a late response cannot restore it and turning it on fetches one fresh catalogue',async t=>{
-  const h=await fixture(t),old=h.pending();await h.click('Kartenebenen');await h.change('Amtliche Grenzobjekte',false);
+  const h=await fixture(t),old=h.pending();await h.click('Kartenwerkzeuge');await h.change('Amtliche Grenzobjekte',false);
   assert.equal(old.options.signal.aborted,true);await h.reply(old);assert.equal(h.findPath('MULTI-ORIGINAL'),undefined);assert.ok(h.findPath('EIGENES-NACHBARREVIER'));
   await h.change('Amtliche Grenzobjekte',true);const fresh=h.pending();assert.notStrictEqual(fresh,old);await h.reply(fresh);assert.ok(h.findPath('MULTI-ORIGINAL'));
   await h.change('Weitere eigene Reviere',false);assert.equal(h.findPath('EIGENES-NACHBARREVIER'),undefined);assert.ok(h.currentBoundary());assert.ok(h.findPath('MULTI-ORIGINAL'));assert.equal(h.created.length+h.selected.length,0);
@@ -173,19 +173,19 @@ test('Hook retry after provider failure recovers without changing region, leakin
   await h.reply(job);assert.equal(h.latest.phase,'ready');assert.equal(h.latest.data.entries.filter(x=>x.status==='ready').length,3);
 });
 
-test('The layers menu leads with actions and keeps technical counts inside the closed sources section', async t => {
+test('Map tools lead with actions and keep technical counts in the closed map legend', async t => {
   const h = await fixture(t);
   await h.reply(h.pending());
-  await h.click('Kartenebenen');
-  const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+  await h.click('Kartenwerkzeuge');
+  const panel = h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
   const tools = panel.querySelector('[aria-label="Revierwerkzeuge"]');
   assert.equal(panel.querySelector('select, [role="combobox"]'), null, 'No second territory picker in map layers');
   assert.equal(h.container.querySelector('select[aria-label="Kartenobjekt ansehen"]'), null, 'The closed legend creates no options');
   assert.equal(tools.querySelector('[data-revier-map-area]').nextElementSibling, tools.querySelector('[aria-label="Grenze und Messung"]'));
-  const details = panel.querySelector('[data-revier-layer-counts]').closest('details');
-  assert.equal(details.open, false);
-  assert.equal(details, panel.lastElementChild);
-  assert.match(details.textContent, /1 Quelle · .*1 ohne unterstützte Geometrie/);
+  assert.equal(panel.querySelector('details, [data-revier-layer-counts]'), null);
+  const counts = h.container.querySelector('footer details [data-revier-layer-counts]');
+  assert.equal(counts.closest('details').open, false);
+  assert.match(counts.textContent, /1 Quelle · .*1 ohne unterstützte Geometrie/);
   assert.doesNotMatch(tools.textContent, /Quellen|ohne unterstützte Geometrie/);
   assert.equal(tools.querySelectorAll('h3').length, 1);
   assert.match(tools.querySelector('[role=status]').textContent, /1 nicht darstellbar.*Teilabdeckung.*nicht bestätigt/);
@@ -195,7 +195,7 @@ test('The layers menu leads with actions and keeps technical counts inside the c
 
 test('Canvas shows a source error and retry while keeping only its real own boundaries',async t=>{
   const h=await fixture(t);await h.reply(h.pending(),'{"not":"a complete DTO"}');
-  assert.equal(h.findPath('MULTI-ORIGINAL'),undefined);assert.ok(h.currentBoundary());await h.click('Kartenebenen');assert.match(h.container.textContent,/nicht vollständig geprüft/);
+  assert.equal(h.findPath('MULTI-ORIGINAL'),undefined);assert.ok(h.currentBoundary());await h.click('Kartenwerkzeuge');assert.match(h.container.textContent,/nicht vollständig geprüft/);
   await h.click('Amtliche Grenzen erneut laden');await h.reply(h.pending());assert.ok(h.findPath('MULTI-ORIGINAL'));assert.match(h.container.textContent,/1 ohne unterstützte Geometrie/);assert.equal(h.created.length+h.selected.length,0);
 });
 
@@ -203,8 +203,8 @@ test('Forged account/source or impossible geometry never appears as an official 
   const h=await fixture(t);const mutations=[x=>{x.accountKey=OTHER},x=>{x.source.license='Invented licence'},x=>{x.entries.find(e=>e.id==='1').boundary.coordinates[0][1]=[[9,48],[9.01,48],[9.01,48.01],[9,48]]}];
   for(let i=0;i<mutations.length;i++){
     const body=mapDTO();mutations[i](body);await h.reply(h.pending(),body);assert.equal(h.findPath('MULTI-ORIGINAL'),undefined);assert.ok(h.currentBoundary());
-    await h.click('Kartenebenen');assert.ok(h.button('Amtliche Grenzen erneut laden'));await h.click('Amtliche Grenzen erneut laden');
-    if(i<mutations.length-1)await h.click('Kartenebenen schliessen');
+    await h.click('Kartenwerkzeuge');assert.ok(h.button('Amtliche Grenzen erneut laden'));await h.click('Amtliche Grenzen erneut laden');
+    if(i<mutations.length-1)await h.click('Kartenwerkzeuge schliessen');
   }
   await h.reply(h.pending());assert.ok(h.findPath('MULTI-ORIGINAL'));
 });

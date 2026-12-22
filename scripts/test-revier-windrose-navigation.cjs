@@ -60,7 +60,7 @@ test('Actual SVG map uses a fixed FROM rose, an on-demand forecast point and the
   await h.click('Prognosepunkt auf der Karte zeigen'); assert.ok(h.point()); assert.equal(h.point().querySelector('path'), null); assert.match(h.point().getAttribute('aria-label'), /18 km\/h aus N/);
   position(hud(h), 40, 19); assert.equal(hud(h).closest('svg.surface'), null, 'HUD is outside the rotating map surface');
   await h.open(); await h.change(model().entries[1].time); assert.equal(h.point(), null); await h.click('Prognosepunkt auf der Karte zeigen'); position(hud(h), 61, 40); assert.match(h.point().textContent, /4\s*°C/);
-  await h.click('Kartenebenen'); assert.equal(h.point(), null); const slider = h.container.querySelector('input[aria-label="Kartendrehung"]'); assert.ok(slider); await h.act(() => propsOf(slider).onChange({ target: { value: '90' } })); await h.click('Kartenebenen schliessen'); position(hud(h), 40, 19); assert.equal(hud(h).dataset.windroseHeading, '90');
+  await h.click('Kartenwerkzeuge'); assert.equal(h.point(), null); const slider = h.container.querySelector('input[aria-label="Kartendrehung"]'); assert.ok(slider); await h.act(() => propsOf(slider).onChange({ target: { value: '90' } })); await h.click('Kartenwerkzeuge schliessen'); position(hud(h), 40, 19); assert.equal(hud(h).dataset.windroseHeading, '90');
   await h.click('Karte nach Norden ausrichten'); position(hud(h), 61, 40); assert.equal(hud(h).dataset.windroseHeading, '0'); assert.equal(h.jobs.length, 1); assert.equal(h.created.length + h.navigated.length, 0); assert.equal(JSON.stringify(h.props.territory), before);
 });
 
@@ -180,7 +180,7 @@ test('One enabled selector remains available in layers, weather, Info and empty 
   for (const page of ['layers','weather','info','boundary']) {
     if (page === 'weather') await clickMain(h, 'Wind & Wetter');
     else if (page === 'info') await h.act(() => h.container.querySelector('footer .creditLine>details>summary').dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true, cancelable: true })));
-    else { await clickMain(h, 'Kartenebenen'); if (page === 'boundary') await clickMain(h, 'Reviergrenze verwalten'); }
+    else { await clickMain(h, page === 'boundary' ? 'Kartenwerkzeuge' : 'Kartenebenen'); if (page === 'boundary') await clickMain(h, 'Reviergrenze verwalten'); }
     assert.equal(ownSelect(h).disabled, false); await choose(h, 'zweites'); assert.equal(Boolean(confirmation(h)), false); const navigation = h.navigations.at(-1); assert.ok(navigation); assert.equal(ownSelect(h).value, 'wald'); await h.act(() => navigation.resolve(false)); assert.equal(ownSelect(h).disabled, false);
     await clickMain(h, { layers: 'Kartenebenen schliessen', weather: 'Kartenwetter schliessen', info: 'Kartenlegende schliessen', boundary: 'Grenzverwaltung schliessen' }[page]);
   }
@@ -188,7 +188,7 @@ test('One enabled selector remains available in layers, weather, Info and empty 
 });
 
 test('Replacing an unaccepted import invalidates its old confirmation; failed navigation keeps the new preview', async t => {
-  const h = await readyMain(t); await clickMain(h, 'Kartenebenen'); await clickMain(h, 'Reviergrenze verwalten'); const input = h.container.querySelector('details.boundaryTools input[type="file"]'); assert.ok(input);
+  const h = await readyMain(t); await clickMain(h, 'Kartenwerkzeuge'); await clickMain(h, 'Reviergrenze verwalten'); const input = h.container.querySelector('details.boundaryTools input[type="file"]'); assert.ok(input);
   async function preview(name, x) { const text = JSON.stringify({ type: 'Polygon', coordinates: [[[x,47],[x+.01,47],[x+.01,47.01],[x,47.01],[x,47]]] }); await React.act(async () => h.nativeProps(input).onChange({ target: { value: 'synthetic', files: [{ name, size: text.length, text: async () => text }] } })); }
   await preview('first.geojson', 8); await choose(h, 'zweites'); const old = h.nativeProps(mainButton(h, 'Offene Eingaben verwerfen und wechseln')).onClick;
   await preview('second.geojson', 8.1); assert.equal(Boolean(confirmation(h)), false); await h.act(() => old()); assert.equal(h.navigations.length, 0); const currentPreview = h.container.querySelector('[aria-label="Importvorschau"]'); assert.ok(currentPreview); assert.match(currentPreview.textContent, /second\.geojson/);
@@ -197,7 +197,7 @@ test('Replacing an unaccepted import invalidates its old confirmation; failed na
 });
 
 test('A discarded sketch cannot lend an old confirmation to a new sketch generation on the same map', async t => {
-  const h = await readyMain(t); async function draw() { await clickMain(h, 'Kartenebenen'); await clickMain(h, 'Eigene Grenze zeichnen'); const node = h.container.querySelector('svg.sketchOverlay'); assert.ok(node); return node; }
+  const h = await readyMain(t); async function draw() { await clickMain(h, 'Kartenwerkzeuge'); await clickMain(h, 'Eigene Grenze zeichnen'); const node = h.container.querySelector('svg.sketchOverlay'); assert.ok(node); return node; }
   const first = await draw(); await choose(h, 'zweites'); const old = h.nativeProps(mainButton(h, 'Offene Eingaben verwerfen und wechseln')).onClick; await clickMain(h, 'Abbrechen'); assert.equal(Boolean(confirmation(h)), false); const second = await draw(); assert.ok(first !== second); assert.equal(first.isConnected, false);
   await h.act(() => old()); assert.equal(h.navigations.length, 0); assert.ok(second.isConnected); await choose(h, 'zweites'); await clickMain(h, 'Offene Eingaben verwerfen und wechseln'); await h.act(() => h.navigations[0].resolve(true)); assert.ok(second.isConnected); await h.route(h.navigations[0].href.query); assert.equal(ownSelect(h).value, 'zweites'); assert.equal(Boolean(h.container.querySelector('svg.sketchOverlay')), false); assert.equal(puts(h).length, 0);
 });

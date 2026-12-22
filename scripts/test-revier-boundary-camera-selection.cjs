@@ -38,7 +38,7 @@ test('Choosing a distant official boundary fits it, opens its panel and renders 
   const h = await ready(t), original = structuredClone(h.props.territory), before = camera(h), calls = h.requests.length;
   assert.equal(hasPolygon(h, 6.6, 51.6), false); await openLegend(h); await choose(h, FAR);
   assert.notDeepEqual(camera(h), before); assert.ok(Math.abs(camera(h).center.lng - 6.605) < 1e-8); assert.ok(Math.abs(camera(h).center.lat - 51.605) < 1e-5);
-  assert.equal(hasPolygon(h, 6.6, 51.6), true); assert.match(selected(h).textContent, /Synthetic NW/); assert.equal(!!h.container.querySelector('aside[aria-label="Kartenebenen"]'), false); assert.equal(legendPicker(h), null);
+  assert.equal(hasPolygon(h, 6.6, 51.6), true); assert.match(selected(h).textContent, /Synthetic NW/); assert.equal(!!h.container.querySelector('aside[aria-label="Kartenebenen"], aside[aria-label="Kartenwerkzeuge"]'), false); assert.equal(legendPicker(h), null);
   assert.deepEqual(h.props.territory, original); assert.equal(h.requests.length, calls); assert.equal(h.sdk.maps.length, 1); assert.equal(h.created.length, 0);
 });
 
@@ -122,11 +122,11 @@ for (const lateRegion of ['TG', 'AG', 'V']) test(`A late ${lateRegion} catalogue
 
 test('Hiding official boundaries immediately retires the old source choices without a camera change', async t => {
   const h = await ready(t); await openLegend(h); const old = propsOf(dropdown(h)).onChange;
-  await h.click('Kartenlegende schliessen'); await h.click('Kartenebenen');
+  await h.click('Kartenlegende schliessen'); await h.click('Kartenwerkzeuge');
   const input = [...h.container.querySelectorAll('label')].find(node => node.textContent.includes('Amtliche Grenzobjekte, Wildräume und weitere Gebiete')).querySelector('input');
   const before = camera(h); await h.act(() => { propsOf(input).onChange({ target: { checked: false } }); old({ target: { value: FAR } }); });
   assert.deepEqual(camera(h), before); assert.equal(!!selected(h), false); assert.equal(legendPicker(h), null);
-  await h.click('Kartenebenen schliessen'); await openLegend(h); assert.equal(legendPicker(h), null);
+  await h.click('Kartenwerkzeuge schliessen'); await openLegend(h); assert.equal(legendPicker(h), null);
   await change(h, old, FAR); assert.deepEqual(camera(h), before); assert.equal(selected(h), null);
 });
 

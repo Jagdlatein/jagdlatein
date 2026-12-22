@@ -156,7 +156,7 @@ for(const renderer of ['google','svg'])test(`An isolated GPS move removes offscr
 
 for(const id of [LU,TG])test(`An active ${id===LU?'LU':'TG'} original keeps its mandatory credit when the official layer is hidden`,async t=>{
   const h=await ready(t,{initial:{territory:territory({boundarySource:provenance(id)})}}), original=structuredClone(h.props.territory), calls=h.requests.length;
-  await h.click('Kartenebenen');const checkbox=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Amtliche Grenzobjekte'));
+  await h.click('Kartenwerkzeuge');const checkbox=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Amtliche Grenzobjekte'));
   await h.act(()=>propsOf(checkbox).onChange({target:{checked:false}}));
   assert.equal(googleShapes(h).length,0);const line=required(h);assert.ok(line);assert.equal(line.querySelectorAll('span').length,1);assert.equal(line.closest('details'),null);
   assert.match(line.textContent,id===LU?/© \d{4}, rawi Kanton Luzern/:/Kanton Thurgau · Jagdreviere/);
@@ -201,10 +201,10 @@ test('A changed own TG copy after unchanged TG entries retains canonical change 
   assert.ok(note());assert.equal(note().closest('details'),legend(h));assert.equal(legend(h).open,false);
   assert.match(note().textContent,/Kanton Thurgau · Jagdreviere/);assert.match(note().textContent,/Eigene Skizzen, keine amtlichen Grenzänderungen/);
   assert.doesNotMatch(note().textContent,/PRIVATE_UNCHANGED_TITLE|PRIVATE_CHANGED_TITLE|own-tg-first|own-tg-second/);
-  await h.click('Kartenebenen');let others=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Weitere eigene Reviere'));
+  await h.click('Kartenwerkzeuge');let others=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Weitere eigene Reviere'));
   await h.act(()=>propsOf(others).onChange({target:{checked:false}}));assert.equal(note(),null);assert.match(required(h).textContent,/Kanton Thurgau · Jagdreviere/);
   others=[...h.container.querySelectorAll('input[type="checkbox"]')].find(node=>node.parentElement.textContent.includes('Weitere eigene Reviere'));
-  await h.act(()=>propsOf(others).onChange({target:{checked:true}}));assert.ok(note());await h.click('Kartenebenen schliessen');
+  await h.act(()=>propsOf(others).onChange({target:{checked:true}}));assert.ok(note());await h.click('Kartenwerkzeuge schliessen');
   await googleView(h,17,{lng:8.004,lat:47.004});assert.equal(note(),null,'An offscreen modified copy must not credit an unchanged visible copy as modified');
   assert.match(required(h).textContent,/Kanton Thurgau · Jagdreviere/);
   const tgCredits=[...required(h).querySelectorAll('span')].filter(node=>node.textContent.includes('Kanton Thurgau · Jagdreviere'));

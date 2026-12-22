@@ -111,7 +111,7 @@ for (const google of [false, true]) for (const size of [
   assert.equal(map(h).dataset.mapTiny, String(size.tiny));
   assert.equal(map(h).style.getPropertyValue('--map-canvas-height'), size.height + 'px');
   assert.equal(map(h).style.getPropertyValue('--map-attribution-height'), size.footer + 'px');
-  for (const label of ['Ort suchen', 'Kartenebenen', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
+  for (const label of ['Ort suchen', 'Kartenebenen', 'Kartenwerkzeuge', 'Karte vergrössern', 'Karte verkleinern', 'Ganzes Revier anzeigen', 'Neuen Eintrag auf der Karte anlegen']) assert.ok(h.button(label), label);
   const rose = h.container.querySelector('button[aria-label="Karte nach Norden ausrichten"] [data-revier-windrose]');
   assert.equal(Boolean(rose), size.height >= 300, 'The rose is available on usable maps and omitted in a keyboard-short frame');
   if (rose) { assert.equal(rose.dataset.windroseHeading, '0'); assert.deepEqual([...rose.querySelectorAll('text')].map(node => node.textContent), ['N', 'O', 'S', 'W']); }
@@ -120,11 +120,11 @@ for (const google of [false, true]) for (const size of [
   // The deliberately tiny canvas hides the whole rail. Restore usable space
   // before opening tools through an actually available user control.
   if (size.tiny) await h.resize(size.width, 640, size.footer);
-  await h.click('Kartenebenen');
-  const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]'); assert.ok(panel);
+  await h.click('Kartenwerkzeuge');
+  const panel = h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]'); assert.ok(panel);
   assert.ok(panel.contains(h.button('Eigene Grenze zeichnen')));
   assert.ok(panel.contains(h.button('Reviergrenze verwalten')));
-  await h.click('Kartenebenen schliessen');
+  await h.click('Kartenwerkzeuge schliessen');
   assert.equal(h.container.querySelector('button[aria-label="Eigene Grenze zeichnen"]'), null);
   assert.equal(h.container.querySelector('button[aria-label="Reviergrenze verwalten"]'), null);
   assert.equal(h.created.length + h.selections.length, 0);
@@ -302,7 +302,7 @@ test('The real Google adapter accepts the current layer slider and boundary fit 
   assert.equal(sdkMap.getHeading(), 90, 'A live layer control must reach the actual SDK camera despite the native background being inert');
   assert.equal(h.container.querySelector('.canvas'), frame); assert.equal(frame.hasAttribute('inert'), true);
   assert.equal(h.menu(), null);
-  await h.click('Kartenebenen schliessen');
+  await h.click('Kartenwerkzeuge schliessen');
   const select = await h.openObjects(); assert.equal(frame.hasAttribute('inert'), true);
   await h.call(propsOf(select).onChange, { target: { value: 'official:' + syntheticSG + ':56' } });
   assert.ok(h.panel()); assert.equal(h.panel().querySelector('strong').textContent, 'Valens');

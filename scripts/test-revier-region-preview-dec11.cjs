@@ -90,7 +90,7 @@ test('Region preview draws every supported boundary from the exact validated cat
  assert.equal(h.google.boundaries.length,2);assert.equal(h.google.markers.length,0);
  for(const e of h.body.entries){assert.deepEqual(h.google.boundaries.find(v=>v.key===keyFor(h.body,e.id)).geometry,e.boundary);assert(math.revierMapBoundsVisible(h.core.getRevierBounds(e.boundary),view,{width:390,height:640}));}
  assert.equal(h.container.querySelector('[aria-label="Wind & Wetter"]'),null);assert.equal(h.container.querySelector('[aria-label="Mein Standort anzeigen"]'),null);assert.equal(h.container.querySelector('[aria-label="Neuen Eintrag auf der Karte anlegen"]'),null);
- await h.click('Kartenebenen');assert.equal(h.container.querySelector('[aria-label="Reviergrenze verwalten"]'),null);assert.equal(h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]'),null);
+ await h.click('Kartenwerkzeuge');assert.equal(h.container.querySelector('[aria-label="Reviergrenze verwalten"]'),null);assert.equal(h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]'),null);
  assert.equal(puts(h).length,0);
 });
 
@@ -104,7 +104,7 @@ for(const bad of ['account','region','owner'])test(`An external catalogue with a
  const body=catalogue(),origin={},incoming=structuredClone(body);if(bad==='account')incoming.accountKey=B;if(bad==='region')incoming.source=sources.getRevierBoundarySource('CH','LU');
  const h=await preview(t,{body,origin,data:incoming,initial:bad==='owner'?{boundaryCatalogue:external({},incoming)}:{}});
  assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(h.choices.length,0);
- await h.click('Kartenebenen');assert.match(h.container.textContent,/nicht vollständig geprüft/);
+ await h.click('Kartenwerkzeuge');assert.match(h.container.textContent,/nicht vollständig geprüft/);
 });
 
 test('A late first catalogue fits the chosen region automatically and a manual camera is retained through catalogue reload',async t=>{
@@ -146,12 +146,12 @@ test('The embedded preview reserves only its measured container height',async t=
 });
 
 test('Ordinary own-territory maps retain their weather, location, adding and boundary-management controls',async t=>{
- const h=await fixture(t);assert(boundaryCalls(h).length>0);assert.ok(exact(h.container,'Wind & Wetter'));assert.ok(exact(h.container,'Mein Standort anzeigen'));assert.ok(exact(h.container,'Neuen Eintrag auf der Karte anlegen'));await h.click('Kartenebenen');assert.ok(exact(h.container,'Reviergrenze verwalten'));assert.equal(h.container.querySelector('[data-revier-map]').getAttribute('data-map-selection-preview'),'false');
+ const h=await fixture(t);assert(boundaryCalls(h).length>0);assert.ok(exact(h.container,'Wind & Wetter'));assert.ok(exact(h.container,'Mein Standort anzeigen'));assert.ok(exact(h.container,'Neuen Eintrag auf der Karte anlegen'));await h.click('Kartenwerkzeuge');assert.ok(exact(h.container,'Reviergrenze verwalten'));assert.equal(h.container.querySelector('[data-revier-map]').getAttribute('data-map-selection-preview'),'false');
 });
 
 test('A preview never exposes a supplied own boundary, markers or edit controls to the map renderer',async t=>{
  const body=catalogue(),h=await preview(t,{body,initial:{territory:own({country:'CH',region:'ZH'}),territories:[own({id:'private-two'})],onCreateAt(){throw Error('No preview editing')},onSketchBoundary(){throw Error('No preview drawing')}}});
- assert.equal(h.google.markers.length,0);assert(h.google.boundaries.every(item=>item.role==='official'));assert.equal(h.google.boundaries.length,2);await h.click('Kartenebenen');assert.equal(h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]'),null);assert.equal(h.container.querySelector('[aria-label="Reviergrenze verwalten"]'),null);assert.equal(weatherCalls(h).length,0);assert.equal(boundaryCalls(h).length,0);
+ assert.equal(h.google.markers.length,0);assert(h.google.boundaries.every(item=>item.role==='official'));assert.equal(h.google.boundaries.length,2);await h.click('Kartenwerkzeuge');assert.equal(h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]'),null);assert.equal(h.container.querySelector('[aria-label="Reviergrenze verwalten"]'),null);assert.equal(weatherCalls(h).length,0);assert.equal(boundaryCalls(h).length,0);
 });
 
 test('A blocked external catalogue clears regional geometry even when a caller retains old data',async t=>{
@@ -179,7 +179,7 @@ for(const field of ['name','category'])test(`St.Gallen ${field} forgery rejects 
 
 test('A region without a released source has no invented geometry or automatic source request',async t=>{
  const h=await preview(t,{data:null,phase:'unavailable',initial:{territory:{id:':region:CH:UR',name:'Uri',country:'CH',region:'UR',boundary:null,facilities:[],observations:[]}}});
- assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(weatherCalls(h).length,0);await h.click('Kartenebenen');const layers=h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ assert.equal(h.google.boundaries.length,0);assert.equal(boundaryCalls(h).length,0);assert.equal(weatherCalls(h).length,0);await h.click('Kartenwerkzeuge');const layers=h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
  assert.equal(layers.querySelector('select'),null);
  assert.match(layers.querySelector('[role="status"]').textContent,/^Für diese Region fehlen amtliche Grenzdaten\. Teilabdeckung/); assert.equal(h.choices.length,0);
 });

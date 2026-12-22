@@ -98,23 +98,23 @@ async function chooseRegion(h,country,region){
  assert.equal(choice.value,source.id);assert.equal(puts(h).length,0);
 }
 
-test('Opening layers keeps the single map selector, with no second choice or account change', async t => {
+test('Opening map tools keeps the single map selector, with no second choice or account change', async t => {
  const h = await fixture(t, { main: true });
  const selector = top(h);
  assert.equal(selector.value, 'original');
- await h.click('Kartenebenen');
- const panel = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ await h.click('Kartenwerkzeuge');
+ const panel = h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
  assert.ok(panel.querySelector('[aria-label="Grenze und Messung"]'));
  assert.equal(panel.querySelector('select, [role="combobox"]'), null);
  assert.deepEqual([...h.container.querySelectorAll('select')], [selector]);
- await h.click('Kartenebenen schliessen');
+ await h.click('Kartenwerkzeuge schliessen');
  assert.equal(top(h), selector);
  assert.equal(selector.value, 'original');
  assert.equal(h.navigations.length, 0);
  assert.equal(puts(h).length, 0);
  await chooseRegion(h, 'CH', 'ZH');
- await h.click('Kartenebenen');
- const preview = h.container.querySelector('aside[aria-label="Kartenebenen"]');
+ await h.click('Kartenwerkzeuge');
+ const preview = h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
  assert.ok(preview);
  assert.equal(preview.querySelector('select, [role="combobox"]'), null);
  assert.ok(h.container.querySelector('select[aria-label="Region wählen"]'));
@@ -146,7 +146,7 @@ for(const state of ['raw-url','account','scope','disabled','external-panel','log
  await h.act(()=>held());assert.equal(h.choices.length+h.ownChoices.length,0);assert.equal(puts(h).length,0);
 });
 
-test('Selecting another boundary or hiding its layer retires the earlier adoption action',async t=>{const h=await fixture(t);await h.tap();const held=propsOf(exact(h.container,'Dieses Revier öffnen')).onClick;await h.click('Reviergrenze schliessen');await h.tap(keyFor(h.body,'2'));await h.act(()=>held());assert.equal(h.choices.length,0);assert.match(selection(h).textContent,/Synthetic second/);await h.click('Reviergrenze schliessen');await h.click('Kartenebenen');const input=[...h.container.querySelectorAll('label')].find(n=>n.textContent.includes('Amtliche Grenzobjekte'))?.querySelector('input');assert.ok(input);await h.act(()=>propsOf(input).onChange({target:{checked:false}}));await h.act(()=>held());assert.equal(h.choices.length,0)});
+test('Selecting another boundary or hiding its layer retires the earlier adoption action',async t=>{const h=await fixture(t);await h.tap();const held=propsOf(exact(h.container,'Dieses Revier öffnen')).onClick;await h.click('Reviergrenze schliessen');await h.tap(keyFor(h.body,'2'));await h.act(()=>held());assert.equal(h.choices.length,0);assert.match(selection(h).textContent,/Synthetic second/);await h.click('Reviergrenze schliessen');await h.click('Kartenwerkzeuge');const input=[...h.container.querySelectorAll('label')].find(n=>n.textContent.includes('Amtliche Grenzobjekte'))?.querySelector('input');assert.ok(input);await h.act(()=>propsOf(input).onChange({target:{checked:false}}));await h.act(()=>held());assert.equal(h.choices.length,0)});
 
 test('Placing and an open external editor block retained Google boundary taps',async t=>{const h=await fixture(t),tap=h.google.onBoundary;await h.click('Neuen Eintrag auf der Karte anlegen');await h.act(()=>tap(keyFor(h.body)));assert.equal(selection(h),null);assert.equal(h.choices.length,0);await h.render({externalPanelOpen:true});await h.act(()=>h.google.onBoundary(keyFor(h.body)));assert.equal(selection(h),null);assert.equal(h.choices.length,0)});
 

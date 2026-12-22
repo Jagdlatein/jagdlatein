@@ -302,6 +302,48 @@ test('StrictMode load resolves once into the actual current hybrid map with SDK 
   const json = h.layer.imports.at(-1); assert.deepEqual(json.features[0].geometry, h.props.boundaries[0].geometry); assert.equal(json.features.length, 4); assert.doesNotMatch(JSON.stringify(json), /private|Private|account|note/); assert.equal(h.container.querySelector('[role="status"]'), null);
 });
 
+test('A pending load constructs only the latest selected Google style, and disabled switches wait', async t => {
+  const h = await fixture(t, { mapTypeId: 'satellite', disabled: true });
+  assert.equal(h.scripts().length, 0);
+  await h.render({ disabled: false });
+  await h.render({ mapTypeId: 'terrain' });
+  await h.finish();
+  assert.equal(h.map.options.mapTypeId, 'terrain');
+  assert.match(h.host().getAttribute('aria-label'), /Gelände/);
+  await h.render({ mapTypeId: 'roadmap', disabled: true });
+  assert.equal(h.map.options.mapTypeId, 'terrain');
+  await h.render({ disabled: false });
+  assert.equal(h.map.options.mapTypeId, 'roadmap');
+  assert.match(h.host().getAttribute('aria-label'), /Strassenkarte/);
+  await h.render({ mapTypeId: 'https://example.invalid' });
+  assert.equal(h.map.options.mapTypeId, 'hybrid');
+  assert.equal(h.sdk.maps.length, 1); assert.equal(h.scripts().length, 1);
+});
+
+test('Google style switches preserve the live camera, pins and layer while retiring previous callbacks', async t => {
+  const h = await fixture(t); await h.finish();
+  const map = h.map, layer = h.layer, pin = layer.getFeatureById('p0');
+  map.getRenderingType = () => 'VECTOR';
+  map.setHeading = value => { map.options.heading = value; };
+  await h.render({ heading: 73 });
+  map.center = { lng: 8.03, lat: 47.02 }; map.zoom = 14.5; // native pan and zoom awaiting idle
+  for (const mapTypeId of ['satellite', 'terrain', 'roadmap', 'hybrid']) {
+    const idle = map.handler('idle'), click = layer.handler('click');
+    await h.render({ mapTypeId }, () => { idle(); click({ feature: pin }); });
+    await h.call(idle); await h.call(click, { feature: pin });
+    assert.equal(h.views.length + h.selectedMarkers.length, 0);
+    assert.equal(map.options.mapTypeId, mapTypeId);
+    assert.equal(map.getHeading(), 73); assert.equal(map.zoom, 14.5);
+    assert.deepEqual(map.center, { lng: 8.03, lat: 47.02 });
+    assert.equal(h.layer.getFeatureById('p0'), pin);
+  }
+  await h.call(map.handler('idle')); await h.call(layer.handler('click'), { feature: pin });
+  assert.deepEqual(h.views, [{ center: [8.03, 47.02], zoom: 14.5 }]);
+  assert.deepEqual(h.selectedMarkers, [h.props.markers[0].key]);
+  assert.equal(h.sdk.maps.length, 1); assert.equal(h.sdk.layers.length, 1); assert.equal(h.scripts().length, 1);
+  assert.equal(layer.imports.length, 1);
+});
+
 test('The actual Data style gives facilities, sightings and clusters distinct static vector symbols without private metadata or SDK sizing helpers', async t => {
   const pins = [...markers(), { key: 'private-cluster/id', role: 'cluster', position: [8.007, 47.007], name: 'Private cluster title', note: 'Private cluster note' }];
   const h = await fixture(t, { markers: pins }); await h.finish();

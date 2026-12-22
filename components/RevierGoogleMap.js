@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
+import { getRevierGoogleMapBackground } from '../lib/revier-map-backgrounds';
 import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
 
@@ -20,19 +21,28 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
   const origin = identity.current;
+  const background = getRevierGoogleMapBackground(mapTypeId);
   const cameraIdentity = useRef(null), actualHeading = normalizedHeading(heading);
   const positionKey = JSON.stringify([view.center[0], view.center[1], view.zoom]);
   const cameraKey = JSON.stringify([view.center[0], view.center[1], view.zoom, actualHeading]);
   if (job.current && latest.current?.disabled && !disabled) job.current.resumePosition = true;
-  if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent || cameraIdentity.current.disabled !== disabled) cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled };
+  if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent || cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background) cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background };
   const camera = cameraIdentity.current;
   latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, weather, measurement, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
+  useEffect(() => {
+    // A disposed SDK map cannot switch styles in place. Clear the last known
+    // orientation so the next selection can obtain a fresh provider session.
+    if (phase.origin === origin && phase.status === 'error' && !disabled && identity.current === origin &&
+        !loggedOut.current && pathNow() === origin.path && latest.current.isCurrent()) {
+      latest.current.onOrientationChange?.({ heading: 0, known: false, supported: false });
+    }
+  }, [phase, origin, disabled]);
   function alive(ticket) {
     try { return !loggedOut.current && generation.current === ticket && identity.current === origin && pathNow() === origin.path && latest.current.isCurrent() === true; } catch { return false; }
   }
@@ -412,6 +422,13 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
     if (ticket.camera !== captured) { cancelTouch(ticket); ticket.touchPublicationSuppressed = false; ticket.dragging = false; pointers.current.clear(); suppressPlace.current = true; }
     ticket.camera = captured; ticket.settingCamera = true;
     try {
+      // Reuse the map and its data layer. A style change retires old camera
+      // callbacks but does not override a native pan or zoom awaiting idle.
+      if (ticket.background !== captured.background) {
+        ticket.map.setOptions({ mapTypeId: captured.background.mapTypeId });
+        if (!current(ticket) || latest.current.camera !== captured) return;
+        ticket.background = captured.background;
+      }
       // Heading-only controls must not pull a still-uncommitted native pan or
       // zoom back to the last parent position. Only a changed parent position
       // is an instruction to apply center/zoom; heading has its own update.
@@ -462,9 +479,10 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
         if (!current(ticket) || !host.current) { ticket.started = false; ticket.unwatch?.(); ticket.unwatch = null; return; }
         const initial = latest.current.view;
         ticket.maps = maps;
+        ticket.background = latest.current.camera.background;
         ticket.map = new maps.Map(host.current, {
           center: { lng: initial.center[0], lat: initial.center[1] }, zoom: initial.zoom,
-          mapTypeId: 'hybrid', minZoom: 3, maxZoom: 18, heading: 0, tilt: 0,
+          mapTypeId: ticket.background.mapTypeId, minZoom: ticket.background.minZoom, maxZoom: ticket.background.maxZoom, heading: 0, tilt: 0,
           renderingType: maps.RenderingType?.VECTOR ?? 'VECTOR',
           headingInteractionEnabled: true, tiltInteractionEnabled: false,
           gestureHandling: 'greedy', disableDefaultUI: true, clickableIcons: false,
@@ -534,7 +552,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, view, head
       Math.abs(actual.zoom - view.zoom) < 1e-6 && actual.center.every((n, i) => Math.abs(n - view.center[i]) < 1e-8);
   }
   const status = phase.origin === origin ? phase.status : 'loading';
-  return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%', touchAction: 'none' }} aria-label="Google Maps Satellitenkarte mit Reviergrenzen"
+  return <><div ref={host} data-revier-google-map="" style={{ width: '100%', height: '100%', touchAction: 'none' }} aria-label={`${background.label} mit Reviergrenzen`}
     onPointerDownCapture={event => { const ticket = job.current; if (!ticket || !cameraCurrent(ticket, camera) || event.button > 0) return; if (!pointers.current.size && !touching(ticket) && !ticket.touch?.count) { suppressPlace.current = false; ticket.touchSuppressed = false; ticket.touchPublicationSuppressed = false; ticket.boundaryClickSuppressed = false; } pointers.current.add(event.pointerId); if (pointers.current.size > 1) { suppressPlace.current = true; ticket.touchSuppressed = true; ticket.boundaryClickSuppressed = true; } }}
     onPointerMoveCapture={event => { const ticket = job.current; if (event.pointerType && event.pointerType !== 'touch') return; if (ticket && current(ticket) && touching(ticket) && (ticket.touch.mode !== 'pan' || ticket.touch.changed || ticket.touch.cancelled || ticket.touch.multi)) { event.preventDefault?.(); event.stopPropagation?.(); event.nativeEvent?.stopImmediatePropagation?.(); } }}
     onPointerUpCapture={event => { const ticket = job.current; if (ticket && cameraCurrent(ticket, camera)) { const state = ticket.touch; if (touching(ticket) && state.pointerId === event.pointerId && event.pointerType && event.pointerType !== 'touch') return; if (event.pointerType === 'touch' && state?.mode === 'pan' && state.pointerId === event.pointerId && pointers.current.has(event.pointerId) && state.baseline && !state.changed && !state.cancelled && !state.multi && Math.hypot(event.clientX - state.rect.left - state.baseline.points[0][0], event.clientY - state.rect.top - state.baseline.points[0][1]) < 6) state.releaseCandidate = true; pointers.current.delete(event.pointerId); } }}

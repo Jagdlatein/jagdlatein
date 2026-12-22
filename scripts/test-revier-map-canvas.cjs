@@ -97,7 +97,7 @@ for(const[name,change]of[
 ])test(`A ${name} change immediately resets tile permission and retained handlers before passive cleanup`,async t=>{
   const h=await fixture(t),oldLoad=propsOf(h.button('Kartenhintergrund laden')).onClick,oldInfo=propsOf(h.button('Wind & Wetter')).onClick;
   await h.click('Kartenhintergrund laden');assert.ok(h.images().length);const oldZoom=propsOf(h.button('Karte vergrössern')).onClick;
-  await h.click('Kartenebenen');const oldBoundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
+  await h.click('Kartenwerkzeuge');const oldBoundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   await h.render(change(h.props),()=>{oldLoad();oldZoom();oldInfo();oldBoundary()});
   assert.equal(h.images().length,0);assert.ok(h.button('Kartenhintergrund laden'));assert.equal(h.information.length,0);assert.equal(h.boundaries.length,0);assert.equal(h.container.querySelector('[aria-label="Wind und Temperatur"]'),null);
   await h.call(()=>{oldLoad();oldZoom();oldInfo();oldBoundary()});assert.equal(h.images().length,0);
@@ -113,14 +113,14 @@ test('An equivalent normalized boundary copy preserves the accepted background w
 
 test('Parent invalidation or disabled state synchronously blocks retained permission, info, boundary and create actions',async t=>{
   let current=true;const h=await fixture(t,{isCurrent:()=>current}),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
-  await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
+  await h.click('Nur Grenzen anzeigen');await h.click('Kartenwerkzeuge');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   current=false;await h.call(()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
   current=true;await h.render({disabled:true},()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
-  await h.render({disabled:false});await h.click('Luftbild Schweiz laden');assert.ok(h.images().length);
+  await h.render({disabled:false});await h.click('Kartenwerkzeuge schliessen');await h.click('Kartenebenen');await h.click('Luftbild Schweiz laden');assert.ok(h.images().length);
 });
 test('A native raw URL/query/hash change blocks old controls before props or effects catch up',async t=>{
   const h=await fixture(t),load=propsOf(h.button('Kartenhintergrund laden')).onClick,info=propsOf(h.button('Wind & Wetter')).onClick,add=propsOf(h.button('Neuen Eintrag auf der Karte anlegen')).onClick;
-  await h.click('Nur Grenzen anzeigen');await h.click('Kartenebenen');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
+  await h.click('Nur Grenzen anzeigen');await h.click('Kartenwerkzeuge');const boundary=propsOf(h.button('Reviergrenze verwalten')).onClick;
   const raw='/mein-revier?ansicht=karte&revier=synthetic-forest&context=other#changed';h.window.history.pushState(null,'',raw);
   await h.call(()=>{load();info();boundary();add()});assert.equal(h.images().length,0);assert.equal(h.created.length+h.information.length+h.boundaries.length,0);
   await h.render({routePath:raw,scopeKey:raw});assert.ok(h.button('Kartenhintergrund laden'));assert.equal(h.images().length,0);
@@ -154,15 +154,15 @@ test('Zoom, keyboard pan, pointer drag and fit manipulate one coordinate plane w
 test('Nearby records cluster once and layer switches reveal current entries without duplicate labels',async t=>{
   const h=await fixture(t);assert.equal(h.container.querySelectorAll('button.marker').length,1);await h.click('3 Einträge an diesem Ort anzeigen');
   const selected=h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]');assert.equal(selected.querySelectorAll('article').length,3);assert.match(selected.textContent,/Synthetische Hütte/);assert.match(selected.textContent,/Synthetischer Sitz/);assert.match(selected.textContent,/Reh · 2/);assert.match(selected.textContent,/Private Testbeobachtung/);
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge');
   const field=(label,count)=>{
-    const matches=[...h.container.querySelectorAll('aside[aria-label="Kartenebenen"] label span[data-revier-layer-label]')].filter(node=>node.textContent.trim()===label);
+    const matches=[...h.container.querySelectorAll('aside[aria-label="Kartenwerkzeuge"] label span[data-revier-layer-label]')].filter(node=>node.textContent.trim()===label);
     assert.equal(matches.length,1,label);
     const row=matches[0].closest('label');
     assert.equal(row.querySelector('[data-revier-layer-count]').textContent.trim(),String(count));
     return row.querySelector(':scope > input[type="checkbox"]');
   };
-  assert.equal(h.container.querySelectorAll('[aria-label="Kartenebenen"] input[type="checkbox"]').length,4);
+  assert.equal(h.container.querySelectorAll('aside[aria-label="Kartenwerkzeuge"] input[type="checkbox"]').length,4);
   await h.call(propsOf(field('Einrichtungen',2)).onChange,{target:{checked:false}});assert.equal(h.container.querySelector('[aria-label="Ausgewählte Karteneinträge"]'),null);assert.equal(h.container.querySelectorAll('button.marker').length,1);assert.ok(h.button('Reh anzeigen'));
   await h.call(propsOf(field('Sichtungen',1)).onChange,{target:{checked:false}});assert.equal(h.container.querySelectorAll('button.marker').length,0);
 });

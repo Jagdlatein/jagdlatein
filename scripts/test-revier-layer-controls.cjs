@@ -12,7 +12,7 @@ const { fixture, territory, nativeProps } = new Function('require', 'module', '_
   source.slice(0, end) + '\nreturn { fixture, territory, nativeProps };'
 )(createRequire(file), { exports: {} }, __dirname);
 
-const panel = h => h.container.querySelector('aside[aria-label="Kartenebenen"]');
+const panel = h => h.container.querySelector('aside[aria-label="Kartenwerkzeuge"]');
 const row = (h, kind) => panel(h).querySelector('label[data-revier-layer="' + kind + '"]');
 const input = (h, kind) => row(h, kind).querySelector(':scope > input[type="checkbox"]');
 const count = (h, kind) => row(h, kind).querySelector('[data-revier-layer-count]').textContent.trim();
@@ -21,8 +21,8 @@ async function open(t, options = {}) {
   const h = await fixture(t, options);
   if (!options.selectionPreview) await h.reply(h.pending());
   await h.click('Nur Grenzen anzeigen');
-  h.button('Kartenebenen').focus();
-  await h.click('Kartenebenen');
+  h.button('Kartenwerkzeuge').focus();
+  await h.click('Kartenwerkzeuge');
   assert.ok(panel(h));
   return h;
 }
@@ -45,9 +45,9 @@ test('A click anywhere on the layer label toggles the layer without changing its
   assert.ok(h.findPath('MULTI-ORIGINAL'));
   await h.act(() => row(h, 'facilities').querySelector('[data-revier-layer-count]').click());
   assert.equal(h.container.querySelectorAll('button.marker').length, 0);
-  await h.click('Kartenebenen schliessen');
-  assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
-  await h.click('Kartenebenen');
+  await h.click('Kartenwerkzeuge schliessen');
+  assert.equal(h.window.document.activeElement, h.button('Kartenwerkzeuge'));
+  await h.click('Kartenwerkzeuge');
   for (const kind of ['others', 'facilities']) assert.equal(input(h, kind).checked, false);
   assert.equal(count(h, 'others'), '2');
   assert.equal(count(h, 'facilities'), '1');
@@ -59,9 +59,9 @@ test('A click anywhere on the layer label toggles the layer without changing its
   assert.equal(h.selected.length + h.created.length, 0);
 });
 
-test('Opening layers focuses the close button and Escape from a checkbox returns focus to the trigger', async t => {
-  const h = await open(t), trigger = h.button('Kartenebenen');
-  assert.equal(h.window.document.activeElement, h.button('Kartenebenen schliessen'));
+test('Opening map tools focuses the close button and Escape from a checkbox returns focus to the trigger', async t => {
+  const h = await open(t), trigger = h.button('Kartenwerkzeuge');
+  assert.equal(h.window.document.activeElement, h.button('Kartenwerkzeuge schliessen'));
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
   const box = input(h, 'official');
   box.focus();
@@ -85,11 +85,11 @@ for (const situation of ['close and reopen', 'raw URL change', 'unmount']) {
   test('Retained checkbox, close and Escape handlers are inert after ' + situation, async t => {
     const h = await open(t);
     const change = nativeProps(input(h, 'official')).onChange;
-    const close = nativeProps(h.button('Kartenebenen schliessen')).onClick;
+    const close = nativeProps(h.button('Kartenwerkzeuge schliessen')).onClick;
     const escape = nativeProps(panel(h)).onKeyDown;
     if (situation === 'close and reopen') {
-      await h.click('Kartenebenen schliessen');
-      await h.click('Kartenebenen');
+      await h.click('Kartenwerkzeuge schliessen');
+      await h.click('Kartenwerkzeuge');
     } else if (situation === 'raw URL change') h.setPath(h.props.routePath + '#changed');
     else await h.unmount();
     const current = panel(h), focused = h.window.document.activeElement, requests = h.requests.length;
