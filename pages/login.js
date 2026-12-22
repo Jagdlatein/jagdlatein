@@ -28,6 +28,8 @@ export default function LoginPage({ registration = false, allowRegistration = fa
   const nextUrl = getNextUrl(router.query.next);
   const nextPath = decodeURIComponent(new URL(nextUrl, "https://jagdlatein.invalid").pathname).replace(/\/+$/, "");
   const forSubscription = nextPath === "/preise";
+  // Keep a selected lesson, purchase or community destination intact.
+  const offerRevierSetup = router.query.reauth !== "1" && (nextUrl === "/" || nextUrl === "/konto");
   // The registration OTP also signs existing members in without replacing
   // their account. This covers native /konto entry as well as web checkout.
   const registrationMode = registration || allowRegistration;
@@ -235,7 +237,7 @@ export default function LoginPage({ registration = false, allowRegistration = fa
         <p id="resend-help">{resendSeconds > 0 ? <><span aria-hidden="true">Neuer Code in {resendSeconds} {resendSeconds === 1 ? "Sekunde" : "Sekunden"}.</span><span className={authStyles.srOnly}>Bitte warte kurz, bevor du einen neuen Code anforderst.</span></> : "Kein Code angekommen? Prüfe zuerst den Spamordner und fordere dann einen neuen Code an."}</p>
       </div>}
       {!registration && !isTestMail && allowReviewLogin === true && <p><Link href={`/review-login?next=${encodeURIComponent(reviewNextUrl)}`} className={styles.secondary}>Mit Prüfkonto anmelden</Link></p>}
-      {registrationMode && step === "email" && <p className={authStyles.help}>Für deinen Revieralltag kannst du nach der Anmeldung freiwillig <Link href="/registrieren?next=%2Fmein-revier%3Feinrichten%3D1">Mein Revier einrichten</Link>. Dort wählst du dein Gebiet und entscheidest separat über Benachrichtigungen.</p>}
+      {registrationMode && step === "email" && offerRevierSetup && <p className={authStyles.help}><Link href="/registrieren?next=%2Fmein-revier%3Feinrichten%3D1">Mein Revier einrichten</Link> (freiwillig). Nach der Anmeldung wählst du dein Gebiet und entscheidest separat über Benachrichtigungen.</p>}
     </section>
   </LearningToolLayout>;
 }

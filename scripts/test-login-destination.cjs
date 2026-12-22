@@ -301,6 +301,37 @@ test('Unified sign-in keeps a free community destination without another account
   assert.ok(!html.includes('Schritte zum Abo'));
 });
 
+test('Setup is optional at the general entrance and cannot redirect specific learning or sign-in requests', () => {
+  for (const registration of [true, false]) {
+    for (const [query, offer] of [
+      [{}, true], [{ next: '/' }, true], [{ next: '/konto' }, true],
+      [{ next: '/kurse/wissen-rehwild-jahreslauf#lesson-erste' }, false],
+      [{ next: '/quiz-app/run?topic=Wildkunde' }, false],
+      [{ next: '/mein-revier?einrichten=1' }, false],
+      [{ next: '/konto?abo=aktiv' }, false],
+      [{ next: '/konto', reauth: '1' }, false],
+      [{ next: '/preise#paypal-subscribe-preise' }, false],
+      [{ next: '/community' }, false],
+    ]) {
+      const Page = load('pages/login.js', { 'next/router': { useRouter: () => ({ query }) } }).default;
+      const html = renderToStaticMarkup(React.createElement(Page, { registration, allowRegistration: true }));
+      assert.equal(html.includes('Mein Revier einrichten'), offer);
+      assert.equal(html.includes('href="/registrieren?next=%2Fmein-revier%3Feinrichten%3D1"'), offer);
+      assert.equal((html.match(/<form\b/g) || []).length, 1);
+      assert.match(html, /Anmelden oder Konto erstellen/);
+    }
+    const h = harness(() => { throw new Error('Unexpected request'); }, { registration, allowRegistration: true }, { next: '/konto' });
+    h.states[2] = 'email';
+    assert.match(renderToStaticMarkup(h.render()), /Mein Revier einrichten/);
+    h.states[2] = 'code';
+    const confirmation = renderToStaticMarkup(h.render());
+    assert.match(confirmation, /E-Mail bestätigen/);
+    assert.doesNotMatch(confirmation, /Mein Revier einrichten/);
+    assert.equal(h.calls.length, 0);
+    h.unmount();
+  }
+});
+
 test('Resending a code uses the existing endpoint, clears a stale entry and blocks parallel sends', async () => {
   for (const registration of [false, true]) {
     const pending = deferred();
