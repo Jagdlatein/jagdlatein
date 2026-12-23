@@ -144,7 +144,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(siteOrganization).replace(/</g, "\\u003c") }} /></Head>
 
       <main className={home.main}>
-        <div className={home.wrap}>
+        <div className={home.hero}>
           <p className={home.eyebrow}>Wissen für Revier und Prüfung</p>
           <h1 className={home.title}>
             Jagdlatein
@@ -154,50 +154,57 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
             Jagdschein und Praxis in Deutschland, Österreich und der Schweiz.
           </p>
 
-          <div className={home.btnRow}>
-            <div className={home.account}>
-              <Link
-                href={loggedIn ? "/lernen" : "/preise"}
-                className={home.btnPrimary}
-              >
-                {loggedIn ? "Weiterlernen" : "Abo ansehen"}
-              </Link>
+          <div className={home.account}>
+            <Link
+              href={loggedIn ? "/lernen" : "/preise"}
+              className={home.btnPrimary}
+            >
+              {loggedIn ? "Weiterlernen" : "Abo ansehen"}
+            </Link>
 
-              {loggedIn ? (
-                <>
-                  <Link href="/konto" className={home.btnGhost}>
-                    <AppIcon name="account" size={20} />
-                    Mein Konto
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={logout}
-                    className={home.btnGhost}
-                  >
-                    Abmelden
-                  </button>
-                </>
-              ) : (
-                <Link
-                  href="/login?next=/"
+            {loggedIn ? (
+              <>
+                <Link href="/konto" className={home.btnGhost}>
+                  <AppIcon name="account" size={20} />
+                  Mein Konto
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
                   className={home.btnGhost}
                 >
-                  Anmelden
-                </Link>
-              )}
-            </div>
+                  Abmelden
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login?next=/"
+                className={home.btnGhost}
+              >
+                Anmelden
+              </Link>
+            )}
+          </div>
+          <div className={home.scene} aria-hidden="true">
+            <img src="/wildkunde/nachweise-2026/hirsch.jpg" width="1280" height="853" alt="" fetchPriority="high" />
+          </div>
+        </div>
 
+        <div className={home.wrap}>
+          <div className={home.btnRow}>
             <AppStoreLinks />
-
-            <Link href="/app" prefetch={false} className={home.appInfo}>
-              App-Infos &amp; Preise
-              <AppIcon name="arrow-right" size={18} />
-            </Link>
+            <div className={home.appDetails}>
+              <Link href="/app#vorschau" prefetch={false} className={home.preview}>App-Vorschau</Link>
+              <Link href="/app" prefetch={false} className={home.appInfo}>
+                App-Infos &amp; Preise
+                <AppIcon name="arrow-right" size={18} />
+              </Link>
+            </div>
           </div>
 
           <HomeKnowledgeNavigation />
           <RevierMomentEntry preview={revierMoment} />
-          <p><Link href="/revierduell" prefetch={false}>Revierduell spielen · 7 Fragen</Link></p>
+          <p className={home.duel}><Link href="/revierduell" prefetch={false}>Revierduell spielen · 7 Fragen</Link></p>
 
           <CommunityInvite />
           <HomeNews initialNews={initialNews} />
@@ -260,6 +267,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
               Instagram
             </a>
           </nav>
+          <small className={home.credit}>Rothirsch · <a href="https://commons.wikimedia.org/wiki/File:Cervus_elaphus_Luc_Viatour_6.jpg" rel="noreferrer">Luc Viatour</a> (Ausschnitt) · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer">CC BY-SA 3.0</a></small>
         </div>
       </main>
     </>
