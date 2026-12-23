@@ -64,7 +64,15 @@
 @media (max-width: 380px) { .nav { gap: 1px; padding: 4px; } .button { padding: 7px 1px; } }
 @media print { .nav { display: none; } }
 
-:global(body:has([data-revier-map][data-field-dock=true])) .revierNav.mapNav .chatLauncher {
-  position:absolute; bottom:calc(100% + var(--field-bottom,76px) + 5px);
-  left:max(8px, calc((100vw - 1280px) / 2 + 8px)); width:44px; height:44px;
+/* Keep the chat in the navigation, off the map and its provider credits. */
+:global(body:has([data-revier-map][data-field-dock=true])) .nav.revierNav.mapNav {
+  grid-template-columns:repeat(5,minmax(0,1fr)) 46px;
+  padding:3px max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
 }
+:global(body:has([data-revier-map][data-field-dock=true])) .revierNav.mapNav .button {
+  min-height:48px;padding:3px 0;gap:2px;font-size:clamp(11px,3.1vw,14px);
+}
+:global(body:has([data-revier-map][data-field-dock=true])) .revierNav.mapNav .chatLauncher {
+  position:static;place-self:center;width:44px;height:44px;box-sizing:border-box;box-shadow:none;
+}
+:global(body:has([data-revier-map][data-field-focus=true])) .nav.revierNav.mapNav {display:none}

@@ -1,7 +1,7 @@
 .today {
-  position:absolute; bottom:calc(var(--field-bottom,76px) + 52px); right:7px; z-index:4;
+  position:absolute; bottom:var(--field-panel); right:var(--field-day,100px); z-index:4;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
-  width:77px; min-height:46px; border-radius:13px; padding:0 2px;
+  width:var(--day-width,66px); height:46px; min-height:44px; box-sizing:border-box; border-radius:13px; padding:0 2px;
   color:#fff; background:#155243; box-shadow:0 2px 5px #1b3c3326;
   border:1px solid #124535; font:inherit; line-height:1.3; cursor:pointer;
 }
@@ -45,4 +45,5 @@
 .stat meter::-webkit-meter-optimum-value {background:#27725b}
 .inspect {display:flex; width:100%; justify-content:center; align-items:center; gap:8px; margin-top:8px}
 .trackMark {position:absolute; display:grid; place-items:center; background:#17543e; color:white; width:38px; height:38px; border:3px solid white; border-radius:50%; box-shadow:0 3px 10px #153e3380; pointer-events:none; transform:translate(-50%,-50%); --icon-accent:#ffe3a5}
-@media(max-width:355px){.today{width:65px}.today span{font-size:10px}}
+@media(max-width:380px){.today span{font-size:10px;gap:1px}.today strong{font-size:13px}}
+@media(max-width:354px){.today span{font-size:9px}.today svg{width:11px}}
