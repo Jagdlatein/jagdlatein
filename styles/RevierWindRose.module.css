@@ -14,3 +14,30 @@
 :global([data-revier-map][data-map-short=true][data-map-windrose=true]) .locationRaised{bottom:calc(var(--map-attribution-height,44px) + 128px);max-height:44px}
 :global([data-revier-map][data-map-short=true][data-map-google=true][data-map-windrose=true]) .locationRaised{bottom:calc(var(--map-attribution-height,44px) + 176px)}
 @media print{.control{display:none}}
+
+:global([data-revier-map][data-field-dock=true]) .control {
+  display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;align-content:center;
+  left:auto;right:calc(9px + var(--day-width));bottom:var(--field-panel);
+  width:var(--wind-width);max-width:none;height:46px;min-height:44px;transform:none;
+  gap:0;justify-items:center;
+}
+:global([data-revier-map][data-field-dock=true]) .control>svg {
+  grid-row:1/-1; width:39px;height:39px; filter:none;
+}
+:global([data-revier-map][data-field-dock=true]) .control small {
+  padding:0; font-size:10px; line-height:1.1; background:none; font-weight:700;
+}
+:global([data-revier-map][data-field-dock=true]) .control .forecastTime {font-weight:500;font-size:10px}
+:global([data-revier-map][data-field-dock=true]) .control .forecastTime[data-map-forecast-time] {font-size:9px;line-height:1.05;overflow-wrap:anywhere}
+@media(max-width:719px) {
+  :global([data-revier-map][data-field-dock=true]) .control .forecastTime:not([data-map-forecast-time]) {font-size:0}
+  :global([data-revier-map][data-field-dock=true]) .control .forecastTime span {display:block;font-size:10px}
+}
+@media(max-width:380px) {
+  :global([data-revier-map][data-field-dock=true]) .control {display:flex;flex-direction:column;justify-content:center}
+  :global([data-revier-map][data-field-dock=true]) .control>svg {height:33px;width:33px}
+  :global([data-revier-map][data-field-dock=true]) .control small {font-size:9px}
+  :global([data-revier-map][data-field-dock=true]) .control .forecastTime:not([data-map-forecast-time]) {display:none}
+  :global([data-revier-map][data-field-dock=true]) .control:has([data-map-forecast-time]) {width:var(--wind-width);height:47px}
+  :global([data-revier-map][data-field-dock=true]) .control:has([data-map-forecast-time])>svg {height:22px;width:22px;flex-shrink:0}
+}

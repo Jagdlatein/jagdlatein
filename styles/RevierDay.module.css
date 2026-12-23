@@ -1,0 +1,48 @@
+.today {
+  position:absolute; bottom:calc(var(--field-bottom,76px) + 52px); right:7px; z-index:4;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  width:77px; min-height:46px; border-radius:13px; padding:0 2px;
+  color:#fff; background:#155243; box-shadow:0 2px 5px #1b3c3326;
+  border:1px solid #124535; font:inherit; line-height:1.3; cursor:pointer;
+}
+.today strong {font-size:14px}
+.today span {display:flex; align-items:center; gap:3px; font-size:11px; font-weight:680}
+.today svg {--icon-accent:#f5d887}
+.panel {padding:0 16px 18px; color:#153e34}
+.panel h2 {margin:0; font-size:21px}
+.day {display:grid; min-width:0; grid-template-columns:minmax(0,1fr); font-size:16px; line-height:1.38; overflow-wrap:anywhere; color:#163d33}
+.date {font-size:14px; font-weight:600; color:#536a5f; margin-bottom:9px}
+.tool {border-bottom:1px solid #dee5dd}
+.day button,.day select,.day input,.inspect {box-sizing:border-box; max-width:100%; min-height:44px; min-width:0; font:inherit; color:#164636}
+.day :is(input,select){width:100%; padding:8px; font-size:16px; border:1px solid #bccdc1; background:#fff; border-radius:10px}
+.day button,.inspect {border:0; border-radius:12px; cursor:pointer; font-size:15px; line-height:1.32; font-weight:680; padding:9px 11px; background:#e6eee6}
+.day button:disabled {opacity:.62; cursor:default}
+.day .tool>button,.day .weather,.day .check>button {
+  display:grid; grid-template-columns:26px minmax(0,1fr) 20px; gap:10px; align-items:center;
+  width:100%; padding:13px 4px; background:none; text-align:left; border-radius:10px;
+}
+.day .tool>button[aria-expanded=true], .day .weather {background:#e3eee8; padding-inline:9px}
+.day .weather {background:#144d3f; color:white; --icon-accent:#ffe3a5; margin-bottom:5px}
+.day .tool>button>span:last-child,.day .check>button>span:last-child {font-size:22px; font-weight:400; text-align:center}
+.day strong {font-size:16px; line-height:1.32; font-weight:740}
+.day small {display:block; margin-top:3px; color:#4c625a; font-size:14px; line-height:1.35; font-weight:470}
+.day .weather small {color:#e3efe7}
+.day .content {padding:6px 4px 14px}
+.day .content[hidden] {display:none}
+.day p {font-size:15px; line-height:1.52; margin:9px 0}
+.day .buttons {display:flex; flex-wrap:wrap; gap:6px; margin:8px 0}
+.day .buttons>* {flex:1 1 105px}
+.day .check>button[data-due=true] {background:#fdf1ce; color:#694510; padding-inline:7px}
+.day .check>button[data-due=true] small {color:#6b4b15}
+.day .check {margin:5px 0}
+.day .form {display:grid; gap:9px; margin:9px 0; grid-template-columns:minmax(0,1fr)}
+.day .form label {font-weight:650; font-size:14px; display:grid; gap:3px; grid-template-columns:minmax(0,1fr)}
+.day .primary {background:#1c5949; color:white; width:100%}
+.day .record {border-top:1px solid #dce4da; padding:12px 0; margin-top:12px}
+.day .photo {display:block; border-radius:12px; width:100%; max-height:42svh; object-fit:contain; margin:8px 0}
+.day .stat {display:grid; gap:2px 7px; align-items:center; grid-template-columns:1fr auto; font-size:14px; margin-block:12px}
+.stat meter {display:block; width:100%; grid-column:1/-1; height:13px}
+.stat meter::-webkit-meter-optimum-value {background:#27725b}
+.inspect {display:flex; width:100%; justify-content:center; align-items:center; gap:8px; margin-top:8px}
+.trackMark {position:absolute; display:grid; place-items:center; background:#17543e; color:white; width:38px; height:38px; border:3px solid white; border-radius:50%; box-shadow:0 3px 10px #153e3380; pointer-events:none; transform:translate(-50%,-50%); --icon-accent:#ffe3a5}
+@media(max-width:355px){.today{width:65px}.today span{font-size:10px}}

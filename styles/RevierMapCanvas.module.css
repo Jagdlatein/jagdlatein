@@ -402,3 +402,82 @@
   background: #195746;
 }
 .selection [data-revier-pin-actions]:has([data-revier-sighting-here]) button[aria-label$=" verschieben"] { background: #edf3e9; color: #204e3f; }
+
+/* Two thumb rows on the active map. Keep both the map attribution and the
+   bottom navigation outside the controls. Tool panels retain their own space. */
+.workspace[data-map-selection-preview=false] {
+  height:min(1280px,var(--revier-map-height,calc(100svh - 88px - env(safe-area-inset-bottom,0px))));
+}
+.workspace[data-field-dock=true] {
+  --day-width:77px; --wind-width:95px;
+  --field-panel:calc(var(--field-bottom,76px) + 52px);
+  --field-weather:calc(11px + var(--day-width) + var(--wind-width));
+}
+.workspace[data-field-dock=true] .boundaryActions {
+  position:absolute; z-index:3; display:flex; align-items:stretch; gap:5px;
+  bottom:calc(var(--field-bottom,76px) + 106px); left:7px; right:7px; pointer-events:none;
+}
+.workspace[data-field-dock=true]:has([data-field-gps=true]) .boundaryActions {
+  bottom:calc(var(--field-bottom,76px) + 161px);
+}
+.workspace[data-field-dock=true] .boundaryActions :is(.officialMapLink,.boundaryHint) {
+  position:static; pointer-events:auto; padding:5px 10px; font-size:13px; line-height:1.3; flex:1;
+}
+.workspace[data-field-dock=true]::before {
+  content:""; pointer-events:none; position:absolute; z-index:2;
+  bottom:var(--field-bottom,76px); left:5px; right:5px; height:100px;
+  border-radius:18px; background:#fffef9f7; border:1px solid #d4e1d7;
+  box-shadow:0 4px 20px #0b2e2660;
+}
+.workspace[data-field-dock=true] :is(.tools,.quickTools,.locate,.add) {
+  top:auto; margin:0; box-sizing:border-box; transform:none;
+}
+.workspace[data-revier-map][data-field-dock=true] .tools {
+  position:absolute; top:auto; left:54px; right:57px; bottom:calc(var(--field-bottom,76px) + 2px);
+  display:flex; flex-flow:row nowrap; align-items:center; justify-content:space-evenly;
+  width:auto; height:48px; max-height:none; gap:0; padding:0; overflow-x:auto; overflow-y:hidden; touch-action:pan-x;
+}
+.workspace[data-field-dock=true] .tools button,
+.workspace[data-field-dock=true] .quickTools button,.workspace[data-field-dock=true] .locate {
+  position:relative; top:auto; right:auto; left:auto; flex:1 0 42px;
+  width:44px; height:46px; min-width:0; max-width:94px; min-height:44px;
+  box-shadow:none; border:0; border-radius:10px; background:none;
+  padding:1px; gap:2px; color:#164838; font-size:12px; bottom:auto;
+}
+.workspace[data-field-dock=true] :is(.tools button,.locate) small {font-size:11px; line-height:1.15}
+.workspace[data-field-dock=true] .tools button:disabled {color:#65766e; background:#f0f3ef}
+.workspace[data-field-dock=true] .tools button:enabled:active,
+.workspace[data-field-dock=true] .locate:enabled:active {background:#d4e9de; color:#123d32}
+.workspace[data-field-dock=true] .quickTools {bottom:var(--field-panel);right:var(--field-weather); gap:0; width:48px}
+.workspace[data-field-dock=true] .locate {
+  position:absolute;bottom:var(--field-panel);right:calc(var(--field-weather) + 48px);z-index:4;
+}
+.workspace[data-field-dock=true] .add {
+  bottom:calc(var(--field-bottom,76px) + 3px); right:8px; width:46px; height:46px;
+  padding:0; border-radius:14px; box-shadow:none; gap:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+}
+.workspace[data-field-dock=true] .add small {font-size:11px;line-height:1}
+.workspace[data-field-dock=true] .add svg {height:21px}
+.workspace[data-field-dock=true] .locationStatus[data-field-gps=true] {
+  position:absolute; right:6px; left:auto; top:auto; bottom:calc(var(--field-bottom,76px) + 106px);
+  transform:none; width:auto; max-width:calc(100% - 114px); box-sizing:border-box; max-height:none; min-height:0;
+  font-size:12px; font-weight:600; line-height:1.35; padding:4px 9px; border-radius:10px;
+  background:#fffef9f5; color:#174336; z-index:4;
+}
+@media(max-width:520px) {
+  .workspace[data-field-dock=true] .tools button[aria-label="Karte vergrössern"],
+  .workspace[data-field-dock=true] .tools button[aria-label="Karte verkleinern"] {display:none}
+}
+@media(max-width:380px) {
+  .workspace[data-field-dock=true] {--wind-width:68px}
+}
+@media(max-width:355px) {
+  .workspace[data-field-dock=true] {--day-width:65px;--wind-width:62px}
+  .workspace[data-field-dock=true] .tools button {flex-basis:40px}
+  .workspace[data-field-dock=true] .tools button small {font-size:10px}
+}
+@media(min-width:720px) {
+  .workspace[data-field-dock=true] {--wind-width:122px}
+  .workspace[data-revier-map][data-field-dock=true] .tools {left:68px;right:64px}
+}
+@media print { .workspace[data-field-dock=true]::before,.workspace[data-field-dock=true] [data-revier-today] {display:none} }

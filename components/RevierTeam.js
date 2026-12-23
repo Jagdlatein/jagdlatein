@@ -4,6 +4,7 @@ import { importRevierKml, exportRevierKml } from "../lib/revier-core";
 import { getExamProfileDetails } from "../lib/exam-profile";
 import { downloadRevierFile } from "../lib/revier-client";
 import RevierTeamInfo from "./RevierTeamInfo";
+import RevierGroupTasks from "./RevierGroupTasks";
 import RevierBoundaryNotice from "./RevierBoundaryNotice";
 import { mergeRevierBoundary } from "../lib/revier-import";
 import AppIcon from "./AppIcon";
@@ -16,6 +17,7 @@ const rowStyle = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "cent
 const roleNames = { owner: "Leitung", editor: "Bearbeiten", viewer: "Lesen" };
 const facilityNames = facilityLabels;
 const facilitySymbols = { hochsitz: "▣", huette: "⌂", wildkammer: "❄", wildkamera: "📷", sonstiges: "●" };
+const sameRegionName = (area, other) => area.country === other.country && area.region === other.region && area.name === other.name;
 const emptyState = () => ({ accountKey: "", teams: [], team: null });
 const alwaysCurrent = () => true;
 function localDateInput(value = new Date().toISOString()) {
@@ -36,7 +38,8 @@ function teamAddress() {
 // are removed from the address bar and are only redeemed by an explicit action.
 export default function RevierTeam({ accountKey = "", personalSettings = null, routePath, isCurrent = alwaysCurrent }) {
   const [data, setData] = useState(emptyState);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [calendarArea, setCalendarArea] = useState(null), calendarRef = useRef(null);
+  const [loading, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [name, setName] = useState(""), [token, setToken] = useState(""), [displayName, setDisplayName] = useState("");
   const [inviteRole, setInviteRole] = useState("viewer"), [invitationLink, setInvitationLink] = useState("");
   const [shareConfirmed, setShareConfirmed] = useState(false), [deleteConfirmed, setDeleteConfirmed] = useState(false);
@@ -55,6 +58,10 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
   const origin = useMemo(() => ({}), [accountKey, data.accountKey, data.team?.id, data.team?.revision, addressScope]);
   const currentOrigin = useRef(origin); currentOrigin.current = origin;
   const team = data.team;
+  const busy = loading || Boolean(calendarArea && team?.settings.territories.includes(calendarArea));
+  const selectedShare = personalSettings?.territories.find(item => item.id === shareId);
+  const previousShare = team?.settings.territories.find(item => item.id === shareId);
+  const consent = shareConfirmed && shareChoice.current.source === personalSettings;
   const parentContextActive = () => { try { return typeof isCurrent === "function" && isCurrent() === true && typeof parentGuard.current === "function" && parentGuard.current() === true; } catch { return false; } };
   const addressActive = () => {
     if (currentAddressScope.current !== addressScope || addressScope.retired) return false;
@@ -63,9 +70,24 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
   };
   const parentActive = () => addressActive() && parentContextActive();
   const signedHere = Boolean(REVIER_TEAM_UUID_PATTERN.test(accountKey) && accountKey === data.accountKey && parentActive());
-  const current = captured => Boolean(lifecycle.current?.alive && currentOrigin.current === captured && signedHere && propAccount.current === accountKey && parentActive());
+  const current = (captured, target = null) => Boolean((!calendarRef.current || calendarRef.current === target) && lifecycle.current?.alive && currentOrigin.current === captured && signedHere && propAccount.current === accountKey && parentActive());
 
-  async function request(operation = null, teamId = null, bootstrap = false, life = lifecycle.current) {
+  // Only one group editor may own the current revision. A failed write
+  // keeps it open. A new confirmed team or revision retires its controls.
+  const calendarCurrent = area => current(origin, area) && !busyRef.current && !entrySession.current &&
+    !importPreview && team?.settings.territories.includes(area) && ["owner", "editor"].includes(team.role) &&
+    personal.current === personalSettings;
+  function editCalendar(area, enabled) {
+    if (!calendarCurrent(area)) return false;
+    ++fileJob.current;
+    calendarRef.current = enabled ? area : null;
+    setCalendarArea(calendarRef.current);
+    return true;
+  }
+  useEffect(() => { calendarRef.current = null; setCalendarArea(null); }, [team, addressScope]);
+
+  async function request(operation = null, teamId = null, bootstrap = false, life = lifecycle.current, calendarTarget = null) {
+    if (!bootstrap && calendarRef.current && calendarRef.current !== calendarTarget) return;
     if (!life?.alive || lifecycle.current !== life || !parentActive() || currentOrigin.current !== origin || !REVIER_TEAM_UUID_PATTERN.test(propAccount.current) ||
       propAccount.current !== accountKey || (!bootstrap && busyRef.current) || (operation && !signedHere)) return;
     const capturedOrigin = origin, capturedAccount = propAccount.current, requestId = ++job.current;
@@ -154,6 +176,12 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
 
   useEffect(() => { ++fileJob.current; entrySession.current = null; shareChoice.current = { id: shareId, confirmed: false }; deletionChoice.current = false; setImportPreview(null); setEntry(null); setShareConfirmed(false); setDeleteConfirmed(false); }, [team?.id, team?.revision]);
 
+  useEffect(() => {
+    shareChoice.current = { id: "", confirmed: false };
+    setShareId("");
+    setShareConfirmed(false);
+  }, [personalSettings]);
+
   function change(setter, value) { if (current(origin) && !busyRef.current) setter(value); }
   function act(action, extra = {}) {
     if (!current(origin) || busyRef.current || !team) return;
@@ -224,8 +252,8 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
     </div>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {busy && <p role="status">Gruppe wird geladen …</p>}
-    <div style={rowStyle}><button type="button" style={buttonStyle} disabled={busy} onClick={() => request(null, null, true)}>Gruppen neu laden</button></div>
+    {loading && <p role="status">Gruppe wird geladen …</p>}
+    <div style={rowStyle}><button type="button" style={buttonStyle} disabled={busy} onClick={() => { if (!calendarRef.current) request(null, null, true); }}>Gruppen neu laden</button></div>
     {signedHere && <>
       <label style={fieldStyle}>Gruppe
         <select style={inputStyle} disabled={busy} value={team?.id || ""} onChange={event => {
@@ -257,8 +285,19 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
             return <div key={territory.id} style={{ borderTop: "1px solid #cec4af", paddingBlock: 14 }}>
               <h4>{territory.name}</h4><p>{region?.region.name} · {region?.country.name}</p>
               <p>{territory.facilities.length} Einrichtungen · {territory.observations.length} Sichtungen</p>
+              <RevierGroupTasks key={`schedule:${team.id}:${team.role}:${team.revision}:${territory.id}`} team={team}
+                territory={territory} personalSettings={personalSettings}
+                disabled={loading || !!entry || !!importPreview || !!calendarArea && calendarArea !== territory}
+                current={() => calendarCurrent(territory)}
+                onEdit={enabled => editCalendar(territory, enabled)}
+                onSave={settings => {
+                  if (!calendarCurrent(territory)) return;
+                  request({ action: "save_settings", teamId: team.id, revision: team.revision, settings }, null, false, lifecycle.current, territory);
+                }} />
+              <details><summary>Kartenvorschau, Wissen und Planexport</summary>
               <RevierTeamInfo key={`${team.id}:${team.revision}:${territory.id}`} territory={territory} accountKey={accountKey}
                 scopeKey={`${team.id}:${team.revision}:${territory.id}`} isCurrent={() => current(origin)} />
+              </details>
               {territory.facilities.length > 0 && <details><summary>Einrichtungen</summary><ul>{territory.facilities.map(item => <li key={item.id} style={{ marginBottom: 12 }}><strong><AppIcon name={getRevierFacilityIcon(item.type)} size={18} /> {item.name}</strong> · {facilityNames[item.type]}{item.note ? ` · ${item.note}` : ""}
                 {["owner", "editor"].includes(team.role) && <div><button type="button" style={buttonStyle} disabled={busy} onClick={() => beginEntry(territory.id, "facilities", item)}>Einrichtung bearbeiten</button></div>}
               </li>)}</ul></details>}
@@ -307,12 +346,25 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
             </div>;
           })}
           {["owner", "editor"].includes(team.role) && personalSettings && <div>
-            <label style={fieldStyle}>Privates Revier zum Teilen<select style={inputStyle} value={shareId} disabled={busy} onChange={event => { if (!current(origin) || busyRef.current) return; shareChoice.current = { id: event.target.value, confirmed: false }; change(setShareId, event.target.value); change(setShareConfirmed, false); }}><option value="">Revier auswählen</option>{personalSettings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-            <label style={{ display: "flex", gap: 10, alignItems: "start", marginBlock: 14 }}><input type="checkbox" checked={shareConfirmed} disabled={busy || !shareId} onChange={event => { if (!current(origin) || busyRef.current || shareChoice.current.id !== shareId) return; shareChoice.current.confirmed = event.target.checked; change(setShareConfirmed, event.target.checked); }} />Das ausgewählte Revier einschliesslich Einrichtungen, Sichtungen, Notizen und gespeicherten Einsatzplänen mit allen Gruppenmitgliedern teilen. Eine vorhandene Kopie mit derselben Kennung wird ersetzt; andere Gruppenreviere bleiben erhalten.</label>
-            <button type="button" style={buttonStyle} disabled={busy || !shareConfirmed || !shareId} onClick={() => {
-              if (!current(origin) || busyRef.current || !shareConfirmed || personal.current !== personalSettings || shareChoice.current.id !== shareId || !shareChoice.current.confirmed) return;
-              const selected = personalSettings.territories.find(item => item.id === shareId);
-              if (!selected) return;
+            <label style={fieldStyle}>Privates Revier zum Teilen<select style={inputStyle} value={shareId} disabled={busy} onChange={event => { if (!current(origin) || busyRef.current) return; shareChoice.current = { id: event.target.value, confirmed: false, source: personalSettings }; change(setShareId, event.target.value); change(setShareConfirmed, false); }}><option value="">Revier auswählen</option>{personalSettings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            {selectedShare && !previousShare && team.settings.territories.length < 10 && !team.settings.territories.some(item => sameRegionName(item, selectedShare)) && <>
+              <button type="button" style={buttonStyle} disabled={busy || consent} onClick={() => {
+                if (!current(origin) || busyRef.current || personal.current !== personalSettings ||
+                    shareChoice.current.id !== shareId || shareChoice.current.source !== personalSettings || shareChoice.current.confirmed) return;
+                const { name, country, region } = selectedShare;
+                const id = globalThis.crypto?.randomUUID?.();
+                const area = { id, name, country, region, boundary: null, observations: [], facilities: [] };
+                const settings = sharedRevierSettings({ ...team.settings, activeId: team.settings.activeId || id, territories: [...team.settings.territories, area] });
+                if (settings) act("save_settings", { settings });
+                else setError("Das Gruppenrevier konnte nicht angelegt werden.");
+              }}>Nur Name und Region teilen</button>
+              <p>{selectedShare.name} · {selectedShare.country} / {selectedShare.region} für «{team.name}». Die Gruppe kann Termine und Aufgaben anlegen. Karte und private Einträge bleiben bei dir.</p>
+            </>}
+            <label style={{ display: "flex", gap: 10, alignItems: "start", marginBlock: 14 }}><input type="checkbox" checked={consent} disabled={busy || !selectedShare} onChange={event => { if (!current(origin) || busyRef.current || shareChoice.current.id !== shareId) return; shareChoice.current.source = personalSettings; shareChoice.current.confirmed = event.target.checked; change(setShareConfirmed, event.target.checked); }} />Das ausgewählte Revier einschliesslich Einrichtungen, Sichtungen, Notizen und gespeicherten Einsatzplänen mit allen Gruppenmitgliedern teilen. Private Kontrolldaten bleiben bei dir. Eine vorhandene Kopie samt Gruppenterminen und Aufgaben wird ersetzt. Andere Gruppenreviere bleiben erhalten.</label>
+            {previousShare?.plans?.length > 0 && <p role="status">Beim vollständigen Teilen ersetzt du auch die Termine und Aufgaben von «{previousShare.name}» in dieser Gruppe.</p>}
+            <button type="button" style={buttonStyle} disabled={busy || !consent || !selectedShare} onClick={() => {
+              if (!current(origin) || busyRef.current || !consent || personal.current !== personalSettings || shareChoice.current.source !== personalSettings || shareChoice.current.id !== shareId || !shareChoice.current.confirmed) return;
+              const selected = { ...selectedShare, facilities: selectedShare.facilities.map(({ id, name, type, position, note }) => ({ id, name, type, position, note })) };
               const territories = team.settings.territories.some(item => item.id === selected.id) ? team.settings.territories.map(item => item.id === selected.id ? selected : item) : [...team.settings.territories, selected];
               const settings = sharedRevierSettings({ ...team.settings, territories, activeId: team.settings.activeId || selected.id });
               if (settings) act("save_settings", { settings }); else setError("Deine persönliche Revierauswahl ist noch nicht vollständig geladen.");

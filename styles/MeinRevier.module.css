@@ -189,3 +189,32 @@
 .journalEdit { border: none; background: none; font-family: inherit; text-decoration: underline; text-underline-offset: 4px; }
 .journalExport { padding-top: 14px; border-top: 1px solid #c8d6c9; }
 .journal :is(button, a, summary):focus-visible { outline: 3px solid #996a18; outline-offset: 2px; }
+
+.mapPage:has(.mapNotices:not(:empty)) [data-field-dock=true] [data-revier-boundary-actions] {
+  bottom:calc(var(--field-bottom,76px) + 161px);
+}
+.mapPage:has([data-field-dock=true]) .mapHeading {
+  position:absolute; top:auto; right:auto; left:8px; bottom:calc(var(--field-bottom,76px) + 52px);
+  width:calc(100% - 286px); max-width:410px; overflow:visible;
+}
+.mapPage:has([data-field-dock=true]) .mapHeading .hero {
+  background:#e4eee7; padding:0; margin:0; height:46px; border:0; border-radius:12px; box-shadow:none;
+}
+.mapPage:has([data-field-dock=true]) .mapHeading .hero label {font-size:0; line-height:0}
+.mapPage:has([data-field-dock=true]) .mapHeading .hero select {
+  width:100%; max-width:none; padding:0 6px; margin:0; text-overflow:ellipsis;
+  font-size:16px; line-height:1.2; font-weight:750; height:46px; min-height:44px;
+}
+.mapPage:has([data-field-dock=true]) .mapNotices {
+  top:auto; bottom:calc(var(--field-bottom,76px) + 105px); left:8px; right:auto;
+  max-width:calc(100% - 16px); gap:4px; align-items:end;
+}
+.mapPage:has([data-field-dock=true]) .mapNotices .mapSave {order:-1}
+.mapPage:has([data-field-dock=true]) .mapNotices:has([role=alert]) ~ [data-revier-map] [data-field-gps=true] {visibility:hidden}
+.mapPage:has([data-field-dock=true]) .mapHeading:has([data-revier-switch-confirm]) {
+  width:calc(100% - 16px); z-index:45; max-height:calc(100% - var(--field-bottom,76px) - 78px); overflow:auto;
+}
+.mapPage:has([data-field-dock=true]) .mapHeading .hero:has([data-revier-switch-confirm]) {height:auto;padding:12px}
+@media(max-width:380px){.mapPage:has([data-field-dock=true]) .mapHeading{width:calc(100% - 258px)}}
+@media(max-width:355px){.mapPage:has([data-field-dock=true]) .mapHeading{width:calc(100% - 240px)}}
+@media(min-width:720px){.mapPage:has([data-field-dock=true]) .mapHeading{width:calc(100% - 321px)}}

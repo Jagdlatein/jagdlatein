@@ -1,0 +1,22 @@
+.sky { min-width: 0; color: #183f34; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.dates { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; gap: 6px; }
+.sky .dates button, .sky .dates input, .sky button.today {
+  appearance: none; margin: 0; border: 1px solid #c5d7cb; border-radius: 12px; padding: 6px;
+  min-width: 0; min-height: 44px; font: inherit; font-weight: 650; font-size: 16px; line-height: 1.25;
+  color: #194e40; background: #eef4eb; cursor: pointer; box-sizing: border-box;
+}
+.sky .dates button { display: grid; place-items: center; width: 44px; }
+.sky .dates button:disabled { opacity: .5; cursor: default; }
+.sky button.today { width: 100%; margin: 5px 0 0; font-size: 14px; }
+.sky .dates input { width: 100%; background: white; text-align: center; }
+.sky table { margin: 8px 0; width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.sky :is(th,td) { border-bottom: 1px solid #dce6df; padding: 6px 0; text-align: right; line-height: 1.4; }
+.sky th:first-child { text-align: left; width: 29%; }
+.sky thead th { font-size: 14px; color: #50655a; font-weight: 600; }
+.sky td { font-size: 17px; font-weight: 700; }
+.sky .phase { display: flex; gap: 7px; align-items: center; margin: 8px 0; line-height: 1.4; font-size: 15px; }
+.phase svg { flex: none; }
+.note, .sky .note { margin: 6px 0; font-size: 14px; line-height: 1.45; color: #45594f; }
+.sources :is(summary,a) { box-sizing: border-box; display: block; padding: 12px 0; min-height: 44px; font-size: 14px; cursor: pointer; color: #285944; }
+.sources summary { display: list-item; font-weight: 650; }
+.sky :is(button,input,summary,a):focus-visible { outline: 3px solid #956317; outline-offset: 1px; }

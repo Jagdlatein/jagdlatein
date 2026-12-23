@@ -1,0 +1,20 @@
+.agenda { margin: 12px 0; border-block: 1px solid #d0dcd1; padding: 14px 0; color: #20483b; overflow-wrap: anywhere; }
+.agenda h4, .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.agenda h4 span { padding: 4px 8px; font-size: 14px; border-radius: 12px; background: #f8e7b7; color: #634b18; }
+.agenda p { margin: 6px 0 10px; font-size: 15px; color: #485c52; line-height: 1.45; }
+.agenda [role=alert] { color: #913323; }
+.agenda article { border-top: 1px solid #d9e0d6; padding-top: 10px; margin-top: 10px; }
+.agenda button, .agenda select, .agenda fieldset input, .agenda textarea {
+  font: inherit; font-size: 16px; color: #214738; background: #fffefb; border: 1px solid #adbeaf; padding: 10px 12px;
+  min-height: 44px; border-radius: 10px; box-sizing: border-box; max-width: 100%; min-width: 0;
+}
+.agenda button { background: #eaf3ed; font-weight: 650; cursor: pointer; }
+.agenda button[type=submit], .tools > button:first-child:only-child { color: white; background: #1c5040; border-color: #1c5040; }
+.agenda button:disabled { opacity: .55; cursor: default; }
+.agenda fieldset { padding: 0; border: 0; min-width: 0; margin: 0; }
+.agenda fieldset label { display: grid; gap: 5px; margin-block: 12px; }
+.agenda fieldset input, .agenda textarea, .agenda select { width: 100%; }
+.agenda .task { display: flex; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; }
+.task input { width: 22px; height: 22px; flex-shrink: 0; accent-color: #1c5040; margin: 0; }
+.task input:checked + span { text-decoration: line-through; color: #526558; }
+.tools { margin-top: 12px; }

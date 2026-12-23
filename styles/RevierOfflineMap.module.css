@@ -1,0 +1,13 @@
+.offline { display: grid; gap: 8px; min-width: 0; color: #20473a; }
+.offline p { margin: 0; font-size: 15px; line-height: 1.45; }
+.offline img { display: block; width: 100%; height: auto; border-radius: 12px; -webkit-touch-callout: default; }
+.offline label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-weight: 600; }
+.offline input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #1b5542; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 1 1 auto;
+  background: #eaf1e9; color: #205343; border: 1px solid #b5cbb9; border-radius: 12px;
+  cursor: pointer; padding: 7px 10px; font: inherit; font-size: 15px; font-weight: 650; min-height: 44px;
+}
+.actions button:first-child { color: white; background: #185342; border-color: #185342; }
+.actions button:focus-visible, .offline input:focus-visible { outline: 3px solid #916618; outline-offset: 2px; }
