@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import LearningToolLayout from './LearningToolLayout';
 import AppIcon from './AppIcon';
+import { useRevierJournal } from './RevierJournal';
 import RevierPlanning from './RevierPlanning';
 import RevierWeather from './RevierWeather';
 import RevierBoundaryPicker from './RevierBoundaryPicker';
@@ -138,7 +139,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   if (!boundaryOwner.current || boundarySignature.some((value, index) => !Object.is(value, boundaryOwner.current.signature[index]))) boundaryOwner.current = { signature: boundarySignature };
   const boundaryOrigin = boundaryOwner.current;
   const { focusSelection } = useSelectionPageStart(origin, selection.ready);
-  const heading = useRef(null);
+  const heading = useRef(null), journalEditor = useRef(null);
   const boundaryTools = useRef(null);
   const live = () => lifetime.current.mounted && lifetime.current.generation === renderGeneration && originRef.current === origin;
   const navigationOriginCurrent = () => live() && accountRef.current.phase === 'ready' && accountRef.current.accountKey === account.accountKey &&
@@ -158,7 +159,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     !switchOwnedContext(switchRef.current) && ['einrichtungen', 'karte'].includes(selection.view) && territory && territoryRef.current === territory &&
     settingsRef.current.territories.find(item => item.id === territory.id) === territory &&
     (kind === 'facility' ? territory.facilities : kind === 'observation' ? territory.observations : []).includes(record);
-  const canEditPin = () => canEdit() && navigationOriginCurrent() && !navigation.current && pinSession.current === currentPinSession && (selection.view !== 'karte' || mapEntryActive(mapEntryPanelRef.current));
+  const canEditPin = () => canEdit() && navigationOriginCurrent() && !navigation.current && !(selection.view === 'einrichtungen' && switchOwnedContext(switchRef.current)) && pinSession.current === currentPinSession && (selection.view !== 'karte' || mapEntryActive(mapEntryPanelRef.current));
   const boundaryActive = () => live() && boundaryOwner.current === boundaryOrigin && boundaryMounted.current === boundaryOrigin && boundaryAddress() === boundaryPath && (boundaryPath === null || boundaryPath === router.asPath) && accountRef.current.phase === 'ready' && selection.view === 'karte' && !!territory;
   const boundaryPanelActive = panel => boundaryActive() && !!panel && panel.origin === boundaryOrigin && boundaryPanelRef.current === panel;
   function closeBoundaryTools(panel = boundaryPanel) {
@@ -266,11 +267,24 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (selection.ready && selection.view !== 'auswahl') focusSelection(heading.current);
   }, [origin]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !pin.manualChanged) return;
     const warn = event => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, pin.manualChanged]);
+
+  // The bottom navigation is outside the journal. Only intercept a normal
+  // same-tab link while a manual input would be lost on a route change.
+  useEffect(() => {
+    if (!pin.manualChanged || selection.view !== 'einrichtungen') return;
+    function protectInput(event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target?.closest?.('[data-revier-navigation] a[href]');
+      if (link && !link.hasAttribute('download') && (!link.target || link.target === '_self') && navigationOriginCurrent()) retainManualInput(event);
+    }
+    window.addEventListener('click', protectInput, true);
+    return () => window.removeEventListener('click', protectInput, true);
+  }, [pin.manualChanged, selection.view, boundaryOrigin, currentPinSession]);
 
   function change(next) {
     if (!canEdit()) return false;
@@ -371,7 +385,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (adding ? settingsRef.current.territories.length >= 10 : !choosing && !settingsRef.current.territories.some(item => item.id === value)) return;
     if (chosen === (territory?.id ?? null) && view === selection.view) return;
     const canvas = selectorCanvas(), sketch = canvas?.getAttribute('data-map-sketch-open') === 'true';
-    if (mapEntryPanelRef.current || importPreviewRef.current || sketch) {
+    if (mapEntryPanelRef.current || importPreviewRef.current || sketch || hasManualInput()) {
       const request = { origin: boundaryOrigin, path: boundaryPath, target: chosen, view, adding, choosing, entry: mapEntryPanelRef.current, preview: importPreviewRef.current, session: pinSession.current, canvas, sketch, sketchNode: sketch ? canvas.querySelector('svg[aria-label^="Eigene Grenzskizze"]') : null };
       switchRef.current = request; setSwitchRequest(request);
     } else { switchRef.current = null; setSwitchRequest(null); return navigate(view, chosen); }
@@ -530,6 +544,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     }
     if (changeTerritory(current => ({ ...current, [field]: editingPin ? current[field].map(item => item.id === editingPin ? entry : item) : [...current[field], entry] }))) {
       closeMapEntryPanel(mapEntryPanelRef.current, false);
+      if (journalEditor.current) journalEditor.current.open = false;
       resetPin(); setNotice('Eintrag im Entwurf übernommen. Bitte im Konto speichern.');
     }
   }
@@ -583,6 +598,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
         !switchOwnedContext(switchRef.current) && pinSession.current === session && selection.view === 'einrichtungen' &&
         settingsRef.current.territories.find(item => item.id === territory.id)?.[kind === 'facility' ? 'facilities' : 'observations'].includes(entry);
       if (current() && target?.isConnected) {
+        if (journalEditor.current) journalEditor.current.open = true;
         target.focus({ preventScroll: true });
         // The inline editor sits above a possibly long list. Check again after
         // focus: a synchronous navigation must not scroll the retired editor.
@@ -603,14 +619,18 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   const coverage = territory ? getRevierCoverage(territory.country, territory.region, territory.boundarySource?.sourceId) : null;
   const sources = territory ? getRevierSources(territory.country, territory.region) : [];
   const selectedCountry = examCountries.find(item => item.code === newArea.country);
-  async function prepareMapEntry(point, options) {
+  async function prepareMapEntry(point, options, facility) {
     if (!canEdit() || !navigationOriginCurrent() || pinSession.current !== currentPinSession || !boundaryActive() || mapEntryPanelRef.current || boundaryPanelRef.current || navigation.current || choiceCommit.current || switchOwnedContext(switchRef.current)) return false;
     const position = mapEntryPosition(point);
     if (!position) return false;
     const intent = readRevierEntryIntent(options);
     if (!intent) return false;
+    // Reuse only an exact marker from the current territory. Keep the full
+    // precision of imported positions and start with an otherwise blank form.
+    if (facility !== undefined && (intent.kind !== 'observation' || !pinRecordField('facility', facility) ||
+        point[0] !== facility.position[0] || point[1] !== facility.position[1])) return false;
     resetPin(freshPin(intent.kind, intent.type)); setPinKind(intent.kind);
-    const panel = { origin: boundaryOrigin, position, session: pinSession.current };
+    const panel = { origin: boundaryOrigin, position: facility ? [...facility.position] : position, session: pinSession.current };
     mapEntryPanelRef.current = panel; setMapEntryPanel(panel);
     return true;
   }
@@ -681,9 +701,31 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (focused && focused !== document.body && focused !== ticket.from && focused.isConnected) return;
     ticket.target.focus({ preventScroll: true });
   }, [visibleMapEntryPanel, boundaryOrigin]);
+  const journalLocked = locked || navigationPending || mapChoicePending || visibleSwitch;
+  const journal = useRevierJournal(selection.view === 'einrichtungen' ? territory : null, boundaryOrigin, Boolean(journalLocked),
+    () => navigationOriginCurrent() && canEdit() && !navigation.current && !choiceCommit.current &&
+      !switchOwnedContext(switchRef.current) && territoryRef.current === territory && boundaryOwner.current === boundaryOrigin);
+
+  function hasManualInput() {
+    return selection.view === 'einrichtungen' && pinRef.current.manualChanged;
+  }
+  function retainManualInput(event) {
+    if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return false;
+    if (!hasManualInput()) return false;
+    event?.preventDefault();
+    if (canEditPin() && journalEditor.current?.isConnected) {
+      journalEditor.current.open = true;
+      const title = journalEditor.current.querySelector('#revier-pin-title');
+      title?.focus({ preventScroll: true });
+      if (canEditPin() && title?.isConnected) title.scrollIntoView?.({ block: 'start' });
+    }
+    return true;
+  }
+
   function pinField(field, value) {
     if (!canEditPin()) return;
     const next = { ...pinRef.current, [field]: value };
+    if (selection.view === 'einrichtungen') next.manualChanged = true;
     if (field === 'name') next.suggestedName = false;
     if (field === 'type' && next.suggestedName) next.name = facilityNames[value];
     pinRef.current = next; setPin(next);
@@ -693,13 +735,13 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     pinField(field, event.currentTarget?.value ?? event.target?.value);
   }
   function selectPinKind(event) {
-    if (!canEditPin() || editingPin) return;
+    if (!canEditPin() || editingPin || hasManualInput()) return;
     const value = event.currentTarget?.value ?? event.target?.value;
     if (!['facility', 'observation'].includes(value) || value === pinKind) return;
     setPinKind(value);
     resetPin(freshPin(value, visibleMapEntryPanel && value === 'facility' ? 'hochsitz' : undefined));
   }
-  const nav = <PageMenu title="Mein Revier"><nav className={styles.menuLinks} aria-label="Mein Revier Bereiche">{REVIER_VIEWS.map(([view, label, icon]) => <Link key={view} href={destination(view)} shallow scroll={false} prefetch={false} aria-current={selection.view === view ? 'page' : undefined}><AppIcon name={icon} size={20} />{label}</Link>)}</nav></PageMenu>;
+  const nav = <PageMenu title="Mein Revier"><nav className={styles.menuLinks} aria-label="Mein Revier Bereiche">{REVIER_VIEWS.map(([view, label, icon]) => <Link key={view} href={destination(view)} onClick={retainManualInput} shallow scroll={false} prefetch={false} aria-current={selection.view === view ? 'page' : undefined}><AppIcon name={icon} size={20} />{label}</Link>)}</nav></PageMenu>;
   const sourceList = <><p className={styles.status}>{coverage?.description || 'Noch keine geprüften regionalen Meldungsquellen eingerichtet.'} Ein erreichbares Original bestätigt keine vollständige Prüfung aller örtlichen Regeln.</p>
     {feed?.error && <p role="alert" className={`${styles.status} ${styles.error}`}>{feed.error}</p>}
     <ul className={styles.list}>{sources.map(source => {
@@ -708,7 +750,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     })}</ul><div className={styles.actions}><button type="button" className={`${styles.button} ${styles.secondary}`} disabled={checking || locked || !sources.length} onClick={checkSources}>{checking ? 'Quellen werden geprüft …' : 'Quellen erneut prüfen'}</button></div></>;
 
   const pinPositionFields = <div className={styles.row}><label className={styles.field}>Breitengrad<input required type="number" min="-90" max="90" step="any" value={pin.lat} disabled={locked} onChange={event => pinInput('lat', event)} /></label><label className={styles.field}>Längengrad<input required type="number" min="-180" max="180" step="any" value={pin.lon} disabled={locked} onChange={event => pinInput('lon', event)} /></label></div>;
-  const kindField = <label className={styles.field}>Eintrag<select value={pinKind} disabled={locked || Boolean(editingPin)} onChange={selectPinKind}><option value="facility">Einrichtung</option><option value="observation">Sichtung</option></select></label>;
+  const kindField = <label className={styles.field}>Eintrag<select value={pinKind} disabled={locked || Boolean(editingPin || pin.manualChanged)} onChange={selectPinKind}><option value="facility">Einrichtung</option><option value="observation">Sichtung</option></select></label>;
   const timeField = pinKind === 'observation' && <label className={styles.field}>Beobachtet am<input type="datetime-local" required value={pin.date} disabled={locked} onChange={event => pinInput('date', event)} /></label>;
   const noteField = <label className={styles.field}>Kommentar<textarea maxLength={280} value={pin.note} disabled={locked} onChange={event => pinInput('note', event)} /></label>;
   const mapEntryTitle = pinKind === 'observation' ? 'Sichtung eintragen' : pin.type === 'wildkamera' ? 'Wildkamera setzen' : 'Einrichtung setzen';
@@ -717,7 +759,8 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       <h2 id="revier-pin-title" ref={visibleMapEntryPanel ? mapEntryHeading : undefined} tabIndex={-1}>{editingPin ? 'Eintrag bearbeiten' : visibleMapEntryPanel ? mapEntryTitle : 'Einzeichnen und dokumentieren'}</h2>
       {visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} aria-label="Karteneintrag schliessen" disabled={locked || navigationPending} onClick={() => closeMapEntryPanel(mapEntryPanel)}>×</button>}
     </div>
-    {!visibleMapEntryPanel && <p>Koordinaten in Dezimalgrad eingeben, beispielsweise aus deiner eigenen Google-Earth-Markierung. Symbole unterscheiden Einrichtungen und Sichtungen.</p>}
+    {!visibleMapEntryPanel && <p>Gib die Koordinaten in Dezimalgrad ein. Ohne Koordinaten kannst du den Punkt direkt auf der Karte setzen.</p>}
+    {pin.manualChanged && <p role="status">Bitte zuerst den offenen Eintrag übernehmen oder abbrechen.</p>}
     {visibleMapEntryPanel && error && <p className={`${styles.status} ${styles.error}`} role="alert">{error}</p>}
     <form className={styles.form} onSubmit={addPin}>
       {!visibleMapEntryPanel && kindField}
@@ -734,7 +777,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       </details> : <>{timeField}{pinPositionFields}{noteField}</>}
       <div className={styles.actions}>
         <button type="submit" className={styles.button} disabled={locked || navigationPending}>{visibleMapEntryPanel ? editingPin ? 'Übernehmen' : 'Hinzufügen' : editingPin ? 'Änderung übernehmen' : 'Zum Entwurf hinzufügen'}</button>
-        {editingPin && !visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEditPin()) resetPin(); }}>Abbrechen</button>}
+        {(editingPin || pin.manualChanged) && !visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEditPin()) { resetPin(freshPin(pinKind)); if (journalEditor.current) journalEditor.current.open = false; } }}>Abbrechen</button>}
         {visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked || navigationPending} onClick={() => closeMapEntryPanel(mapEntryPanel)}>Abbrechen</button>}
       </div>
     </form>
@@ -742,10 +785,10 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   const sourceNotes = <details className={`${styles.card} ${styles.details}`}><summary>Quellen und Grenzen</summary><p>Amtliche Meldungsquellen werden zunächst für ausgewählte Regionen eingebunden. Ein technischer Abruf ist keine vollständige rechtliche Inhaltsprüfung. Quellenänderungen sind keine automatisch bestätigten Rechtsänderungen. Eine allgemeine Jagdzeit bestätigt weder persönliche Berechtigung noch sämtliche örtlichen Bedingungen.</p><ul><li><a href="https://developers.google.com/maps/documentation/earth/import-data" target="_blank" rel="noopener noreferrer">Google Earth: eigene Geodaten importieren</a></li><li><a href="https://developers.google.com/kml/documentation/kmlreference" target="_blank" rel="noopener noreferrer">KML: Sichtbarkeit und Grenzdarstellung</a></li><li><a href="https://support.google.com/earth/answer/6327779" target="_blank" rel="noopener noreferrer">Google Earth: Aufnahmezeit der Bilder</a></li></ul><p>Google-Earth-Bilder sind keine Livebilder. Der Dateiaustausch ist kein automatischer Abgleich deiner Earth-Projekte. An Google Earth gibst du die Revierdaten durch deinen ausdrücklichen Export und Import weiter. Auf der Revierkarte aktualisiert Jagdlatein die Wetterprognose standardmässig automatisch, sofern du die Automatik auf diesem Gerät nicht ausgeschaltet hast und der Gerätespeicher verfügbar ist. Der gerundete Mittelpunkt des geöffneten Reviers wird über Jagdlateins Server an MET Norway übermittelt. Die Automatik läuft nur in der sichtbaren, verbundenen App und beachtet die Wartezeiten des Wetterdienstes. Du kannst sie unter «Wind & Wetter» jederzeit ausschalten; ein einzelner Abruf bleibt möglich.</p></details>;
   return <LearningToolLayout title="Mein Revier" description="Dein persönlicher Revierbereich mit Karte, Einträgen, amtlichen Quellen und Wissen." icon="compass" headingOnly hideCommunity robots="noindex,nofollow" className={`${styles.page}${mapMode ? ` ${styles.mapPage}` : ''}`}>
     <div ref={heading} tabIndex={-1} hidden={selection.view === 'auswahl' && !territory} className={mapMode ? styles.mapHeading : undefined} style={mapMode ? selectionPanelStyle : undefined} data-revier-selection-header={mapMode && territory ? '' : undefined}>
-      <section className={styles.hero} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
+      <section className={styles.hero} data-journal-header={journal ? "" : undefined} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
         {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready || selection.invalid || navigationPending} onChange={selectTerritory}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value={CHOOSE_REVIER_VALUE}>Anderes Revier wählen</option><option value={ADD_REVIER_VALUE} disabled={settings.territories.length >= 10}>＋ Weiteres Revier</option></select></label>}
         {visibleSwitch && <div className={styles.switchPrompt} role="group" aria-label="Offene Eingaben vor Revierwechsel" data-revier-switch-confirm=""><p><strong>{switchRequest.choosing ? 'Anderes Revier wählen?' : switchRequest.adding ? 'Weiteres Revier einrichten?' : `Zu ${settings.territories.find(item => item.id === switchRequest.target)?.name || 'deinem gewählten Revier'} wechseln?`}</strong> Offene Eingaben wurden noch nicht übernommen. Bereits übernommene Entwürfe bleiben erhalten.</p><button type="button" disabled={locked || navigationPending} onClick={() => confirmTerritorySwitch(switchRequest)}>Offene Eingaben verwerfen und wechseln</button><button type="button" disabled={locked || navigationPending} onClick={() => cancelTerritorySwitch(switchRequest)}>Hier bleiben</button></div>}
-        {territory && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
+        {territory && !journal && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
       </section>
     </div>
     {nav}
@@ -777,9 +820,54 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
 
         <div className={styles.actions}><button type="button" className={styles.button} onClick={exportKml} disabled={!territory.boundary && !territory.facilities.length && !territory.observations.length}><AppIcon name="download" size={18} />Für Google Earth exportieren</button><a className={`${styles.button} ${styles.secondary}`} href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer">Google Earth öffnen</a></div><p>In Google Earth die KML in ein gespeichertes Projekt importieren und die Revierebene eingeschaltet lassen. Die Grenzlinie ist im Export standardmässig sichtbar und kräftig hervorgehoben. Google Earth verwaltet seine eigenen Sichtbarkeitseinstellungen. Änderungen dort werden erst durch erneuten Import in Jagdlatein übernommen. Termine werden separat als Planungs- oder Kalenderdateien gesichert.</p>
       </section><section className={styles.card}><h2>Amtliche Reviergrenzen</h2><p>{coverage?.boundary?.description || 'Für diese Region sind noch keine amtlichen Reviergrenzen in Jagdlatein eingebunden. Eigene Einzeichnungen bleiben als solche gekennzeichnet.'}</p><p>Eine flächendeckende amtliche DACH-Revierkarte ist noch nicht verfügbar.</p></section>{sourceNotes}</details></>}
-      {territory && selection.view === 'einrichtungen' && <>{sharedPinEditor}<section className={styles.card}><h2>Einrichtungen und Sichtungen</h2>
-        {territory.observations.length > 0 && <><div className={styles.actions}><button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked || navigationPending || mapChoicePending} onClick={exportObservations}><AppIcon name="download" size={18} />Sichtungen herunterladen</button></div><p className={styles.muted}>CSV-Tabelle mit Art, Anzahl, UTC-Zeit, genauen Sichtungsorten und Notizen. Formelähnliche Texte erhalten die Kennzeichnung «Text: ».</p></>}
-        <ul className={styles.list}>{[['facility', territory.facilities], ['observation', territory.observations]].flatMap(([kind, entries]) => entries.map(entry => <li key={`${kind}-${entry.id}`}><div className={styles.itemTitle}><AppIcon name={kind === 'facility' ? getRevierFacilityIcon(entry.type) : 'eye'} size={22} />{kind === 'facility' ? entry.name : <><RevierObservationSpeciesLabel label={entry.species} portrait={matchObservationSpecies(entry.species)} isCurrent={() => observationSpeciesCurrent(entry)} />{` · ${entry.count}`}</>}</div><p className={styles.muted}>{kind === 'facility' ? facilityNames[entry.type] : localDate(entry.observedAt)} · Breite, Länge: {entry.position[1]}, {entry.position[0]}</p>{entry.note && <p>{entry.note}</p>}<RevierCoordinateCopy record={entry} scopeKey={boundaryOrigin} showCoordinates={false} disabled={locked || navigationPending || mapChoicePending} isCurrent={() => coordinateCopyCurrent(kind, entry)} buttonClassName={`${styles.button} ${styles.secondary}`} actionsClassName={styles.actions} textClassName={styles.muted} /><div className={styles.actions}><button className={`${styles.button} ${styles.secondary}`} type="button" disabled={locked} onClick={() => editPin(kind, entry)}>Bearbeiten</button><button className={`${styles.button} ${styles.danger}`} type="button" disabled={locked} onClick={() => removePin(kind, entry)}>Aus Entwurf entfernen</button></div></li>))}</ul>{!territory.facilities.length && !territory.observations.length && <p>Noch keine eigenen Einträge vorhanden.</p>}<p className={styles.muted}>Sichtungen sind eigene Beobachtungen, keine gesicherte Bestandszählung. Ein Einrichtungseintrag bestätigt keinen sicheren baulichen Zustand.</p></section></>}
+      {territory && selection.view === 'einrichtungen' && <section className={styles.journal} aria-labelledby="journal-title">
+        <div className={styles.journalTitle}>
+          <h2 id="journal-title">Reviertagebuch</h2>
+          <Link href={destination('karte')} onClick={retainManualInput} shallow scroll={false}><AppIcon name="compass" size={18} /> Karte</Link>
+        </div>
+        <details className={styles.manualEntry} ref={journalEditor} key={territory.id}>
+          <summary>{pin.manualChanged ? 'Offenen Eintrag fortsetzen' : editingPin ? 'Eintrag bearbeiten' : 'Mit Koordinaten eintragen'}</summary>
+          {sharedPinEditor}
+        </details>
+        {journal.controls}
+        {!territory.facilities.length && !territory.observations.length &&
+          <p>Noch keine eigenen Einträge vorhanden. Tippe auf der Karte auf «Neu», um eine Einrichtung oder Sichtung zu markieren.</p>}
+        <ul className={styles.list} aria-label="Einrichtungen und Sichtungen">
+          {journal.rows.map(({ kind, record: entry }) => {
+            const facility = kind === 'facility';
+            const label = facility ? entry.name : entry.species;
+            return <li key={`${kind}-${entry.id}`} className={styles.journalRow}>
+              <div className={styles.itemTitle}>
+                <AppIcon name={facility ? getRevierFacilityIcon(entry.type) : 'eye'} size={22} />
+                {facility ? entry.name : <><RevierObservationSpeciesLabel label={entry.species}
+                  portrait={matchObservationSpecies(entry.species)}
+                  isCurrent={() => journal.current() && observationSpeciesCurrent(entry) && !hasManualInput()} />{` · ${entry.count}`}</>}
+              </div>
+              {facility ? entry.name !== facilityNames[entry.type] && <span className={styles.muted}>{facilityNames[entry.type]}</span>
+                : <time className={styles.muted} dateTime={entry.observedAt}>{localDate(entry.observedAt)}</time>}
+              {entry.note && <p>{entry.note}</p>}
+              <div className={styles.rowTools}>
+                <button type="button" className={styles.journalEdit} disabled={journalLocked}
+                  aria-label={`${label} bearbeiten`} onClick={() => { if (journal.current() && !retainManualInput()) editPin(kind, entry); }}>Bearbeiten</button>
+                <details><summary>Ort &amp; Optionen</summary>
+                  <p className={styles.muted}>Breite, Länge: {entry.position[1]}, {entry.position[0]}</p>
+                  <RevierCoordinateCopy record={entry} scopeKey={boundaryOrigin} showCoordinates={false}
+                    disabled={journalLocked} isCurrent={() => journal.current() && coordinateCopyCurrent(kind, entry)}
+                    buttonClassName={`${styles.button} ${styles.secondary}`} actionsClassName={styles.actions} textClassName={styles.muted} />
+                  <button className={`${styles.button} ${styles.danger}`} type="button" disabled={journalLocked}
+                    onClick={() => { if (journal.current() && !(editingPin === entry.id && pinKind === kind && retainManualInput())) removePin(kind, entry); }}>Aus Entwurf entfernen</button>
+                </details>
+              </div>
+            </li>;
+          })}
+        </ul>
+        {territory.observations.length > 0 && <div className={styles.journalExport}>
+          <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={journalLocked}
+            onClick={exportObservations}><AppIcon name="download" size={18} />Sichtungen herunterladen</button>
+          <p className={styles.muted}>Die CSV enthält alle Sichtungen dieses Reviers, auch ausgeblendete. Sie enthält Art, Anzahl, UTC-Zeit, genaue Orte und Notizen. Formelähnliche Texte sind mit «Text: » markiert.</p>
+        </div>}
+        <p className={styles.muted}>Sichtungen sind eigene Beobachtungen, keine gesicherte Bestandszählung. Ein Einrichtungseintrag bestätigt keinen sicheren baulichen Zustand.</p>
+      </section>}
       {territory && selection.view === 'wissen' && <section className={styles.card}><h2>Wissen für dein Revier</h2><p>Deine Revierregion führt zum passenden regionalen Recht. Gemeinsames Naturwissen bleibt länderübergreifend verknüpft.</p><div className={styles.learning}>{[
         [examProfileLawHref(territory), 'Recht', `${details?.region.name} · regionale Originalquellen`, 'law'],
         ['/lernen/wildjahr', 'Wildjahr', 'Arten und Jahresverlauf', 'calendar'], ['/wildkunde', 'Wildarten', 'Merkmale und Biologie', 'deer'],

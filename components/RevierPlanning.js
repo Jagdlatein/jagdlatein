@@ -1,11 +1,52 @@
-import { useEffect, useRef, useState } from "react";
-import { createRevierPlan, normalizeRevierPlan, parseRevierPlan, serializeRevierPlan, exportRevierPlanCalendar, REVIER_PLAN_MAX_BYTES } from "../lib/revier-planning";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createRevierPlan, normalizeRevierPlan, parseRevierPlan, serializeRevierPlan, exportRevierPlanCalendar, localRevierTimeToUtc, REVIER_PLAN_MAX_BYTES } from "../lib/revier-planning";
 import styles from "../styles/RevierPlanning.module.css";
 
 const alwaysCurrent = () => true;
 function plannerAddress() {
   if (typeof window === "undefined") return null;
   try { const location = window.location; return location ? `${location.pathname}${location.search}${location.hash}` : undefined; } catch { return undefined; }
+}
+
+function PlanNotice({ plans, territoryId, isCurrent }) {
+  const [now, setNow] = useState(null);
+  const schedule = useMemo(() => plans.flatMap(plan => {
+    if (plan.territoryId !== territoryId || !plan.startsAt) return [];
+    const start = Date.parse(localRevierTimeToUtc(plan.startsAt));
+    // A start without an end can be announced, but has no known duration.
+    const end = plan.endsAt ? Date.parse(localRevierTimeToUtc(plan.endsAt)) : start;
+    return [{ plan, start, end }];
+  }).sort((a, b) => a.start - b.start), [plans, territoryId]);
+
+  useEffect(() => {
+    if (!schedule.length) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [schedule, isCurrent]);
+  const item = now !== null && isCurrent() ? schedule.find(entry => entry.end > now) : null;
+  const running = item && item.start <= now;
+  const boundary = item && (running ? item.end : item.start);
+  useEffect(() => {
+    if (!boundary) return;
+    const delay = Math.max(0, Math.min(boundary - Date.now(), 3600000));
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [boundary, now]);
+
+  if (!item) return null;
+  const { title, startsAt, endsAt, meeting } = item.plan;
+  const date = value => value.slice(0, 10).split("-").reverse().join(".");
+  return <p className={styles.intro} style={{ overflowWrap: "anywhere" }}>
+    <strong>{running ? "Läuft jetzt" : "Nächster Termin"}</strong> · {title} · <time dateTime={startsAt}>{date(startsAt)}, {startsAt.slice(11)}</time>
+    {endsAt && <> bis <time dateTime={endsAt}>{date(endsAt) !== date(startsAt) && `${date(endsAt)}, `}{endsAt.slice(11)}</time></>} Uhr
+    {meeting && <> · Treffpunkt {meeting}</>}
+  </p>;
 }
 
 function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan, onRemovePlan }) {
@@ -92,6 +133,7 @@ function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan
   return <section className={styles.panel} aria-labelledby="revier-planning-title" data-account-scope={accountKey ? "confirmed" : "pending"}>
     <h2 id="revier-planning-title">Drückjagd planen</h2>
     <p className={styles.intro}>Termin, Treffpunkt und Aufgaben für <strong>{territory.name}</strong> zusammenstellen. {onSavePlan ? "Termine zuerst zum Revierentwurf übernehmen und anschliessend im Konto speichern." : "Dein Entwurf bleibt bis zum Verlassen dieser Ansicht im Arbeitsspeicher. Zum Aufbewahren als Datei herunterladen."}</p>
+    <PlanNotice plans={savedPlans} territoryId={territory.id} isCurrent={isCurrent} />
     {onSavePlan && <label className={styles.field}>Reviertermine<select aria-label="Reviertermin auswählen" value={savedPlans.some(plan => plan.id === draft.id) ? draft.id : ""} onChange={choosePlan}><option value="">Neuer Termin</option>{savedPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.title}{plan.startsAt ? ` · ${plan.startsAt.slice(0, 10)}` : ""}</option>)}</select></label>}
     <div className={styles.grid}>{fields.map(([field, label, type, maxLength]) => <label className={`${styles.field} ${field === "notes" ? styles.wide : ""}`} key={field} htmlFor={`revier-plan-${field}`}>
       {label}{type === "textarea" ? <textarea id={`revier-plan-${field}`} value={draft[field]} maxLength={maxLength} rows={3} onChange={event => change(field, event)} /> : <input id={`revier-plan-${field}`} type={type} value={draft[field]} maxLength={maxLength} onChange={event => change(field, event)} />}

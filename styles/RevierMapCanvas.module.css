@@ -392,3 +392,13 @@
 }
 
 .screenReader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0}@media(max-width:899px){.workspace[data-map-panel-open=true] .mapCredits{visibility:hidden;pointer-events:none}}
+
+.selection [data-revier-pin-actions]:has([data-revier-sighting-here]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.selection [data-revier-pin-actions] button[data-revier-sighting-here] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  padding-inline: 8px;
+  color: white;
+  background: #195746;
+}
+.selection [data-revier-pin-actions]:has([data-revier-sighting-here]) button[aria-label$=" verschieben"] { background: #edf3e9; color: #204e3f; }

@@ -40,10 +40,13 @@ import { normalizeRevierMapBoundaries } from '../lib/revier-map-boundaries';
 import { fitRevierMapView, fitRevierMapPoints, fitRevierMapOverview, clampRevierMapView, normalizeRevierMapViewport, getVisibleRevierTiles,
   fitRevierMapBounds, revierMapBoundsVisible, rotateRevierMapPixel, createRevierMapProjector, revierMapViewportToPoint, panRevierMapView, zoomRevierMapView } from '../lib/revier-map-view';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
+import { NearbySightings } from './RevierJournal';
 import styles from '../styles/RevierMapCanvas.module.css';
 import windRoseStyles from '../styles/RevierWindRose.module.css';
 
 const alwaysCurrent = () => true;
+const validEntryPosition = point => Array.isArray(point) && point.length === 2 &&
+  Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
 const validAccount = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const browserPath = () => typeof window === 'undefined' ? null : window.location ? window.location.pathname + window.location.search + window.location.hash : null;
 const placementModes = Object.freeze([
@@ -175,7 +178,6 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const measurement = useMemo(() => measure?.points.length ? { points: measure.points } : null, [measure?.points]);
   const measuredDistance = measure?.points.length === 2 ? getRevierMapDistance(measure.points[0], measure.points[1]) : null;
   const measuredLabel = measuredDistance === null ? '' : formatRevierMapDistance(measuredDistance);
-  const createAction = useRef(onCreateAt); createAction.current = onCreateAt;
   const sketchOwner = useRef(null), sketchSignature = [origin, disabled, externalPanelOpen];
   if (!sketchOwner.current || sketchSignature.some((value, index) => !Object.is(value, sketchOwner.current.signature[index]))) sketchOwner.current = { signature: sketchSignature };
   const sketchScope = sketchOwner.current;
@@ -870,7 +872,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (move && move.owner !== pinScope && active() && stateRef.current.placingIntent === move)
       update(previous => ({ ...previous, placing: false, placeError: false }));
   }, [pinScope, move]);
-  const entryCallbacks = { onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation };
+  const entryCallbacks = { onCreateAt, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation };
   const latestEntryCallbacks = useRef(entryCallbacks); latestEntryCallbacks.current = entryCallbacks;
   function entrySelectionCurrent(expectedChoice = choiceVersion) {
     return active() && entryOwner.current === entryScope && choice.current === expectedChoice && cameraIdentity.current === cameraToken &&
@@ -892,20 +894,27 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (!request || !entryActionCurrent(request.kind, request.record) || stateRef.current.facilityAction !== request) return;
     update(previous => ({ ...previous, facilityAction: null }));
   }
-  async function runEntryAction(kind, record, remove = false, request = null) {
-    const key = entryCallbackKey(kind, remove), callback = entryCallbacks[key];
+  async function runEntryAction(kind, record, action = 'edit', request = null) {
+    const remove = action === 'remove', observe = action === 'observe';
+    const key = observe ? 'onCreateAt' : entryCallbackKey(kind, remove), callback = entryCallbacks[key];
     if (!entryActionCurrent(kind, record) || typeof callback !== 'function' || latestEntryCallbacks.current[key] !== callback ||
         remove && (!request || request.kind !== kind || request.record !== record || stateRef.current.facilityAction !== request || !request.confirm)) return;
+    if (observe) {
+      const current = stateRef.current.facilityAction;
+      if (kind !== 'facility' || !validEntryPosition(record.position) || entryRequest?.confirm ||
+          current?.owner === entryScope && current.confirm) return;
+    }
     const job = {}; operation.current = job;
     update(previous => ({ ...previous, view: previous.view || view, pending: true, facilityAction: request ? { ...request, error: '' } : null }));
     const jobChoice = choice.current;
     const currentJob = () => entrySelectionCurrent(jobChoice) && operation.current === job && latestEntryCallbacks.current[key] === callback;
     const failed = () => {
       if (currentJob()) update(previous => ({ ...previous, facilityAction: { owner: entryScope, kind, record, confirm: remove,
-        error: `Die ${kind === 'facility' ? 'Einrichtung' : 'Sichtung'} konnte nicht ${remove ? 'entfernt' : 'geöffnet'} werden. Bitte erneut versuchen.` } }));
+        error: `Die ${kind === 'facility' && !observe ? 'Einrichtung' : 'Sichtung'} konnte nicht ${remove ? 'entfernt' : 'geöffnet'} werden. Bitte erneut versuchen.` } }));
     };
     try {
-      let accepted = callback(record);
+      // A group marker's display position belongs to its first record only.
+      let accepted = observe ? callback([...record.position], { kind: 'observation' }, record) : callback(record);
       if (accepted && typeof accepted.then === 'function') accepted = await accepted;
       if (accepted === false) failed();
       else if (currentJob()) update(previous => ({ ...previous, selected: null }));
@@ -945,8 +954,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (selectionPreview || !active() || operation.current || stateRef.current.pending || pinOwner.current !== pinScope ||
         choice.current !== choiceVersion || cameraIdentity.current !== cameraToken || typeof moveAction.current !== 'function' ||
         !(kind === 'facility' ? territory.facilities : territory.observations).includes(record) ||
-        !Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) ||
-        Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
+        !validEntryPosition(position)) return;
     const job = {}; operation.current = job;
     let accepted = false;
     try { accepted = moveAction.current(kind, record, [...position]) === true; }
@@ -1046,13 +1054,13 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       if (move.owner === pinScope && placingCurrent()) commitMove(move.kind, move.record, position);
       return;
     }
-    if (!placingCurrent() || operation.current || stateRef.current.pending || typeof onCreateAt !== 'function' || createAction.current !== onCreateAt ||
-        !Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90) return;
+    if (!placingCurrent() || operation.current || stateRef.current.pending || typeof onCreateAt !== 'function' ||
+        latestEntryCallbacks.current.onCreateAt !== onCreateAt || !validEntryPosition(position)) return;
     const point = [...position], intent = placingIntent;
     const options = intent.mode === 'observation' ? { kind: 'observation' } : intent.mode === 'wildkamera' ? { kind: 'facility', type: 'wildkamera' } : null;
     const ticket = {}; operation.current = ticket; update(previous => ({ ...previous, pending: true, placeError: false }));
     const jobChoice = choice.current;
-    const currentJob = () => placingCurrent(intent, jobChoice) && operation.current === ticket && createAction.current === onCreateAt;
+    const currentJob = () => placingCurrent(intent, jobChoice) && operation.current === ticket && latestEntryCallbacks.current.onCreateAt === onCreateAt;
     try {
       const accepted = await (options ? onCreateAt(point, options) : onCreateAt(point));
       if (currentJob()) update(previous => ({ ...previous, placing: accepted === false, placeError: accepted === false,
@@ -1342,22 +1350,26 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         const label = kind === 'facility' ? `Einrichtung ${record.name}` : `Sichtung ${record.species}`;
         const canEdit = typeof entryCallbacks[entryCallbackKey(kind, false)] === 'function';
         const canRemove = typeof entryCallbacks[entryCallbackKey(kind, true)] === 'function';
+        const canObserve = kind === 'facility' && typeof onCreateAt === 'function' && validEntryPosition(record.position);
         const request = entryRequest?.kind === kind && entryRequest.record === record ? entryRequest : null;
         return <article key={`${kind}:${record.id}`}>
         <strong>{kind === 'facility' ? record.name : <><RevierObservationSpeciesLabel label={record.species} portrait={typeof observationSpeciesMatcher === 'function' ? observationSpeciesMatcher(record.species) : null} isCurrent={() => entryActionCurrent('observation', record) && isObservationSpeciesCurrent(record) === true} />{` · ${record.count}`}</>}</strong>
         {kind === 'facility' ? record.name !== facilityLabels[record.type] && <small>{facilityLabels[record.type]}</small> : <small>Eigene Sichtung</small>}
         {kind === 'observation' && <small>{observedTime ? <time dateTime={record.observedAt}>{observedTime}</time> : 'Zeitpunkt nicht verfügbar'}</small>}
-        {(canEdit || canRemove || onMoveEntry || request) && <>
+        {(canObserve || canEdit || canRemove || onMoveEntry || request) && <>
           <div className={styles.entryActions} data-revier-pin-actions="">
+            {canObserve && <button type="button" data-revier-sighting-here="" aria-label={`Sichtung hier eintragen · ${label}`} disabled={disabled || visible.pending || !!entryRequest?.confirm} onClick={() => void runEntryAction(kind, record, 'observe')}><AppIcon name="eye" size={19} />Sichtung hier eintragen</button>}
             {typeof onMoveEntry === 'function' && <button type="button" aria-label={`${label} verschieben`} disabled={disabled || visible.pending || !!entryRequest?.confirm} onClick={() => beginMove(kind, record)}><Glyph name="move" size={19} />Verschieben</button>}
             {canEdit && <button type="button" aria-label={`${label} bearbeiten`} disabled={disabled || visible.pending} onClick={() => void runEntryAction(kind, record)}><Glyph name="draw" size={18} />Bearbeiten</button>}
             {canRemove && <button type="button" aria-label={`${label} entfernen`} disabled={disabled || visible.pending} onClick={() => requestEntryRemoval(kind, record)}><Glyph name="trash" size={18} />Entfernen</button>}
           </div>
           {request && <div className={styles.entryConfirmation}>
-            {request.confirm && <><p>Diese {kind === 'facility' ? 'Einrichtung' : 'Sichtung'} entfernen?</p><small>Die Änderung wird erst mit dem Speichern im Konto gesichert.</small><div className={styles.entryActions}><button type="button" disabled={disabled || visible.pending || !canRemove} onClick={() => void runEntryAction(kind, record, true, request)}>Entfernen bestätigen</button><button type="button" disabled={disabled || visible.pending} onClick={() => keepEntry(request)}>Behalten</button></div></>}
+            {request.confirm && <><p>Diese {kind === 'facility' ? 'Einrichtung' : 'Sichtung'} entfernen?</p><small>Die Änderung wird erst mit dem Speichern im Konto gesichert.</small><div className={styles.entryActions}><button type="button" disabled={disabled || visible.pending || !canRemove} onClick={() => void runEntryAction(kind, record, 'remove', request)}>Entfernen bestätigen</button><button type="button" disabled={disabled || visible.pending} onClick={() => keepEntry(request)}>Behalten</button></div></>}
             {request.error && <p role="alert">{request.error}</p>}
           </div>}
         </>}
+        {kind === 'facility' && visible.observations && territory.observations.length > 0 &&
+          <NearbySightings position={record.position} observations={territory.observations} displayTime={observationDisplayTime} />}
         <details className={styles.pinDetails}>
           <summary>{record.note ? 'Notiz & Details' : 'Details'}</summary>
           {record.note && <p>{record.note}</p>}
