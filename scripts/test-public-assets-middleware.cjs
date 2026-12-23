@@ -198,3 +198,17 @@ for (const relative of ['account', 'community', 'lernen/offline', 'lernen/suche'
   const response = await load(`app/api/${relative}/route.js`).GET(request(`/api/${relative}`));
   assert.equal(response.status, 401); assert.match(response.headers.get('cache-control'), /no-store/);
 });
+
+test('The SunCalc notice matches the installed distribution and is public only at the exact path', async () => {
+  const route = '/licenses/suncalc.txt';
+  const file = relative => fs.readFileSync(path.join(root, relative), 'utf8').replace(/\r\n/g, '\n').trim();
+  assert.equal(file('public' + route), file('node_modules/suncalc/LICENSE'));
+  const notice = await middleware(request(route));
+  assert.equal(notice.headers.get('x-middleware-next'), '1');
+  assert.equal(notice.headers.get('location'), null);
+  for (const other of ['/licenses', '/licenses/suncalc.txt.bak', '/licenses/suncalc.txt/private', '/licenses/other.txt', '/mein-revier']) {
+    const response = await middleware(request(other));
+    assert.equal(response.headers.get('x-middleware-next'), null, other);
+    assert.equal(new URL(response.headers.get('location')).pathname, other === '/mein-revier' ? '/login' : '/preise');
+  }
+});
