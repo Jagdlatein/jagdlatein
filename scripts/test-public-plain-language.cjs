@@ -85,9 +85,19 @@ test('Public app page separates exam practice and map use without changing its s
   assert.match(features.textContent, /Kanton.*Bundesland.*Tierstimmen.*Beobachtungen/);
   const map = [...main.querySelectorAll('#vorschau figcaption')].find(s => s.querySelector('strong').textContent === 'Mein Revier');
   assert.match(map.textContent, /Hochsitze.*Sichtungen.*Karte/);
-  const profiles = main.querySelectorAll('nav[aria-label="Jagdlatein folgen"] a');
-  assert.deepEqual([...profiles].map(a => a.getAttribute('href')), ['https://www.facebook.com/share/1FRELdRuAP/', 'https://instagram.com/jagdlatein']);
+  const social = main.querySelector('header nav[aria-label="Jagdlatein folgen"]');
+  assert.ok(social.compareDocumentPosition(main.querySelector('#app-title')) & social.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(main.querySelectorAll('nav[aria-label="Jagdlatein folgen"]').length, 1);
+  const profiles = social.querySelectorAll('a');
+  assert.deepEqual([...profiles].map(a => a.textContent.trim()), ['WhatsApp', 'Facebook', 'Instagram']);
+  assert.deepEqual([...profiles].map(a => a.getAttribute('href')), [
+    'https://whatsapp.com/channel/0029VbBQe6jD8SDpuh6q2y2v',
+    'https://www.facebook.com/share/1FRELdRuAP/',
+    'https://instagram.com/jagdlatein',
+  ]);
   for (const link of profiles) {
+    assert.equal(main.querySelectorAll('a[href="' + link.getAttribute('href') + '"]').length, 1);
+    assert.equal(link.getAttribute('aria-label'), 'Jagdlatein auf ' + link.textContent.trim());
     assert.equal(link.target, '_blank');
     assert.ok(link.relList.contains('noreferrer') && link.relList.contains('noopener'));
     assert.ok(link.querySelector('svg'));

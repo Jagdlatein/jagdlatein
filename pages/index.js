@@ -229,25 +229,6 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
         </div>}
 
         <nav className={home.social} aria-label="Jagdlatein folgen">
-          <a
-            href="https://whatsapp.com/channel/0029VbBQe6jD8SDpuh6q2y2v"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={home.iconButton}
-            aria-label="Jagdlatein auf WhatsApp"
-          >
-            <svg
-              width="26"
-              height="26"
-              viewBox="0 0 24 24"
-              fill="#111"
-              aria-hidden="true"
-            >
-              <path d="M12 2C6.5 2 2 6.3 2 11.7c0 2.1.7 4 2 5.6L2 22l4.9-1.9c1.5.8 3.2 1.2 5 1.2 5.5 0 10-4.3 10-9.7S17.5 2 12 2zm4.6 13.8c-.2.6-1.1 1.1-1.5 1.2-.4.1-.9.1-1.5-.1-.3-.1-.7-.2-1.2-.5-2.1-1-3.4-2.8-3.6-3-.2-.3-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .4.3.1.3.5 1.3.6 1.4.1.1.1.2 0 .4-.1.2-.2.3-.3.5-.1.1-.2.2-.3.3-.1.1-.2.2-.1.4.1.2.5.8 1.1 1.3.8.7 1.4.9 1.6 1 .2.1.3.1.4 0 .1-.1.5-.6.6-.8.1-.2.3-.2.4-.1.2.1 1.3.6 1.5.7.2.1.3.1.4.2.1.1.1.6-.1 1.2z" />
-            </svg>
-            WhatsApp
-          </a>
-
           <SocialProfiles className={home.iconButton} />
         </nav>
 

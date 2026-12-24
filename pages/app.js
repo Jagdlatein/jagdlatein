@@ -191,6 +191,9 @@ export default function AppDownload() {
               Jagdlatein
             </a>
             <ShareLink />
+            <nav aria-label="Jagdlatein folgen" className={styles.social}>
+              <SocialProfiles />
+            </nav>
           </header>
           <div className={styles.intro}>
             <span className={styles.eyebrow}>Schweiz · Österreich · Deutschland</span>
@@ -256,9 +259,6 @@ export default function AppDownload() {
           </figure>
         </section>
         <footer className={styles.foot}>
-          <nav aria-label="Jagdlatein folgen" className={styles.social}>
-            <SocialProfiles />
-          </nav>
           <nav aria-label="Informationen">
             <a href="/hilfe">Hilfe</a>
             <a href="/impressum">Impressum</a>
