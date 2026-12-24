@@ -31,9 +31,6 @@
 .moreLinks a:hover, .moreLinks a[aria-current] { background: #f3e5bd; }
 .moreLinks a:focus-visible { outline: 3px solid #aa812b; outline-offset: 2px; }
 .pageMenu:empty { display: none; }
-.chatLauncher { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-bottom-inset, 0px) + max(16px, env(safe-area-inset-bottom, 0px))); display: grid; place-items: center; width: 58px; height: 58px; border: 2px solid #fffaf0; border-radius: 50%; overflow: hidden; background: #f3e5bd; box-shadow: 0 4px 16px #3e321b55; }
-.chatLauncher img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.chatLauncher:hover, .chatLauncher:focus-visible { outline: 3px solid #aa812b; outline-offset: 2px; }
 .nav.revierNav { left:0; right:0; bottom:var(--navigation-bottom-inset, 0px); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; max-width:none; padding:6px max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px)); border:0; border-top:1px solid #dbe7df; border-radius:0; background:#fffffff7; box-shadow:0 -5px 22px #143c3214; }
 .revierNav .button { --icon-accent:currentColor; flex-direction:column; gap:5px; min-height:58px; padding:8px 3px; border-radius:13px; color:#4d6c5e; font-size:clamp(12px,3.2vw,15px); font-weight:650; white-space:normal; }
 .revierNav .button:hover { background:#edf5ef; }
@@ -45,38 +42,21 @@
 .revierNav .moreLinks a { color:#315c47; }
 .revierNav .moreLinks a:hover,.revierNav .moreLinks a[aria-current] { background:#e9f3ec; }
 .revierNav .moreLinks .menuBack { width:100%; flex-direction:row; justify-content:flex-start; min-height:52px; gap:12px; padding:12px; font-size:18px; border-radius:10px; }
-.revierNav .chatLauncher { left:max(16px,env(safe-area-inset-left,0px)); right:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 12px); border-color:#fff; }
-.revierNav.mapNav .chatLauncher { top:auto; bottom:calc(var(--navigation-panel-bottom,90px) + 58px); left:12px; width:44px; height:44px; }
-:global(body:has([data-revier-map][data-map-google="true"])) .revierNav.mapNav .chatLauncher { bottom:calc(var(--navigation-panel-bottom,90px) + 108px); }
-:global(body:has([data-revier-map][data-map-permission-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
-:global(body:has([data-revier-map][data-map-panel-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
-:global(body:has([data-revier-keyboard])) .revierNav .chatLauncher { visibility:hidden; pointer-events:none; }
-:global(body:has([data-revier-placement-mode], [data-revier-map-measure], [data-map-sketch-open="true"])) .revierNav.mapNav .chatLauncher { visibility:hidden; pointer-events:none; }
-:global(body:has([data-revier-search-open="true"])) .revierNav .chatLauncher { visibility:hidden; pointer-events:none; }
 @media (max-width: 620px) {
-  .chatLauncher { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-panel-bottom, 90px) + 4px); }
   .nav { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-bottom-inset, 0px) + max(8px, env(safe-area-inset-bottom, 0px))); max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 5px; border-radius: 16px; }
   .more > summary { width: 100%; }
   .button { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 17px; min-height: 64px; white-space: normal; }
-  /* Keep the last category accessible beside the chat on the app home. */
-  :global(main[data-home-platform="app"]) ~ .nav { grid-template-columns: repeat(4, minmax(0, 1fr)) 48px; }
   :global(main[data-home-platform="app"]) ~ .nav .button { font-size: clamp(.8125rem, 3.8vw, 1rem); min-height: 56px; overflow-wrap: anywhere; }
-  :global(main[data-home-platform="app"]) ~ .nav .chatLauncher { position: static; place-self: center; width: 44px; height: 44px; box-shadow: 0 2px 6px #3e321b33; }
   .desktopLabel { display: none; }
   .mobileLabel { display: inline; }
 }
 @media (max-width: 380px) { .nav { gap: 1px; padding: 4px; } .button { padding: 7px 1px; } }
 @media print { .nav { display: none; } }
 
-/* Keep the chat in the navigation, off the map and its provider credits. */
 :global(body:has([data-revier-map][data-field-dock=true])) .nav.revierNav.mapNav {
-  grid-template-columns:repeat(5,minmax(0,1fr)) 46px;
   padding:3px max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
 }
 :global(body:has([data-revier-map][data-field-dock=true])) .revierNav.mapNav .button {
   min-height:48px;padding:3px 0;gap:2px;font-size:clamp(11px,3.1vw,14px);
-}
-:global(body:has([data-revier-map][data-field-dock=true])) .revierNav.mapNav .chatLauncher {
-  position:static;place-self:center;width:44px;height:44px;box-sizing:border-box;box-shadow:none;
 }
 :global(body:has([data-revier-map][data-field-focus=true])) .nav.revierNav.mapNav {display:none}

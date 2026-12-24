@@ -59,6 +59,15 @@ export default function AppIcon({ name = "book", size = 24, className, style }) 
     download: <><path d="M4 16v5h16v-5" /><path stroke={accent} d="M12 3v12m-5-5 5 5 5-5" /></>,
     video: <><rect x="2" y="5" width="14" height="14" rx="2" /><path stroke={accent} d="m16 10 6-4v12l-6-4Z" /></>,
     cube: <><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10v10M3 7l9 5 9-5" /><path stroke={accent} d="m7 4 9 5v5" /></>,
+    feather: <><path d="M6 18v-6l8-8a4.25 4.25 0 0 1 6 6l-2 2h-4l2 2-4 4Z" /><path stroke={accent} d="M3 21 16 8" /></>,
+    dna: <><path d="M6 2c0 10 12 10 12 20M18 2C18 12 6 12 6 22" /><path stroke={accent} d="M7 5h10M9 9h6m-6 6h6m-8 4h10" /></>,
+    lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M7 10V7a5 5 0 0 1 10 0v3" /><path stroke={accent} d="M12 14v3" /></>,
+    waves: <><path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 17q2.5-3 5 0t5 0 5 0 5 0" /><path stroke={accent} d="M2 12q2.5-3 5 0t5 0 5 0 5 0" /></>,
+    bug: <><path d="M6 14a6 6 0 0 1 12 0v1a6 6 0 0 1-12 0ZM9 9V7a3 3 0 0 1 6 0v2m-5-4L8 2m6 3 2-3M7 11 4 8m13 3 3-3M6 14H2m16 0h4M7 18l-3 3m13-3 3 3" /><path stroke={accent} d="M12 12v9" /></>,
+    droplet: <><path d="M12 2C9 7 5 10 5 14a7 7 0 0 0 14 0c0-4-4-7-7-12Z" /><path stroke={accent} d="M9 14a3 3 0 0 0 3 3" /></>,
+    sprout: <><path d="M12 16C6 16 3 13 3 8c6 0 9 3 9 8Zm0-4c0-6 3-9 9-9 0 6-3 9-9 9Z" /><path stroke={accent} d="M12 12v9m-6 0h12" /></>,
+    mushroom: <><path d="M3 13a9 9 0 0 1 18 0Zm7 0-1 6q0 2 3 2t3-2l-1-6" /><path stroke={accent} d="M8 10h.01M12 7h.01M16 10h.01" /></>,
+    bolt: <><path d="m14 2-11 12h8l-1 8 11-12h-8Z" /><path stroke={accent} d="m11 14-1 8 11-12" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={className} style={style}>{shapes[icon] || shapes.book}</svg>;
 }

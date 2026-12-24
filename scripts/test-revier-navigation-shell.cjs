@@ -44,15 +44,17 @@ async function fixture(t,{url='/mein-revier',ready=true,strict=true,consumeInvit
   };
 }
 
-test('One exact-route dock has four Revier choices, one shared menu and one persistent logo',async t=>{
+test('One exact-route dock has four Revier choices and one shared menu with a text link to chat',async t=>{
   const h=await fixture(t);assert.equal(h.document.querySelectorAll('nav[aria-label="Seitennavigation"]').length,1);
   assert.ok(h.nav().hasAttribute('data-revier-navigation'));
   assert.ok(h.nav().classList.contains('mapNav'));
-  assert.deepEqual([...h.nav().children].filter(n=>!n.matches('[aria-label="Jagdlatein-Chat öffnen"]')).map(dockWords),['Karte','Einträge','Plan','Gruppe','Menü']);
+  assert.deepEqual([...h.nav().children].map(dockWords),['Karte','Einträge','Plan','Gruppe','Menü']);
   assert.equal(h.dock('Karte').getAttribute('aria-current'),'page');
   assert.equal(h.document.querySelectorAll('#jl-page-menu').length,1);
-  assert.equal(h.document.querySelectorAll('[aria-label="Jagdlatein-Chat öffnen"]').length,1);
-  assert.equal(h.document.querySelector('[aria-label="Jagdlatein-Chat öffnen"]').getAttribute('href'),'/lernen/jagdlatein-chat');
+  const chat=h.nav().querySelectorAll('details a[href="/lernen/jagdlatein-chat"]');
+  assert.equal(chat.length,1);
+  assert.equal(words(chat[0]),'Jagdlatein-Chat');
+  assert.equal(chat[0].childElementCount,0);
   assert.equal(h.document.querySelectorAll('[aria-label="Zurück zur vorherigen Seite"]').length,1);
   assert.ok(h.document.querySelector('a[href="/lernen"]'),'Learning remains reachable in the shared menu');
   assert.equal(h.links.every(link=>link.prefetch===false),true);
@@ -73,7 +75,7 @@ test('View choices preserve query context, remove invitation hash and never sele
   assert.equal(h.dock('Karte').getAttribute('aria-current'),'page');assert.equal(h.dock('Plan').hasAttribute('aria-current'),false);
   assert.doesNotMatch(JSON.stringify(h.pushes),new RegExp(secret));
   await h.route('/mein-revier?revier=wald&q=Spuren&tag=a&tag=b&ansicht=planung');assert.equal(h.dock('Plan').getAttribute('aria-current'),'page');
-  assert.equal(h.nav().classList.contains('mapNav'),false,'Non-map Revier views keep the lower left launcher position');
+  assert.equal(h.nav().classList.contains('mapNav'),false,'Non-map Revier views use the regular Revier dock');
   await h.click('Karte');assert.deepEqual(h.pushes.at(-1).query,{revier:'wald',q:'Spuren',tag:['a','b']});
 });
 test('Unready, mismatched raw address or query cannot expose active selection links',async t=>{
@@ -117,13 +119,11 @@ test('Menu keeps one full-page outlet, Back works and keyboard insets remain eff
   const back=h.nav().querySelector('button[aria-label="Zurück zur vorherigen Seite"]');await React.act(async()=>nativeProps(back).onClick({defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}}));
   assert.equal(h.pushes.at(-1),'/lernen');
 });
-test('Other routes retain the original dock and map-shell styling reserves the right-hand action',async t=>{
+test('Home and Revier navigation use all columns without reserving one for the chat logo',async t=>{
   const h=await fixture(t,{url:'/lernen'});assert.equal(h.nav().hasAttribute('data-revier-navigation'),false);
-  assert.deepEqual([...h.nav().children].filter(n=>!n.matches('[aria-label="Jagdlatein-Chat öffnen"]')).map(dockWords),['Zurück','Lernen','Suche','Menü']);
+  assert.deepEqual([...h.nav().children].map(dockWords),['Zurück','Lernen','Suche','Menü']);
   const css=fs.readFileSync(path.join(projectRoot,'styles/GlobalNavigation.module.css'),'utf8');
-  assert.match(css,/\.nav\.revierNav\s*\{[^}]*grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
-  assert.match(css,/\.revierNav \.chatLauncher\s*\{[^}]*left:max\(16px,env\(safe-area-inset-left,0px\)\)[^}]*right:auto/);
-  assert.match(css,/\.revierNav \.chatLauncher\s*\{[^}]*navigation-panel-bottom/);
-  assert.match(css,/\.revierNav\.mapNav \.chatLauncher\s*\{[^}]*top:auto;[^}]*bottom:calc\(var\(--navigation-panel-bottom,90px\) \+ 58px\)[^}]*width:44px;[^}]*height:44px/);
-  assert.match(css,/:global\(body:has\(\[data-revier-map\]\[data-map-google="true"\]\)\)[^}]*navigation-panel-bottom,90px\) \+ 108px/,'Google keeps its native branding strip unobstructed');
+  assert.match(css,/\.nav\.revierNav\s*\{[^}]*grid-template-columns:repeat\(5,minmax\(0,1fr\)\);/);
+  assert.match(css,/\.nav\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
+  assert.doesNotMatch(css,/\.chatLauncher|(?:data-field-dock|data-home-platform)[^{]*\.nav[^{]*\{[^}]*grid-template-columns/);
 });

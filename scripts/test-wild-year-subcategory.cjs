@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { createLoader, local } = require('./helpers/project-module.cjs');
-const { setup, nodes, text } = require('./helpers/field-reader-fixture.cjs');
+const { setup, text } = require('./helpers/field-reader-fixture.cjs');
 const { JSDOM } = require(process.env.JAGDLATEIN_TEST_DOM || path.join(process.env.TEMP, 'jagdlatein-page-menu-dom/node_modules/jsdom'));
 const React = local('react');
 const { renderToStaticMarkup } = local('react-dom/server');
@@ -92,18 +92,24 @@ test('The shared learning search uses the same Wildjahr title, direct route and 
 
 test('The direct category entry requests normal top scrolling and Wildjahr keeps its ready species view above the month slider', t => {
   const data = getLearningOverviewData('wildkunde');
+  const links = [];
   const direct = createLoader({
-    react: { ...React, useRef: initial => ({ current: initial }), useEffect() {} },
+    'next/link': props => {
+      if (props.href === tool.href) links.push(props);
+      return React.createElement('a', { href: props.href }, props.children);
+    },
     'next/router': { useRouter: () => ({ isReady: true, query: {} }) },
   })('components/LearningTopicTree.js').default;
-  const tree = direct({ category: data.categoryInfo, groups: data.topicGroups, modules: data.modules, entries: data.subcategoryTools });
-  const link = nodes(tree, node => node.props?.href === tool.href)[0];
-  assert.ok(link);
-  assert.equal(text(link), tool.title);
-  assert.equal(link.props.scroll, true, 'Next navigation resets to the destination top');
-  assert.equal(link.props.shallow, undefined);
-  assert.equal(link.props.target, undefined);
-  assert.equal(link.props.onClick, undefined, 'No custom selection handler or extra intermediate view');
+  const html = renderToStaticMarkup(React.createElement(direct, {
+    category: data.categoryInfo, groups: data.topicGroups, modules: data.modules, entries: data.subcategoryTools,
+  }));
+  assert.equal(links.length, 1);
+  const link = links[0];
+  assert.equal(JSDOM.fragment(html).querySelector('a[href="' + tool.href + '"]').textContent, tool.title);
+  assert.equal(link.scroll, true, 'Next navigation resets to the destination top');
+  assert.equal(link.shallow, undefined);
+  assert.equal(link.target, undefined);
+  assert.equal(link.onClick, undefined, 'No custom selection handler or extra intermediate view');
   const h = setup('components/WildYear.js', { art: 'gamswild' }, { ready: false, router: { asPath: `${tool.href}?art=gamswild` }, props: { currentMonth: 10, initialSelection: { slug: 'gamswild', month: 10 } } });
   t.after(() => h.dispose());
   const calls = [];

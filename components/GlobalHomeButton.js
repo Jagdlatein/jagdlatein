@@ -9,13 +9,11 @@ import { PAGE_MENU_OUTLET_ID, PAGE_MENU_ROUTE_ATTRIBUTE } from "./PageMenu";
 import AppUpdateStatus from "./AppUpdateStatus";
 import WebCoursePlatformEntry from "./WebCoursePlatformEntry";
 import { learningCategoryDetails } from "../lib/learning-categories";
-import { siteBranding } from "../lib/brand-config";
 import { getCategoryNavigationKey } from "../lib/category-navigation";
 import { installSingleViewNavigation, setSingleMenuOpen } from "../lib/single-view-navigation";
 import styles from "../styles/GlobalNavigation.module.css";
 
 const HISTORY_KEY = "jl_page_history";
-const CHAT_PATH = "/lernen/jagdlatein-chat";
 const REVIER_DOCK_ITEMS = Object.freeze([
   ["karte", "Karte", "foldedMap"], ["einrichtungen", "Einträge", "journal"],
   ["planung", "Plan", "calendar"], ["gruppe", "Gruppe", "community"],
@@ -65,6 +63,7 @@ export const mainMenuItems = [
   { href: "/quiz-app/leaderboard", title: "Rangliste", icon: "trophy" },
   { href: "/jagdpraxis", title: "Praxisübungen", icon: "practice" },
   { href: "/glossar", title: "Jägersprache A–Z", icon: "book" },
+  { href: "/lernen/jagdlatein-chat", title: "Jagdlatein-Chat" },
   { href: "/community", title: "Community", icon: "community", ariaLabel: "Zur Community" },
   { href: "/news", title: "Jagd-News", icon: "calendar" },
   { href: "/lernen/videos", title: "Jagdvideos", icon: "video" },
@@ -390,17 +389,13 @@ export default function GlobalHomeButton() {
             <summary><AppIcon name="book" size={21} />Kategorien<span aria-hidden="true">›</span></summary>
             <div><Link href="/lernen" prefetch={false} onClick={closeMenu}>Alle Kategorien</Link>
             {learningCategoryDetails.map(category => <Link key={category.slug} href={`/lernen/${category.slug}`} prefetch={false} scroll={false} onClick={closeMenu} aria-current={pathname === `/lernen/${category.slug}` || category.slug === "jagdrecht" && inSection(pathname, "/jagdrecht") ? "page" : undefined}><AppIcon name={category.slug} size={21} />{category.title}</Link>)}</div>
-          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}><AppIcon name={item.icon} size={21} />{item.title}</Link>,
+          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}>{item.icon && <AppIcon name={item.icon} size={21} />}{item.title}</Link>,
           ].filter(Boolean)),
           <WebCoursePlatformEntry key="web-course-platform" onClick={closeMenu} current={pathname === "/online-kurse"} />,
           <AppUpdateStatus key="update-status" offline={pathname === "/lernen/offline-rucksack"} />,
           ]}
         </div>
-      </details>,
-      <Link key="chat" href={pathname === CHAT_PATH ? "#jagdlatein-chat-question" : CHAT_PATH} prefetch={false}
-        className={styles.chatLauncher} aria-label="Jagdlatein-Chat öffnen" title="Jagdlatein-Chat" onClick={closeMenu}>
-        <img src={siteBranding.icon192} width={54} height={54} alt="" />
-      </Link>]}
+      </details>]}
     </nav>
   );
 }

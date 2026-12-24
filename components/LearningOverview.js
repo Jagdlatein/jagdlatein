@@ -7,6 +7,7 @@ import { legalCountries } from "../lib/regional-law-core";
 import { getRecentLearningModules } from "../lib/recent-learning";
 import LearningCategoryMenu from "./LearningCategoryMenu";
 import LearningTopicTree from "./LearningTopicTree";
+import LearningSubcategories from "./LearningSubcategories";
 import LearningSearch from "./LearningSearch";
 import QuizLeagueEntry from "./QuizLeagueEntry";
 import ExamProfileSummary from "./ExamProfileSummary";
@@ -88,7 +89,9 @@ export default function LearningOverview({ data }) {
 
   return <LearningToolLayout title={categoryInfo?.title || "Dein Lernbereich"} description={categoryInfo?.description || "Wissen nach Kategorien entdecken oder direkt nach einem Thema suchen."} icon={categoryInfo?.slug || "book"} category={categoryInfo?.slug} headingOnly stats={[]}>
     {!categoryInfo && <LearningSearch category="all" />}
-    {!categoryInfo && <LearningCategoryMenu counts={categoryCounts} />}
+    {!categoryInfo && <LearningCategoryMenu counts={categoryCounts} renderTopics={slug =>
+      <LearningSubcategories slug={slug} {...data.directory[slug]} overview />
+    } />}
     {hasProfile && <ExamProfileSummary />}
     {recent.length > 0 && <section className={styles.section} aria-labelledby="learning-recent-heading">
       <h2 id="learning-recent-heading">Zuletzt ergänzt</h2>

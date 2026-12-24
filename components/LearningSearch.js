@@ -111,7 +111,7 @@ export default function LearningSearch({ category: initialCategory = "all" }) {
     <h2 id="all-search-title" className={styles.queryLabel}>Suche</h2>
     <form role="search" aria-label="Lernbereich durchsuchen" onSubmit={showResults}>
       <div className={styles.queryRow}>
-        <label className={styles.query}><AppIcon name="search" size={21} /><span className={styles.queryLabel}>Suchbegriff</span><input type="search" enterKeyHint="search" aria-controls="learning-search-results" maxLength={160} disabled={!urlReady} value={query} placeholder="Wildart, Hunderasse oder Thema" onChange={event => change("query", event.target.value)} /></label>
+        <label className={styles.query}><AppIcon name="search" size={21} /><span className={styles.queryLabel}>Suchbegriff</span><input type="search" enterKeyHint="search" aria-controls="learning-search-results" maxLength={160} disabled={!urlReady} value={query} placeholder="Wildart oder Thema suchen" onChange={event => change("query", event.target.value)} /></label>
       </div>
       <details className={styles.filterDetails}>
         <summary>Filter{selectedFilters.length > 0 && <span>{selectedFilters.join(" · ")}</span>}</summary>

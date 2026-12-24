@@ -23,15 +23,16 @@ const subjects = categories.map(category => getLearningOverviewData(category.slu
 const fragment = (Component, props) => JSDOM.fragment(renderToStaticMarkup(React.createElement(Component, props)));
 const hrefs = (node, selector = 'a') => Array.from(node.querySelectorAll(selector), a => a.getAttribute('href'));
 
-test('Home and learning use the same twelve direct category rows, without a picker or a second category list', () => {
+test('Home and learning use the same twelve direct category headings, without a picker or a second category list', () => {
   assert.equal(categories.length, 12);
   for (const root of [fragment(Home), fragment(Overview, { data: overview })]) {
     assert.equal(root.querySelectorAll('[data-category-list]').length, 1);
     const list = root.querySelector('[data-category-list]');
     assert.equal(list.closest('details, dialog, [role="dialog"]'), null);
     assert.equal(list.querySelector('details, select, button'), null);
-    assert.deepEqual(hrefs(list), categories.map(c => '/lernen/' + c.slug));
-    assert.deepEqual(Array.from(list.querySelectorAll('strong'), a => a.textContent), categories.map(c => c.title));
+    const primary = root.querySelector('#lernen-suche') ? ':scope > li > h3 > a' : 'a';
+    assert.deepEqual(hrefs(list, primary), categories.map(c => '/lernen/' + c.slug));
+    assert.deepEqual(Array.from(list.querySelectorAll(primary + ' strong'), a => a.textContent), categories.map(c => c.title));
     assert.equal(root.querySelectorAll('input[type="search"]').length, 1);
   }
 });

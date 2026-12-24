@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import AppIcon from "./AppIcon";
 import LearningTopicReading from "./LearningTopicReading";
 import { getLearningNavigationLabel } from "../lib/learning-navigation-labels";
-import { legalCountries } from "../lib/regional-law-core";
+import LearningSubcategories from "./LearningSubcategories";
 import styles from "../styles/KnowledgeTree.module.css";
 
 // Move within this document without adding a history entry for every heading.
@@ -50,22 +50,7 @@ export default function LearningTopicTree({ category, groups = [], modules = [],
         <LearningTopicReading key={`${category.slug}/${group.id}`} category={category.slug} group={group.id}
           outline={selected} current={course} />
       </> : <>
-        {category.slug === "jagdrecht" && <>
-          <h3 className={styles.subheading}><Link href="/jagdrecht" prefetch={false} scroll={false}>Land &amp; Region</Link></h3>
-          <ul className={styles.branches} aria-label="Jagdrecht nach Land und Region">{legalCountries.map(country => <li key={country.code}>
-            <Link href={`/jagdrecht/${country.slug}`} prefetch={false} scroll={false} aria-label={`Jagdrecht ${country.name}`}>
-              <span><strong>{country.name}</strong></span><AppIcon name="arrow-right" size={20} />
-            </Link>
-          </li>)}</ul>
-          <h3 className={styles.subheading}>Grundlagen</h3>
-        </>}
-        <ul className={styles.branches}>{entries.map(item => <li key={item.href}><Link href={item.href} prefetch={false} scroll>
-          <span><strong>{item.title}</strong></span><AppIcon name="arrow-right" size={20} />
-        </Link></li>)}{groups.map(item => {
-        return <li key={item.id}><Link href={`${base}?bereich=${encodeURIComponent(item.id)}#learning-modules`} shallow prefetch={false} scroll={false}>
-          <span><strong>{item.title}</strong></span><AppIcon name="arrow-right" size={20} />
-        </Link></li>;
-      })}</ul>
+        <LearningSubcategories slug={category.slug} groups={groups} entries={entries} />
         {practice}
         {examTransfer && <section className={styles.transfer} data-category-transfer={category.slug} aria-labelledby="category-transfer-heading">
           <h3 id="category-transfer-heading">Prüfungsfall</h3>
