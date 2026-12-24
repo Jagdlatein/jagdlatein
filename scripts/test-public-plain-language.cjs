@@ -19,7 +19,7 @@ function page(name, props) {
   return JSDOM.fragment(renderToStaticMarkup(React.createElement(Page, props))).querySelector('main');
 }
 
-test('Home leads with account and store access, then learning, with labelled social destinations at the end', () => {
+test('Home shows the three social links just below the title section, before stores and learning', () => {
   for (const loggedIn of [false, true]) {
     const main = page('index', { loggedIn, initialNews: { items: [], sources: [] } });
     const before = (a, b) => assert.ok(a.compareDocumentPosition(b) & a.DOCUMENT_POSITION_FOLLOWING);
@@ -28,7 +28,10 @@ test('Home leads with account and store access, then learning, with labelled soc
     assert.equal(main.querySelector(loggedIn ? 'a[href="/lernen"]' : 'a[href="/preise"]').textContent.trim(), loggedIn ? 'Weiterlernen' : 'Abo ansehen');
     if (!loggedIn) assert.equal(main.querySelector('a[href="/login?next=/"]').textContent.trim(), 'Anmelden');
     before(main.querySelector('nav[aria-label*="herunterladen"]'), study);
-    before(study, social);
+    assert.equal(social.previousElementSibling, main.firstElementChild);
+    before(main.querySelector('h1'), social);
+    before(social, main.querySelector('nav[aria-label*="herunterladen"]'));
+    before(social, study);
     assert.deepEqual([...social.querySelectorAll('a')].map(a => [a.textContent.trim(), new URL(a.href).hostname]), [
       ['WhatsApp', 'whatsapp.com'], ['Facebook', 'www.facebook.com'], ['Instagram', 'instagram.com'],
     ]);

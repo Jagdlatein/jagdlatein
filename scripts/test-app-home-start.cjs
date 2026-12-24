@@ -72,7 +72,23 @@ function verifyHome(window, native, loggedIn) {
     one(main, 'img[src$="/hirsch.jpg"]');
   }
 
+  const social = one(main, 'nav[aria-label="Jagdlatein folgen"]');
+  assert.equal(social.previousElementSibling, main.firstElementChild);
+  assert.ok(main.firstElementChild.contains(account));
+  assert.deepEqual(links(social), [
+    'https://whatsapp.com/channel/0029VbBQe6jD8SDpuh6q2y2v',
+    'https://www.facebook.com/share/1FRELdRuAP/',
+    'https://instagram.com/jagdlatein',
+  ]);
+  for (const link of social.querySelectorAll('a')) {
+    assert.equal(link.getAttribute('aria-label'), 'Jagdlatein auf ' + link.textContent.trim());
+    assert.equal(link.target, '_blank');
+    assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+    one(link, 'svg[aria-hidden="true"]');
+    assert.equal(link.closest('details, dialog, [hidden], [inert]'), null);
+  }
   const directory = one(main, 'section[aria-labelledby="home-knowledge-heading"]');
+  assert.ok(social.compareDocumentPosition(directory) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(directory.querySelector('details, summary, dialog, [role="dialog"], [hidden], [inert], select'), null);
   const categories = one(directory, '[data-category-list]');
   assert.equal(learningCategoryDetails.length, 12);

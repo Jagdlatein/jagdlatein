@@ -69,7 +69,7 @@
   color: #eef3e8;
   margin: 12px 0 22px;
 }
-.account, .social, .appDetails, .btnRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.account, .appDetails, .btnRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
 .account { max-width: 57%; }
 .btnPrimary, .btnGhost, .appInfo, .iconButton, .preview, .duel a {
   display: inline-flex;
@@ -104,9 +104,35 @@
 .preview { background: #e2efe6; padding: 9px 15px; border-radius: 12px; }
 .preview:hover { background: #d4e8db; }
 .appInfo:hover, .iconButton:hover, .duel a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.social { margin-top: 24px; padding-top: 10px; border-top: 1px solid #d5dace; gap: 0 22px; }
-.iconButton { font-size: 15px; }
-.iconButton svg { fill: currentColor; width: 20px; height: 20px; }
+.social {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 152px));
+  justify-content: center;
+  margin-inline: var(--edge);
+  padding-block: 5px;
+  border-bottom: 1px solid #d5dace;
+}
+.iconButton {
+  position: relative;
+  min-width: 0;
+  gap: 5px;
+  font-size: clamp(.875rem, 3.7vw, .9375rem);
+  line-height: 1.3;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.iconButton + .iconButton::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 18px;
+  border-left: 1px solid #d5dace;
+}
+.iconButton svg { flex: none; fill: currentColor; width: 20px; height: 20px; }
+@media (max-width: 24rem) {
+  .iconButton { flex-direction: column; gap: 2px; font-size: .8125rem; }
+  .iconButton + .iconButton::before { height: 26px; }
+}
 .credit { display: block; font-size: 13px; line-height: 1.6; margin-top: 16px; color: #506055; }
 .credit a { color: inherit; }
 .btnRow :focus-visible, .social :focus-visible { outline: 3px solid #164a39; outline-offset: 3px; }
