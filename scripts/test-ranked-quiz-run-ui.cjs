@@ -90,6 +90,7 @@ function setup() {
     if (id === 'next/navigation') return { useRouter: () => router, useSearchParams: () => params };
     if (id === 'next/link') return { __esModule: true, default: ({ children }) => children };
     if (id.endsWith('/AppIcon')) return { __esModule: true, default: () => null };
+    if (id.endsWith('/QuizRevierduellLink')) return createLoader()('components/QuizRevierduellLink.js');
     if (id.endsWith('.module.css')) return { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
     if (id.endsWith('/daily-review')) return { recordReviewAnswer() {} };
     if (id.endsWith('/quiz-feedback-learning-link')) return createLoader()('lib/quiz-feedback-learning-link.js');

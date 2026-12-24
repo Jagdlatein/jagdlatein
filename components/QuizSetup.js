@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import AppIcon from "./AppIcon";
 import PracticeDirectory from "./PracticeDirectory";
+import QuizRevierduellLink from "./QuizRevierduellLink";
 import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import { isCountryQuizTopic, quizLearningUrl } from "../lib/quiz-learning-scope";
 import { learningCategoryDetails } from "../lib/learning-categories";
@@ -105,6 +106,7 @@ export default function QuizSetup({ commonOptions, countryOptions, initialCountr
         <div className={styles.notes}>
           <p>Nach jeder Antwort liest du die Erklärung in Ruhe. Für die Rangliste zählt deine beste vollständig abgeschlossene Runde. Beim ersten Start wählst du deinen öffentlichen Quiznamen.</p>
         </div>
+        <QuizRevierduellLink />
         <PracticeDirectory title="Quiz auswählen" allLabel={allLabel} categories={categories}
           selected={topic === "Alle" ? "all" : topic} onChoose={chooseTopic} />
         <ExamProfileSummary className={styles.profile} />

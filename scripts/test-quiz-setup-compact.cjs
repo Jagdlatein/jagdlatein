@@ -31,6 +31,24 @@ test('The quiz is ready to start above inline category buttons, with the round t
   assert.ok(page.querySelector('a[href="/lernen/pruefungsplan"]'));
 });
 
+test('The public Revierduell is one direct link between the ranked start and the full directory', () => {
+  const { DUELL_QUESTION_COUNT } = createLoader()('lib/revierduell.js');
+  for (const topic of ['Alle', 'Wildkunde', 'Recht']) {
+    const page = setup(topic);
+    const links = page.querySelectorAll('a[href="/revierduell"]');
+    assert.equal(links.length, 1);
+    const duel = links[0];
+    assert.equal(duel.closest('dialog, details, [role="dialog"], [hidden], [inert], [target="_blank"]'), null);
+    assert.equal(duel.querySelector('strong').textContent, 'Revierduell spielen');
+    assert.ok(duel.textContent.includes(`${DUELL_QUESTION_COUNT} Fragen ohne Rangliste`));
+    assert.match(duel.textContent, /Fordere Freunde per Link heraus/);
+    assert.ok(duel.querySelector('svg[aria-hidden="true"]'));
+    const following = duel.DOCUMENT_POSITION_FOLLOWING;
+    assert.ok(page.querySelector('a[href^="/quiz-app/run"]').compareDocumentPosition(duel) & following);
+    assert.ok(duel.compareDocumentPosition(page.querySelector('[data-practice-directory]')) & following);
+  }
+});
+
 test('Country selection and the legal scope precede the ranked start, with the regional exercise kept separate', () => {
   const page = setup('Recht');
   assert.match(page.querySelector('fieldset button[aria-pressed="true"]').textContent, /Österreich/);

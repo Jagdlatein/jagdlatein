@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppIcon from "../../../components/AppIcon";
+import QuizRevierduellLink from "../../../components/QuizRevierduellLink";
 import styles from "../../../styles/RankedQuiz.module.css";
 import { isCountryQuizTopic, quizCategoryLabel, quizLearningUrl } from "../../../lib/quiz-learning-scope";
 import { recordReviewAnswer } from "../../../lib/daily-review";
@@ -321,6 +322,7 @@ export default function QuizClient() {
       {savedNotice()}
       <div className={styles.actions}><Link href="/quiz-app/leaderboard" className={styles.primary}>Rangliste ansehen<AppIcon name="trophy" size={20} /></Link><button type="button" onClick={restart} className={styles.secondary}>Neue Runde starten</button></div>
     </section>
+    <QuizRevierduellLink />
   </div></main>;
 
   const question = round.question;

@@ -134,7 +134,7 @@ test('Fetching is bounded and does not follow feed redirects or save transport e
   await assert.rejects(() => fetchNewsSource(source, { fetchImpl: async () => new Response('failed', { status: 503 }) }));
   await assert.rejects(() => fetchNewsSource(source, { fetchImpl: async () => new Response('a'.repeat(NEWS_MAX_BYTES + 1)) }));
 });
-test('News refreshes in a new 30-minute window; failures preserve truthful dates while other countries keep updating', async () => {
+test('News refreshes in a new 15-minute window; failures preserve truthful dates while other countries keep updating', async () => {
   const { newsSources, newsRefreshSeconds } = load('lib/news-catalog.js'); let time = now; let calls = 0; const fails = new Set();
   const cache = { unstable_cache(fn, keys) { const values = new Map(); return async (...args) => { const key = JSON.stringify(args); if (!values.has(key)) values.set(key, await fn(...args)); return values.get(key); }; } };
   const server = load('lib/jagd-news-server.js', { 'next/cache': cache, './jagd-news-feeds': { fetchNewsSource: async source => { calls++; if (fails.has(source.id)) throw new Error('offline'); return { fetchedAt: new Date(time).toISOString(), items: [{ id: source.id, title: 'Forschung im Wald', url: source.homepage, publishedAt: new Date(now - 3600000).toISOString(), sourceId: source.id, sourceLabel: source.label, topic: 'science' }] }; } } });
@@ -175,6 +175,7 @@ test('Homepage renders dated saved news without waiting for or invoking external
     'next/cache': { unstable_cache: fn => fn },
     './jagd-news-feeds': { fetchNewsSource: () => { fetches++; return new Promise(() => {}); } },
   });
+  const now = Math.max(...Object.values(load('lib/jagd-news-fallback.json')).map(value => Date.parse(value.fetchedAt))) + 60000;
   const seed = server.getInitialJagdNews(now);
   assert.equal(fetches, 0);
   assert.equal(seed.refreshPending, true);
@@ -236,7 +237,7 @@ test('Homepage refreshes after first paint, skips hidden background work and abo
     assert.equal(harness.render().news.items[0].id, 'saved');
     assert.equal(requests, 0);
     const scheduled = [...timeouts.values()].find(timer => timer.delay === 1000);
-    assert.ok(scheduled, 'Initial refresh must not wait 30 minutes');
+    assert.ok(scheduled, 'Initial refresh must not wait 15 minutes');
     global.document.visibilityState = 'hidden'; scheduled.callback(); assert.equal(requests, 0);
     global.document.visibilityState = 'visible'; listeners.get('visibilitychange')(); assert.equal(requests, 1);
     listeners.get('visibilitychange')(); assert.equal(requests, 1, 'Visibility events share one pending request');
@@ -259,7 +260,8 @@ test('News retries saved or unavailable sources promptly, waits while hidden, an
   global.setInterval = (callback, delay) => { const id = ++sequence; intervals.set(id, { callback, delay }); return id; };
   global.clearInterval = id => intervals.delete(id);
   global.fetch = () => { requests++; return new Promise(resolve => { release = resolve; }); };
-  const fresh = { generatedAt: new Date().toISOString(), items: [{ id: 'recent' }], sources: [{ id: 'source', status: 'ok', stale: false }] };
+  const stamp = new Date().toISOString();
+  const fresh = { generatedAt: stamp, items: [{ id: 'recent', sourceId: 'lwf', url: 'https://www.lwf.bayern.de/news', publishedAt: stamp }], sources: load('lib/news-catalog.js').newsSources.map(({ id }) => ({ id, fetchedAt: stamp, status: 'ok', stale: false })) };
   const cases = [
     { ...fresh, sources: [{ id: 'source', status: 'fallback' }] },
     { ...fresh, sources: [{ id: 'source', status: 'unavailable' }] },
@@ -274,10 +276,10 @@ test('News retries saved or unavailable sources promptly, waits while hidden, an
       assert.equal(harness.render().news, initialNews);
       assert.equal(requests, before, 'Rendering must not block on source requests');
       const first = [...timeouts.values()].find(timer => timer.delay === 1000);
-      assert.ok(first, 'Saved or unavailable sources must not wait another 30 minutes');
+      assert.ok(first, 'Saved or unavailable sources must not wait another 15 minutes');
       global.document.visibilityState = 'hidden'; first.callback();
       assert.equal(requests, before, 'The early timer must not load a hidden tab');
-      assert.equal([...intervals.values()][0].delay, 30 * 60 * 1000);
+      assert.equal([...intervals.values()][0].delay, 15 * 60 * 1000);
       global.document.visibilityState = 'visible'; listeners.get('visibilitychange')(); listeners.get('visibilitychange')();
       assert.equal(requests, before + 1, 'Returning to a stale tab starts one shared request');
       release(new Response(JSON.stringify(fresh))); await new Promise(resolve => setImmediate(resolve));

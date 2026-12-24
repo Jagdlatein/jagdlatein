@@ -1,0 +1,35 @@
+a.duel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 24px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #19493b;
+  color: #fffdf7;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #faeac2;
+  color: #19493b;
+}
+
+.copy { display: grid; gap: 3px; font-size: .95rem; line-height: 1.4; color: #ecf4eb; }
+.copy strong { font: 600 1.3rem/1.2 Georgia, serif; color: #fffdf7; }
+.duel > svg { color: #faeac2; }
+a.duel:hover { background: #11382d; }
+.duel:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 480px) {
+  a.duel { gap: 10px; padding: 12px; }
+  .symbol { width: 36px; height: 36px; }
+  .copy strong { font-size: 1.15rem; }
+}

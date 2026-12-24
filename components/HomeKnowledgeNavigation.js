@@ -21,7 +21,7 @@ export const homeKnowledgeGroups = [
   ] },
   { title: "Austauschen", links: [
     { href: "/community", title: "Community", text: "Fragen in allen Wissensbereichen", icon: "community" },
-    { href: "/news", title: "Jagd-News", text: "Wissenschaft, Ausrüstung und Natur", icon: "calendar" },
+    { href: "/news", title: "Jagd-News", text: "Wissenschaft, Ausrüstung und Natur", icon: "newspaper" },
   ] },
 ];
 

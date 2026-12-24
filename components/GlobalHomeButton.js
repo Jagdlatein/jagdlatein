@@ -66,7 +66,7 @@ export const mainMenuItems = [
   { href: "/glossar", title: "Jägersprache A–Z", icon: "book" },
   { href: "/lernen/jagdlatein-chat", title: "Jagdlatein-Chat" },
   { href: "/community", title: "Community", icon: "community", ariaLabel: "Zur Community" },
-  { href: "/news", title: "Jagd-News", icon: "calendar" },
+  { href: "/news", title: "Jagd-News", icon: "newspaper" },
   { href: "/lernen/videos", title: "Jagdvideos", icon: "video" },
   { href: "/konto", title: "Konto & Abo", icon: "account", ariaLabel: "Konto und Abo öffnen" },
   { href: "/meine-kurse", title: "Meine Kurse & Fortschritt", icon: "progress" },

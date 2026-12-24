@@ -2,6 +2,60 @@
   "lwf": {
     "items": [
       {
+        "id": "1e2efd8d5fcfd0567dcd",
+        "title": "Mäuse-Monitoring 2026 - Blickpunkt Waldschutz Nr. 12/2026",
+        "url": "https://www.lwf.bayern.de/cms04/waldschutz/monitoring/410377/index.php",
+        "publishedAt": "2026-12-03T11:25:48.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "science"
+      },
+      {
+        "id": "40547f42631c546d0fe4",
+        "title": "Waldpflege und Artenvielfalt - LWF untersucht langfristige Folgen unterschiedlicher Durchforstungen auf Baumwachstum und Biodiversität",
+        "url": "https://www.lwf.bayern.de/cms04/service/presse/409936/index.php",
+        "publishedAt": "2026-11-25T12:01:41.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "science"
+      },
+      {
+        "id": "40d3565574f4028e1d55",
+        "title": "Fichtennadelröte - Blickpunkt Waldschutz Nr. 11/2026",
+        "url": "https://www.lwf.bayern.de/cms04/waldschutz/phytopathologie/409721/index.php",
+        "publishedAt": "2026-11-23T12:50:12.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "nature"
+      },
+      {
+        "id": "3dcd2e2ad3f83c6a60e7",
+        "title": "Blatt- und Nadelpilze: Genauso schädlich wie auffällig?",
+        "url": "https://www.lwf.bayern.de/cms04/waldschutz/phytopathologie/408338/index.php",
+        "publishedAt": "2026-11-20T07:15:14.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "nature"
+      },
+      {
+        "id": "85ca34973146088dd511",
+        "title": "20 Jahre bayerisches Borkenkäferfrühwarnsystem",
+        "url": "https://www.lwf.bayern.de/cms04/service/presse/408991/index.php",
+        "publishedAt": "2026-11-11T12:02:56.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "science"
+      },
+      {
+        "id": "36213723e2d6f848f6fc",
+        "title": "Baumart mit Zukunft? Esche ist Baum des Jahres 2027",
+        "url": "https://www.lwf.bayern.de/cms04/service/presse/408644/index.php",
+        "publishedAt": "2026-11-04T12:31:18.000Z",
+        "sourceId": "lwf",
+        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "topic": "nature"
+      },
+      {
         "id": "9a8796ae285b6bb15d5a",
         "title": "Waldzukunft zum Anfassen - LWF organisiert zentrale Sonderschau der INTERFORST",
         "url": "https://www.lwf.bayern.de/cms04/service/presse/407522/index.php",
@@ -72,242 +126,198 @@
         "sourceId": "lwf",
         "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
         "topic": "nature"
-      },
+      }
+    ],
+    "fetchedAt": "2026-12-24T09:18:19.685Z"
+  },
+  "bfw": {
+    "items": [
       {
-        "id": "def7bbd13844a79bbe59",
-        "title": "Douglasie im Waldumbau: Was ein 135 Jahre alter Versuchsbestand zeigt",
-        "url": "https://www.lwf.bayern.de/cms04/service/presse/402774/index.php",
-        "publishedAt": "2026-07-23T13:36:24.000Z",
-        "sourceId": "lwf",
-        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
-        "topic": "nature"
-      },
-      {
-        "id": "1ccec320d66689ddf2f0",
-        "title": "BoWabB: Borkenkäferbefall und Waldbrände in den bayerischen Alpen: Risikoanalyse und -management im Wandel",
-        "url": "https://www.lwf.bayern.de/cms04/waldschutz/402135/index.php",
-        "publishedAt": "2026-07-15T12:05:43.000Z",
-        "sourceId": "lwf",
-        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
-        "topic": "science"
-      },
-      {
-        "id": "f2920149113e7208e094",
-        "title": "Junge Fichtenborkenkäfer verursachen jetzt frischen Stehendbefall - Blickpunkt Waldschutz Nr. 7/2026",
-        "url": "https://www.lwf.bayern.de/cms04/waldschutz/monitoring/401231/index.php",
-        "publishedAt": "2026-06-29T14:38:13.000Z",
-        "sourceId": "lwf",
-        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
-        "topic": "nature"
-      },
-      {
-        "id": "636c96c0e5428ca274fe",
-        "title": "Ausflug der 1. Jungkäfergeneration steht bevor und aktuelle Hinweise zur PSM-Situation - Blickpunkt Waldschutz Nr. 6/2026",
-        "url": "https://www.lwf.bayern.de/cms04/waldschutz/monitoring/400458/index.php",
-        "publishedAt": "2026-06-17T12:41:05.000Z",
-        "sourceId": "lwf",
-        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
-        "topic": "nature"
-      },
-      {
-        "id": "8c8148df7531b8ff2870",
-        "title": "Auerhuhn-Monitoring in Bayern - Viele Nachweise, deutliche regionale Unterschiede",
-        "url": "https://www.lwf.bayern.de/cms04/service/presse/399482/index.php",
-        "publishedAt": "2026-05-28T13:14:37.000Z",
-        "sourceId": "lwf",
-        "sourceLabel": "Bayerische Landesanstalt für Wald und Forstwirtschaft",
+        "id": "b90c868e1a95e70569d7",
+        "title": "Innovative Lösungen für klimafitte Schutzwälder",
+        "url": "https://www.bfw.gv.at/innovative-loesungen-fuer-klimafitte-schutzwaelder/",
+        "publishedAt": "2026-10-23T06:00:13.000Z",
+        "sourceId": "bfw",
+        "sourceLabel": "Bundesforschungszentrum für Wald",
         "topic": "science"
       }
     ],
-    "fetchedAt": "2026-10-16T15:15:36.210Z"
-  },
-  "bfw": {
-    "items": [],
-    "fetchedAt": "2026-10-16T15:15:36.800Z"
+    "fetchedAt": "2026-12-24T09:18:20.338Z"
   },
   "vogelwarte": {
     "items": [
       {
-        "id": "22b1a964de72dea5af44",
-        "title": "Pflanze des Monats im Besuchszentrum: Echter Dost",
-        "url": "https://www.vogelwarte.ch/de/news/pflanze-des-monats-im-besuchszentrum-echter-dost/",
-        "publishedAt": "2026-09-30T05:00:37.000Z",
+        "id": "27aa53d1a9c8fb4f83bf",
+        "title": "Avinews Dezember 2026",
+        "url": "https://www.vogelwarte.ch/de/news/avinews-dezember-2026/",
+        "publishedAt": "2026-12-18T08:01:38.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "bff5ff57d6817a9386a2",
-        "title": "Geschichten in Bildern",
-        "url": "https://www.vogelwarte.ch/de/news/geschichten-in-bildern/",
-        "publishedAt": "2026-09-17T06:54:27.000Z",
+        "id": "fd576aec7881e3e0d5a3",
+        "title": "60 Jahre Wasservogelzählungen: Eine bewegte Geschichte",
+        "url": "https://www.vogelwarte.ch/de/news/60-jahre-wasservogelzaehlungen-eine-bewegte-geschichte/",
+        "publishedAt": "2026-12-18T07:58:42.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "19a1a547d94a9592f942",
-        "title": "Vögel melden, Vogelzug sichtbar machen",
-        "url": "https://www.vogelwarte.ch/de/news/voegel-melden-vogelzug-sichtbar-machen/",
-        "publishedAt": "2026-09-10T06:26:26.000Z",
+        "id": "34a1032f3898c5231700",
+        "title": "Das Berggebiet: Eine neue Hochburg für die Feldlerche?",
+        "url": "https://www.vogelwarte.ch/de/news/das-berggebiet-eine-neue-hochburg-fuer-die-feldlerche/",
+        "publishedAt": "2026-12-18T07:57:34.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "d60ca285b26571a0c232",
-        "title": "Neue lichtreiche Wohnungen für den Gartenrotschwanz",
-        "url": "https://www.vogelwarte.ch/de/news/neue-lichtreiche-wohnungen-fur-den-gartenrotschwanz/",
-        "publishedAt": "2026-09-02T10:29:20.000Z",
+        "id": "26b66996ecd1be180fa4",
+        "title": "Wie reagiert der Mauerläufer auf die Klimaerhitzung?",
+        "url": "https://www.vogelwarte.ch/de/news/wie-reagiert-der-mauerlaeufer-auf-die-klimaerhitzung/",
+        "publishedAt": "2026-12-18T07:55:55.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "5cc2100dc2dca0190a0f",
-        "title": "Pflanze des Monats im Besuchszentrum: Brombeere",
-        "url": "https://www.vogelwarte.ch/de/news/pflanze-des-monats-im-besuchszentrum-brombeere/",
-        "publishedAt": "2026-09-01T05:00:44.000Z",
+        "id": "4c61014d2a9ea5dd10f2",
+        "title": "Auf der Schokoladenseite",
+        "url": "https://www.vogelwarte.ch/de/news/auf-der-schokoladenseite-2/",
+        "publishedAt": "2026-12-18T07:53:40.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "2594eeaf985b87ade186",
-        "title": "Avinews August 2026",
-        "url": "https://www.vogelwarte.ch/de/news/avinews-august-2026/",
-        "publishedAt": "2026-08-26T10:03:09.000Z",
+        "id": "1990b8495def160686ce",
+        "title": "In der Region verankert, für die Vögel im Einsatz",
+        "url": "https://www.vogelwarte.ch/de/news/in-der-region-verankert-fuer-die-voegel-im-einsatz/",
+        "publishedAt": "2026-12-18T07:49:49.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "6e38a8391b41533a07f7",
-        "title": "Wenn Vögel sich verirren",
-        "url": "https://www.vogelwarte.ch/de/news/wenn-voegel-sich-verirren/",
-        "publishedAt": "2026-08-26T10:00:47.000Z",
+        "id": "85f8dce45414f7237619",
+        "title": "Vielfältige Massnahmen für vielfältige Wälder",
+        "url": "https://www.vogelwarte.ch/de/news/vielfaeltige-massnahmen-fuer-vielfaeltige-waelder/",
+        "publishedAt": "2026-12-18T07:47:03.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "3a24d67a64de199375d0",
-        "title": "Raufusshuhn unter dem Radar",
-        "url": "https://www.vogelwarte.ch/de/news/raufusshuhn-unter-dem-radar/",
-        "publishedAt": "2026-08-26T09:57:43.000Z",
-        "sourceId": "vogelwarte",
-        "sourceLabel": "Schweizerische Vogelwarte",
-        "topic": "hunting"
-      },
-      {
-        "id": "0dab28dfc51567ac864a",
-        "title": "Den Seggenrohrsänger richtig fördern",
-        "url": "https://www.vogelwarte.ch/de/news/den-seggenrohrsaenger-richtig-foerdern/",
-        "publishedAt": "2026-08-26T09:54:56.000Z",
+        "id": "c5d864c422827fd55d84",
+        "title": "Auf der Schokoladenseite",
+        "url": "https://www.vogelwarte.ch/de/news/auf-der-schokoladenseite/",
+        "publishedAt": "2026-12-03T07:22:25.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       },
       {
-        "id": "c085df25d5fbd0aa9e40",
-        "title": "Biodiversitätsförderflächen nützen Kulturlandvögeln",
-        "url": "https://www.vogelwarte.ch/de/news/biodiversitaetsfoerderflaechen-nuetzen-kulturlandvoegeln/",
-        "publishedAt": "2026-08-26T09:52:26.000Z",
+        "id": "a1b1f29eefa66eb6c8aa",
+        "title": "Heckenpflege unter den Augen des Raubwürgers",
+        "url": "https://www.vogelwarte.ch/de/news/heckenpflege-unter-den-augen-des-raubwuergers/",
+        "publishedAt": "2026-12-02T12:46:45.000Z",
+        "sourceId": "vogelwarte",
+        "sourceLabel": "Schweizerische Vogelwarte",
+        "topic": "nature"
+      },
+      {
+        "id": "676c29bce36f9dc8a94f",
+        "title": "Pflanze des Monats im Besuchszentrum: Wilde Karde",
+        "url": "https://www.vogelwarte.ch/de/news/pflanze-des-monats-im-besuchszentrum-wilde-karde/",
+        "publishedAt": "2026-12-01T06:00:25.000Z",
         "sourceId": "vogelwarte",
         "sourceLabel": "Schweizerische Vogelwarte",
         "topic": "nature"
       }
     ],
-    "fetchedAt": "2026-10-16T15:15:37.170Z"
+    "fetchedAt": "2026-12-24T09:18:20.644Z"
   },
   "waldwissen": {
     "items": [
       {
-        "id": "136125a5c9d4f12c1518",
-        "title": "Rotwild in Bayern: Populationsstrukturen und genetische Vielfalt",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/wald-und-wild/wildoekologie/rotwild-in-bayern-populationsstrukturen-und-genetische-vielfalt",
-        "publishedAt": "2026-10-14T14:21:00.000Z",
-        "sourceId": "waldwissen",
-        "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
-        "topic": "science"
-      },
-      {
-        "id": "f9c5a2d842a2ab1ce6ca",
-        "title": "Der Wolf im Kopf und der Wolf im Wald",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/wald-und-wild/wildtiermanagement/der-wolf-im-kopf-und-der-wolf-im-wald",
-        "publishedAt": "2026-10-07T14:00:00.000Z",
+        "id": "8772e7688b995570dfcc",
+        "title": "Wolf und Baumverjüngung rund um den Calanda",
+        "url": "https://www.waldwissen.net/de/lebensraum-wald/wald-und-wild/wildtiermanagement/wolf-und-baumverjuengung",
+        "publishedAt": "2026-12-16T16:30:00.000Z",
         "sourceId": "waldwissen",
         "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
         "topic": "nature"
       },
       {
-        "id": "bedb53fbdc622fb96ae0",
-        "title": "Dürre im Wald: Wenn Wasser und Reserven knapp werden",
-        "url": "https://www.waldwissen.net/de/waldwirtschaft/schadensmanagement/trockenheit/duerre-im-wald-2026",
-        "publishedAt": "2026-10-05T09:31:04.000Z",
+        "id": "150c41d0fbad54e178b5",
+        "title": "Integrative Waldbewirtschaftung für mehr Biodiversität und Klimaanpassung",
+        "url": "https://www.waldwissen.net/de/waldwirtschaft/waldbau/betriebsarten/integrative-waldbewirtschaftung",
+        "publishedAt": "2026-12-12T17:48:00.000Z",
         "sourceId": "waldwissen",
         "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
         "topic": "nature"
       },
       {
-        "id": "de8a9ff9137ca289c30c",
-        "title": "Forstcast – 35 Jahre WKS: Was die Walddaten verraten",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/klima-und-umwelt/forstcast-35-jahre-wks-was-die-walddaten-verraten",
-        "publishedAt": "2026-09-30T10:55:00.000Z",
+        "id": "c400efa215b82891f62b",
+        "title": "Forstcast – Wald und Klima: Warum Bewirtschaftung Klimaschutz sein kann",
+        "url": "https://www.waldwissen.net/de/lebensraum-wald/klima-und-umwelt/forstcast-wald-und-klima-warum-bewirtschaftung-klimaschutz-sein-kann",
+        "publishedAt": "2026-12-04T16:38:00.000Z",
         "sourceId": "waldwissen",
         "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
         "topic": "nature"
       },
       {
-        "id": "9e40690216dde6678666",
-        "title": "Bodenhilfsstoffe in Forstkulturen: Was hilft wann?",
-        "url": "https://www.waldwissen.net/de/waldwirtschaft/waldbau/waldverjuengung/bodenhilfsstoffe-und-duengemittel-im-wald",
-        "publishedAt": "2026-09-30T10:00:00.000Z",
+        "id": "c025897532b8b81ca0c8",
+        "title": "Facetten der Resilienz in Waldökosystemen",
+        "url": "https://www.waldwissen.net/de/waldwirtschaft/facetten-der-resilienz-in-waldoekosystemen",
+        "publishedAt": "2026-12-03T07:51:00.000Z",
         "sourceId": "waldwissen",
         "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
         "topic": "nature"
       },
       {
-        "id": "27f2923c52646897650d",
-        "title": "Naturschutzfachliche Waldrandgestaltung – so gelingt die Aufwertung in der Praxis",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/naturschutz/artenschutz/waldraender-gezielt-aufwerten",
-        "publishedAt": "2026-09-29T18:22:09.000Z",
+        "id": "550a738005f60eb0a3af",
+        "title": "Grünland im Wald: Neue Ansätze für standort- und wildtiergerechte Daueräsungsflächen",
+        "url": "https://www.waldwissen.net/de/lebensraum-wald/wald-und-wild/wildtiermanagement/gruenland-im-wald",
+        "publishedAt": "2026-12-01T15:14:16.000Z",
         "sourceId": "waldwissen",
         "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
-        "topic": "nature"
-      },
-      {
-        "id": "2fbef0eade89a2768bd7",
-        "title": "Über Datenströme aus dem Wald",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/naturschutz/datenstroeme-aus-dem-wald",
-        "publishedAt": "2026-09-24T15:32:01.000Z",
-        "sourceId": "waldwissen",
-        "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
-        "topic": "science"
-      },
-      {
-        "id": "8ed2b07aacfe8d7991fa",
-        "title": "LWF-Merkblatt Nr. 59 - Moorschutz im Wald",
-        "url": "https://www.waldwissen.net/de/lebensraum-wald/naturschutz/lwf-merkblatt-nr-59-moorschutz-im-wald",
-        "publishedAt": "2026-09-23T19:30:00.000Z",
-        "sourceId": "waldwissen",
-        "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
-        "topic": "nature"
-      },
-      {
-        "id": "a4c14de904c8bc610349",
-        "title": "Forstkanal 1, der Schweizer Forst-Podcast",
-        "url": "https://www.waldwissen.net/de/wald-und-mensch/oeffentlichkeitsarbeit/forstkanal-1-der-forst-podcast-aus-der-schweiz",
-        "publishedAt": "2026-09-22T11:28:00.000Z",
-        "sourceId": "waldwissen",
-        "sourceLabel": "Waldwissen.net · WSL, BFW, LWF und FVA",
-        "topic": "nature"
+        "topic": "hunting"
       }
     ],
-    "fetchedAt": "2026-10-16T15:15:36.344Z"
+    "fetchedAt": "2026-12-24T09:18:19.805Z"
   },
   "izw": {
     "items": [
+      {
+        "id": "692608a6bd7181c56c73",
+        "title": "Überleben auf dem Flickenteppich: Stadtleben hinterlässt leichte genetische Spuren bei Berliner Eichhörnchen",
+        "url": "https://www.izw-berlin.de/de/pressemitteilung/ueberleben-auf-dem-flickenteppich-stadtleben-hinterlaesst-leichte-genetische-spuren-bei-berliner-eichhoernchen.html",
+        "publishedAt": "2026-11-12T08:00:00.000Z",
+        "sourceId": "izw",
+        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
+        "topic": "science"
+      },
+      {
+        "id": "22a402e22747bbf05024",
+        "title": "Wo der Mensch ist, sind auch Wildtiere – aber nicht unbedingt zur selben Zeit",
+        "url": "https://www.izw-berlin.de/de/pressemitteilung/wo-der-mensch-ist-sind-auch-wildtiere-aber-nicht-unbedingt-zur-selben-zeit.html",
+        "publishedAt": "2026-11-03T06:50:00.000Z",
+        "sourceId": "izw",
+        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
+        "topic": "science"
+      },
+      {
+        "id": "43a2f7b9c4200a3dc762",
+        "title": "Strategien für invasive Art: Kontrazeption könnte Waschbär-Populationen gezielt begrenzen",
+        "url": "https://www.izw-berlin.de/de/pressemitteilung/strategien-fuer-invasive-art-kontrazeption-koennte-waschbaer-populationen-gezielt-begrenzen.html",
+        "publishedAt": "2026-10-20T06:00:00.000Z",
+        "sourceId": "izw",
+        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
+        "topic": "science"
+      },
       {
         "id": "3d7a140d9508ce2a95ea",
         "title": "Wildvögel schreiben die Regeln der Fortbewegung neu: Segelflug kann die effizienteste Bewegungsart für Tiere sein",
@@ -325,40 +335,24 @@
         "sourceId": "izw",
         "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
         "topic": "science"
-      },
+      }
+    ],
+    "fetchedAt": "2026-12-24T09:18:19.737Z"
+  },
+  "vetmed": {
+    "items": [
       {
-        "id": "490438cc40f9a0ed21ec",
-        "title": "Erfahrung, nicht Geschick beim Fliegen, bestimmt wann junge Steinadler das elterliche Revier verlassen",
-        "url": "https://www.izw-berlin.de/de/pressemitteilung/erfahrung-nicht-geschick-beim-fliegen-bestimmt-wann-junge-steinadler-das-elterliche-revier-verlassen.html",
-        "publishedAt": "2026-08-24T08:00:00.000Z",
-        "sourceId": "izw",
-        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
-        "topic": "science"
-      },
-      {
-        "id": "02567f5cc4b235c42d0d",
-        "title": "Studie an Bauernhofmäusen zeigt: Antibiotikaresistenzen sind auch ein ökologisches Problem, nicht nur ein medizinisches",
-        "url": "https://www.izw-berlin.de/de/pressemitteilung/studie-an-bauernhofmaeusen-zeigt-antibiotikaresistenzen-sind-auch-ein-oekologisches-problem-nicht-nur-ein-medizinisches.html",
-        "publishedAt": "2026-08-20T06:00:00.000Z",
-        "sourceId": "izw",
-        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
-        "topic": "science"
-      },
-      {
-        "id": "64723a893de9855a87ec",
-        "title": "Quizze zu Igel, Zitronenfalter und Co. – Leibniz-IZW startet Forschungsprojekt zum Wissen über heimische Tierarten",
-        "url": "https://www.izw-berlin.de/de/pressemitteilung/quizze-zu-igel-zitronenfalter-und-co-leibniz-izw-startet-forschungsprojekt-zum-wissen-ueber-heimische-tierarten.html",
-        "publishedAt": "2026-07-15T05:00:00.000Z",
-        "sourceId": "izw",
-        "sourceLabel": "Leibniz-Institut für Zoo- und Wildtierforschung",
+        "id": "c97d0a8969bd4b68d53a",
+        "title": "Feuersalamander: Klimawandel bewirkt keine Veränderung der Gelbfärbung",
+        "url": "https://www.vetmeduni.ac.at/universitaet/infoservice/presseinformationen/presse/feuersalamander-klimawandel-bewirkt-keine-veraenderung-der-gelbfaerbung",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "publishedDate": "2026-12-14",
+        "sourceId": "vetmed",
+        "sourceLabel": "Veterinärmedizinische Universität Wien",
         "topic": "science"
       }
     ],
-    "fetchedAt": "2026-10-16T15:22:38.199Z"
-  },
-  "vetmed": {
-    "items": [],
-    "fetchedAt": "2026-10-16T15:15:36.437Z"
+    "fetchedAt": "2026-12-24T09:18:19.863Z"
   },
   "swarovski": {
     "items": [
@@ -367,6 +361,7 @@
         "title": "SWAROVSKI OPTIK präsentiert ein neues, leichtes 75-er Teleskop Neu: Teleskop AT Endura 21- 65x75",
         "url": "https://www.swarovskioptik.com/at/de/jagd/press-releases/neu-teleskop-at-endura-21-65x75-10-07-2026",
         "publishedAt": "2026-07-10T12:00:00.000Z",
+        "publishedDate": "2026-07-10",
         "sourceId": "swarovski",
         "sourceLabel": "SWAROVSKI OPTIK · Presse",
         "topic": "equipment"
@@ -376,6 +371,7 @@
         "title": "SWAROVSKI OPTIK präsentiert das neue CL Companion Auge in Auge mit der Natur",
         "url": "https://www.swarovskioptik.com/at/de/jagd/press-releases/auge-in-auge-mit-der-natur-26-03-2026",
         "publishedAt": "2026-03-26T12:00:00.000Z",
+        "publishedDate": "2026-03-26",
         "sourceId": "swarovski",
         "sourceLabel": "SWAROVSKI OPTIK · Presse",
         "topic": "equipment"
@@ -385,21 +381,13 @@
         "title": "Wenn Innovation auf Vertrauen trifft SWAROVSKI OPTIK: Neue Zielfernrohre für jede Jagdart",
         "url": "https://www.swarovskioptik.com/at/de/jagd/press-releases/swarovski-optik-neue-zielfernrohre-fuer-jede-jagdart-20-01-2026",
         "publishedAt": "2026-01-20T12:00:00.000Z",
-        "sourceId": "swarovski",
-        "sourceLabel": "SWAROVSKI OPTIK · Presse",
-        "topic": "equipment"
-      },
-      {
-        "id": "0cafc2ff47b3fce6074a",
-        "title": "Neues Premium-Teleskop mit Bildstabilisierung SWAROVSKI OPTIK AT/ST Balance",
-        "url": "https://www.swarovskioptik.com/at/de/jagd/press-releases/swarovski-optik-at-st-balance-25-11-2025",
-        "publishedAt": "2025-11-25T12:00:00.000Z",
+        "publishedDate": "2026-01-20",
         "sourceId": "swarovski",
         "sourceLabel": "SWAROVSKI OPTIK · Presse",
         "topic": "equipment"
       }
     ],
-    "fetchedAt": "2026-10-16T15:09:13.271Z"
+    "fetchedAt": "2026-12-24T09:18:19.882Z"
   },
   "waldkauz": {
     "items": [
@@ -422,20 +410,90 @@
         "topic": "equipment"
       }
     ],
-    "fetchedAt": "2026-10-16T15:09:13.393Z"
+    "fetchedAt": "2026-12-24T09:18:19.869Z"
   },
-  "leica": {
+  "wsl": {
     "items": [
       {
-        "id": "ee97e3021d4601decdcf",
-        "title": "A Century of Vision: Leica Binocular Excellence Since 1907",
-        "url": "https://leica-hunting-blog.com/a-century-of-vision-leica-binocular-excellence-since-1907/",
-        "publishedAt": "2026-06-03T14:15:48.000Z",
-        "sourceId": "leica",
-        "sourceLabel": "Leica Sport Optics · Hunting Blog",
-        "topic": "equipment"
+        "id": "20e090c768364118d956",
+        "title": "Waldschutz heisst auch Klimaschutz",
+        "url": "https://www.wsl.ch/de/news/den-wald-fuer-die-zukunft-ruesten-und-das-klima-schuetzen/",
+        "publishedDate": "2026-12-03",
+        "publishedAt": "2026-12-03T12:00:00.000Z",
+        "sourceId": "wsl",
+        "sourceLabel": "Eidg. Forschungsanstalt WSL",
+        "topic": "science"
+      },
+      {
+        "id": "b8a06621b957a1538d97",
+        "title": "Trockenstress: Luft und Boden wirken zusammen",
+        "url": "https://www.wsl.ch/de/news/trockene-luft-trockener-boden-was-foehren-und-buchen-zu-schaffen-macht/",
+        "publishedDate": "2026-11-17",
+        "publishedAt": "2026-11-17T12:00:00.000Z",
+        "sourceId": "wsl",
+        "sourceLabel": "Eidg. Forschungsanstalt WSL",
+        "topic": "science"
       }
     ],
-    "fetchedAt": "2026-10-16T15:09:13.993Z"
+    "fetchedAt": "2026-12-24T09:18:19.613Z"
+  },
+  "jagdfakten": {
+    "items": [
+      {
+        "id": "1b575b7d37b8324ba8aa",
+        "title": "Nutria und Bisam: Neue Arten an Österreichs Gewässern",
+        "url": "https://www.jagdfakten.at/nutria-und-bisam-neue-arten-an-oesterreichs-gewaessern/",
+        "publishedAt": "2026-12-19T18:38:41.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      },
+      {
+        "id": "f483201137df5c6896c3",
+        "title": "Kleiner durch den Winter: Warum Waldspitzmäuse schrumpfen",
+        "url": "https://www.jagdfakten.at/kleiner-im-winter-warum-waldspitzmaeuse-schrumpfen/",
+        "publishedAt": "2026-12-18T16:32:23.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      },
+      {
+        "id": "567fcee3e0cb10601951",
+        "title": "Neophyten: Neue Pflanzen in Österreich",
+        "url": "https://www.jagdfakten.at/neophyten-neue-pflanzen-in-oesterreich/",
+        "publishedAt": "2026-12-09T15:28:49.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      },
+      {
+        "id": "601b9146414d9c623e3f",
+        "title": "Waldbrand: Was Feuer für Wild und Wald bedeutet",
+        "url": "https://www.jagdfakten.at/waldbrand-feuer-wild-und-wald/",
+        "publishedAt": "2026-11-11T15:06:27.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      },
+      {
+        "id": "8f0f0caa3e3dfb3fc332",
+        "title": "Zugvögel im Herbst: Wenn Österreich zur Drehscheibe wird",
+        "url": "https://www.jagdfakten.at/zugvoegel-herbst-oesterreich-drehscheibe/",
+        "publishedAt": "2026-11-03T08:31:49.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      },
+      {
+        "id": "f85fb20d496c7a694ff6",
+        "title": "Claudia Bieber: Die Wildtierforscherin mit Blick fürs Ganze",
+        "url": "https://www.jagdfakten.at/claudia-bieber-wildtierforscherin-mit-blick-fuers-ganze/",
+        "publishedAt": "2026-09-10T09:01:41.000Z",
+        "sourceId": "jagdfakten",
+        "sourceLabel": "Jagdfakten · Jagd Österreich",
+        "topic": "science"
+      }
+    ],
+    "fetchedAt": "2026-12-24T09:21:37.693Z"
   }
 }

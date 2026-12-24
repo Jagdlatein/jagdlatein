@@ -54,6 +54,9 @@ async function fixture(t, query = 'topic=Jagdpraxis') {
     if (id === 'next/navigation') return { useRouter: () => router, useSearchParams: () => params };
     if (id === 'next/link') return wrap(({ href, children }) => React.createElement('a', { href }, children));
     if (id.endsWith('/AppIcon')) return wrap(() => null);
+    if (id.endsWith('/QuizRevierduellLink')) return createLoader({
+      'next/link': ({ href, children }) => React.createElement('a', { href }, children),
+    })('components/QuizRevierduellLink.js');
     if (id.endsWith('/daily-review')) return { recordReviewAnswer() { throw Error('Unexpected personal review write'); } };
     if (id.endsWith('/use-exam-profile')) return wrap(() => ({ ready: true, profile: { country: 'CH', region: 'ZH' } }));
     if (id.endsWith('/exam-profile')) return { getExamProfileDetails: () => ({ country: { code: 'CH' } }) };
@@ -273,6 +276,27 @@ test('Mixed rounds keep the subcategory above the prompt through feedback and re
   await f.reply(next, { success: true, round: second });
   assertHeading('Wildkunde › Rotwild', second.question.q);
   assert.doesNotMatch(f.container.textContent, /Rehwild|Erste Prüfungsfrage|Erste Erklärung/);
+});
+
+test('The separate Revierduell appears only after a completed quiz, never during questions or feedback', async t => {
+  const f = await fixture(t);
+  const duel = () => f.container.querySelector('a[href="/revierduell"]');
+  assert.equal(duel(), null);
+  const request = await f.identified();
+  const round = { ...f.asking(request), total: 1 };
+  await f.reply(request, { success: true, round });
+  assert.equal(duel(), null);
+  const answer = await f.click('Antwort A');
+  const feedback = f.feedback('Erste', round);
+  await f.reply(answer, { success: true, round: feedback });
+  assert.equal(duel(), null);
+  const next = await f.click('Ergebnis anzeigen');
+  await f.reply(next, { success: true, round: { ...feedback, phase: 'complete', finishedAt: iso(1000), question: null, feedback: null } });
+  assert.match(duel().textContent, /Revierduell spielen/);
+  assert.ok(f.container.querySelector('a[href="/quiz-app/leaderboard"]'));
+  assert.equal(f.container.ownerDocument.activeElement.id, 'ranked-result-title');
+  await f.click('Neue Runde starten');
+  assert.equal(duel(), null);
 });
 
 test('Old law rounds keep the country and use the menu title beside the question', async t => {

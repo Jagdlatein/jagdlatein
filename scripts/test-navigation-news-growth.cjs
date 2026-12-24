@@ -130,7 +130,8 @@ test('Learning overview and exam category retain their course navigation without
 });
 
 test('Configured manufacturers retain source identity and admit real equipment topics only from equipment titles', () => {
-  assert.deepEqual(manufacturerSources.map(source => source.id), ['swarovski', 'waldkauz', 'leica']);
+  assert.deepEqual(manufacturerSources.map(source => source.id), ['swarovski', 'waldkauz']);
+  assert.ok(!newsSources.some(source => source.domains.includes('leica-hunting-blog.com')), 'Retired feed and articles redirect to the same generic blog');
   assert.ok(newsTopics.some(topic => topic.id === 'equipment'));
   for (const source of manufacturerSources) {
     assert.equal(source.equipmentTitleOnly, true);
