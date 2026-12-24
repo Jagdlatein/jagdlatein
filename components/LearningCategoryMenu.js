@@ -3,9 +3,9 @@ import AppIcon from "./AppIcon";
 import { learningCategoryDetails } from "../lib/learning-categories";
 import styles from "../styles/LearningCategoryMenu.module.css";
 
-export default function LearningCategoryMenu({ counts }) {
+export default function LearningCategoryMenu({ counts, compact = false }) {
   return (
-    <section className={styles.section} aria-labelledby="learning-categories-heading">
+    <section className={compact ? `${styles.section} ${styles.compact}` : styles.section} aria-labelledby="learning-categories-heading">
       <h2 id="learning-categories-heading">Kategorien</h2>
       <nav aria-label="Lernkategorien">
         <ul className={styles.grid} data-category-list="">

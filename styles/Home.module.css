@@ -9,7 +9,27 @@
   color: var(--pine);
 }
 .wrap { margin-inline: var(--edge); }
-.wrap > section:first-child { padding-top: clamp(18px, 3vw, 25px); }
+.wrap > section:first-child { padding-top: clamp(12px, 3vw, 20px); }
+.main[data-home-platform="app"] {
+  --gut: clamp(14px, 4vw, 42px);
+  --width: 960px;
+  --edge: max(var(--gut), (100% - var(--width)) / 2, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+.session { margin-top: 20px; }
+.session a, .session button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #215541;
+  font-size: 1rem;
+  font-weight: 600;
+  background: none;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .hero {
   isolation: isolate;
   position: relative;

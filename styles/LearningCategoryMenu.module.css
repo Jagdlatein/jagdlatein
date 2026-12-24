@@ -85,3 +85,45 @@
   .cardLink { column-gap: 9px; padding-inline: 1px; }
   .content { font-size: 1rem; }
 }
+
+/* Compact home directory. Keep the full category names and reading order. */
+.compact { margin-bottom: 22px; }
+.compact > h2 { margin-bottom: 6px; font-size: clamp(1.375rem, 3vw, 1.625rem); }
+.compact .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(10px, 3vw, 24px);
+}
+.compact .cardLink {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 7px;
+  min-height: 54px;
+  padding: 8px 0;
+}
+.compact .icon {
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  background: none;
+  color: #215640;
+}
+.compact .arrow { display: none; }
+.compact .content {
+  font-size: clamp(.9375rem, 3.9vw, 1.0625rem);
+  line-height: 1.25;
+  font-weight: 600;
+  text-wrap: pretty;
+  hyphens: auto;
+}
+@media (min-width: 40rem) {
+  .compact .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 54rem) {
+  .compact .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 21rem) {
+  .compact .cardLink { column-gap: 5px; }
+  .compact .icon { width: 19px; }
+}
+@media (max-width: 18rem) {
+  .compact .grid { grid-template-columns: minmax(0, 1fr); }
+}

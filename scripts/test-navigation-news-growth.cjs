@@ -64,7 +64,8 @@ test('All twelve homepage knowledge categories resolve through the actual catego
   const html = render(Home);
   const categoryNav = html.split('<nav aria-label="Lernkategorien">')[1]?.split('</nav>')[0];
   assert.ok(categoryNav);
-  assert.ok(html.indexOf('aria-label="Lernkategorien"') < html.indexOf('<details'), 'Primary knowledge categories are visible before optional shortcuts');
+  assert.doesNotMatch(html, /<details|<summary|<dialog/);
+  assert.ok(html.indexOf('aria-label="Lernkategorien"') < html.indexOf('aria-label="Wichtige Lernangebote"'), 'Primary knowledge categories precede the direct shortcuts');
   const links = [...categoryNav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
   assert.equal(links.length, categories.length);
   assert.equal(new Set(links).size, categories.length);
@@ -92,7 +93,8 @@ test('Homepage learning targets are unique real routes and include direct commun
   const html = render(Home);
   for (const route of routes) assert.ok(html.includes(`href="${route}"`), route);
   assert.equal((html.match(/href="\/fotohelfer"/g) || []).length, 1);
-  assert.ok(html.indexOf('href="/fotohelfer"') < html.indexOf('<details'), 'The photo helper is directly visible before optional shortcuts');
+  assert.doesNotMatch(html, /<details|<summary|<dialog/);
+  assert.ok(html.indexOf('href="/fotohelfer"') < html.indexOf('aria-label="Lernkategorien"'), 'The photo helper is directly visible above the categories');
   assert.ok(html.includes('Bildvorschläge, passende Lernbereiche und Merkmalsvergleiche'));
 });
 

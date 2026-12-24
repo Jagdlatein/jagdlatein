@@ -1,0 +1,79 @@
+.header { margin-inline: var(--edge); padding-top: env(safe-area-inset-top, 0px); }
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-block: 7px 9px;
+}
+.bar h1 {
+  margin: 0;
+  font: 600 clamp(1.6rem, 7vw, 2rem)/1.3 Georgia, serif;
+  letter-spacing: -.045em;
+}
+.account {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  font-size: .9375rem;
+  font-weight: 600;
+  color: #215541;
+  text-decoration: none;
+}
+.account:hover { text-decoration: underline; }
+.launch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 20px);
+}
+.launch a {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(114px, 31vw, 156px);
+  gap: 7px;
+  padding: 14px 6px;
+  border-radius: 19px;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px #183c2714, 0 2px 4px #102e250b;
+}
+.launch svg { width: clamp(58px, 16vw, 78px); height: auto; }
+.launch strong {
+  font-size: clamp(1.125rem, 5vw, 1.45rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.revier { background: linear-gradient(120deg,#1f5948,#0f382d); color: #fffdf5; }
+.learn { background: linear-gradient(120deg,#f9dc9e,#efc471); color: #173e31; }
+.launch a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.revier::before {
+  background: repeating-radial-gradient(ellipse 64% 115% at -24% 8%, transparent 0 13px, #c9e6c926 14px, transparent 15px 19px);
+  mask-image: linear-gradient(110deg,#000,transparent 64%);
+}
+.learn::before {
+  background: repeating-radial-gradient(ellipse 68% 105% at 110% 106%, transparent 0 12px, #89500b29 13px, transparent 14px 18px);
+  mask-image: linear-gradient(280deg,#000,transparent 66%);
+}
+.launch a:active { box-shadow: inset 0 0 0 3px #051b1740; }
+.header a:focus-visible { outline: 3px solid #194737; outline-offset: 3px; }
+@media (hover:hover) {
+  .launch a:hover { filter: brightness(1.05); }
+}
+@media (max-width: 18rem) {
+  .launch { grid-template-columns: minmax(0, 1fr); }
+}

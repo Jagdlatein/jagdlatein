@@ -7,6 +7,7 @@ import { readRequestAccountSession } from "../lib/account-access";
 import Link from "next/link";
 import AppIcon from "../components/AppIcon";
 import AppStoreLinks from "../components/AppStoreLinks";
+import AppHomeStart from "../components/AppHomeStart";
 import home from "../styles/Home.module.css";
 import HomeNews from "../components/HomeNews";
 import HomeKnowledgeNavigation from "../components/HomeKnowledgeNavigation";
@@ -43,9 +44,7 @@ function nativeHomeClient() {
     readWebCoursePlatform({ browserWindow: window, browserNavigator: navigator, capacitor: Capacitor }) === "native";
 }
 
-function HomeDownloads({ nativeRequest }) {
-  const native = useSyncExternalStore(subscribePlatform, nativeHomeClient, () => nativeRequest);
-  if (native) return null;
+function HomeDownloads() {
   return (
     <div className={home.btnRow}>
       <AppStoreLinks />
@@ -72,6 +71,7 @@ export async function getServerSideProps({ req }) {
 }
 
 export default function Home({ loggedIn = false, initialNews, revierMoment, nativeRequest = false }) {
+  const native = useSyncExternalStore(subscribePlatform, nativeHomeClient, () => nativeRequest);
   const mounted = useRef(false), loggingOut = useRef(false), homeIdentity = useRef({loggedIn});
   if(homeIdentity.current.loggedIn !== loggedIn) homeIdentity.current = {loggedIn};
   const currentHomeIdentity = homeIdentity.current;
@@ -180,8 +180,8 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
       <Head><script key="jagdlatein-organization" type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(siteOrganization).replace(/</g, "\\u003c") }} /></Head>
 
-      <main className={home.main}>
-        <div className={home.hero}>
+      <main className={home.main} data-home-platform={native ? "app" : "web"}>
+        {native ? <AppHomeStart loggedIn={loggedIn} /> : <div className={home.hero}>
           <p className={home.eyebrow}>Wissen für Revier und Prüfung</p>
           <h1 className={home.title}>
             Jagdlatein
@@ -225,18 +225,23 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
           <div className={home.scene} aria-hidden="true">
             <img src="/wildkunde/nachweise-2026/hirsch.jpg" width="1280" height="853" alt="" fetchPriority="high" />
           </div>
-        </div>
+        </div>}
 
         <div className={home.wrap}>
-          <HomeDownloads nativeRequest={nativeRequest} />
+          {!native && <HomeDownloads />}
 
-          <HomeKnowledgeNavigation />
+          <HomeKnowledgeNavigation native={native} />
           <RevierMomentEntry preview={revierMoment} />
           <p className={home.duel}><Link href="/revierduell" prefetch={false}>Revierduell spielen · 7 Fragen</Link></p>
 
-          <CommunityInvite />
+          {!native && <CommunityInvite />}
           <HomeNews initialNews={initialNews} />
 
+          {native && <div className={home.session}>
+            {loggedIn
+              ? <button type="button" onClick={logout}>Abmelden</button>
+              : <Link href="/preise" prefetch={false}>Abo ansehen</Link>}
+          </div>}
           <nav className={home.social} aria-label="Jagdlatein folgen">
             <a
               href="https://whatsapp.com/channel/0029VbBQe6jD8SDpuh6q2y2v"
@@ -295,7 +300,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
               Instagram
             </a>
           </nav>
-          <small className={home.credit}>Rothirsch · <a href="https://commons.wikimedia.org/wiki/File:Cervus_elaphus_Luc_Viatour_6.jpg" rel="noreferrer">Luc Viatour</a> (Ausschnitt) · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer">CC BY-SA 3.0</a></small>
+          {!native && <small className={home.credit}>Rothirsch · <a href="https://commons.wikimedia.org/wiki/File:Cervus_elaphus_Luc_Viatour_6.jpg" rel="noreferrer">Luc Viatour</a> (Ausschnitt) · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer">CC BY-SA 3.0</a></small>}
         </div>
       </main>
     </>

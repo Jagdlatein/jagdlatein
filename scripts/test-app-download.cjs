@@ -61,6 +61,15 @@ function checkHome(document, stores, loggedIn, country = 'de') {
     assert.equal(main.querySelectorAll(selector).length, Number(stores), selector);
   assert.equal(main.querySelectorAll('img[src^="/stores/"]').length, stores ? 2 : 0);
   assert.equal(main.querySelector('#learning').previousElementSibling === null, !stores);
+  assert.equal(main.dataset.homePlatform, stores ? 'web' : 'app');
+  assert.equal(main.querySelectorAll('.hero').length, Number(stores));
+  const launch = main.querySelector('nav[aria-label="Schnellstart"]');
+  assert.equal(Boolean(launch), !stores);
+  if (launch) {
+    assert.deepEqual([...launch.querySelectorAll('a')].map(a => a.getAttribute('href')), ['/mein-revier', '/lernen']);
+    assert.equal(launch.querySelectorAll('svg').length, 2);
+    assert.equal(main.querySelectorAll('a[href="/lernen"]').length, 1);
+  }
   assert.ok(main.querySelector(loggedIn ? 'a[href="/konto"]' : 'a[href="/login?next=/"]'));
   assert.ok(main.querySelector(loggedIn ? 'a[href="/lernen"]' : 'a[href="/preise"]'));
 }

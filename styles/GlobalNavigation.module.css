@@ -58,6 +58,10 @@
   .nav { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--navigation-bottom-inset, 0px) + max(8px, env(safe-area-inset-bottom, 0px))); max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 5px; border-radius: 16px; }
   .more > summary { width: 100%; }
   .button { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 17px; min-height: 64px; white-space: normal; }
+  /* Keep the last category accessible beside the chat on the app home. */
+  :global(main[data-home-platform="app"]) ~ .nav { grid-template-columns: repeat(4, minmax(0, 1fr)) 48px; }
+  :global(main[data-home-platform="app"]) ~ .nav .button { font-size: clamp(.8125rem, 3.8vw, 1rem); min-height: 56px; overflow-wrap: anywhere; }
+  :global(main[data-home-platform="app"]) ~ .nav .chatLauncher { position: static; place-self: center; width: 44px; height: 44px; box-shadow: 0 2px 6px #3e321b33; }
   .desktopLabel { display: none; }
   .mobileLabel { display: inline; }
 }

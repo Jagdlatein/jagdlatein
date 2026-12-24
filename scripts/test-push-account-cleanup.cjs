@@ -18,7 +18,7 @@ function withGlobals(t,values){const saved=new Map();for(const[key,value]of Obje
 
 function homeFixture(t,{web=Promise.resolve(true),native=Promise.resolve(true),nativePlatform='web',sessionReply=()=>({ok:true})}={}){
   const calls=[],slots=[],effects=[],cleanups=[],usage=[],goals=[];let cursor=0,tree;
-  const hooks={...React,useRef(initial){const index=cursor++;return slots[index]||(slots[index]={current:initial});},useEffect(callback){const index=cursor++;if(!slots[index]){slots[index]={};effects.push(callback);}}};
+  const hooks={...React,useSyncExternalStore:(_subscribe,read)=>read(),useRef(initial){const index=cursor++;return slots[index]||(slots[index]={current:initial});},useEffect(callback){const index=cursor++;if(!slots[index]){slots[index]={};effects.push(callback);}}};
   const Home=createLoader({react:hooks,'next/head':()=>null,'next/link':({children,...props})=>React.createElement('a',props,children),'next/image':()=>null,'styled-jsx/style':()=>null,'../lib/firebase-web-push':{cleanupWebPushForAccountChange(options){calls.push(['web',options]);return web;}},
     '../lib/usage-analytics':{stopUsageAnalytics(){usage.push('stop');}},
     '../lib/exam-goal-progress':{clearExamGoalProgress(){goals.push('clear');return true;}},

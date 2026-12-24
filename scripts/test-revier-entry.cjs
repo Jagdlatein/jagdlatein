@@ -10,12 +10,14 @@ const load = createLoader({ 'next/link': Link, './LearningCategoryMenu': { __esM
 const catalog = load('lib/revier-sources.js');
 const { examCountries } = load('lib/exam-profile.js');
 
-test('Dedicated homepage entry remains visible outside the collapsed learning navigation', () => {
+test('Dedicated homepage entry precedes the open categories and direct shortcuts', () => {
   const Home = load('components/HomeKnowledgeNavigation.js').default;
   const html = renderToStaticMarkup(React.createElement(Home));
   const entry = html.indexOf('href="/mein-revier"');
   assert.ok(entry > 0);
-  assert.ok(entry < html.indexOf('<details'));
+  assert.doesNotMatch(html, /<details|<summary|<dialog/);
+  assert.ok(entry < html.indexOf('aria-label="Bestehende Lernkategorien"'));
+  assert.ok(entry < html.indexOf('aria-label="Wichtige Lernangebote"'));
   assert.match(html, /aria-label="Mein Revier öffnen"/);
   assert.match(html, /Revier · Meldungen · Google Earth/);
   assert.doesNotMatch(html.slice(entry, html.indexOf('</a>', entry)), /immer aktuell|Live|vollständig|garantiert/i);
