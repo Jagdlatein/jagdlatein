@@ -1,6 +1,6 @@
 import QuizSetup from "../../components/QuizSetup";
 import { QUESTIONS, PACK_INFO } from "../../data/questions-full";
-import { quizLearningOptions, quizLearningPool, quizCategoryForTopic } from "../../lib/quiz-learning-scope";
+import { isQuizGroup, quizLearningOptions, quizLearningPool, quizCategoryForTopic } from "../../lib/quiz-learning-scope";
 import { learningCategories } from "../../lib/learning-categories";
 
 export default async function Page({ searchParams = {} }) {
@@ -21,7 +21,8 @@ export default async function Page({ searchParams = {} }) {
       legacyTopic = { name: requestedTopic, category: learningCategories.includes(mapped) ? mapped : "Alle", count };
     }
   }
-  const initialTopic = requestedTopic === "Recht" || legacyTopic || commonOptions.topics.some(topic => topic.name === requestedTopic) ? requestedTopic : "Alle";
+  const initialTopic = requestedTopic === "Recht" || isQuizGroup(requestedTopic) || legacyTopic
+    || commonOptions.topics.some(topic => topic.name === requestedTopic) ? requestedTopic : "Alle";
 
   return <QuizSetup key={JSON.stringify([searchParams.country ?? null, searchParams.topic ?? null])} commonOptions={commonOptions} countryOptions={countryOptions} initialCountry={initialCountry} initialTopic={initialTopic} legacyTopic={legacyTopic} countryExplicit={Object.prototype.hasOwnProperty.call(searchParams, "country")} />;
 }

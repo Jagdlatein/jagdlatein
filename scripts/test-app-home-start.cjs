@@ -39,6 +39,9 @@ const one = (node, selector) => {
 function verifyHome(window, native, loggedIn) {
   const main = one(window.document, 'main');
   assert.equal(one(main, 'h1').textContent.trim(), 'Jagdlatein');
+  const mark = one(main, 'h1 img');
+  assert.equal(mark.alt, '');
+  assert.equal(mark.getAttribute('src'), createLoader()('lib/brand-config.js').siteBranding.icon192);
   const account = one(main, loggedIn ? 'a[href="/konto"]' : 'a[href="/login?next=/"]');
   assert.equal(account.textContent.trim(), loggedIn ? 'Mein Konto' : 'Anmelden');
   assert.equal([...main.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Abmelden').length, Number(loggedIn));

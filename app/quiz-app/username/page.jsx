@@ -128,7 +128,10 @@ function UsernameForm() {
       <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 20 }}>
         🏹 Jagdquiz – Start
       </h1>
-      <p>{isCountryQuizTopic(quizTopic) ? <>Recht: <strong>{{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[quizCountry]}</strong></> : <>Lernbereich: <strong>{quizTopic === "Alle" ? "Alle Lernbereiche" : quizTopic}</strong></>}</p>
+      <p><strong>
+        {isCountryQuizTopic(quizTopic) && `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[quizCountry]} · `}
+        {quizTopic === "Alle" ? "Alle Lernbereiche" : quizTopic === "Recht" ? "Jagdrecht" : quizTopic}
+      </strong></p>
 
       <label htmlFor="quiz-username" style={{ fontSize: 18, fontWeight: 700 }}>Dein Username:</label>
       <input

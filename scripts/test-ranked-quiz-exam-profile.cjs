@@ -18,7 +18,7 @@ async function fixture({ query = 'topic=Recht', ready = false, profile = null, h
     setItem(key, value) { writes.push(['set', key, value]); storage.set(key, value); },
     removeItem(key) { writes.push(['remove', key]); storage.delete(key); },
   } });
-  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, localStorage: dom.window.localStorage,
     HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
     fetch: (url, options = {}) => new Promise(resolve => requests.push({ url, options,
       body: options.body ? JSON.parse(options.body) : null,
@@ -65,6 +65,11 @@ async function fixture({ query = 'topic=Recht', ready = false, profile = null, h
     },
     async profile(value, isReady = true) { await React.act(async () => { snapshot = { ready: isReady, profile: value }; [...listeners].forEach(fn => fn()); }); },
     async route(value) { await React.act(async () => { params = value === null ? null : new URLSearchParams(value); root.render(node()); }); },
+    async username(href) {
+      params = new URL(href, dom.window.location.href).searchParams;
+      const Username = load('app/quiz-app/username/page.jsx').default;
+      await React.act(async () => root.render(React.createElement(Username)));
+    },
     respond,
     async identify(request = requests.at(-1), identity = { username: 'synthetic-player', country: 'DE' }) {
       assert.equal(request.url, '/api/quiz/register'); await respond(request, { success: true, identity }); return requests.at(-1);
@@ -142,6 +147,45 @@ test('Shared biology starts independently of target readiness and keeps a COMMON
     await f.profile({ country: 'CH', region: 'ZH' }); await f.profile({ country: 'AT', region: 'T' });
     assert.equal(f.requests.length, 2); assert.match(f.text(), /Isolierte DE-Frage/);
   } finally { await f.dispose(); }
+});
+
+test('Group identity survives profile hydration, registration, storage and the link back to the picker', async () => {
+  const law = 'Jagdrecht › Rechtsquellen & Fallprüfung';
+  const query = `topic=${encodeURIComponent(law)}`;
+  const f = await fixture({ query });
+  try {
+    assert.deepEqual(f.requests, []);
+    await f.profile({ country: 'CH', region: 'ZH' });
+    const request = await f.identify(undefined, { username: 'synthetic', country: 'AT' });
+    assert.equal(request.body.topic, law);
+    assert.equal(request.body.country, 'CH');
+    assert.deepEqual(f.reads, [`jagd_quiz_round:CH:${law}`]);
+    assert.equal(f.container.querySelector('a').getAttribute('href'), `/quiz-app?country=CH&${query}`);
+    await f.asking(request);
+    assert.ok(f.text().includes(`Schweiz · ${law}`));
+    const shared = 'Wildkunde › Federwild';
+    await f.route(`country=CH&topic=${encodeURIComponent(shared)}`);
+    const next = await f.identify();
+    assert.equal(next.body.topic, shared);
+    assert.equal(next.body.country, 'DE');
+    assert.equal(f.reads.at(-1), `jagd_quiz_round:COMMON:${shared}`);
+    assert.equal(f.container.querySelector('a').getAttribute('href'), `/quiz-app?topic=${encodeURIComponent(shared)}`);
+  } finally { await f.dispose(); }
+  const g = await fixture({ query: `country=AT&${query}` });
+  try {
+    await g.identify(undefined, null);
+    assert.deepEqual(g.navigation, [`/quiz-app/username?country=AT&${query}`]);
+    g.dom.window.localStorage.setItem('jagd_country', 'CH');
+    g.dom.window.localStorage.setItem('jagd_username', 'synthetic');
+    await g.username(g.navigation[0]);
+    assert.ok(g.text().includes(`Österreich · ${law}`));
+    await React.act(async () => g.container.querySelector('button').click());
+    const registration = g.requests.at(-1);
+    assert.equal(registration.url, '/api/quiz/register');
+    assert.deepEqual(registration.body, { username: 'synthetic', country: 'CH' });
+    await g.respond(registration, { success: true, username: 'synthetic', country: 'CH' });
+    assert.equal(g.navigation.at(-1), `/quiz-app/run?country=AT&${query}`);
+  } finally { await g.dispose(); }
 });
 
 test('A loaded explicit DE question disappears before passive effects when History restores a bare run with a CH target', async () => {

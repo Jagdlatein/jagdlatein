@@ -113,9 +113,9 @@ function ui({ href = '/lernen/lernkarten?kategorie=all', initialProps = {}, isRe
   return { get tree() { return tree; }, get writes() { return writes; }, get saved() { return saved; }, replacements, pushes, assigned, history, scrolls, router, timer, render, settle,
     find(predicate) { return all(tree, predicate)[0]; },
     categoryButton(value) {
-      const chooser = this.find(node => node.type?.name === 'MenuChoice' && node.props.id === 'lernkarten-kategorien');
+      const chooser = this.find(node => node.type?.name === 'PracticeDirectory');
       assert.ok(chooser);
-      const choice = all(chooser.type(chooser.props), node => node.type === 'button' && node.props['data-menu-choice'] === value)[0];
+      const choice = all(chooser.type(chooser.props), node => node.type === 'button' && node.props['data-practice-value'] === value)[0];
       assert.ok(choice, value);
       return choice;
     },
@@ -136,14 +136,14 @@ function ui({ href = '/lernen/lernkarten?kategorie=all', initialProps = {}, isRe
   };
 }
 
-const isCategorySelect = node => node.type === 'select' && node.props['aria-label'] === 'Kategorie';
+const isCategorySelect = node => node.type === 'button' && node.props.value && text(node).includes('Auswahl ändern');
 
 test('The bare digital deck offers a visible category choice without opening or rating a card', async () => {
   const s = ui({ href: '/lernen/lernkarten' });
   try {
     await s.settle();
-    const chooser = s.find(node => node.type?.name === 'MenuChoice' && node.props.id === 'lernkarten-kategorien');
-    assert.equal(chooser?.props.label, 'Kategorie wählen');
+    const chooser = s.find(node => node.type?.name === 'PracticeDirectory');
+    assert.equal(chooser?.props.title, 'Lernkarten auswählen');
     assert.ok(!s.find(node => node.type === 'article'));
     s.timer.flush(); await s.settle();
     assert.equal(s.replacements.length, 0, 'arrival alone does not select a category');
@@ -160,7 +160,7 @@ test('The bare digital deck offers a visible category choice without opening or 
     assert.ok(s.scrolls.every(scroll => scroll.top === 0));
     await s.back('/lernen/lernkarten');
     assert.ok(!s.find(node => node.type === 'article'));
-    assert.ok(s.find(node => node.type?.name === 'MenuChoice' && node.props.id === 'lernkarten-kategorien'));
+    assert.ok(s.find(node => node.type?.name === 'PracticeDirectory'));
   } finally { s.cleanup(); }
 });
 
@@ -311,11 +311,13 @@ test('The entry selection is server-rendered in the page before any card', () =>
   for (const query of [{}, { kategorie: '' }, { kategorie: 'falsch' }, { kategorie: ['wildkunde', 'hundewesen'] }]) {
     const Component = createLoader({ ...framework, 'next/router': { useRouter: () => ({ query, isReady: false }) } })('components/LearningFlashcards.js').default;
     const html = renderToStaticMarkup(React.createElement(Component, { cards, categories }));
-    assert.match(html, /id="lernkarten-kategorien"/);
-    assert.match(html, /<legend[^>]*>Kategorie wählen<\/legend>/);
-    assert.match(html, /data-menu-choice="all"[^>]*>Alle Kategorien/);
-    assert.match(html, /data-menu-choice="wildkunde"[^>]*>Wildkunde/);
-    assert.match(html, /data-menu-choice="hundewesen"[^>]*>Hundewesen/);
+    assert.match(html, /data-practice-directory/);
+    assert.match(html, /<h2>Lernkarten auswählen<\/h2>/);
+    assert.match(html, /data-practice-value="all"/);
+    assert.match(html, /data-practice-value="wildkunde"/);
+    assert.match(html, /data-practice-value="hundewesen"/);
+    assert.match(html, /data-practice-value="hundewesen\/lernen-ausbildung"/);
+    assert.doesNotMatch(html, /<select|<dialog/);
     assert.doesNotMatch(html, /<article|Antwort zeigen|Weiter ohne Bewertung/);
   }
 });
@@ -325,7 +327,8 @@ test('The category stays in the page while other choices stay in the lower menu 
   const Component = createLoader({ ...framework, 'next/router': router })('components/LearningFlashcards.js').default;
   const html = renderToStaticMarkup(React.createElement(Component, { cards, categories }));
   assert.doesNotMatch(html, /Diese Auswahl drucken|Starterset als PDF|Karten anzeigen/);
-  assert.equal((html.match(/<select[^>]*aria-label="Kategorie"/g) || []).length, 1);
+  assert.equal((html.match(/Auswahl ändern/g) || []).length, 1);
+  assert.doesNotMatch(html, /<select|<dialog|data-practice-directory/);
   const card = html.match(/<article[^>]*>.*?<\/article>/)?.[0] || '';
   assert.equal((card.match(/<button/g) || []).length, 2);
   assert.match(card, /Antwort zeigen/);
@@ -336,7 +339,7 @@ test('The category stays in the page while other choices stay in the lower menu 
   assert.match(withMenu, /data-lower-menu="Lernkarten drucken und speichern"/);
   const filterMenu = withMenu.match(/<section data-lower-menu="Lernkarten suchen und filtern">.*?<\/section>/)?.[0];
   assert.ok(filterMenu);
-  assert.doesNotMatch(filterMenu, /<select|Kategorie wählen|data-menu-choice="wildkunde"/);
+  assert.doesNotMatch(filterMenu, /<select|Kategorie wählen|data-practice-directory/);
   assert.equal((withMenu.match(/Diese Auswahl drucken/g) || []).length, 1);
   assert.equal((withMenu.match(/Starterset als PDF/g) || []).length, 1);
 });

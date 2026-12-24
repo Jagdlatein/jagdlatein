@@ -322,8 +322,9 @@ test('Filter changes reject previous-card handlers and keep committed search/cat
   const s = setup();
   try {
     s.flush(); s.click('Antwort zeigen'); const stale = s.button('Gewusst'); const staleNext = s.button('Weiter ohne Bewertung');
-    const select = find(s.tree, node => node.type === 'select' && node.props['aria-label'] === 'Kategorie');
-    select.props.onChange({ target: { value: 'hundewesen' } }); s.render();
+    find(s.tree, node => node.type === 'button' && words(node).includes('Auswahl ändern')).props.onClick(); s.render();
+    const directory = find(s.tree, node => node.type?.name === 'PracticeDirectory');
+    find(directory.type(directory.props), node => node.props?.['data-practice-value'] === 'hundewesen').props.onClick(); s.render();
     stale.props.onClick(); s.render();
     staleNext.props.onClick(); s.render();
     await s.settle();
@@ -412,12 +413,15 @@ test('Packed print props retain a changed category and search across repeated re
   const settle = () => { render(); e.flush(); render(); e.flush(); render(); };
   try {
     settle();
-    find(tree, node => node.type?.name === 'MenuChoice').props.onChange({ target: { value: 'hundewesen' } });
+    const change = () => find(tree, node => node.type === 'button' && words(node).includes('Auswahl ändern'));
+    change().props.onClick(); settle();
+    const directory = find(tree, node => node.type?.name === 'PracticeDirectory');
+    find(directory.type(directory.props), node => node.props?.['data-practice-value'] === 'hundewesen').props.onClick();
     settle();
-    assert.equal(find(tree, node => node.type?.name === 'MenuChoice').props.value, 'hundewesen');
+    assert.equal(change().props.value, 'hundewesen');
     find(tree, node => node.type === 'input' && node.props.type === 'search').props.onChange({ target: { value: 'nächste' } });
     settle();
-    assert.equal(find(tree, node => node.type?.name === 'MenuChoice').props.value, 'hundewesen');
+    assert.equal(change().props.value, 'hundewesen');
     assert.equal(find(tree, node => node.type === 'input' && node.props.type === 'search').props.value, 'nächste');
     assert.match(words(tree), /1\s+Karte\s+drucken/);
     assert.match(words(tree), /Wie wird die nächste Frage/);

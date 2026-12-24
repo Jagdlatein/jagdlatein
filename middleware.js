@@ -22,6 +22,8 @@ const PROMO_DOWNLOADS = new Set([
   "/stores/preview-2026-12/quiz.webp",
   "/stores/preview-2026-12/wildjahr.webp",
   "/stores/preview-2026-12/pflanze.webp",
+  "/stores/preview-2026-12/lernen.webp",
+  "/stores/preview-2026-12/themen.webp",
   "/werbung/jagdlatein-15s-2026-11-01.html",
   "/werbung/jagdlatein-15s-2026-11-01.mp4",
   "/werbung/jagdlatein-15s-2026-11-01.zip",

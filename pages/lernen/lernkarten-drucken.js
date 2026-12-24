@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import LearningToolLayout from "../../components/LearningToolLayout";
 import PageMenu, { closePageMenu } from "../../components/PageMenu";
-import MenuChoice from "../../components/MenuChoice";
+import PracticeDirectory from "../../components/PracticeDirectory";
 import useSelectionPageStart from "../../hooks/useSelectionPageStart";
 import AppIcon from "../../components/AppIcon";
 import { filterFlashcards, formatFlashcardDate, FlashcardImage, FlashcardSelectionNotice } from "../../components/LearningFlashcards";
@@ -11,7 +11,8 @@ import useFlashcardDeck from "../../components/useFlashcardDeck";
 import { getFlashcardPageData } from "../../lib/flashcard-page-data";
 import { getPaidPageProps } from "../../lib/account-access";
 import { flashcardSelectionQuery, readFlashcardSelection } from "../../lib/flashcard-selection";
-import { flashcardOrigin, flashcardPrintRouteIsReady, readFlashcardNavigation } from "../../lib/flashcard-navigation";
+import { flashcardOrigin, flashcardPrintRouteIsReady, readFlashcardRoute } from "../../lib/flashcard-navigation";
+import { flashcardDirectory, flashcardTopicQuery, flashcardTopicTitle } from "../../lib/flashcard-topics";
 import styles from "../../styles/LearningFlashcards.module.css";
 
 export async function getServerSideProps(context) {
@@ -47,7 +48,7 @@ function SourceReference({ source }) {
 }
 
 export default function PrintableFlashcards(props) {
-  const { cards, categories, selection, incomplete, loading, loadError, onReload } = useFlashcardDeck(props);
+  const { cards, categories, topicCounts, selection, incomplete, loading, loadError, onReload } = useFlashcardDeck(props);
   const router = useRouter();
   const routerRef = useRef(router);
   const reloadOrigin = flashcardOrigin(router);
@@ -59,11 +60,16 @@ export default function PrintableFlashcards(props) {
       || flashcardOrigin(routerRef.current) !== reloadOrigin) return;
     onReload();
   }
-  const [category, setCategory] = useState(() => !selection && categories.some(item => item.id === (router.query?.kategorie || router.query?.category)) ? (router.query.kategorie || router.query.category) : "all");
-  const [query, setQuery] = useState(() => typeof router.query?.q === "string" ? router.query.q.slice(0, 160) : "");
+  // A standalone print preview may receive a scoped deck without URL fields.
+  // Explicit URL fields must always agree with the scope.
+  const routeQuery = selection && !router.asPath && !Object.keys(router.query || {}).length ? flashcardSelectionQuery(selection) : router.query;
+  const { valid, navigation } = readFlashcardRoute(routeQuery, categories, selection);
+  const routeCategory = valid ? navigation.category || "all" : null;
+  const [category, setCategory] = useState(routeCategory);
+  const [query, setQuery] = useState(navigation.query);
+  const [editingCategory, setEditingCategory] = useState(false);
   const printHeading = useRef(null), requestedFocus = useRef(false);
   const { focusSelection, cancelSelectionFocus } = useSelectionPageStart(JSON.stringify([category, query, selection?.courseId, selection?.lessonId]));
-  function showSelection() { closePageMenu(); requestedFocus.current = true; }
   useEffect(() => {
     if (!requestedFocus.current) return;
     requestedFocus.current = false;
@@ -71,20 +77,32 @@ export default function PrintableFlashcards(props) {
   }, [category, query]);
   useEffect(() => {
     if (router.isReady === false) return;
-    const value = router.query?.kategorie || router.query?.category;
-    setCategory(!selection && categories.some(item => item.id === value) ? value : "all");
-    setQuery(typeof router.query?.q === "string" ? router.query.q.slice(0, 160) : "");
-  }, [router.isReady, router.query?.kategorie, router.query?.category, router.query?.q, selection?.courseId, selection?.lessonId, selection?.invalid, categories]);
-  const filtered = filterFlashcards(cards, category, query, selection);
+    setCategory(routeCategory);
+    setQuery(navigation.query);
+    setEditingCategory(false);
+  }, [router.isReady, routeCategory, navigation.query, selection?.courseId, selection?.lessonId, selection?.invalid, categories]);
+  const directory = selection ? [] : flashcardDirectory(categories, cards, incomplete, topicCounts);
+  const filtered = category ? filterFlashcards(cards, category, query, selection) : [];
   const { sourceList, sourceByUrl } = getPrintSourceIndex(filtered);
-  const selectedCategory = selection?.title ? [selection.title, selection.lessonTitle].filter(Boolean).join(" · ") : categories.find(item => item.id === category)?.title || "Alle Kategorien";
-  const navigation = readFlashcardNavigation(router.query, categories, selection);
+  const selectedCategory = selection?.title ? [selection.title, selection.lessonTitle].filter(Boolean).join(" · ") : flashcardTopicTitle(directory, category);
   const sameSelection = (navigation.category || "all") === category && navigation.query.trim() === query.trim();
-  const backQuery = { ...flashcardSelectionQuery(selection), ...(!selection ? { kategorie: category } : {}), ...(query.trim() ? { q: query.trim() } : {}), ...(navigation.mode === "all" ? { modus: "alle" } : {}), ...(sameSelection && navigation.cardId ? { karte: navigation.cardId } : {}) };
+  const backQuery = category ? { ...flashcardSelectionQuery(selection), ...(!selection && flashcardTopicQuery(category)), ...(query.trim() ? { q: query.trim() } : {}), ...(navigation.mode === "all" ? { modus: "alle" } : {}), ...(sameSelection && navigation.cardId ? { karte: navigation.cardId } : {}) } : {};
+  function selectCategory(value) {
+    cancelSelectionFocus();
+    setEditingCategory(false);
+    if (value === category) focusSelection(printHeading.current);
+    else { setCategory(value); requestedFocus.current = true; }
+  }
   return <LearningToolLayout title="Lernkarten drucken" description="Frage und Antwort nebeneinander auf A4 drucken, ausschneiden und zu einer Karte zusammenfalten." icon="book" category={{ href: "/lernen", title: "Lernbereich" }} headingOnly searchHref="#lernkarten-druckauswahl" hideCommunity robots="noindex,follow" className={styles.printPage}>
     <FlashcardSelectionNotice selection={selection} />
+    {!selection && category && <button type="button" className={styles.categorySwitch} value={category} aria-expanded={editingCategory} onClick={() => setEditingCategory(!editingCategory)}>
+      <AppIcon name="arrow-left" size={20} /><span>{editingCategory ? "Zurück zur Druckauswahl" : "Auswahl ändern"}</span>
+      <strong>{selectedCategory}</strong>
+    </button>}
+    {!selection && (!category || editingCategory) && <div className={styles.printDirectory}>
+      <PracticeDirectory title="Lernkarten auswählen" allLabel="Alle Lernkarten" unit="Karten" categories={directory} selected={category} disabled={router.isReady === false} onChoose={selectCategory} />
+    </div>}
     <PageMenu title="Druckauswahl ändern"><form className={styles.filters} id="lernkarten-druckauswahl" onSubmit={event => { event.preventDefault(); closePageMenu(); requestedFocus.current = false; focusSelection(printHeading.current); }}>
-      {!selection && <MenuChoice label="Kategorie" value={category} onChange={event => { cancelSelectionFocus(); if (event.target.value === category) { closePageMenu(); focusSelection(printHeading.current); } else { setCategory(event.target.value); showSelection(); } }}><option value="all">Alle Kategorien</option>{categories.map(item => <option value={item.id} key={item.id}>{item.title} ({item.count})</option>)}</MenuChoice>}
       <label className={styles.field}>Karten suchen<input type="search" value={query} placeholder="Thema eingrenzen" enterKeyHint="search" onChange={event => { requestedFocus.current = false; cancelSelectionFocus(); setQuery(event.target.value.slice(0, 160)); }} /></label>
       <button type="submit" className={styles.textButton}>Auswahl anzeigen</button>
     </form></PageMenu>

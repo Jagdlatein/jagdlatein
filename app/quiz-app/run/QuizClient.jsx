@@ -326,12 +326,18 @@ export default function QuizClient() {
   const question = round.question;
   const category = quizCategoryLabel(question.category) || quizCategoryLabel(round.topic);
   const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
+  const scope = countryTopic
+    ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · ${topic === "Jagdrecht" ? "Recht" : topic}`
+    : topic === "Alle" ? "Alle Lernbereiche" : topic;
   const feedback = round.phase === "feedback" ? round.feedback : null;
   const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
   const last = round.index === round.total - 1;
   const locked = round.phase !== "asking" || !!busy || !!error || !!pending.current;
   return <main className={styles.main}><div className={styles.wrap}>
-    <header className={styles.header}>{(isCountryQuizTopic(topic) || category !== topic) && <p className={styles.eyebrow}>{isCountryQuizTopic(topic) ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · Recht` : topic === "Alle" ? "Alle Lernbereiche" : topic}</p>}<h1><AppIcon name="quiz" size={34} />Jagdquiz mit Rangliste</h1></header>
+    <header className={styles.header}>
+      {(countryTopic || category !== topic) && <p className={styles.eyebrow}>{scope}</p>}
+      <h1><AppIcon name="quiz" size={34} />Jagdquiz mit Rangliste</h1>
+    </header>
     <progress className={styles.timebar} max={30} value={round.phase === "asking" ? seconds : 0} aria-label="Verbleibende Antwortzeit in Sekunden" />
     <div className={styles.roundMeta}>
       <span>Frage {round.index + 1} von {round.total}</span>

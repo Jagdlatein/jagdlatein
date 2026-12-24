@@ -16,6 +16,7 @@
 .categoryTree > summary > span { margin-left:auto; }
 .categoryTree[open] > summary > span { transform:rotate(90deg); }
 .categoryTree > div { display: grid; grid-template-columns: minmax(0,1fr); margin: 0 0 8px 10px; padding-left: 8px; border-left: 2px solid #b7cbbd; }
+.homeMark { flex-shrink: 0; border-radius: 22%; }
 .menuHeading { margin: 20px 12px 3px; font-size: 15px; font-weight: 700; line-height: 1.4; color: #655b43; }
 .pageMenu:empty + .menuHeading { margin-top: 0; }
 .moreLinks > a, .moreLinks .categoryTree > summary, .moreLinks .categoryTree > div > a { color: #204d3e; overflow-wrap: anywhere; }

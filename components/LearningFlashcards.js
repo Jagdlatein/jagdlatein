@@ -5,10 +5,11 @@ import { answerOrder } from "../lib/answer-order";
 import AppIcon from "./AppIcon";
 import LearningToolLayout from "./LearningToolLayout";
 import PageMenu, { closePageMenu } from "./PageMenu";
-import MenuChoice from "./MenuChoice";
+import PracticeDirectory from "./PracticeDirectory";
 import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import { FLASHCARD_STORAGE_KEY, parseFlashcardReview, rateFlashcardReview, getDueCards } from "../lib/flashcard-review";
 import { flashcardSelectionQuery, matchesFlashcardSelection } from "../lib/flashcard-selection";
+import { flashcardDirectory, flashcardTopic, flashcardTopicQuery, flashcardTopicTitle } from "../lib/flashcard-topics";
 import { createFlashcardURLSync, flashcardNavigationURL, flashcardRouterURL, readFlashcardNavigation, flashcardRouteIsReady, flashcardRouteOriginIsCurrent, flashcardOrigin } from "../lib/flashcard-navigation";
 import { isLearningReviewDate } from "../lib/learning-review-date";
 import styles from "../styles/LearningFlashcards.module.css";
@@ -23,8 +24,10 @@ function keyboardSearchSpelling(value) {
 export function filterFlashcards(cards, category = "all", query = "", selection = null) {
   const terms = normalizeFlashcardSearch(query).split(" ").filter(Boolean);
   const keyboardTerms = keyboardSearchSpelling(query).split(" ").filter(Boolean);
+  const topic = category?.includes("/");
   return cards.filter(card => {
-    if (!matchesFlashcardSelection(card, selection) || category !== "all" && card.categoryId !== category) return false;
+    if (!matchesFlashcardSelection(card, selection)) return false;
+    if (category !== "all" && (topic ? flashcardTopic(card) : card.categoryId) !== category) return false;
     if (!terms.length) return true;
     const text = [card.question, card.answer, card.explanation, card.categoryTitle, card.moduleTitle, card.context, card.lessonTitle].join(" ");
     const original = normalizeFlashcardSearch(text), keyboard = keyboardSearchSpelling(text);
@@ -36,6 +39,7 @@ export function FlashcardSelectionNotice({ selection, onNavigate }) {
   return <aside className={styles.selectionNotice} aria-label="Gewählte Lernkartenauswahl">
     <strong>{selection.invalid ? "Diese Lernkartenauswahl wurde nicht gefunden." : selection.title}</strong>
     {selection.lessonTitle && <p>{selection.lessonTitle}</p>}
+    {!selection.invalid && <div><Link href="/lernen/lernkarten" onClick={event => onNavigate?.(event, "/lernen/lernkarten")} prefetch={false}><AppIcon name="arrow-left" size={20} />Auswahl ändern</Link></div>}
     <PageMenu title="Lernkartenauswahl"><div>{selection.returnHref && <Link href={selection.returnHref} onClick={event => onNavigate?.(event, selection.returnHref)} prefetch={false}>Zur Lektion</Link>}<Link href="/lernen/lernkarten?kategorie=all" onClick={event => onNavigate?.(event, "/lernen/lernkarten?kategorie=all")} prefetch={false}>Alle Lernkarten</Link></div></PageMenu>
   </aside>;
 }
@@ -78,13 +82,16 @@ function cardIdentity(value) {
   return value;
 }
 
-export default function LearningFlashcards({ cards = [], categories = [], selection = null, totalCount = cards.length, loading = false, incomplete = false, loadError = "", onReload }) {
+export default function LearningFlashcards({ cards = [], categories = [], topicCounts, selection = null, totalCount = cards.length, loading = false, incomplete = false, loadError = "", onReload }) {
   const router = useRouter();
   const href = flashcardRouterURL(router);
   const routeOriginReady = flashcardRouteOriginIsCurrent(router);
   const routeReady = flashcardRouteIsReady(router, categories, selection);
   const navigation = readFlashcardNavigation(router.query, categories, selection);
   const { category, query, mode, cardId: currentId } = navigation;
+  const directory = useMemo(() => selection ? [] : flashcardDirectory(categories, cards, incomplete, topicCounts), [selection, categories, cards, incomplete, topicCounts]);
+  const [directoryOrigin, setDirectoryOrigin] = useState(null);
+  const switchRef = useRef(null);
   const [draftQuery, setDraftQuery] = useState(query);
   const [, setNavigationVersion] = useState(0);
   const [repeatRound, setRepeatRound] = useState(0);
@@ -136,6 +143,7 @@ export default function LearningFlashcards({ cards = [], categories = [], select
     onRestore: next => {
       if (!mounted.current) return;
       generation.current++;
+      setDirectoryOrigin(null);
       leaving.current = false; committedFocus.current = null; completion.current = null;
       navigationRef.current = next; draftRef.current = next.query; setDraftQuery(next.query); setMessage("");
       setNavigationVersion(value => value + 1);
@@ -210,6 +218,7 @@ export default function LearningFlashcards({ cards = [], categories = [], select
   }, [review, loaded, canSave]);
 
   const choosingCategory = !selection && (!routeReady || category === null);
+  const editingCategory = !selection && !choosingCategory && directoryOrigin === renderOrigin;
   const filtered = useMemo(() => !routeReady || choosingCategory ? [] : filterFlashcards(cards, category, query, selection), [cards, category, query, selection, choosingCategory, routeReady]);
   const available = mode === "all" ? filtered : pendingCards(filtered, review, now, againIds);
   const waitingForCard = routeReady && incomplete && currentId && !cards.some(card => card.id === currentId);
@@ -244,7 +253,7 @@ export default function LearningFlashcards({ cards = [], categories = [], select
   active.current = current?.id || null;
   const canInteract = routeReady && syncRef.current.available() && !syncRef.current.busy();
   const canAdvance = Boolean(current && (available.some(card => card.id !== current.id) || ratingApplied.current === cardKey && !available.length));
-  const printQuery = { ...flashcardSelectionQuery(selection), ...(!selection && category ? { kategorie: category } : {}), ...(query.trim() ? { q: query.trim() } : {}), ...(mode === "all" ? { modus: "alle" } : {}), ...(current?.id ? { karte: current.id } : {}) };
+  const printQuery = { ...flashcardSelectionQuery(selection), ...(!selection && flashcardTopicQuery(category)), ...(query.trim() ? { q: query.trim() } : {}), ...(mode === "all" ? { modus: "alle" } : {}), ...(current?.id ? { karte: current.id } : {}) };
   const printHref = { pathname: "/lernen/lernkarten-drucken", query: printQuery };
 
   function live(requireValid = true) {
@@ -265,15 +274,27 @@ export default function LearningFlashcards({ cards = [], categories = [], select
     else { closePageMenu(); selectionFocusRequested.current = true; }
     updateNavigation(next, key === "query" ? 220 : 0, key === "query" ? "replace" : "push");
   }
+  function toggleDirectory() {
+    if (!live()) return;
+    cancelSelectionFocus();
+    generation.current++;
+    setDirectoryOrigin(editingCategory ? null : renderOrigin);
+  }
   function selectCategory(value) {
-    if (!live(false) || routeReady && !unknownCard && value === (syncRef.current.busy() ? navigationRef.current.category : category)) return;
-    if (value !== "all" && !categories.some(item => item.id === value)) return;
-    changeFilter("category", value);
+    if (!live(false) || selection) return;
+    if (value !== "all" && !directory.some(item => item.value === value && item.count !== 0
+      || item.groups.some(group => group.value === value && group.count !== 0))) return;
+    const same = routeReady && !unknownCard && value === (syncRef.current.busy() ? navigationRef.current.category : category);
+    if (!same) changeFilter("category", value);
+    if (editingCategory) {
+      toggleDirectory();
+      if (same) focusSelection(switchRef.current);
+    }
   }
   function rememberBeforeLeaving(event, href) {
-    // An invalid scoped deck has no current card to flush. Its one explicit
-    // escape is an ordinary Next link, bound to this mounted complete address.
-    if (selection?.invalid && href === "/lernen/lernkarten?kategorie=all") {
+    // A mismatched scoped deck has no current card to flush. Only explicit
+    // escape links may leave it, bound to this mounted complete address.
+    if (selection && !routeReady && (href === "/lernen/lernkarten?kategorie=all" || href === "/lernen/lernkarten")) {
       if (!live(false) || syncRef.current.busy()) event?.preventDefault();
       return;
     }
@@ -286,7 +307,7 @@ export default function LearningFlashcards({ cards = [], categories = [], select
     navigationRef.current = { ...desired, cardId: target?.id || desired.cardId };
     const destinationHref = typeof href === "object" && href.pathname === "/lernen/lernkarten-drucken" ? {
       pathname: href.pathname,
-      query: { ...flashcardSelectionQuery(selection), ...(!selection && desired.category ? { kategorie: desired.category } : {}), ...(desired.query.trim() ? { q: desired.query.trim() } : {}), ...(desired.mode === "all" ? { modus: "alle" } : {}), ...(target?.id ? { karte: target.id } : {}) },
+      query: { ...flashcardSelectionQuery(selection), ...(!selection && flashcardTopicQuery(desired.category)), ...(desired.query.trim() ? { q: desired.query.trim() } : {}), ...(desired.mode === "all" ? { modus: "alle" } : {}), ...(target?.id ? { karte: target.id } : {}) },
     } : href;
     const sourceHref = flashcardRouterURL(routerRef.current);
     const targetSourceHref = flashcardNavigationURL(sourceHref, navigationRef.current, contextRef.current.categories, contextRef.current.selection);
@@ -371,27 +392,25 @@ export default function LearningFlashcards({ cards = [], categories = [], select
 
   return <LearningToolLayout title="Lernkarten" description="Wildwissen mit Frage und Antwort wiederholen, auf diesem Gerät vormerken oder als Lernkarten ausdrucken." icon="book" category={{ href: "/lernen", title: "Lernbereich" }} headingOnly searchHref="#lernkarten-suche" hideCommunity className={styles.page}>
     <FlashcardSelectionNotice selection={selection} onNavigate={rememberBeforeLeaving} />
-    {choosingCategory ? <MenuChoice id="lernkarten-kategorien" label="Kategorie wählen" disabled={!routeOriginReady} onChange={event => selectCategory(event.target.value)}>
-      {categories.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-      <option value="all">Alle Kategorien</option>
-    </MenuChoice> : !selection && <label className={`${styles.field} ${styles.categorySwitch}`}>
-      Kategorie
-      <select aria-label="Kategorie" value={category} disabled={!routeOriginReady} onChange={event => selectCategory(event.target.value)}>
-        <option value="all">Alle Kategorien</option>
-        {categories.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-      </select>
-    </label>}
+    {!selection && !choosingCategory && <button type="button" ref={switchRef} className={styles.categorySwitch} value={category} aria-expanded={editingCategory} onClick={toggleDirectory}>
+      <AppIcon name="arrow-left" size={20} /><span>{editingCategory ? "Zurück zu den Karten" : "Auswahl ändern"}</span>
+      <strong>{flashcardTopicTitle(directory, category)}</strong>
+    </button>}
+    {(choosingCategory || editingCategory) && <PracticeDirectory title="Lernkarten auswählen" allLabel="Alle Lernkarten" unit="Karten" categories={directory} selected={category} disabled={!routeOriginReady} onChoose={selectCategory} />}
     <PageMenu title="Lernkarten suchen und filtern"><form className={`${styles.filters} ${styles.scopedFilters}`} id="lernkarten-suche" onSubmit={event => { event.preventDefault(); if (!live(false)) return; showSelection(); }}>
       <label className={styles.field}>Karten suchen<div className={styles.searchInput}><AppIcon name="search" size={21} /><input type="search" value={draftQuery} disabled={!routeOriginReady} onChange={event => changeFilter("query", event.target.value.slice(0, 160))} placeholder="Zum Beispiel Gams, Hund oder Wald" autoComplete="off" enterKeyHint="search" /></div></label>
       <label className={styles.mode}><input type="checkbox" checked={mode === "pending"} disabled={choosingCategory || !routeOriginReady} onChange={event => changeFilter("mode", event.target.checked ? "pending" : "all")} />Nur offene und fällige Karten</label>
       <button type="submit" disabled={!routeOriginReady} className={styles.textButton}>Karten anzeigen</button>
     </form></PageMenu>
-    {!choosingCategory && <div className={styles.summary}>
+    {!choosingCategory && !editingCategory && <div className={styles.summary}>
       <p>{incomplete ? `${cards.length} von ${totalCount} Karten geladen` : `${available.length} ${available.length === 1 ? "Karte" : "Karten"}${mode === "pending" ? " offen oder fällig" : " in deiner Auswahl"}`}{rated > 0 ? ` · ${rated} in dieser Sitzung bewertet` : ""}</p>
     </div>}
-    <PageMenu title="Lernkarten drucken und speichern"><nav className={`${styles.exportLinks} ${styles.cardExports}`} aria-label="Lernkarten drucken und speichern">{!selection?.invalid && <Link href={printHref} aria-label="Diese Auswahl drucken" onClick={event => rememberBeforeLeaving(event, printHref)}><AppIcon name="book" size={21} />Drucken</Link>}<a href="/lernen/lernkarten/jagdlatein-lernkarten.pdf" download aria-label="Starterset als PDF">PDF-Starterset</a></nav></PageMenu>
-    <div className={styles.status} role="status" aria-live="polite">{loadError || (loading && !choosingCategory ? (current ? "Weitere Lernkarten werden geladen. Du kannst die erste Karte schon beantworten." : "Weitere Lernkarten werden geladen.") : message)}{loadError && onReload && <button className={styles.textButton} type="button" disabled={!routeOriginReady} onClick={() => { if (live(false)) onReload(); }}>Erneut laden</button>}</div>
-    {current ? <article className={styles.card} aria-labelledby="lernkarten-frage" key={current.id}>
+    <PageMenu title="Lernkarten drucken und speichern"><nav className={`${styles.exportLinks} ${styles.cardExports}`} aria-label="Lernkarten drucken und speichern">
+      {routeReady && category && !unknownCard && <Link href={printHref} aria-label="Diese Auswahl drucken" onClick={event => rememberBeforeLeaving(event, printHref)}><AppIcon name="book" size={21} />Drucken</Link>}
+      <a href="/lernen/lernkarten/jagdlatein-lernkarten.pdf" download aria-label="Starterset als PDF">PDF-Starterset</a>
+    </nav></PageMenu>
+    <div className={styles.status} role="status" aria-live="polite">{loadError || (loading && !choosingCategory && !editingCategory ? (current ? "Weitere Lernkarten werden geladen. Du kannst die erste Karte schon beantworten." : "Weitere Lernkarten werden geladen.") : message)}{loadError && onReload && <button className={styles.textButton} type="button" disabled={!routeOriginReady} onClick={() => { if (live(false)) onReload(); }}>Erneut laden</button>}</div>
+    {!editingCategory && (current ? <article className={styles.card} aria-labelledby="lernkarten-frage" key={current.id}>
       <div className={styles.cardTop}>
         <span><AppIcon name={current.categoryId} size={22} />{current.categoryTitle}</span>
         {!answerShown && <span>{choices ? "Antwort auswählen" : "Erst selbst überlegen"}</span>}
@@ -430,9 +449,9 @@ export default function LearningFlashcards({ cards = [], categories = [], select
         : incomplete ? <p>Sobald alle Karten geladen sind, siehst du das Ergebnis.</p>
         : filtered.length ? <p>Deine Bewertung ist eine Selbsteinschätzung. Für alle passenden Karten schalte im Menü «Nur offene und fällige Karten» aus.</p>
         : <p>{query.trim() ? "Versuche im Menü ein kürzeres Suchwort." : selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie."}</p>}
-    </section>}
+    </section>)}
     <p className={styles.deviceNote}>{canSave ? "Deine Bewertungen werden nur in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht als Prüfungs- oder Ranglistenpunkte gewertet." : "Dieser Browser lässt das Speichern gerade nicht zu. Deine Bewertungen gelten nur für diese geöffnete Sitzung."}</p>
-    {current && (answerShown || current.image) && <details className={styles.sources} key={`sources-${current.id}-${answerShown}`}>
+    {!editingCategory && current && (answerShown || current.image) && <details className={styles.sources} key={`sources-${current.id}-${answerShown}`}>
       <summary>{current.sourceScope === "photo" ? (answerShown ? "Bildnachweis und Artenporträt" : "Bildnachweis") : current.sourceScope === "lesson" ? "Quellen der Ausgangslektion und Prüfstand" : "Quellen des Ausgangskurses und Prüfstand"}</summary>
       {answerShown && <ul>{current.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul>}
       {current.image && <p>Foto: <a href={current.image.creditUrl} target="_blank" rel="noopener noreferrer">{current.image.author}</a> · <a href={current.image.licenseUrl} target="_blank" rel="noopener noreferrer">{current.image.license}</a></p>}

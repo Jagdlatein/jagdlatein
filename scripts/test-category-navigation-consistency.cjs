@@ -22,7 +22,7 @@ function words(tree) {
   return typeof tree === 'object' ? words(tree.props?.children) : String(tree);
 }
 
-test('The learning category grid and quiz select expose the same twelve category names in menu order', async () => {
+test('The learning grid and direct quiz choices expose the same twelve category names in menu order', async () => {
   const Menu = load('components/LearningCategoryMenu.js').default;
   const menu = Menu({ counts: {} });
   assert.deepEqual(nodes(menu, node => node.type === 'strong').map(words), titles);
@@ -30,10 +30,11 @@ test('The learning category grid and quiz select expose the same twelve category
   const Page = load('app/quiz-app/page.jsx').default;
   const page = await Page({});
   const html = renderToStaticMarkup(page);
-  const options = [...html.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)];
-  assert.deepEqual(options.slice(1).map(option => option[2].replace(/ \(\d+ Fragen\)$/, '')), titles.map(escaped));
-  assert.equal(options.length, 13, 'One all-category option plus the twelve canonical categories');
-  assert.equal(options[7][1], 'Recht', 'The established law pool keeps its internal value at the canonical Jagdrecht position');
+  const headings = [...html.matchAll(/<h3><button [^>]*data-practice-value="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/g)];
+  assert.deepEqual(headings.map(option => option[2]), titles.map(escaped));
+  assert.equal(headings[6][1], 'Recht', 'The established law pool keeps its internal value at the canonical Jagdrecht position');
+  assert.match(html, /data-practice-value="all" aria-pressed="true"/);
+  assert.doesNotMatch(html, /<select|<dialog|<details/);
 });
 
 test('Every supported old quiz-topic link keeps its exact question pool without creating a new category', async () => {
@@ -50,13 +51,14 @@ test('Every supported old quiz-topic link keeps its exact question pool without 
     assert.equal(legacy.count, quizLearningPool(QUESTIONS, { topic }).length);
     const html = renderToStaticMarkup(page);
     assert.ok(html.includes(`href="/quiz-app/run?topic=${encodeURIComponent(topic)}"`), topic);
-    assert.ok(html.includes(`value="${escaped(legacy.category)}" selected=""`), topic);
+    assert.ok(html.includes(`class="topic" aria-live="polite">${escaped(topic)}</h2>`), topic);
+    if (legacy.category !== 'Alle') assert.ok(html.includes(`Teilthema aus ${escaped(legacy.category)}`), topic);
     if (legacy.count === 1) {
       assert.ok(html.includes("1 Frage · 30 Sekunden pro Frage"), topic);
       assert.ok(html.includes("Eine Frage in diesem Teilthema"), topic);
       assert.doesNotMatch(html, /1 verfügbaren Fragen/);
     } else assert.ok(html.includes(`aus ${legacy.count} verfügbaren Fragen`), topic);
-    assert.equal((html.match(/<option /g) || []).length, 13, topic);
+    assert.equal((html.match(/data-practice-category=/g) || []).length, titles.length, topic);
   }
   assert.ok(legacyCount > 5, 'Exercise all actual supported legacy topics, not just one illustrative alias');
 });
@@ -67,7 +69,7 @@ test('Expanding an old narrow quiz topic changes the real start link and questio
   assert.equal(page.props.legacyTopic.category, 'Waffen & Sicherheit');
   const state = [];
   let cursor = 0;
-  const ui = createLoader({ ...overrides, '../lib/use-exam-profile': { useExamProfile: () => ({ profile: null, ready: true }) }, './ExamProfileSummary': { __esModule: true, default: () => null }, react: { ...React, useState(initial) {
+  const ui = createLoader({ ...overrides, '../lib/use-exam-profile': { useExamProfile: () => ({ profile: null, ready: true }) }, './ExamProfileSummary': { __esModule: true, default: () => null }, react: { ...React, useRef: () => ({ current: null }), useEffect() {}, useState(initial) {
     const index = cursor++;
     if (!(index in state)) state[index] = initial;
     return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next; }];
@@ -80,7 +82,7 @@ test('Expanding an old narrow quiz topic changes the real start link and questio
   assert.equal(nodes(narrow, node => node.type === Link)[0].props.href, '/quiz-app/run?topic=Waffensicherheit');
   button.props.onClick();
   const broad = render();
-  assert.equal(nodes(broad, node => node.type === 'select')[0].props.value, 'Waffen & Sicherheit');
+  assert.equal(nodes(broad, node => node.props?.onChoose)[0].props.selected, 'Waffen & Sicherheit');
   assert.equal(nodes(broad, node => node.type === Link)[0].props.href, '/quiz-app/run?topic=Waffen%20%26%20Sicherheit');
   assert.equal(nodes(broad, node => node.type === 'button' && words(node) === 'Ganze Kategorie').length, 0);
   const available = page.props.commonOptions.topics.find(topic => topic.name === 'Waffen & Sicherheit').count;

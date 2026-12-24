@@ -53,7 +53,9 @@
   letter-spacing: .12em;
   margin: 0 0 9px;
 }
+.title img { width: .99em; height: auto; border-radius: 22%; box-shadow: 0 0 0 1px #f3cf8377; }
 .title {
+  display: flex; align-items: center; gap: .24em;
   font: 500 clamp(50px, 7vw, 84px)/1.03 Georgia, "Times New Roman", serif;
   letter-spacing: -.048em;
   color: #fffdf4;

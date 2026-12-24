@@ -3,7 +3,7 @@ import { unpackFlashcards } from "../lib/flashcard-payload";
 import { fetchFlashcardDeck } from "../lib/flashcard-fetch";
 
 const EMPTY_LIST = Object.freeze([]);
-export default function useFlashcardDeck({ deck, cards = EMPTY_LIST, categories = EMPTY_LIST, remote = false, totalCount }) {
+export default function useFlashcardDeck({ deck, cards = EMPTY_LIST, categories = EMPTY_LIST, remote = false, totalCount, topicCounts }) {
   const initial = useMemo(() => deck ? unpackFlashcards(deck) : { cards, categories }, [deck, cards, categories]);
   const [complete, setComplete] = useState(null);
   const [error, setError] = useState(null);
@@ -35,7 +35,7 @@ export default function useFlashcardDeck({ deck, cards = EMPTY_LIST, categories 
   const loadError = error?.initial === initial ? error.message : "";
   return {
     // Stable category references preserve a learner's current filter/revealed card.
-    cards: full?.cards || initial.cards, categories: initial.categories, selection: initial.selection || null,
+    cards: full?.cards || initial.cards, categories: initial.categories, selection: initial.selection || null, topicCounts,
     totalCount: full?.cards.length || totalCount || initial.cards.length,
     incomplete: remote && !full, loading: remote && !full && !loadError, loadError,
     onReload: () => {

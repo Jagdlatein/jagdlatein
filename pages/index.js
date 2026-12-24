@@ -1,5 +1,6 @@
 // pages/index.js
 
+import SocialProfiles from "../components/SocialProfiles";
 import Head from "next/head";
 import Seo from "../components/Seo";
 import { siteBranding, siteOrganization } from "../lib/brand-config";
@@ -184,7 +185,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
         {native ? <AppHomeStart loggedIn={loggedIn} /> : <div className={home.hero}>
           <p className={home.eyebrow}>Wissen für Revier und Prüfung</p>
           <h1 className={home.title}>
-            Jagdlatein
+            <img src={siteBranding.icon192} alt="" width="64" height="64" />Jagdlatein
           </h1>
 
           <p className={home.sub}>
@@ -262,43 +263,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment, nati
               WhatsApp
             </a>
 
-            <a
-              href="https://www.facebook.com/share/1FRELdRuAP/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={home.iconButton}
-              aria-label="Jagdlatein auf Facebook"
-            >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                fill="#111"
-                aria-hidden="true"
-              >
-                <path d="M13.5 22v-9h3l.5-3.5h-3.5V7.3c0-1 .3-1.7 1.8-1.7H17V2.5c-.3 0-1.4-.1-2.6-.1-2.6 0-4.4 1.6-4.4 4.5v2.6H7V13h3v9h3.5z" />
-              </svg>
-              Facebook
-            </a>
-
-            <a
-              href="https://instagram.com/jagdlatein"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={home.iconButton}
-              aria-label="Jagdlatein auf Instagram"
-            >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                fill="#111"
-                aria-hidden="true"
-              >
-                <path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.9.3 2.4.5.6.3 1 .6 1.5 1.1.5.5.8.9 1.1 1.5.2.5.4 1.2.5 2.4.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.3 1.9-.5 2.4-.3.6-.6 1-1.1 1.5-.5.5-.9.8-1.5 1.1-.5.2-1.2.4-2.4.5-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.9-.3-2.4-.5-.6-.3-1-.6-1.5-1.1-.5-.5-.8-.9-1.1-1.5-.2-.5-.4-1.2-.5-2.4C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.3-1.9.5-2.4.3-.6.6-1 1.1-1.5.5-.5.9-.8 1.5-1.1.5-.2 1.2-.4 2.4-.5C8.4 2.2 8.8 2.2 12 2.2zm0 3.3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm7.1-.5a1.5 1.5 0 1 0-3.1 0 1.5 1.5 0 0 0 3.1 0z" />
-              </svg>
-              Instagram
-            </a>
+            <SocialProfiles className={home.iconButton} />
           </nav>
           {!native && <small className={home.credit}>Rothirsch · <a href="https://commons.wikimedia.org/wiki/File:Cervus_elaphus_Luc_Viatour_6.jpg" rel="noreferrer">Luc Viatour</a> (Ausschnitt) · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer">CC BY-SA 3.0</a></small>}
         </div>

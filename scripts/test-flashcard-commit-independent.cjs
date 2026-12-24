@@ -47,7 +47,14 @@ function ui({ href = base, ready = true, initialProps = {} } = {}) {
   async function settle() { for (let i = 0; i < 5; i++) { e.flush(); render(); await tick(); } }
   const find = predicate => all(tree, predicate)[0];
   const button = label => { const result = find(node => node.type === 'button' && text(node).trim() === label); assert.ok(result, `button ${label}`); return result; };
-  const choose = value => { const chooser = find(node => node.type?.name === 'MenuChoice' && node.props.id === 'lernkarten-kategorien'); if (chooser) { const option = all(chooser.type(chooser.props), node => node.type === 'button' && node.props['data-menu-choice'] === value)[0]; assert.ok(option, `category ${value}`); option.props.onClick(); } else { const select = find(node => node.type === 'select' && node.props['aria-label'] === 'Kategorie'); assert.ok(select); select.props.onChange({ target: { value } }); } render(); };
+  const choose = value => {
+    const directory = () => find(node => node.type?.name === 'PracticeDirectory');
+    if (!directory()) { find(node => node.type === 'button' && text(node).includes('Auswahl ändern')).props.onClick(); render(); }
+    const chooser = directory();
+    const option = all(chooser.type(chooser.props), node => node.type === 'button' && node.props['data-practice-value'] === value)[0];
+    assert.ok(option, `category ${value}`); assert.equal(option.props.disabled, false);
+    option.props.onClick(); render();
+  };
   render();
   return { get tree() { return tree; }, get writes() { return writes; }, get reads() { return reads; }, get saved() { return saved; }, get lateWrites() { return e.lateWrites; }, calls, focuses, assigned, historyReplacements, router, find, button, choose, render, settle, raw,
     click(label) { const b = button(label); assert.notEqual(b.props.disabled, true, label); b.props.onClick(); render(); },
@@ -115,7 +122,7 @@ test('Independent: equivalent catalog objects preserve revealed answer and its c
 });
 
 test('Independent: retained handlers and queued focus callbacks are inert after real effect cleanup', async () => {
-  const s = ui(); try { await s.settle(); const oldAnswer = answerButton(s).props.onClick, oldNext = s.button('Weiter ohne Bewertung').props.onClick; const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick; const chooser = s.find(node => node.type === 'select' && node.props['aria-label'] === 'Kategorie'); const oldCategory = chooser?.props.onChange; const before = { writes: s.writes, calls: s.calls.length, focuses: s.focuses.length }; s.unmount(); oldAnswer(); oldNext(); oldChoice(); oldRating(); oldCategory?.({ target: { value: 'hundewesen' } }); s.flushFrames(); await tick(); assert.equal(s.writes, before.writes); assert.equal(s.calls.length, before.calls); assert.equal(s.focuses.length, before.focuses); assert.equal(s.lateWrites, 0, 'handlers return before setState after cleanup'); } finally { s.cleanup(); }
+  const s = ui(); try { await s.settle(); const oldAnswer = answerButton(s).props.onClick, oldNext = s.button('Weiter ohne Bewertung').props.onClick; const oldChoice = s.find(node => node.type === 'button' && text(node).trim() === 'Rehantwort').props.onClick; answer(s); await s.settle(); const oldRating = s.button('Gewusst').props.onClick; const oldCategory = s.find(node => node.type === 'button' && text(node).includes('Auswahl ändern')).props.onClick; const before = { writes: s.writes, calls: s.calls.length, focuses: s.focuses.length }; s.unmount(); oldAnswer(); oldNext(); oldChoice(); oldRating(); oldCategory(); s.flushFrames(); await tick(); assert.equal(s.writes, before.writes); assert.equal(s.calls.length, before.calls); assert.equal(s.focuses.length, before.focuses); assert.equal(s.lateWrites, 0, 'handlers return before setState after cleanup'); } finally { s.cleanup(); }
 });
 
 test('Independent: delayed search uses replace and leaves the committed card visible until commit', async () => {

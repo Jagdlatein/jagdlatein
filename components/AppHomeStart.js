@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteBranding } from "../lib/brand-config";
 import AppIcon from "./AppIcon";
 import styles from "../styles/AppHomeStart.module.css";
 
@@ -24,7 +25,7 @@ function BookSymbol() {
 export default function AppHomeStart({ loggedIn }) {
   return <header className={styles.header}>
     <div className={styles.bar}>
-      <h1>Jagdlatein</h1>
+      <h1><img src={siteBranding.icon192} alt="" width="44" height="44" />Jagdlatein</h1>
       <Link href={loggedIn ? "/konto" : "/login?next=/"} prefetch={false} className={styles.account}>
         <AppIcon name="account" size={20} />
         {loggedIn ? "Mein Konto" : "Anmelden"}

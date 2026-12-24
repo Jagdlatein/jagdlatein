@@ -7,7 +7,7 @@ const { JSDOM } = require(process.env.JAGDLATEIN_TEST_DOM || path.join(process.e
 const React = local('react'), { renderToStaticMarkup } = local('react-dom/server');
 const sharp = local('sharp');
 const folder = '/stores/preview-2026-12/';
-const files = ['wild', 'revier', 'karte', 'quiz', 'wildjahr', 'pflanze'].map(name => folder + name + '.webp');
+const files = ['wild', 'revier', 'quiz', 'karte', 'lernen', 'wildjahr', 'pflanze', 'themen'].map(name => folder + name + '.webp');
 const Head = ({ children }) => children;
 const Page = createLoader({ 'next/head': Head })('pages/app.js').default;
 const render = (component, props) => JSDOM.fragment(renderToStaticMarkup(React.createElement(component, props)));
@@ -34,7 +34,10 @@ test('The homepage links to both the preview and the pricing page without openin
 
 test('The public app page links to inline screenshots and prices before hydration', () => {
   const page = render(Page);
-  assert.equal(page.querySelector('header img[src^="/branding/"]'), null);
+  const logo = page.querySelector('header a[href="/"] img');
+  assert.equal(logo.getAttribute('src'), createLoader()('lib/brand-config.js').siteBranding.icon192);
+  assert.equal(logo.alt, '');
+  assert.equal(logo.parentElement.textContent.trim(), 'Jagdlatein');
   for (const id of ['vorschau', 'app-costs']) {
     assert.equal(page.querySelectorAll('#' + id).length, 1);
     assert.equal(page.querySelector('a[href="#' + id + '"]').target, '');
@@ -110,6 +113,16 @@ test('Preview buttons follow the visible figure after a swipe and respect the sc
     const figures = [...strip.querySelectorAll('figure')];
     assert.equal(figures.length, files.length);
 
+    const sample = document.querySelector('section[aria-labelledby="photo-challenge"]');
+    for (const option of sample.querySelectorAll('button')) {
+      await React.act(async () => option.click());
+      assert.equal(option.getAttribute('aria-pressed'), 'true');
+      assert.equal(sample.querySelectorAll('[aria-pressed=true]').length, 1);
+      const correct = sample.querySelector('[data-correct=true]');
+      assert.equal(correct.textContent, '✓Gämse');
+      assert.equal(sample.querySelector('[aria-live]').textContent.startsWith('Richtig'), option === correct);
+      assert.equal(window.localStorage.length, 0);
+    }
     // JSDOM has no layout engine. Simulate one visible image and the browser's scroll event.
     const step = 320, moves = [];
     let width = step;
@@ -140,14 +153,15 @@ test('Preview buttons follow the visible figure after a swipe and respect the sc
     await click(previous);
     assert.deepEqual(moves.shift(), 0 * step);
 
-    await React.act(async () => scrollTo(4 * step - 8));
+    const penultimate = figures.length - 2;
+    await React.act(async () => scrollTo(penultimate * step - 8));
     await click(next);
-    assert.deepEqual(moves.shift(), 5 * step);
+    assert.deepEqual(moves.shift(), (penultimate + 1) * step);
     assert.equal(next.getAttribute('aria-disabled'), 'true');
     await click(next);
     assert.deepEqual(moves, []);
     await click(previous);
-    assert.deepEqual(moves.shift(), 4 * step);
+    assert.deepEqual(moves.shift(), penultimate * step);
     assert.equal(next.getAttribute('aria-disabled'), 'false');
     width = 2 * step;
     await resize();
@@ -161,4 +175,45 @@ test('Preview buttons follow the visible figure after a swipe and respect the sc
       else delete globalThis[key];
     }
   }
+});
+
+test('The public offer is specific to the configured web trial, with renewal and cancellation next to it', () => {
+  const key = 'NEXT_PUBLIC_PAYPAL_TRIAL_PLAN_ID', previous = process.env[key];
+  try {
+    for (const [value, configured] of [['', false], ['not-a-plan', false], ['P-EXAMPLEPLAN9', true]]) {
+      process.env[key] = value;
+      const landing = render(createLoader({ 'next/head': Head })('pages/app.js').default);
+      const cta = landing.querySelector('a[aria-describedby="offer-detail"]');
+      assert.equal(cta.getAttribute('href'), '/preise');
+      assert.equal(cta.textContent.includes('3 Tage kostenlos testen'), configured);
+      assert.equal(landing.textContent.includes('3 Tage'), configured);
+      assert.match(landing.querySelector('#offer-detail').textContent, /Webabo über PayPal.*10 € pro Monat.*kündbar/);
+      assert.ok(landing.querySelector('#download nav a[href*="apple.com"]'));
+      assert.ok(landing.querySelector('#download nav a[href*="play.google.com"]'));
+      if (configured) {
+        assert.match(landing.querySelector('#offer-detail').textContent, /sofern.*automatisch.*Vor Ablauf/);
+        assert.match(landing.querySelector('section[aria-labelledby="app-costs"]').textContent, /Bestätigung bei PayPal.*ohne Kosten/);
+      }
+      for (const entry of landing.querySelectorAll('#vorschau figcaption')) {
+        assert.ok(entry.textContent.length > entry.querySelector('strong').textContent.length + 30);
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});
+
+test('The interactive photo is the published four-choice card, with the correct original attribution', () => {
+  const landing = render(Page);
+  const sample = landing.querySelector('section[aria-labelledby="photo-challenge"]');
+  const card = createLoader()('lib/learning-flashcards.js').getFlashcardExport(null, { withChoices: true }).cards.find(item => item.id === 'flash-photo-gamswild');
+  assert.equal(sample.querySelector('img').getAttribute('src'), card.image.src);
+  assert.equal(sample.querySelector('h2').textContent, card.question);
+  assert.deepEqual([...sample.querySelectorAll('button')].map(button => button.textContent.slice(1)).sort(), [...card.choices].sort());
+  assert.equal(sample.querySelector('img').alt.includes(card.answer), false);
+  assert.equal(sample.querySelector('[data-correct]'), null);
+  assert.equal(sample.querySelector('form, iframe, a'), null);
+  const source = landing.querySelector('footer a[href="' + card.sources[0].url + '"]');
+  assert.ok(source.closest('li').querySelector('a[href="https://creativecommons.org/licenses/by-sa/4.0/"]'));
 });

@@ -100,7 +100,7 @@ function fixture(t, { component = 'components/RegionalLawLearning.js', props, qu
     commit(nextQuery, { isReady = true, pathname = router.pathname } = {}) { router.query = nextQuery; router.isReady = isReady; router.pathname = pathname; path(); flush(); },
     props(next) { currentProps = { ...currentProps, ...next }; flush(); },
     click(label) { const button = nodes(tree, node => node.type === 'button' && text(node).includes(label))[0]; assert.ok(button, label); button.props.onClick(); flush(); },
-    chooseTopic(value) { nodes(tree, node => node.type === 'select' && node.props.id === 'quiz-topic')[0].props.onChange({ target: { value } }); flush(); },
+    chooseTopic(value) { nodes(tree, node => node.props?.onChoose)[0].props.onChoose(value); flush(); },
     profile(profile) { if (profile) storage.set(EXAM_KEY, JSON.stringify(profile)); else storage.delete(EXAM_KEY); for (const listener of storageListeners) listener({ key: EXAM_KEY, storageArea: browserStorage }); flush(); },
     async account(profile) {
       const request = fetches.find(item => item.url === '/api/account/exam-profile' && !item.responded);

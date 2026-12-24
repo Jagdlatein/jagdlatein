@@ -56,6 +56,57 @@ test('Every playable category and a mixed round expose only the current question
   }
 });
 
+test('Every direct group draws only from its courses and jurisdiction, including shorter rounds and duplicate titles', () => {
+  const { learningTopicTree } = load('lib/learning-topic-tree.js');
+  const { learningModules } = load('lib/learning-curriculum.js');
+  const { getLearningCategory } = load('lib/learning-categories.js');
+  const { variedQuizPool } = load('lib/quiz-question-variety.js');
+  const { quizLearningOptions, quizLearningPool, quizQuestionCountries, quizLearningUrl } = load('lib/quiz-learning-scope.js');
+  const { commonOptions, countryOptions } = quizLearningOptions(QUESTIONS);
+  const allValues = new Set(['Alle', ...load('data/questions-full.js').PACK_INFO.topics]);
+  const catalog = new Map(learningModules.map(course => [course.id, course]));
+  for (const { categorySlug, groups } of learningTopicTree) {
+    const { title } = getLearningCategory(categorySlug);
+    const law = categorySlug === 'jagdrecht';
+    const category = commonOptions.topics.find(topic => topic.name === title);
+    for (const [index, group] of groups.entries()) {
+      const courseIds = new Set(group.moduleIds.flatMap(id => catalog.get(id)?.questions.map(question => question.id) || []));
+      const value = (law ? countryOptions[0] : category).groups[index].value;
+      assert.ok(!allValues.has(value) && value.length <= 120, value);
+      allValues.add(value);
+      for (const country of countryOptions) {
+        const option = (law ? country : category).groups[index];
+        const expected = variedQuizPool(QUESTIONS.filter(q => courseIds.has(q.id) && quizQuestionCategory(q) === title
+          && (!law || quizQuestionCountries(q).includes(country.code))));
+        const ids = new Set(expected.map(q => q.id));
+        assert.deepEqual(option, { id: group.id, title: group.title, value, count: ids.size });
+        const topic = option.value;
+        const data = quizLearningPool(QUESTIONS, { topic, country: country.code });
+        assert.deepEqual(data.map(q => q.id), [...ids], topic);
+        const url = new URL(quizLearningUrl('/quiz-app/run', country.code, topic), 'https://example.invalid');
+        assert.equal(url.searchParams.get('country'), law ? country.code : null);
+        assert.equal(url.searchParams.get('topic'), topic);
+        if (!ids.size) {
+          assert.throws(() => roundQuestions(country.code, topic), /keine Fragen/);
+          continue;
+        }
+        const questions = roundQuestions(country.code, topic);
+        assert.equal(questions.length, Math.min(10, ids.size));
+        assert.equal(new Set(questions.map(q => q.id)).size, questions.length);
+        assert.ok(questions.every(q => ids.has(q.id) && q.category === title), topic);
+        const current = publicRound({ questions, index: 0, phase: 'asking', country: country.code, topic });
+        assert.equal(current.topic, topic);
+        assert.equal(current.questions, undefined);
+        assert.deepEqual(Object.keys(current.question).sort(), ['answers', 'category', 'id', 'q', 'subcategory']);
+      }
+    }
+  }
+  for (const invalid of ['Wildkunde › Rechtsquellen & Fallprüfung', 'Jagdrecht › Federwild', 'Jagdrecht ›', 'Schalenwild']) {
+    assert.deepEqual(quizLearningPool(QUESTIONS, { topic: invalid }), []);
+    assert.throws(() => roundQuestions('DE', invalid), /Ungültiges/);
+  }
+});
+
 test('Old rounds never acquire a category by question ID and arbitrary snapshot text stays private', () => {
   const previous = { id: QUESTIONS[0].id, q: 'Alte Frage?', answers: [], correct: ['private'], learningCategory: 'Wildkunde' };
   for (const category of [undefined, 'Antwort geheim', ['Jagdrecht'], 'Alle']) {

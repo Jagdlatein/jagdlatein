@@ -42,7 +42,13 @@ async function fixture(href = base, extraProps = {}) {
   const complete = async index => { const request = calls[index]; assert.ok(request); await React.act(async () => { setBrowser(request.href); setRouter(request.href); request.task.resolve(true); emit('routeChangeComplete', request.href); await tick(); }); await render(); };
   const history = async href => { await React.act(async () => { setBrowser(href); setRouter(href); dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate')); await tick(); }); await render(); };
   return { dom, host, router, writes, calls, question, answer, button, click, answerButton, chooseAnswer, render, setBrowser, setRouter, emit, complete, history, nativeHandler, timers,
-    async chooseCategory(value) { const select = host.querySelector('select[aria-label="Kategorie"]'); await React.act(async () => { if (select) { select.value = value; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); } else { const button = host.querySelector(`button[data-menu-choice="${value}"]`); assert.ok(button); assert.equal(button.disabled, false); button.click(); } await tick(); }); },
+    async chooseCategory(value) {
+      if (!host.querySelector('[data-practice-directory]')) await React.act(async () => host.querySelector('.categorySwitch').click());
+      const button = host.querySelector(`button[data-practice-value="${value}"]`);
+      assert.ok(button);
+      assert.equal(button.disabled, false);
+      await React.act(async () => { button.click(); await tick(); });
+    },
     async changeMode() { const mode = dom.window.document.querySelector('input[type="checkbox"]'); assert.ok(mode); await React.act(async () => { mode.click(); await tick(); }); },
     async browserFirst(href, nextStarted = false) { await React.act(async () => { if (nextStarted) emit('routeChangeStart', href, { shallow: true }); setBrowser(href); dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate')); await tick(); }); await render(); },
     async commit(index) { const request = calls[index]; assert.ok(request); await React.act(async () => { setBrowser(request.href); setRouter(request.href); emit('routeChangeComplete', request.href); await tick(); }); await render(); },
@@ -57,6 +63,44 @@ async function fixture(href = base, extraProps = {}) {
 
 const target = '/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-hund';
 const blind = s => assert.deepEqual(s.answer(), { hidden: true, text: '' });
+
+test('Native topic choices wait for the correct cards, remember the selected topic and retire stale answers on a sibling switch', async () => {
+  const load = createLoader();
+  const seed = load('lib/flashcard-page-data.js').getFlashcardPageData(null, { withChoices: true });
+  const full = load('lib/learning-flashcards.js').getFlashcardExport(null, { withChoices: true });
+  const props = { ...load('lib/flashcard-payload.js').unpackFlashcards(seed.deck), topicCounts: seed.topicCounts, incomplete: true };
+  const s = await fixture('/lernen/lernkarten', props);
+  try {
+    const writes = s.writes.length;
+    const late = 'hundewesen/lernen-ausbildung';
+    const { filterFlashcards } = load('components/LearningFlashcards.js');
+    const expected = filterFlashcards(full.cards, late);
+    assert.ok(expected.length > 1); assert.equal(filterFlashcards(props.cards, late).length, 0);
+    await s.chooseCategory(late);
+    assert.deepEqual(query(s.calls[0].href), { kategorie: 'hundewesen', bereich: 'lernen-ausbildung' });
+    await s.complete(0); assert.equal(s.question(), null);
+    Object.assign(props, full, { incomplete: false }); await s.render();
+    assert.equal(s.question(), expected[0].question); blind(s);
+    await s.click('Weiter ohne Bewertung'); await s.complete(1);
+    assert.equal(s.question(), expected[1].question); blind(s);
+    const previous = s.router.asPath;
+    await s.chooseAnswer();
+    await s.chooseCategory(late);
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.answer().hidden, false);
+    assert.equal(s.dom.window.document.activeElement, s.host.querySelector('[data-learning-page-start]'));
+    const oldRating = nativeHandler(s.button('Gewusst'), 'onClick');
+    await React.act(async () => s.host.querySelector('.categorySwitch').click());
+    assert.equal(s.question(), null);
+    assert.equal(s.host.querySelector('[data-practice-value][aria-pressed="true"]').dataset.practiceValue, late);
+    const sibling = 'hundewesen/koerper-sinne';
+    await s.chooseCategory(sibling); await s.complete(2);
+    assert.equal(s.question(), filterFlashcards(full.cards, sibling)[0].question); blind(s);
+    await React.act(async () => { oldRating(); await tick(); });
+    assert.equal(s.calls.length, 3); assert.equal(s.writes.length, writes);
+    await s.history(previous); assert.equal(s.question(), expected[1].question); blind(s);
+  } finally { await s.cleanup(); }
+});
 
 for (const correct of [true, false]) test(`Four native choices withhold explanation and rating until a ${correct ? 'correct' : 'wrong'} answer is chosen`, async () => {
   const s = await fixture(base, { cards: [{ ...cards[0], sources: [{ label: 'Isolierte Quellenangabe', url: 'https://example.invalid/source' }] }, ...cards.slice(1)] });
@@ -149,9 +193,9 @@ for (const nextStarted of [false, true]) test(`Browser-first history withholds o
   const s = await fixture();
   try {
     await s.chooseAnswer(); const oldRate = nativeHandler(s.button('Gewusst'), 'onClick'), oldNext = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick');
-    const oldCategory = nativeHandler(s.host.querySelector('select'), 'onChange'), writes = s.writes.length;
-    await s.browserFirst(target, nextStarted); assert.equal(s.question(), null); assert.equal(s.answer(), null); assert.equal(s.host.querySelector('fieldset').disabled, true);
-    await React.act(async () => { oldRate(); oldNext(); oldCategory({ target: { value: 'wildkunde' } }); await tick(); });
+    const oldCategory = nativeHandler(s.host.querySelector('.categorySwitch'), 'onClick'), writes = s.writes.length;
+    await s.browserFirst(target, nextStarted); assert.equal(s.question(), null); assert.equal(s.answer(), null); assert.equal(s.host.querySelector('[data-practice-value="wildkunde"]').disabled, true);
+    await React.act(async () => { oldRate(); oldNext(); oldCategory(); await tick(); });
     assert.equal(s.calls.length, 0); assert.equal(s.writes.length, writes);
     await s.history(target); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); assert.equal(s.calls.length, 0); assert.equal(s.writes.length, writes);
   } finally { await s.cleanup(); }
@@ -177,7 +221,7 @@ test('A raw/query mismatch in an otherwise unchanged foreign query field cannot 
 test('Explicit empty, repeated or unknown category/mode fields remain repairable when the complete address agrees', async () => {
   for (const suffix of ['kategorie=', 'kategorie=unknown', 'kategorie=wildkunde&kategorie=wildkunde', 'kategorie=wildkunde&modus=offen']) {
     const s = await fixture('/lernen/lernkarten?' + suffix);
-    try { assert.equal(s.question(), null); assert.equal(s.host.querySelector('fieldset').disabled, false); await s.chooseCategory('hundewesen'); assert.equal(s.calls.length, 1); await s.complete(0); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); }
+    try { assert.equal(s.question(), null); assert.equal(s.host.querySelector('[data-practice-value="hundewesen"]').disabled, false); await s.chooseCategory('hundewesen'); assert.equal(s.calls.length, 1); await s.complete(0); assert.equal(s.question(), 'Hund: isolierte Frage?'); blind(s); }
     finally { await s.cleanup(); }
   }
 });
@@ -235,10 +279,10 @@ test('A rejected mixed-phase rating navigation keeps its already recorded rating
 test('Actual unmount blocks captured native answer, rating, next, category, search and form callbacks', async () => {
   const s = await fixture();
   try {
-    const reveal = nativeHandler(s.answerButton(), 'onClick'), category = nativeHandler(s.host.querySelector('select'), 'onChange');
+    const reveal = nativeHandler(s.answerButton(), 'onClick'), category = nativeHandler(s.host.querySelector('.categorySwitch'), 'onClick');
     const search = nativeHandler(s.dom.window.document.querySelector('input[type="search"]'), 'onChange'), submit = nativeHandler(s.dom.window.document.querySelector('form'), 'onSubmit');
     await s.chooseAnswer(); const rate = nativeHandler(s.button('Gewusst'), 'onClick'), next = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick'), writes = s.writes.length;
-    await s.unmount(); await React.act(async () => { reveal(); rate(); next(); category({ target: { value: 'hundewesen' } }); search({ target: { value: 'Hund' } }); submit({ preventDefault() {} }); await tick(); });
+    await s.unmount(); await React.act(async () => { reveal(); rate(); next(); category(); search({ target: { value: 'Hund' } }); submit({ preventDefault() {} }); await tick(); });
     assert.equal(s.calls.length, 0); assert.equal(s.writes.length, writes); assert.equal(s.timers.size, 0);
   } finally { await s.cleanup(); }
 });

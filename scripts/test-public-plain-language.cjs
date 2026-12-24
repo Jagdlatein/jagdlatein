@@ -76,9 +76,19 @@ test('Shorter help keeps sign-in, subscription, safety and learning limits at th
 test('Public app page separates exam practice and map use without changing its store or subscription links', () => {
   const main = page('app');
   const intro = main.querySelector('#app-title').parentElement;
-  assert.deepEqual([...intro.querySelectorAll('p strong')].map(s => s.textContent), ['Jagdprüfung', 'Mein Revier']);
-  assert.match(intro.textContent, /Tierstimmen.*Lernkarten.*Quizfragen.*Deutschland.*Österreich.*Schweiz/);
-  assert.match(intro.textContent, /Hochsitze und Sichtungen/);
+  const features = main.querySelector('section[aria-label="Das steckt in Jagdlatein"]');
+  assert.deepEqual([...features.querySelectorAll('h3')].map(s => s.textContent), ['Deine Jagdprüfung', 'Wild am Ruf erkennen', 'Dein Tag im Revier']);
+  assert.match(intro.textContent, /Schweiz.*Österreich.*Deutschland.*Lernkarten.*Quizfragen/);
+  assert.match(features.textContent, /Kanton.*Bundesland.*Tierstimmen.*Beobachtungen/);
+  const map = [...main.querySelectorAll('#vorschau figcaption')].find(s => s.querySelector('strong').textContent === 'Mein Revier');
+  assert.match(map.textContent, /Hochsitze.*Sichtungen.*Karte/);
+  const profiles = main.querySelectorAll('nav[aria-label="Jagdlatein folgen"] a');
+  assert.deepEqual([...profiles].map(a => a.getAttribute('href')), ['https://www.facebook.com/share/1FRELdRuAP/', 'https://instagram.com/jagdlatein']);
+  for (const link of profiles) {
+    assert.equal(link.target, '_blank');
+    assert.ok(link.relList.contains('noreferrer') && link.relList.contains('noopener'));
+    assert.ok(link.querySelector('svg'));
+  }
   assert.equal(intro.querySelectorAll('nav[aria-label*="herunterladen"] a').length, 2);
   assert.equal(main.querySelectorAll('a[href="/hilfe#abo"]').length, 1);
 });

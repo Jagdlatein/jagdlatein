@@ -70,15 +70,15 @@ function find(node, predicate) {
   return predicate(node) ? node : find(node.props?.children, predicate);
 }
 function categoryChoice(tree) {
-  const choice = find(tree, node => node.type?.name === 'MenuChoice' && ['Kategorie', 'Kategorie wählen'].includes(node.props.label));
-  assert.ok(choice, 'category selection uses the actual MenuChoice');
+  const choice = find(tree, node => node.type?.name === 'PracticeDirectory');
+  assert.ok(choice, 'category selection uses the visible directory');
   return choice;
 }
 function chooseCategory(tree, value) {
   const choice = categoryChoice(tree);
   // Render the actual presentation component and click its real choice button;
   // the owner still performs the existing filter change and menu/focus work.
-  const button = find(choice.type(choice.props), node => node.type === 'button' && node.props['data-menu-choice'] === value);
+  const button = find(choice.type(choice.props), node => node.type === 'button' && node.props['data-practice-value'] === value);
   assert.ok(button, `category choice ${value} exists`);
   assert.notEqual(button.props.disabled, true);
   button.props.onClick();
@@ -377,7 +377,7 @@ test('Expanded cards preserve the active category, typed search and quiz feedbac
   const commitEffects = async () => { for (let i = 0; i < 4; i++) { await settlePromises(); settle(); } };
   try {
     h.flush(); settle();
-    assert.equal(categoryChoice(tree).props.id, 'lernkarten-kategorien');
+    assert.equal(categoryChoice(tree).props.title, 'Lernkarten auswählen');
     assert.equal(find(tree, node => node.type === 'article'), null);
     chooseCategory(tree, 'hundewesen'); settle(); await commitEffects();
     find(tree, node => node.type === 'input' && node.props.type === 'search').props.onChange({ target: { value: 'Belohnung' } }); settle();
@@ -388,7 +388,7 @@ test('Expanded cards preserve the active category, typed search and quiz feedbac
     choice.props.onClick(); settle();
     assert.match(words(tree), /Richtig beantwortet/);
     pending.resolve(response(200, makeDeck(addChoices(fullCards)))); await h.settle(); settle();
-    assert.equal(find(tree, node => node.type === 'select' && node.props['aria-label'] === 'Kategorie')?.props.value, 'hundewesen');
+    assert.equal(find(tree, node => node.type === 'button' && words(node).includes('Auswahl ändern'))?.props.value, 'hundewesen');
     assert.equal(find(tree, node => node.type === 'input' && node.props.type === 'search').props.value, 'Belohnung');
     assert.match(words(tree), /Richtig beantwortet/);
     assert.match(words(tree), /2 Karten offen oder fällig/);
@@ -414,10 +414,11 @@ test('Print page withholds every printable card until the bank is complete, then
     assert.equal(p.printButton.props.disabled, true);
     assert.equal(find(p.tree, node => node.type === 'article'), null);
     assert.match(words(p.tree), /vollständige Auswahl/);
+    find(p.tree, node => node.type === 'button' && words(node).includes('Auswahl ändern')).props.onClick(); p.settleRender();
     chooseCategory(p.tree, 'hundewesen'); p.settleRender();
     find(p.tree, node => node.type === 'input' && node.props.type === 'search').props.onChange({ target: { value: 'Belohnung' } }); p.settleRender();
     pending.resolve(response()); await p.settle();
-    assert.equal(categoryChoice(p.tree).props.value, 'hundewesen');
+    assert.equal(find(p.tree, node => node.type === 'button' && words(node).includes('Auswahl ändern')).props.value, 'hundewesen');
     assert.equal(find(p.tree, node => node.type === 'input' && node.props.type === 'search').props.value, 'Belohnung');
     assert.equal(p.printButton.props.disabled, false);
     assert.ok(find(p.tree, node => node.type === 'article'));

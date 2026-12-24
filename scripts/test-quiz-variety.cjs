@@ -65,7 +65,7 @@ test('Legacy topic links still select their original non-legal records and law n
 test('Actual quiz entry pages retain each legacy topic, its exact pool and the resulting start link', async () => {
   const React = local('react');
   const { renderToStaticMarkup } = local('react-dom/server');
-  const entryLoader = createLoader({ 'next/link': ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) });
+  const entryLoader = createLoader({ 'next/link': ({ href, children, prefetch, ...props }) => React.createElement('a', { href, ...props }, children) });
   const Page = entryLoader('app/quiz-app/page.jsx').default;
   const ordinary = await Page({ searchParams: Promise.resolve({}) });
   assert.equal(ordinary.props.commonOptions.topics.length, 11);
@@ -78,8 +78,8 @@ test('Actual quiz entry pages retain each legacy topic, its exact pool and the r
     assert.equal(page.props.commonOptions.topics.length, 11);
     const html = renderToStaticMarkup(page);
     assert.ok(html.includes(`href="/quiz-app/run?topic=${encodeURIComponent(topic)}"`), topic);
-    assert.ok(html.includes(`value="${option.category.replace(/&/g, '&amp;')}" selected=""`), topic);
-    assert.ok(html.includes('Teilthema:'), topic);
+    assert.ok(html.includes(`Teilthema aus ${option.category.replace(/&/g, '&amp;')}`), topic);
+    assert.ok(html.includes('Ganze Kategorie'), topic);
     assert.ok(html.includes(`aus ${option.count} verfügbaren Fragen`), topic);
     assert.ok(!html.includes('Für welches Land möchtest du Recht üben?'));
   }

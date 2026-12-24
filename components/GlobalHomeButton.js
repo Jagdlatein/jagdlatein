@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/compat/router";
 import Link from "next/link";
+import { siteBranding } from "../lib/brand-config";
 import AppIcon from "./AppIcon";
 import { PAGE_MENU_OUTLET_ID, PAGE_MENU_ROUTE_ATTRIBUTE } from "./PageMenu";
 import AppUpdateStatus from "./AppUpdateStatus";
@@ -389,7 +390,7 @@ export default function GlobalHomeButton() {
             <summary><AppIcon name="book" size={21} />Kategorien<span aria-hidden="true">›</span></summary>
             <div><Link href="/lernen" prefetch={false} onClick={closeMenu}>Alle Kategorien</Link>
             {learningCategoryDetails.map(category => <Link key={category.slug} href={`/lernen/${category.slug}`} prefetch={false} scroll={false} onClick={closeMenu} aria-current={pathname === `/lernen/${category.slug}` || category.slug === "jagdrecht" && inSection(pathname, "/jagdrecht") ? "page" : undefined}><AppIcon name={category.slug} size={21} />{category.title}</Link>)}</div>
-          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}>{item.icon && <AppIcon name={item.icon} size={21} />}{item.title}</Link>,
+          </details> : <Link key={item.href} href={item.href} prefetch={false} onClick={closeMenu} aria-label={item.ariaLabel} aria-current={menuCurrent(item) ? "page" : undefined}>{item.href === "/" ? <img src={siteBranding.icon192} alt="" width="27" height="27" loading="lazy" className={styles.homeMark} /> : item.icon && <AppIcon name={item.icon} size={21} />}{item.title}</Link>,
           ].filter(Boolean)),
           <WebCoursePlatformEntry key="web-course-platform" onClick={closeMenu} current={pathname === "/online-kurse"} />,
           <AppUpdateStatus key="update-status" offline={pathname === "/lernen/offline-rucksack"} />,
