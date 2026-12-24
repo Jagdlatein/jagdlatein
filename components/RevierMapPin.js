@@ -6,7 +6,7 @@ import styles from '../styles/RevierMapCanvas.module.css';
 // Only a single, editable pin owns a drag. Keep the preview here so moving a
 // finger neither redraws the provider layer nor writes intermediate positions.
 export default function RevierMapPin({ point, viewport, frame, scope, record, google, movable, disabled,
-  label, sighting, children, current, onOpen, onDrop }) {
+  label, description, sighting, children, current, onOpen, onDrop }) {
   const drag = useRef(null), suppressClick = useRef(false);
   const [offset, setOffset] = useState(null);
   function release() {
@@ -73,7 +73,7 @@ export default function RevierMapPin({ point, viewport, frame, scope, record, go
     data-pin-dragging={offset ? 'true' : undefined}
     style={{ left: `${point[0] / viewport.width * 100}%`, top: `${point[1] / viewport.height * 100}%`,
       ...(offset ? { translate: `${offset[0]}px ${offset[1]}px` } : {}) }}
-    disabled={disabled} aria-label={label} aria-description={movable ? 'Zum Verschieben ziehen oder antippen und «Verschieben» wählen.' : undefined}
+    disabled={disabled} aria-label={label} aria-description={movable ? description ?? 'Zum Verschieben ziehen oder antippen und «Verschieben» wählen.' : undefined}
     onPointerDown={start} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
     onPointerCancel={stop} onLostPointerCapture={stop}
     onClick={event => {

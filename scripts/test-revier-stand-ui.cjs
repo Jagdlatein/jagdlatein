@@ -53,9 +53,15 @@ test('Bulk paste → facility → map tap → save in one explicit action, no si
   await s.set('[aria-label="Namen oder Kürzel"]',' Anna \n \nBea\r\nClaudia');
   await s.click('Zur Liste hinzufügen');
   assert.match(s.host.textContent,/0 von 3 gesetzt/);
-  await s.facility('a');await s.click('Nächster offener Stand');
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await s.facility('a'); assert.match(s.host.textContent,/0 von 3 gesetzt/);
+  await s.click('Stand bestätigen'); assert.match(s.host.textContent,/1 von 3 gesetzt/);
+  await s.click('Nächster offener Stand');
   await s.facility('a');assert.match(s.el('[role=alert]').textContent,/schon belegt/);
-  await act(async()=>s.tap(180,90));
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await s.click('Stand bestätigen'); assert.match(s.host.textContent,/1 von 3 gesetzt/);
+  await act(async()=>s.tap(180,90)); assert.match(s.host.textContent,/1 von 3 gesetzt/);
+  await s.click('Stand bestätigen');
   assert.ok(s.by('Stand 2 auswählen'));assert.match(s.host.textContent,/2 von 3 gesetzt/);
   assert.deepEqual(s.calls,[]); assert.deepEqual(s.copied,[]);
   await s.click('Plan im Konto speichern');
@@ -90,10 +96,91 @@ test('Number stays stable after removal, undo and moving a marker, stale control
   await act(async()=>old()); assert.ok(s.by('Stand 7 auswählen'));
   await s.click('↶ Rückgängig');assert.ok(s.by('Stand 2 auswählen'));
   await s.click('Stand 7 auswählen');await s.click('Verschieben');
-  await act(async()=>s.tap(90,100)); await s.click('Plan im Konto speichern');
+  await act(async()=>s.tap(90,100)); await s.click('Stand bestätigen'); await s.click('Plan im Konto speichern');
   assert.notDeepEqual(s.saves[0].stands[1].point,placed.stands[1].point);
   assert.deepEqual(s.saves[0].stands[0],placed.stands[0]);
   await s.click('↶ Rückgängig');await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[1],placed);
+});
+
+test('Only the last preview can be confirmed. Saving, sharing and stale actions stay blocked before confirmation', async t=>{
+  const s=await setup(t,{...plan,stands:[row(1,'Bea'),row(2,'Sandra')]});
+  const save=native(s.by('Plan im Konto speichern')).onClick;
+  const share=native(s.by('Gesamt-PDF für die Jagdleitung')).onClick;
+  await s.click('Stand setzen');
+  await s.facility('a');
+  const first=native(s.by('Stand bestätigen')).onClick;
+  assert.equal(s.by('Plan im Konto speichern').disabled,true);
+  assert.equal(s.by('Plan herunterladen').disabled,true);
+  assert.equal(s.by('Termin zum Revierentwurf übernehmen').disabled,true);
+  assert.equal(s.by('Gesamt-PDF für die Jagdleitung'),undefined);
+  assert.equal(s.by('Link erstellen'),undefined);
+  assert.equal(s.el('[aria-label="Teilnehmende"] button:nth-child(2)').disabled,true);
+  await s.facility('b');
+  await act(async()=>{first();save();await share()});
+  assert.match(s.host.textContent,/0 von 2 gesetzt/);
+  assert.deepEqual(s.calls,[]);assert.deepEqual(s.downloaded,[]);
+  const confirm=native(s.by('Stand bestätigen')).onClick;
+  await act(async()=>{confirm();confirm()});
+  assert.match(s.host.textContent,/1 von 2 gesetzt/);
+  assert.ok(s.by('Einzel-PDF'));
+  await s.click('Plan im Konto speichern');
+  assert.deepEqual(s.saves[0].stands[0].point,area.facilities[1].position);
+  await s.click('↶ Rückgängig');
+  assert.match(s.host.textContent,/0 von 2 gesetzt/);
+});
+
+test('Cancelling a move retains the original position and a cancelled new stand stays open',async t=>{
+  for (const original of [null,area.facilities[0].position]) {
+    const before={...plan,stands:[row(1,'Max',original)]};
+    const s=await setup(t,before);
+    await s.click(original?'Verschieben':'Stand setzen');
+    if(original) assert.ok(s.by('Vorschlag Stand 1 verschieben'));
+    await act(async()=>s.tap(177,123));
+    assert.ok(s.by('Vorschlag Stand 1 verschieben'));
+    const confirm=native(s.by('Stand bestätigen')).onClick;
+    await s.click('Abbrechen'); await act(async()=>confirm());
+    assert.equal(s.by('Vorschlag Stand 1 verschieben'),undefined);
+    assert.equal(s.by('↶ Rückgängig'),undefined);
+    await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0],before);
+    await s.unmount();
+  }
+});
+
+test('Dragging the preview changes only the proposed location until confirmation',async t=>{
+  const s=await setup(t,placed);
+  await s.click('Verschieben');
+  const pin=s.by('Vorschlag Stand 2 verschieben');
+  assert.ok(pin);
+  const box={left:0,top:0,width:340,height:300};
+  s.el('svg[role=group]').parentElement.getBoundingClientRect=()=>box;
+  const event=(type,x,y)=>act(async()=>{
+    const ev=new s.w.Event('pointer'+type,{bubbles:true,cancelable:true});
+    Object.assign(ev,{clientX:x,clientY:y,pointerId:5,button:0,pointerType:'touch',isPrimary:true});
+    pin.dispatchEvent(ev);
+  });
+  const x=parseFloat(pin.style.left)*3.4,y=parseFloat(pin.style.top)*3;
+  await event('down',x,y);await event('move',x+38,y-32);await event('up',x+38,y-32);
+  const moved=s.by('Vorschlag Stand 2 verschieben');
+  assert.ok(Math.abs(parseFloat(moved.style.left)*3.4-x-38)<0.1);
+  assert.equal(s.by('Plan im Konto speichern').disabled,true);
+  assert.deepEqual(s.calls,[]);
+  await s.click('Stand bestätigen');await s.click('Plan im Konto speichern');
+  const [lng,lat]=s.saves[0].stands[0].point;
+  assert.ok(lng>placed.stands[0].point[0]&&lat>placed.stands[0].point[1]);
+  assert.deepEqual(s.saves[0].stands[1],placed.stands[1]);
+});
+
+test('Unconfirmed moves warn before switching and cannot affect a replacement term',async t=>{
+  const s=await setup(t,placed);
+  await s.click('Verschieben');await act(async()=>s.tap(150,100));
+  const old=native(s.by('Stand bestätigen')).onClick;
+  await s.set('[aria-label="Reviertermin auswählen"]',id(2));
+  await s.click('Hier bleiben');assert.ok(s.by('Vorschlag Stand 2 verschieben'));
+  await s.set('[aria-label="Reviertermin auswählen"]',id(2));
+  await s.click('Verwerfen und wechseln');await act(async()=>old());
+  assert.equal(s.by('Stand bestätigen'),undefined);
+  await s.click('Plan im Konto speichern');assert.equal(s.saves[0].id,id(2));
+  assert.equal(s.saves[0].stands,undefined);
 });
 
 test('Individual PDF never falls back to full PDF. PDF and link are not sent without a second action', async t=>{

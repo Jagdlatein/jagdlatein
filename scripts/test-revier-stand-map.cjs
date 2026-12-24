@@ -39,15 +39,26 @@ async function fixture(t, extra = {}, configured = true) {
   const tap = name => h.call(() => button(name).click());
   const surface = () => node.querySelector('svg[role="group"]');
   const pin = number => button('Stand ' + number + ' auswählen');
-  function event(name, x = 170, y = 150, id = 1) {
+  const preview = () => node.querySelector('[data-revier-drag-pin]');
+  function event(name, x = 170, y = 150, id = 1, target = surface(), pointerType = 'touch') {
     const input = new h.window.Event('pointer' + name, { bubbles: true, cancelable: true });
-    Object.assign(input, { pointerId: id, clientX: box.left + x, clientY: box.top + y, button: 0 });
-    return h.call(() => surface().dispatchEvent(input));
+    Object.assign(input, { pointerId: id, clientX: box.left + x, clientY: box.top + y, button: 0, pointerType, isPrimary: id === 1 });
+    return h.call(() => target.dispatchEvent(input));
   }
   const place = async (x, y) => { await event('down', x, y); await event('up', x, y); };
   await render();
-  return { ...h, render, unmount, choices, placed, node, surface, pin, button, tap, event, place };
+  return { ...h, render, unmount, choices, placed, node, surface, pin, button, tap, event, place, preview, box };
 }
+
+function pixel(h) {
+  const { left, top } = h.preview().style;
+  return [parseFloat(left) * h.box.width / 100, parseFloat(top) * h.box.height / 100];
+}
+const drag = (h, name, dx = 0, dy = 0, type = 'touch') => {
+  const [x, y] = pixel(h);
+  return h.event(name, x + dx, y + dy, 1, h.preview(), type);
+};
+const near = (actual, expected) => expected.forEach((value, index) => assert.ok(Math.abs(value - actual[index]) < 1e-7));
 
 test('Skizze erhält Löcher, Teilflächen, vorhandene Einrichtungen und stabile Standnummern', async t => {
   const h = await fixture(t);
@@ -170,4 +181,100 @@ test('Google übergibt nur gültige Standpunkte im Setzmodus. Nach Wechsel und U
   await h.unmount(); await h.call(oldProvider);
   assert.equal(h.placed.length, 1);
   assert.equal(h.sdk.maps.length, 1);
+});
+
+for (const type of ['touch', 'mouse']) test('Ein einzelner Vorschlag folgt ' + type + ' lokal und meldet erst beim Loslassen die neue Position', async t => {
+  const h = await fixture(t, { placing: true, previewPoint: stands[0].point, children: React.createElement('button', null, 'Bestätigen') });
+  assert.ok(!h.pin(17)); assert.ok(h.pin(901));
+  const handle = h.preview(), before = pixel(h), other = h.pin(901).style.cssText;
+  assert.equal(handle.textContent, '17');
+  assert.match(handle.getAttribute('aria-description'), /Bestätigung/);
+  assert.equal(handle.closest('.frame').nextElementSibling.textContent, 'Bestätigen');
+  await drag(h, 'down', 4, 1, type);
+  await drag(h, 'move', 28, 12, type);
+  assert.equal(h.preview().dataset.pinDragging, 'true');
+  assert.equal(h.placed.length, 0);
+  await drag(h, 'up', 28, 12, type);
+  assert.equal(h.placed.length, 1);
+  assert.equal(h.placed[0].id, 'private-a');
+  await h.render({ previewPoint: h.placed[0].point });
+  near(pixel(h), [before[0] + 24, before[1] + 11]);
+  assert.equal(h.pin(901).style.cssText, other);
+  assert.deepEqual(stands[0].point, [8.005, 47.005]);
+  await h.place(172, 140);
+  assert.equal(h.placed.length, 2);
+  await h.render({ previewPoint: h.placed[1].point });
+  near(pixel(h), [172, 140]);
+  await h.call(() => h.surface().dispatchEvent(new h.window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
+  assert.equal(h.placed.length, 3);
+  await h.render({ previewPoint: h.placed[2].point });
+  near(pixel(h), [170, 150]);
+});
+
+test('Abbruch, weiterer Finger, Tasten, unzulässige Ziele und alte Drag-Handler ändern den Vorschlag nicht', async t => {
+  let live = true;
+  const h = await fixture(t, { placing: true, previewPoint: stands[0].point, isCurrent: () => live });
+  const begin = async () => { await drag(h, 'down'); await drag(h, 'move', 13, 12); };
+  await begin(); await drag(h, 'cancel'); await drag(h, 'up', 13, 12);
+  await begin(); await h.call(() => h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Escape' }))); await drag(h, 'up', 13, 12);
+  await begin(); await h.event('down', 80, 80, 2); await h.event('up', 80, 80, 2); await drag(h, 'up', 13, 12);
+  await begin(); await drag(h, 'up', 500, 0);
+  await begin(); live = false; await drag(h, 'up', 13, 12); live = true;
+  await begin(); await h.render({ previewPoint: [8.014, 47.001] }); await drag(h, 'up', 14, 15);
+  await begin();
+  const oldUp = propsOf(h.preview()).onPointerUp;
+  await h.render({ placing: false, previewPoint: null });
+  assert.ok(h.pin(17)); assert.ok(!h.preview());
+  await h.call(oldUp, { pointerId: 1, clientX: 120, clientY: 140 });
+  assert.deepEqual(h.placed, []); assert.deepEqual(h.choices, []);
+});
+
+test('Ein externer Vorschlag zentriert nur einmal. Manuelles Schieben bleibt erhalten, Abbruch holt den ursprünglichen Stand zurück', async t => {
+  const h = await fixture(t, { placing: true, previewPoint: stands[0].point });
+  await h.render({ previewPoint: [9, 47] });
+  near(pixel(h), [170, 150]);
+  await h.event('down'); await h.event('move', 230, 160); await h.event('up', 230, 160);
+  near(pixel(h), [230, 160]);
+  await h.render({ previewPoint: [9, 47] });
+  near(pixel(h), [230, 160]);
+  await h.render({ placing: false, previewPoint: null });
+  assert.ok(h.pin(17));
+  near([parseFloat(h.pin(17).style.left), parseFloat(h.pin(17).style.top)], [170, 150]);
+  assert.deepEqual(h.placed, []);
+});
+
+test('Google: nur der lokale Vorschlag ist verschiebbar. Gedrehte Projektion, SDK-Tap und Kameragrenze bleiben korrekt', async t => {
+  const h = await fixture(t, { placing: true, previewPoint: stands[0].point });
+  await h.tap('Satellit'); await h.finish();
+  const map = h.sdk.maps.at(-1), layer = h.sdk.layers.at(-1);
+  const projected = h.loader('lib/revier-map-view.js');
+  assert.deepEqual(layer.imports.at(-1).features.filter(f => f.geometry.type === 'Point').map(f => f.geometry.coordinates), [stands[1].point]);
+  assert.equal(h.preview().textContent, '17');
+  const view = { center: [map.center.lng, map.center.lat], zoom: map.zoom };
+  const original = pixel(h);
+  map.options.heading = 90;
+  await h.call(() => map.fire('heading_changed'));
+  const rotated = projected.rotateRevierMapPixel(original, h.box, 90);
+  near(pixel(h), rotated);
+  await drag(h, 'down'); await drag(h, 'move', 22, -12);
+  assert.equal(h.placed.length, 0);
+  await drag(h, 'up', 22, -12);
+  assert.equal(h.placed.length, 1);
+  near(h.placed[0].point, projected.revierMapViewportToPoint(view, h.box, [rotated[0] + 22, rotated[1] - 12], 90));
+  await h.render({ previewPoint: h.placed[0].point });
+  assert.deepEqual(map.centerChanges, []); assert.deepEqual(map.zoomChanges, []);
+  await drag(h, 'down'); await drag(h, 'move', 22, -12);
+  map.zoom += 1; await drag(h, 'up', 22, -12); map.zoom -= 1;
+  assert.equal(h.placed.length, 1);
+  const host = h.node.querySelector('[data-revier-google-map]');
+  await h.call(propsOf(host).onPointerDownCapture, { pointerId: 1 });
+  await h.call(propsOf(host).onPointerUpCapture, { pointerId: 1 });
+  const bottom = projected.revierMapViewportToPoint(view, h.box, [174, 261], 90);
+  await h.call(() => map.fire('click', { latLng: h.sdk.coordinate({ lng: bottom[0], lat: bottom[1] }) }));
+  assert.equal(h.placed.length, 2);
+  await h.render({ previewPoint: h.placed[1].point });
+  near(pixel(h), [170, 150]);
+  await h.render({ placing: false, previewPoint: null });
+  assert.ok(!h.preview());
+  assert.equal(layer.imports.at(-1).features.filter(f => f.geometry.type === 'Point').length, 2);
 });

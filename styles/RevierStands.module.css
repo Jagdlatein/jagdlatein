@@ -40,6 +40,7 @@
 .rows small { display:block; font-size:13px; color:#435e51; font-weight:520 }
 .stands .error { color:#822716; font-weight:630 }
 .current { scroll-margin-block:90px 200px; border-left:4px solid #dfac42; padding-left:10px; margin-bottom:10px }
+.current[data-preview="true"] { border-color:#b17808; background:linear-gradient(90deg,#fff1ce,transparent) }
 .current p { font-variant-numeric:tabular-nums; margin:2px 0 }
 .edit { margin-top:12px; border-block:1px solid var(--line) }
 .edit[open] { padding-bottom:12px }

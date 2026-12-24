@@ -102,6 +102,26 @@
 }
 .frame .pin[aria-pressed="true"] { background: #ffd168; color: #133f35; z-index: 1; }
 .frame .pin:disabled { cursor: default; opacity: 1; }
+.frame:focus-visible { outline: 3px solid #805508; }
+.preview {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.frame .preview [data-revier-drag-pin] {
+  pointer-events: auto;
+  border-radius: 50%;
+  color: #133f35;
+  background: #ffda79;
+  border: 2px dashed #173f35;
+  box-shadow: 0 0 0 3px #fff, 0 3px 11px #143e3460;
+  font-size: 16px;
+}
+.frame .preview [data-pin-dragging] {
+  box-shadow: 0 0 0 4px #fff, 0 5px 20px #143e34aa;
+  background: #ffc44b;
+}
 .empty {
   max-width: 32ch;
   margin: 0;

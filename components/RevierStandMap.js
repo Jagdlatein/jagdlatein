@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RevierGoogleMap from './RevierGoogleMap';
+import RevierMapPin from './RevierMapPin';
 import { getRevierBounds } from '../lib/revier-core';
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryNotices, getRevierBoundaryDateLabel } from '../lib/revier-provenance';
 import { clampRevierMapView, createRevierMapProjector, fitRevierMapBounds, fitRevierMapOverview,
-  fitRevierMapPoints, normalizeRevierMapViewport, panRevierMapView, revierMapViewportToPoint, zoomRevierMapView } from '../lib/revier-map-view';
+  fitRevierMapPoints, normalizeRevierMapViewport, panRevierMapView, revierMapViewportToPoint, rotateRevierMapPixel, zoomRevierMapView } from '../lib/revier-map-view';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
 import styles from '../styles/RevierStandMap.module.css';
 
@@ -45,7 +46,7 @@ function outline(boundary, project) {
   }).join('') + 'Z')).join('');
 }
 
-function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isCurrent, disabled }) {
+function StandMap({ territory, stands, activeId, placing, previewPoint, onSelect, onPlace, isCurrent, disabled, children }) {
   const frame = useRef(null), gesture = useRef(null), mounted = useRef(false), current = useRef(null);
   const [size, setSize] = useState({ width: 340, height: 300 });
   const [provider, setProvider] = useState(null);
@@ -62,20 +63,25 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
   }), [stands, activeId]);
   const active = stands.find(stand => stand.id === activeId);
   const editing = !!active && placing && !disabled;
-  const markers = useMemo(() => pins.map(pin => ({ key: pin.key, position: pin.point, role: 'observation' })), [pins]);
+  const preview = !!active && placing && valid(previewPoint);
+  // Keep the original frame while moving. The temporary point exists in the
+  // local overlay only, never alongside the confirmed marker or in GeoJSON.
+  const visiblePins = useMemo(() => preview ? pins.filter(pin => !pin.selected) : pins, [pins, preview]);
+  const markers = useMemo(() => visiblePins.map(pin => ({ key: pin.key, position: pin.point, role: 'observation' })), [visiblePins]);
   const fit = useMemo(() => frameView(bounds, [
     ...pins.map(pin => pin.point), ...(!bounds ? facilities.map(f => f.position) : []),
   ], territory.country, size), [bounds, pins, facilities, territory.country, size]);
   const view = manual || fit;
   const project = useMemo(() => createRevierMapProjector(view, size), [view, size]);
   const path = useMemo(() => !provider && bounds ? outline(territory.boundary, project) : '', [provider, bounds, territory.boundary, project]);
-  const blank = !provider && !bounds && !pins.length && !facilities.length;
-  const scope = useMemo(() => ({}), [provider, territory, stands, activeId, placing, disabled, size]);
+  const blank = !provider && !bounds && !pins.length && !facilities.length && !preview;
+  const scope = useMemo(() => ({}), [provider, territory, stands, activeId, placing, previewPoint, disabled, size]);
   current.current = scope;
   const live = () => mounted.current && current.current === scope && isCurrent() === true;
   const enabled = () => live() && !disabled;
   const camera = useRef(null);
-  camera.current = view;
+  const cameraScope = useMemo(() => ({}), [scope, view, heading]);
+  camera.current = cameraScope;
 
   useEffect(() => {
     mounted.current = true;
@@ -102,17 +108,26 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
   const lastPick = useRef(null);
   useEffect(() => {
     if (!enabled()) return;
-    const point = active?.point;
-    const key = valid(point) ? JSON.stringify([activeId, point]) : null;
+    // Only a new proposal/selection or a return from preview may reframe.
+    // Keep clear of Google's attribution strip, including after changing layers.
+    const point = preview ? previewPoint : active?.point;
+    const key = valid(point) ? JSON.stringify([activeId, preview, point, !!provider]) : null;
     if (lastPick.current === key) return;
     lastPick.current = key;
     if (!key) return;
-    const [x, y] = project(point);
-    if (x < 20 || y < 20 || x > size.width - 20 || y > size.height - 20) {
+    const [x, y] = rotateRevierMapPixel(project(point), size, heading);
+    if (x < 22 || y < 22 || x > size.width - 22 || y > size.height - (provider ? 57 : 22)) {
       gesture.current = null;
       setManual(clampRevierMapView({ center: point, zoom: view.zoom }, size));
     }
-  }, [scope, active, activeId, project, view, size]);
+  }, [scope, active, activeId, project, view, size, preview, previewPoint, heading, provider]);
+
+  function showAll() {
+    const target = preview ? frameView(bounds, [
+      ...visiblePins.map(pin => pin.point), previewPoint, ...(!bounds ? facilities.map(f => f.position) : []),
+    ], territory.country, size) : fit;
+    setCamera(target, 0);
+  }
 
   function setCamera(next, direction = heading) {
     if (!enabled() || !next) return;
@@ -127,7 +142,7 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
     setProvider(next ? {} : null);
   }
   function acceptCamera(next, angle) {
-    if (!enabled() || camera.current !== view) return;
+    if (!enabled() || camera.current !== cameraScope) return;
     const checked = clampRevierMapView(next, size);
     if (checked && different(checked, view)) setManual(checked);
     if (Number.isFinite(angle) && angle !== heading) setHeading(angle);
@@ -136,8 +151,25 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
     if (enabled() && !editing && pins.some(pin => pin.id === id)) onSelect(id);
   }
   function place(point) {
-    if (!enabled() || !editing || blank || !valid(point)) return;
+    if (!enabled() || !editing || blank || !valid(point) || camera.current !== cameraScope) return;
+    setManual(view);
     onPlace(activeId, [...point]);
+  }
+  function renderPreview(aligned) {
+    if (!editing || !preview) return null;
+    const point = rotateRevierMapPixel(project(previewPoint), size, heading);
+    if (point[0] < 0 || point[0] > size.width || point[1] < 0 || point[1] > size.height - (provider ? 56 : 0)) return null;
+    const currentPin = () => enabled() && !gesture.current && camera.current === cameraScope && (!provider || aligned());
+    const number = ordinal(active, stands.indexOf(active));
+    return <div className={styles.preview}>
+      <RevierMapPin point={point} viewport={size} frame={frame} scope={cameraScope} record={active}
+        label={`Vorschlag Stand ${number} verschieben`} movable current={currentPin}
+        description="Ziehe die Nummer oder tippe an eine neue Stelle. Erst die Bestätigung übernimmt den Stand."
+        onOpen={() => { if (currentPin()) frame.current?.focus({ preventScroll: true }); }}
+        onDrop={target => {
+          if (currentPin() && !(provider && target[1] > size.height - 32)) place(revierMapViewportToPoint(view, size, target, heading));
+        }}>{number}</RevierMapPin>
+    </div>;
   }
   function keyDown(event) {
     if (!enabled() || event.target !== event.currentTarget) return;
@@ -159,7 +191,10 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
     if (!enabled() || event.button > 0 || provider || blank) return;
     const p = pixel(event);
     if (!p.every(Number.isFinite)) return;
-    if (gesture.current?.scope !== scope) gesture.current = { scope, view, start: p, moved: false, fingers: new Map() };
+    if (gesture.current?.scope !== scope) {
+      if (event.isPrimary === false) return;
+      gesture.current = { scope, view, start: p, moved: false, fingers: new Map() };
+    }
     const state = gesture.current;
     state.fingers.set(event.pointerId, p);
     if (state.fingers.size > 1) {
@@ -207,23 +242,25 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
         </> : <strong>Skizze</strong>}
       </div>
       <div className={styles.zoom}>
-        <button type="button" aria-label="Alle Stände zeigen" disabled={disabled} onClick={() => setCamera(fit, 0)}>
+        <button type="button" aria-label="Alle Stände zeigen" disabled={disabled} onClick={showAll}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         <button type="button" aria-label="Verkleinern" disabled={disabled || view.zoom <= 3} onClick={() => setCamera(zoomRevierMapView(view, size, -1))}>−</button>
         <button type="button" aria-label="Vergrössern" disabled={disabled || view.zoom >= 18} onClick={() => setCamera(zoomRevierMapView(view, size, 1))}>+</button>
       </div>
     </div>
-    <div className={styles.frame} data-placing={editing && !blank} data-blank={blank} ref={frame}>
+    <div className={styles.frame} data-placing={editing && !blank} data-blank={blank} ref={frame}
+      tabIndex={provider && editing ? 0 : -1} onKeyDown={keyDown} role="group"
+      aria-label={editing ? 'Standkarte, mit Enter die Kartenmitte vorschlagen' : 'Stände auf der Karte'}>
       {provider ? <RevierGoogleMap
         apiKey={googleConfig.apiKey} session={provider} mapTypeId="hybrid" isCurrent={live} disabled={disabled}
         view={view} cameraIntent={scope} heading={heading} boundaries={boundaries} markers={markers}
-        markerStyle={numberedPin} placing={editing} onPlace={place}
+        markerStyle={numberedPin} placing={editing} onPlace={place} renderPlacementHandle={renderPreview}
         onMarker={key => select(pins.find(pin => pin.key === key)?.id)}
         onViewChange={next => acceptCamera(next)} onOrientationChange={next => acceptCamera(next.view, next.heading)}
       /> : <>
         <svg className={styles.canvas} viewBox={`0 0 ${size.width} ${size.height}`} aria-label={editing
-          ? 'Stand setzen. Karte antippen oder mit Pfeiltasten verschieben und Mitte mit Enter übernehmen.'
+          ? 'Stand vorschlagen. Karte antippen oder mit Pfeiltasten verschieben und mit Enter die Mitte markieren. Danach den Stand bestätigen.'
           : 'Standkarte. Mit Pfeiltasten verschieben und mit Plus und Minus zoomen.'}
           tabIndex={disabled || blank ? -1 : 0} role="group" onKeyDown={keyDown}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel}>
@@ -235,7 +272,7 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
         </svg>
         <span className={styles.north} aria-hidden="true">N</span>
         {blank && <p className={styles.empty}>{googleConfig ? 'Noch keine Grenze oder Einrichtung. Wähle «Satellit», um den ersten Stand zu setzen.' : 'Für die Skizze zuerst eine Reviergrenze oder Einrichtung auf der Revierkarte eintragen.'}</p>}
-        {pins.map(pin => {
+        {visiblePins.map(pin => {
           const [left, top] = project(pin.point);
           // A focused off-screen button would scroll the clipped element,
           // silently offsetting its viewport from the geographic projection.
@@ -243,8 +280,10 @@ function StandMap({ territory, stands, activeId, placing, onSelect, onPlace, isC
           return <button type="button" key={pin.id} className={styles.pin} style={{ left, top }} aria-pressed={pin.selected}
             disabled={disabled || editing} aria-label={`Stand ${pin.number} auswählen`} onClick={() => select(pin.id)}>{pin.number}</button>;
         })}
+        {renderPreview()}
       </>}
     </div>
+    {children}
     {googleConfig && <p className={styles.info}>Beim Laden von «Satellit» erhält Google Maps IP-Adresse, Kartenausschnitt und angezeigte Koordinaten.</p>}
     {credit && <p className={styles.info}>
       <a href={credit.url} target="_blank" rel="noreferrer">{credit.attribution}</a>
