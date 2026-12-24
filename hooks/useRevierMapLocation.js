@@ -111,7 +111,9 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
     }
   }, [origin, disabled]);
 
-  function request() {
+  // Keep the initiating action with this fix, even if the map rerenders
+  // before permission is granted. A rejected tap cannot relabel another job.
+  function request(intent) {
     if (!active() || latest.current.disabled || renderRevision !== origin.revision || operation.current) return false;
     const owner = mounted.current, job = { owner, origin, startedAt: Date.now(), revision: ++origin.revision, timer: null };
     operation.current = job;
@@ -144,7 +146,7 @@ export default function useRevierMapLocation({ accountKey, scopeKey = null, rout
       if (expired()) { fail(timedOut); return; }
       if (!discard(job)) return;
       setState({ origin, status: 'ready', error: '' });
-      if (active() && !latest.current.disabled) { try { latest.current.onPosition?.(value); } catch { if (active()) setState({ origin, status: 'error', error: unavailable }); } }
+      if (active() && !latest.current.disabled) { try { latest.current.onPosition?.(value, intent); } catch { if (active()) setState({ origin, status: 'error', error: unavailable }); } }
     }
     if (!owns()) { discardObsolete(job); return false; }
     setState({ origin, status: 'locating', error: '' });

@@ -179,7 +179,9 @@ export default function useRevierWeather({ territory, accountKey, target = null,
   useEffect(() => {
     // An explicit tap is also a single request when auto refresh is off.
     // Never replay the tap on focus, when changing accounts or on a timer.
-    if (target && point && !automaticCurrent() && foreground() && active() && !latest.current.disabled) void requestForecast(false);
+    // The map's GPS button follows the automatic preference. A withdrawal
+    // between the location callback and this effect must not start a one-off.
+    if (target && !target.automaticOnly && point && !automaticCurrent() && foreground() && active() && !latest.current.disabled) void requestForecast(false);
   }, [target]);
   useEffect(() => {
     if (!automatic || !automaticCurrent() || !point || !foreground() || latest.current.disabled) { cancelAutomatic(); return; }
@@ -277,5 +279,5 @@ export default function useRevierWeather({ territory, accountKey, target = null,
     if (!active() || !automaticAvailable || preferenceOwner.current !== preferenceScope) return false;
     return setAutomatic((event.currentTarget?.checked ?? event.target?.checked) === true);
   }
-  return { phase, point, areaPoint, data, forecastRevision: data ? forecastRevision : null, error, load, automaticAvailable, automatic, automaticMemoryOnly, setAutomatic, changeAutomatic };
+  return { phase, point, areaPoint, data, forecastRevision: data ? forecastRevision : null, error, load, automaticAvailable, automatic, automaticMemoryOnly, automaticCurrent, setAutomatic, changeAutomatic };
 }

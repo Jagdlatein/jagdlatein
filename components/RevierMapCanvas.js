@@ -464,10 +464,30 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const location = useRevierMapLocation({ accountKey, scopeKey: origin, routePath: expectedPath, disabled: selectionPreview || disabled || externalPanelOpen || visible.pending || visible.placeOpen,
     hideError: !!(visible.layerPanel || visible.weatherOpen || visible.infoPanel || visible.selected || visible.selectedBoundary),
     isCurrent: () => active() && choice.current === choiceVersion,
-    onPosition: result => { if (active() && choice.current === choiceVersion) { clearGesture(); update(previous => ({ ...previous, location: result, view: clampRevierMapView({ center: result.point, zoom: 16 }, cameraDimensions), cameraIntent: {}, tileError: false })); } },
+    onPosition: (result, intent) => {
+      if (!active() || choice.current !== choiceVersion) return;
+      const [lon, lat] = result.point;
+      const point = intent === 'map-weather' && weatherRef.current.automaticCurrent()
+        ? normalizeRevierWeatherPoint({ lat, lon }) : null;
+      clearGesture();
+      update(previous => ({
+        ...previous, location: result, view: clampRevierMapView({ center: result.point, zoom: 16 }, cameraDimensions), cameraIntent: {}, tileError: false,
+        ...(point ? { weatherTarget: { kind: 'gps', point, measuredAt: result.measuredAt, automaticOnly: true }, weatherTime: null, weatherFocus: false } : {}),
+      }));
+    },
   });
   useEffect(() => { if (location.status === 'locating' && active()) location.cancel(); }, [choiceVersion]);
   const locationRef = useRef(location); locationRef.current = location;
+  const locationHint = weather.automatic
+    ? 'Standort einmalig anzeigen und Wetter am gerundeten GPS-Punkt über MET Norway aktualisieren'
+    : 'Mein Standort · einmalig bestimmen, nicht speichern';
+  function locateOnMap() {
+    if (!active() || choice.current !== choiceVersion || stateRef.current.placeOpen || location.status === 'locating') return;
+    if (autoLocation.current) autoLocation.current.live = false;
+    autoLocation.current = { origin, choice: choice.current, live: false, finished: true };
+    const withWeather = weather.automatic && weatherRef.current.automaticCurrent();
+    location.request(withWeather ? 'map-weather' : 'map');
+  }
   useEffect(() => {
     // Reuse an existing device permission only. A new permission remains an
     // explicit location-button action, never a background/watch request.
@@ -552,8 +572,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     area: weather.areaPoint,
     center: normalizeRevierWeatherPoint({ lat: view.center[1], lon: view.center[0] }),
   };
-  // Independent from the map marker. Only an explicit weather tap may ask
-  // for a fresh fix, and only its rounded snapshot enters the forecast state.
+  // The separate weather picker always asks for its own fresh fix, even
+  // when a map marker exists or automatic weather is off.
   const weatherGpsScope = useMemo(() => ({}), [origin, visible.weatherOpen ? choiceVersion : null]);
   const weatherPointEnabled = !selectionPreview && visible.weatherOpen && !disabled && !externalPanelOpen &&
     !visible.pending && weather.automaticAvailable && weather.phase !== 'blocked';
@@ -1536,7 +1556,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       {visible.sketchError && <p role="alert">{visible.sketchError}</p>}
       <div><button type="button" disabled={visible.pending || disabled || sketch.points.length >= REVIER_SKETCH_MAX_POINTS} onClick={() => addSketchPoint(view.center)}>Punkt in Kartenmitte</button><button type="button" disabled={visible.pending || disabled || !sketch.points.length} onClick={undoSketch}>Rückgängig</button><button type="button" disabled={visible.pending || disabled || sketch.points.length < 3} onClick={() => void previewSketch()}>{visible.pending ? 'Vorschau wird vorbereitet …' : 'Grenze zur Vorschau'}</button><button type="button" disabled={visible.pending || disabled} onClick={cancelSketch}>Abbrechen</button></div>
     </div>}
-    {!selectionPreview && <button type="button" className={styles.locate} title="Mein Standort · einmalig bestimmen, nicht speichern" aria-label="Mein Standort anzeigen" disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || location.status === 'locating'} onClick={() => { if (active() && choice.current === choiceVersion && !stateRef.current.placeOpen) { if (autoLocation.current) autoLocation.current.live = false; autoLocation.current = { origin, choice: choice.current, live: false, finished: true }; location.request(); } }}><Glyph name="location" size={20} /><small aria-hidden="true">GPS</small></button>}
+    {!selectionPreview && <button type="button" className={styles.locate} title={locationHint} aria-label="Mein Standort anzeigen" aria-description={locationHint} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || location.status === 'locating'} onClick={locateOnMap}><Glyph name="location" size={20} /><small aria-hidden="true">GPS</small></button>}
     {showLocationStatus && !measure && (!visible.placing || location.status === 'locating') && !location.error && locationMessage && <div data-field-gps={dock ? 'true' : undefined} className={`${styles.locationStatus}${roseVisible && !dock ? ` ${windRoseStyles.locationRaised}` : ''}`} role="status">{locationMessage}</div>}
     {!selectionPreview && <button ref={addButton} type="button" className={styles.add} title={visible.placing ? "Eintrag abbrechen" : "Neuer Eintrag"} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} aria-label="Neuen Eintrag auf der Karte anlegen" aria-pressed={visible.placing} onClick={togglePlacing}>{visible.placing ? <Glyph name="close" /> : <><Glyph name="plus" size={25} /><small aria-hidden="true">Neu</small></>}</button>}
     <footer ref={footer} className={styles.attribution} tabIndex={footerBlocked ? -1 : 0} inert={footerBlocked ? true : undefined} aria-hidden={footerBlocked ? true : undefined} aria-label="Kartenquellen, Bildstand und Grenzlegende">

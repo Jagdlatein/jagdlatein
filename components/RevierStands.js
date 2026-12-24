@@ -15,20 +15,32 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
   const [undo, setUndo] = useState(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
-  const focusAfterAdd = useRef(false);
+  const focusAfterAdd = useRef(false), roster = useRef(null);
   const current = useRef(null), live = useRef(false), map = useRef(null);
   const active = stands.find(row => row.id === selection.id) || stands[0];
   const placing = !!active && selection.placing;
   const previewPoint = placing && standPreview?.id === active.id ? standPreview.point : null;
   const occupied = previewPoint && stands.some(row => row !== active && samePoint(row.point, previewPoint));
   const open = stands.filter(row => !row.point);
-  const pending = open.find(row => row !== active);
+  // Follow the full roster, even when the visible list is filtered or renumbered.
+  const index = stands.indexOf(active);
+  const pending = stands.slice(index + 1).find(row => !row.point) || open.find(row => row !== active);
   const needle = filter.trim().toLocaleLowerCase("de");
   const rows = needle ? stands.filter(s => [s.name, s.label, String(s.number)].some(text => text.toLocaleLowerCase("de").includes(needle))) : stands;
   const origin = useMemo(() => ({}), [draft, selection, disabled, territory, standPreview]);
   current.current = origin;
   const enabled = () => live.current && !disabled && current.current === origin && isCurrent();
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+
+  useEffect(() => {
+    // Scroll only the roster. The map must stay still between two placements.
+    const list = roster.current;
+    const row = list?.querySelector('button[aria-pressed="true"]');
+    if (!row) return;
+    const bounds = list.getBoundingClientRect(), box = row.getBoundingClientRect();
+    if (box.top < bounds.top) list.scrollTop += box.top - bounds.top;
+    else if (box.bottom > bounds.bottom) list.scrollTop += box.bottom - bounds.bottom;
+  }, [active?.id, filter]);
 
   function focusMap() {
     if (window.matchMedia?.("(max-width:859px)").matches) map.current?.scrollIntoView?.({ block: "start" });
@@ -96,7 +108,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
     try {
       const next = stands.map(row => row === active ? { ...row, point: previewPoint } : row);
       normalizePlanStands(next);
-      update(next, active.id, false);
+      if (update(next, pending?.id ?? active.id, !!pending)) setFilter("");
     } catch (problem) { setError(problem.message); }
   }
   function changeFacility(event) {
@@ -132,7 +144,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
           </div>
         </div>}
         {stands.length > 6 && <input type="search" value={filter} onChange={event => { if (enabled()) setFilter(event.target.value); }} placeholder="Name, Nummer oder Stand" aria-label="Standliste filtern" />}
-        {stands.length > 0 && <div className={styles.rows} aria-label="Teilnehmende" role="group">
+        {stands.length > 0 && <div ref={roster} className={styles.rows} aria-label="Teilnehmende" role="group">
           {rows.map(row => <button type="button" key={row.id} aria-pressed={row === active} disabled={disabled || (!!standPreview && row !== active)} onClick={() => { if (enabled() && row === active && standPreview) focusMap(); else select(row.id, !row.point, true); }}>
             <b>{row.number}</b>
             <span>{row.name || "Name fehlt"}{row.label && <small>{row.label}</small>}</span>
@@ -145,7 +157,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
       </div>
       {active && <div className={styles.editor}>
         <div className={styles.current} data-preview={!!previewPoint} ref={map}>
-          <h4>Nr. {active.number} · {active.name || "Name fehlt"}</h4>
+          <h4 aria-live="polite" aria-atomic="true">Nr. {active.number} · {active.name || "Name fehlt"}</h4>
           <p aria-live="polite">{previewPoint ? "Nummer ziehen oder neu tippen." : placing ? "Stand auf der Karte antippen." : active.point ? `Markiert · ${revierCoordinateText(active.point)}` : "Noch kein Stand eingetragen"}</p>
         </div>
         <RevierStandMap territory={territory} stands={stands} activeId={active.id} placing={placing} previewPoint={previewPoint}

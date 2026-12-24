@@ -37,15 +37,15 @@ async function setup(t, initial = plan, extras = {}) {
   const click=async text=>{const node=by(text);assert.ok(node,text);await act(async()=>{node.click()})};
   const set=async(query,value)=>act(async()=>native(el(query)).onChange({target:{value}}));
   const facility=value=>set('[aria-label="Einrichtung als Stand"]',value);
-  function tap(x,y) {
+  const active=()=>Number(el('[aria-label="Teilnehmende"] button[aria-pressed="true"] b').textContent);
+  function pointer(type,x,y) {
     const svg=el('svg[role=group]');
     svg.getBoundingClientRect=()=>({left:0,top:0,width:340,height:300});
-    for(const type of ['pointerdown','pointerup']){
-      const e=new w.Event(type,{bubbles:true,cancelable:true});
-      Object.assign(e,{clientX:x,clientY:y,pointerId:1,button:0});svg.dispatchEvent(e);
-    }
+    const e=new w.Event(type,{bubbles:true,cancelable:true});
+    Object.assign(e,{clientX:x,clientY:y,pointerId:1,button:0});svg.dispatchEvent(e);
   }
-  return {w,el,by,host,click,copied,calls,saves,render,set,unmount,downloaded,facility,tap};
+  function tap(x,y) { pointer('pointerdown',x,y); pointer('pointerup',x,y); }
+  return {w,el,by,host,click,copied,calls,saves,render,set,unmount,downloaded,facility,tap,active,pointer};
 }
 
 test('Bulk paste → facility → map tap → save in one explicit action, no silent API or messages',async t=>{
@@ -56,13 +56,18 @@ test('Bulk paste → facility → map tap → save in one explicit action, no si
   assert.equal(s.by('Stand bestätigen').disabled,true);
   await s.facility('a'); assert.match(s.host.textContent,/0 von 3 gesetzt/);
   await s.click('Stand bestätigen'); assert.match(s.host.textContent,/1 von 3 gesetzt/);
-  await s.click('Nächster offener Stand');
+  assert.equal(s.active(),2);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  assert.equal(s.by('Nächster offener Stand'),undefined);
   await s.facility('a');assert.match(s.el('[role=alert]').textContent,/schon belegt/);
   assert.equal(s.by('Stand bestätigen').disabled,true);
   await s.click('Stand bestätigen'); assert.match(s.host.textContent,/1 von 3 gesetzt/);
+  assert.equal(s.active(),2);
   await act(async()=>s.tap(180,90)); assert.match(s.host.textContent,/1 von 3 gesetzt/);
   await s.click('Stand bestätigen');
   assert.ok(s.by('Stand 2 auswählen'));assert.match(s.host.textContent,/2 von 3 gesetzt/);
+  assert.equal(s.active(),3);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
   assert.deepEqual(s.calls,[]); assert.deepEqual(s.copied,[]);
   await s.click('Plan im Konto speichern');
   assert.deepEqual(s.calls,['draft','account']);
@@ -71,6 +76,115 @@ test('Bulk paste → facility → map tap → save in one explicit action, no si
   assert.deepEqual(stands[0].point,[9.33,47.004]);assert.equal(stands[2].point,null);
   assert.ok(stands[1].point[0]>9.3 && stands[1].point[0]<9.4 && stands[1].point[1]>47);
   assert.deepEqual(base.parseRevierPlan(base.serializeRevierPlan(s.saves[0],'a'),'a'),s.saves[0]);
+});
+
+test('Automatic selection uses roster order, skips assigned stands and wraps to the first open person, even after filtering', async t=>{
+  const stands=[
+    row(91,'Lena'), row(8,'Alt A',[9.31,47.01]), row(20,'Start'),
+    row(14,'Alt B',[9.32,47.02]), row(70,'Lena'), row(2,'Alt C',[9.33,47.03]), row(5,'Alt D',[9.34,47.04]),
+  ];
+  const jobs=[];
+  const s=await setup(t,{...plan,stands},{'../lib/revier-stand-pdf':{createStandPdf:async ({standId})=>{jobs.push(standId);return new Blob(['test'])}}});
+  const filter='[aria-label="Standliste filtern"]';
+  await s.set(filter,'Start');
+  await act(async()=>s.el('[aria-label="Teilnehmende"] button').click());
+  assert.equal(s.active(),20);
+  await s.facility('a');
+  assert.equal(s.el(filter).value,'Start');
+  assert.equal(s.active(),20);
+  await s.click('Stand bestätigen');
+  assert.equal(s.el(filter).value,'');
+  assert.equal(s.active(),70);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  assert.match(s.host.textContent,/5 von 7 gesetzt/);
+  assert.equal(s.by('Link erstellen'),undefined);
+  await s.facility('b');
+  const lastConfirm=native(s.by('Stand bestätigen')).onClick;
+  await act(async()=>s.pointer('pointerdown',112,84));
+  await s.click('Stand bestätigen');
+  assert.equal(s.active(),91);
+  await act(async()=>s.pointer('pointerup',112,84));
+  assert.equal(s.by('Vorschlag Stand 91 verschieben'),undefined);
+  assert.match(s.host.textContent,/6 von 7 gesetzt/);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await act(async()=>s.tap(178,120));
+  await act(async()=>lastConfirm());
+  assert.equal(s.active(),91);
+  assert.match(s.host.textContent,/6 von 7 gesetzt/);
+  assert.ok(s.by('Vorschlag Stand 91 verschieben'));
+  assert.equal(s.by('Einzel-PDF'),undefined);
+  await s.click('Stand bestätigen');
+  assert.equal(s.active(),91);
+  assert.match(s.host.textContent,/7 von 7 gesetzt/);
+  assert.equal(s.by('Stand bestätigen'),undefined);
+  assert.equal(s.by('Nächster offener Stand'),undefined);
+  assert.ok(s.by('Link erstellen'));
+  await s.click('Einzel-PDF');
+  assert.deepEqual(jobs,[stands[0].id]);
+  assert.deepEqual(s.calls,[]);assert.deepEqual(s.copied,[]);assert.deepEqual(s.downloaded,[]);
+  await s.click('Plan im Konto speichern');
+  const saved=s.saves[0].stands;
+  assert.deepEqual(saved.map(r=>r.number),[91,8,20,14,70,2,5]);
+  assert.deepEqual(saved[2].point,area.facilities[0].position);
+  assert.deepEqual(saved[4].point,area.facilities[1].position);
+  assert.ok(saved[0].point);
+  for(const index of [1,3,5,6])assert.deepEqual(saved[index],stands[index]);
+});
+
+test('Undo during consecutive placements restores only the last person, invalidates old map actions and keeps stand numbers',async t=>{
+  const before={...plan,stands:[row(8,'Person A'),row(26,'Person B'),row(13,'Person C')]};
+  const s=await setup(t,before);
+  await s.click('Stand setzen');
+  await s.facility('a');await s.click('Stand bestätigen');
+  assert.equal(s.active(),26);
+  await s.facility('b');
+  const staleConfirm=native(s.by('Stand bestätigen')).onClick;
+  await s.click('Stand bestätigen');
+  assert.equal(s.active(),13);
+  const staleFacility=native(s.el('[aria-label="Einrichtung als Stand"]')).onChange;
+  await s.click('↶ Rückgängig');
+  await act(async()=>{staleConfirm();staleFacility({target:{value:'b'}})});
+  assert.equal(s.active(),26);
+  assert.match(s.host.textContent,/1 von 3 gesetzt/);
+  assert.equal(s.by('Vorschlag Stand 13 verschieben'),undefined);
+  assert.equal(s.by('Vorschlag Stand 26 verschieben'),undefined);
+  assert.deepEqual(s.calls,[]);
+  await s.click('Plan im Konto speichern');
+  assert.deepEqual(s.saves[0].stands,[row(8,'Person A',area.facilities[0].position),...before.stands.slice(1)]);
+});
+
+test('Manual next stays available outside placement. Cancelling, unchanged points and occupied positions never advance',async t=>{
+  const before={...placed,stands:[...placed.stands,row(38,'Chris'),row(16,'Dora')]};
+  const s=await setup(t,before);
+  await s.click('Verschieben');await s.click('Stand bestätigen');
+  assert.equal(s.active(),2);
+  assert.equal(s.by('↶ Rückgängig'),undefined);
+  await s.click('Nächster offener Stand');
+  assert.equal(s.active(),38);
+  await s.facility('a');
+  assert.match(s.el('[role=alert]').textContent,/schon belegt/);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await s.click('Stand bestätigen');
+  assert.equal(s.active(),38);
+  await act(async()=>s.tap(170,128));
+  const stale=native(s.by('Stand bestätigen')).onClick;
+  await s.click('Abbrechen');
+  await act(async()=>stale());
+  assert.equal(s.active(),38);
+  assert.match(s.host.textContent,/2 von 4 gesetzt/);
+  assert.equal(s.by('Stand bestätigen'),undefined);
+  assert.ok(s.by('Nächster offener Stand'));
+  await s.click('Plan im Konto speichern');
+  assert.deepEqual(s.saves[0],before);
+  await s.click('Stand 7 auswählen');
+  await s.click('Verschieben');
+  await act(async()=>s.tap(154,134));
+  await s.click('Stand bestätigen');
+  assert.equal(s.active(),38);
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await s.click('Plan im Konto speichern');
+  assert.notDeepEqual(s.saves[1].stands[1].point,before.stands[1].point);
+  assert.deepEqual(s.saves[1].stands.slice(2),before.stands.slice(2));
 });
 
 test('Switching plans protects unsaved assignments, including after a cancelled switch',async t=>{
@@ -122,6 +236,11 @@ test('Only the last preview can be confirmed. Saving, sharing and stale actions 
   const confirm=native(s.by('Stand bestätigen')).onClick;
   await act(async()=>{confirm();confirm()});
   assert.match(s.host.textContent,/1 von 2 gesetzt/);
+  assert.equal(s.active(),2);
+  assert.equal(s.by('Einzel-PDF'),undefined);
+  await s.click('Abbrechen');
+  assert.equal(s.active(),2);
+  await s.click('Stand 1 auswählen');
   assert.ok(s.by('Einzel-PDF'));
   await s.click('Plan im Konto speichern');
   assert.deepEqual(s.saves[0].stands[0].point,area.facilities[1].position);
@@ -217,4 +336,32 @@ for(const mode of ['term','selection','account','unmount','disabled'])test('A de
   await act(async()=>{resolve(new Blob(['late']));await job});
   assert.equal(s.by('PDF speichern'),undefined);assert.deepEqual(s.downloaded,[]);
   if(mode==='disabled'){await s.render({disabled:false});assert.equal(s.by('Einzel-PDF').disabled,false)}
+});
+
+test('100 consecutive placements: stable scale and centre, selected row revealed and a single explicit save',async t=>{
+  const s=await setup(t,{...plan,stands:Array.from({length:100},(_,i)=>row(i+1,'Name '+(i+1)))});
+  let pageScrolls=0;
+  s.w.HTMLElement.prototype.scrollIntoView=()=>pageScrolls++;
+  const roster=s.el('[aria-label="Teilnehmende"]');
+  roster.getBoundingClientRect=()=>({top:0,bottom:172});
+  [...roster.querySelectorAll('button')].forEach((row,index)=>{row.getBoundingClientRect=()=>({top:54*index-roster.scrollTop,bottom:54*index+49-roster.scrollTop})});
+  await s.click('Stand setzen');
+  const path=s.el('svg[role=group] path').getAttribute('d');
+  for(let n=0;n<100;n++){
+    assert.equal(s.active(),n+1);
+    const rect=roster.querySelector('button[aria-pressed=true]').getBoundingClientRect();
+    assert.ok(rect.top>=0&&rect.bottom<=172);
+    await act(async()=>s.tap(75+n%10*20,50+Math.floor(n/10)*20));
+    assert.equal(s.by('Stand bestätigen').disabled,false);
+    await s.click('Stand bestätigen');
+    assert.equal(s.el('svg[role=group] path').getAttribute('d'),path);
+  }
+  assert.equal(s.active(),100);
+  assert.equal(s.by('Stand bestätigen'),undefined);
+  assert.equal(s.by('Nächster offener Stand'),undefined);
+  assert.equal(pageScrolls,0);
+  assert.equal(s.saves.length,0);
+  await s.click('Plan im Konto speichern');
+  assert.equal(s.saves.length,1);
+  assert.equal(new Set(s.saves[0].stands.map(x=>JSON.stringify(x.point))).size,100);
 });
