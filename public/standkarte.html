@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Persönliche Standkarte · Jagdlatein</title>
+<style>
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; background:#f1f3ea; color:#163e34; font:17px/1.45 system-ui,sans-serif; padding:clamp(12px,4vw,40px) }
+  main { max-width:520px; margin:auto; border-radius:22px; overflow:hidden; background:#fffcf6; box-shadow:0 10px 40px #153a3014; overflow-wrap:anywhere }
+  header { padding:22px; background:#103f34; color:#fffdf4 }
+  .brand { font-weight:750; font-size:.78rem; text-transform:uppercase; letter-spacing:.16em; color:#f6d383 }
+  h1 { font:600 2rem/1.1 Georgia,serif; margin:.6rem 0 0 }
+  section,#state { padding:20px; margin:0 }
+  .hero { display:flex; align-items:center; gap:14px; margin-bottom:14px }
+  #number { flex:none; border-radius:50%; background:#efbe59; color:#253c2d; font:bold 1.65rem/64px system-ui; width:64px; text-align:center }
+  strong { display:block; font-size:1.3rem }
+  #person { min-width:0 }
+  dt,small { color:#49665b; font-size:.88rem }
+  dt { padding-top:10px; border-top:1px solid #dadfd4 }
+  dd { margin:2px 0 12px; font-weight:600; white-space:pre-line }
+  a,button { display:block; border-radius:12px; border:1px solid #c3d3c6; background:#e6efe6; color:#164638; text-align:center; margin:8px 0; padding:12px; font:inherit; font-weight:650; width:100%; cursor:pointer; text-decoration:none }
+  a { color:white; background:#135444 }
+  small { display:block }
+  footer { margin-top:16px; padding-top:12px; border-top:1px solid #dedfd3 }
+  @media print { nav {display:none} main,body {background:white;box-shadow:none} header,#number,.brand {color:#163e34} }
+</style>
+<script src="/standkarte.js" defer></script>
+</head>
+<body>
+<main>
+  <header><span class="brand">Jagdlatein · Standkarte</span><h1 id="title">Dein Stand</h1></header>
+  <p id="state" role="status">Bitte öffne den vollständigen Link der Jagdleitung.</p>
+  <section id="card" hidden>
+    <div class="hero"><span id="number"></span><div id="person"><strong id="name"></strong><span id="label"></span></div></div>
+    <dl>
+      <dt>Termin · Ortszeit CH / AT / DE</dt><dd id="date"></dd>
+      <dt>Treffpunkt</dt><dd id="meeting"></dd>
+      <dt>Kontakt</dt><dd id="contact"></dd>
+      <dt>Stand · Breitengrad, Längengrad</dt><dd id="coords"></dd>
+    </dl>
+    <nav>
+      <a id="maps" target="_blank" rel="noopener noreferrer">Stand in Google Maps öffnen ↗</a>
+      <button id="copy" type="button">Koordinaten kopieren</button>
+      <small>Erst beim Öffnen von Google Maps werden die Koordinaten an Google übergeben.</small>
+    </nav>
+    <footer><small id="created"></small><small>Geplanter Stand, keine Live-Ortung. Änderungen kommen über die Jagdleitung. Bitte den Link für dich behalten.</small></footer>
+  </section>
+</main>
+</body>
+</html>

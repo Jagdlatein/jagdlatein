@@ -28,7 +28,13 @@ test('Every existing redirect, remote image pattern and public release environme
   const original = { exports: {} };
   const source = execFileSync('git', ['show', 'c42efa5:next.config.js'], { cwd: root, encoding: 'utf8' });
   new Function('module', 'process', source)(original, process);
-  assert.deepEqual(Object.keys(current).filter(key => key !== 'headers'), Object.keys(original.exports));
+  // The geodata deployment added one server-only file map. Pin it separately
+  // while keeping all pre-existing public configuration tied to c42efa5.
+  const geodata = { exports: {} };
+  const withMaps = execFileSync('git', ['show', '7f939aca4f493af04c8340cc000c37c52428ff8a:next.config.js'], { cwd: root, encoding: 'utf8' });
+  new Function('module', 'process', withMaps)(geodata, process);
+  assert.deepEqual(current.outputFileTracingIncludes, geodata.exports.outputFileTracingIncludes);
+  assert.deepEqual(Object.keys(current).filter(key => key !== 'headers' && key !== 'outputFileTracingIncludes'), Object.keys(original.exports));
   assert.deepEqual(await current.redirects(), await original.exports.redirects());
   assert.deepEqual(current.images, original.exports.images); assert.deepEqual(current.env, original.exports.env);
 });

@@ -126,6 +126,15 @@ export async function middleware(req) {
   // API NIE blockieren
   if (pathname.startsWith("/api/")) return NextResponse.next();
 
+  // The participant reader has no account, query or storage dependency.
+  if (pathname === "/standkarte.html" || pathname === "/standkarte.js") {
+    const reader = NextResponse.next();
+    reader.headers.set("Cache-Control", "private, no-store, max-age=0");
+    reader.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    reader.headers.set("Referrer-Policy", "no-referrer");
+    return reader;
+  }
+
   // Static Files erlauben
   if (
     pathname.startsWith("/_next") ||

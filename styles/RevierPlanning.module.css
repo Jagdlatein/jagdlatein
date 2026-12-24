@@ -2,9 +2,17 @@
 .panel h2 { margin:0 0 10px; font-size:clamp(24px,4vw,32px); line-height:1.2; }
 .intro { margin:0 0 20px; line-height:1.65; color:#536050; }
 .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-.field { display:grid; gap:7px; font-weight:650; font-size:15px; }
+.field { min-width:0; display:grid; gap:7px; font-weight:650; font-size:15px; }
 .wide { grid-column:1/-1; }
-.field input,.field textarea { width:100%; box-sizing:border-box; min-height:48px; border:1px solid #b7c3ad; border-radius:10px; padding:11px 12px; background:#fff; color:#233d2b; font:inherit; font-weight:400; line-height:1.5; }
+.field input,.field textarea,.field select { min-width:0; max-width:100%; width:100%; box-sizing:border-box; min-height:48px; border:1px solid #b7c3ad; border-radius:10px; padding:11px 12px; background:#fff; color:#233d2b; font:inherit; font-weight:400; line-height:1.5; }
+.panel { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.grid { margin:14px 0 0; }
+.field input,.field textarea,.field select { font-size:16px; }
+.field input[type="datetime-local"] { appearance:none; -webkit-appearance:none; }
+.more { margin:14px 0 0; border-top:1px solid #d8d8c5; }
+.more summary { color:#17483b; font-weight:680; padding:14px 0 7px; cursor:pointer; min-height:44px; }
+.more summary:focus-visible,.field select:focus-visible { outline:3px solid #9b7c31; outline-offset:3px; }
+@media(max-width:580px) { .panel { padding:14px; } .intro { margin-bottom:12px; } .grid { gap:10px; } }
 .field textarea { resize:vertical; min-height:108px; }
 .field input:focus-visible,.field textarea:focus-visible,.actions button:focus-visible,.upload:focus-within { outline:3px solid #9b7c31; outline-offset:3px; }
 .hint { color:#64705d; line-height:1.55; font-size:14px; }

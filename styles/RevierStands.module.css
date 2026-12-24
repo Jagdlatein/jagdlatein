@@ -1,0 +1,58 @@
+.stands {
+  --pine:#164c40; --ink:#173b32; --line:#cddbd1; --leaf:#eaf2eb;
+  color:var(--ink); margin-block:24px 16px; padding-top:18px;
+  border-top:1px solid var(--line); min-width:0; overflow-wrap:anywhere;
+}
+:where(.stands) * { box-sizing:border-box }
+.layout > *, .rows button > span, .stands :is(input,select,textarea) { min-width:0 }
+.header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+.header h3 { margin:0; font-size:clamp(21px,3vw,25px); line-height:1.17; color:var(--ink) }
+.header span { padding:5px 11px; border-radius:99px; background:var(--leaf); color:var(--pine); font-size:.86rem; font-weight:700 }
+:where(.stands) p { font-size:.94rem; color:#47605a; line-height:1.45; margin:6px 0 12px }
+.layout { display:grid; gap:16px; align-items:start }
+.stands h4 { color:inherit; font-size:1.1rem; line-height:1.32; margin:0; font-weight:740 }
+.stands input,.stands select,.stands textarea {
+  width:100%; display:block; min-height:46px; margin:6px 0 0; padding:10px;
+  border:1px solid #a4baad; color:var(--ink); border-radius:12px; background:#fff;
+  line-height:1.4; font:inherit; font-size:16px; font-weight:400;
+}
+.stands textarea { resize:vertical; line-height:1.45; min-height:83px }
+.stands label { display:block; margin-top:10px; font-weight:650; font-size:15px }
+.adding label { margin-top:0 }
+:where(.stands) :where(.actions,.rows,.output) button, :where(.stands) :is(.quiet,.add), :where(.stands) summary {
+  cursor:pointer; font:inherit; font-weight:680; font-size:.94rem; color:var(--pine);
+  min-height:44px; line-height:1.3; padding:11px; border:1px solid var(--line); border-radius:12px; background:#fff;
+}
+.stands .add { width:100%; border:1px dashed #7c9d8c; background:#f4f8f2 }
+.stands .quiet { background:transparent; border:0; padding:8px 2px; text-decoration:underline; text-underline-offset:3px }
+.stands .remove { color:#94382e }
+.stands .primary { background:var(--pine); color:white; border-color:var(--pine) }
+.stands :is(button,input,select,textarea,summary):focus-visible { outline:3px solid #ac7b18; outline-offset:2px }
+:where(.stands) button:disabled { cursor:default; opacity:.55 }
+.stands button:active:not(:disabled) { filter:brightness(.92) }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0 }
+.actions > button { flex:1 1 auto }
+.rows { display:grid; gap:5px; max-height:min(29dvh,250px); overflow:auto; padding:4px; margin:7px -4px 0 }
+.rows button { background:#fafbf7; display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:9px; text-align:left; padding:8px }
+.rows button[aria-pressed=true] { border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); background:var(--leaf) }
+.rows b { display:grid; place-items:center; height:34px; border-radius:50%; color:white; background:var(--pine); font-variant-numeric:tabular-nums }
+.rows button[aria-pressed=true] b { background:#f8cd6b; color:#203f32 }
+.rows small { display:block; font-size:13px; color:#435e51; font-weight:520 }
+.stands .error { color:#822716; font-weight:630 }
+.current { scroll-margin-block:90px 200px; border-left:4px solid #dfac42; padding-left:10px; margin-bottom:10px }
+.current p { font-variant-numeric:tabular-nums; margin:2px 0 }
+.edit { margin-top:12px; border-block:1px solid var(--line) }
+.edit[open] { padding-bottom:12px }
+.edit summary { background:transparent; border:none; padding-inline:0 }
+.share { padding-top:16px }
+.share p { margin-bottom:8px }
+.output { background:var(--leaf); padding:14px; border-radius:14px }
+.output input { font-family:ui-monospace,monospace }
+@media (min-width:860px) {
+  .layout { grid-template-columns:minmax(230px, .85fr) minmax(370px,1.65fr); gap:24px }
+  .rows { max-height:510px }
+}
+@media (max-width:460px) {
+  .stands .actions button { font-size:14px; padding-inline:9px }
+  .rows { max-height:172px }
+}

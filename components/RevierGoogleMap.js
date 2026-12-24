@@ -21,7 +21,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, markerStyle, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -33,7 +33,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
   if (job.current && latest.current?.disabled && !disabled) job.current.resumePosition = true;
   if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent || cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background) cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background };
   const camera = cameraIdentity.current;
-  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, weather, measurement, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, markerStyle, weather, measurement, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   useEffect(() => {
     // A disposed SDK map cannot switch styles in place. Clear the last known
@@ -129,7 +129,9 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     // Invalidate old Data click handlers before changing the catalogue.
     ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.lookup = new Map();
     const value = createRevierGoogleFeatures(latest.current.boundaries, latest.current.markers, latest.current.weather, latest.current.measurement);
-    ticket.layer.addGeoJson(value.geojson); ticket.lookup = value.lookup;
+    // The SDK may ask for a style synchronously while inserting a feature.
+    // Keep any private display key in the local lookup, outside the GeoJSON.
+    ticket.lookup = value.lookup; ticket.layer.addGeoJson(value.geojson);
     ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers; ticket.weather = latest.current.weather; ticket.measurement = latest.current.measurement;
     ticket.drawPending = false;
   }
@@ -499,6 +501,10 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
           if (role === 'weather') {
             return { clickable: false, zIndex: 12, icon: { path: maps.SymbolPath.CIRCLE, rotation: 0, scale: 6, fillColor: '#f4dc90', fillOpacity: 1, strokeColor: '#173e35', strokeWeight: 2 } };
           }
+          if (point && latest.current.markerStyle) {
+            const custom = latest.current.markerStyle(ticket.lookup.get(feature.getId())?.key, ticket.maps);
+            if (custom) return custom;
+          }
           if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
           const boundaryStyle = getRevierBoundaryDisplayStyle(role, ticket.styleZoom);
           return boundaryStyle ? { clickable: role !== 'active', fillColor: colours[role], strokeColor: colours[role], ...boundaryStyle, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 } : { visible: false, clickable: false };
@@ -534,7 +540,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     ticket.start();
     if (!ticket.map) return;
     try { draw(ticket); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
-  }, [origin, boundaries, markers, weather, measurement, disabled]);
+  }, [origin, boundaries, markers, markerStyle, weather, measurement, disabled]);
   useEffect(() => {
     const ticket = job.current;
     if (!ticket || !current(ticket) || !ticket.map) return;

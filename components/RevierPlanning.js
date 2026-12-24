@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRevierPlan, normalizeRevierPlan, parseRevierPlan, serializeRevierPlan, exportRevierPlanCalendar, localRevierTimeToUtc, REVIER_PLAN_MAX_BYTES } from "../lib/revier-planning";
 import styles from "../styles/RevierPlanning.module.css";
+import RevierStands from "./RevierStands";
 
 const alwaysCurrent = () => true;
 function plannerAddress() {
@@ -49,11 +50,32 @@ function PlanNotice({ plans, territoryId, isCurrent }) {
   </p>;
 }
 
-function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan, onRemovePlan }) {
+function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan, onRemovePlan, onSaveAccount, disabled }) {
   const [draft, setDraft] = useState(() => savedPlans[0] ? normalizeRevierPlan(savedPlans[0], territory.id) : createRevierPlan(territory.id));
   const [preview, setPreview] = useState(null), [message, setMessage] = useState("");
   const mounted = useRef(false), revision = useRef(0), reading = useRef(0), draftRef = useRef(draft), previewRef = useRef(preview);
-  const actionsRef = useRef(null); actionsRef.current = { savedPlans, onSavePlan, onRemovePlan };
+  const actionsRef = useRef(null); actionsRef.current = { savedPlans, onSavePlan, onRemovePlan, onSaveAccount };
+  const uncommitted = useRef(false);
+  const [switchTo, renderSwitch] = useState(null);
+  const pendingSwitch = useRef(null);
+  function setSwitchTo(target) {
+    pendingSwitch.current = target;
+    renderSwitch(target);
+  }
+  function confirmSwitch(discard) {
+    if (!switchTo || pendingSwitch.current !== switchTo || !currentDraft() || draftRef.current !== switchTo.from) return;
+    if (discard) loadPlan(switchTo.id);
+    else setSwitchTo(null);
+  }
+  useEffect(() => {
+    const warn = event => {
+      if (!uncommitted.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
   draftRef.current = draft; previewRef.current = preview;
   const renderedRevision = revision.current;
   const live = () => mounted.current && isCurrent();
@@ -64,9 +86,14 @@ function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan
   function change(field, event) {
     if (!currentDraft()) return;
     const value = event.target.value;
-    const next = { ...draftRef.current, [field]: value };
+    update({ ...draftRef.current, [field]: value });
+  }
+  function update(next) {
+    uncommitted.current = true;
+    setSwitchTo(null);
     reading.current++; previewRef.current = null; setPreview(null);
     draftRef.current = next; setDraft(next); setMessage("");
+    return true;
   }
   function download(kind) {
     if (!currentDraft()) return;
@@ -102,22 +129,33 @@ function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan
   function applyPreview() {
     if (!currentDraft() || previewRef.current !== preview || !preview) return;
     const next = normalizeRevierPlan(preview, territory.id); revision.current++; reading.current++;
+    uncommitted.current = true; setSwitchTo(null);
     draftRef.current = next; setDraft(next); previewRef.current = null; setPreview(null); setMessage("Die geprüfte Datei wurde in diesen Entwurf übernommen.");
   }
   function choosePlan(event) {
     if (!currentDraft()) return;
     const planId = event.target.value;
+    if (uncommitted.current) { setSwitchTo({ id: planId, from: draftRef.current }); return; }
+    loadPlan(planId);
+  }
+  function loadPlan(planId) {
+    if (!currentDraft()) return;
     const next = planId ? actionsRef.current.savedPlans.find(plan => plan.id === planId) : createRevierPlan(territory.id);
     if (!next) return;
     revision.current++; reading.current++;
+    uncommitted.current = false; setSwitchTo(null);
     draftRef.current = normalizeRevierPlan(next, territory.id); setDraft(draftRef.current);
     previewRef.current = null; setPreview(null); setMessage("");
   }
-  function savePlan() {
+  function savePlan(saveAccount = false) {
     if (!currentDraft() || typeof actionsRef.current.onSavePlan !== "function") return;
     try {
       const normalized = normalizeRevierPlan(draftRef.current, territory.id);
-      if (actionsRef.current.onSavePlan(normalized) !== false && currentDraft()) setMessage("Termin zum Revierentwurf übernommen. Mit «Im Konto speichern» dauerhaft sichern.");
+      if (actionsRef.current.onSavePlan(normalized) !== false && currentDraft()) {
+        uncommitted.current = false; setSwitchTo(null);
+        if (saveAccount === true && actionsRef.current.onSaveAccount) { setMessage(""); actionsRef.current.onSaveAccount(); }
+        else setMessage("Termin zum Revierentwurf übernommen. Mit «Im Konto speichern» dauerhaft sichern.");
+      } else if (currentDraft()) setMessage("Termin nicht übernommen. Prüfe die Angaben und die Grenze von zehn Terminen pro Revier.");
     } catch (error) { if (currentDraft()) setMessage(error.message); }
   }
   function removePlan() {
@@ -127,18 +165,47 @@ function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan
   const fields = [
     ["title", "Termin", "text", 100], ["meeting", "Treffpunkt", "text", 240],
     ["startsAt", "Beginn", "datetime-local"], ["endsAt", "Ende", "datetime-local"],
-    ["participants", "Team · Namen und Zuständigkeiten", "textarea", 2000], ["tasks", "Aufgaben · eine pro Zeile", "textarea", 2000],
-    ["documents", "Unterlagen · Bezeichnungen oder Links", "textarea", 1800], ["contact", "Kontakt für Organisation und Notfälle", "text", 240], ["notes", "Organisatorische Notizen", "textarea", 2000],
+    ["contact", "Kontakt für die Teilnehmenden", "text", 240],
+    ["participants", "Team und Zuständigkeiten · Freitext", "textarea", 2000], ["tasks", "Aufgaben · eine pro Zeile", "textarea", 2000],
+    ["documents", "Unterlagen · Bezeichnungen oder Links", "textarea", 1800], ["notes", "Organisatorische Notizen", "textarea", 2000],
   ];
+  function renderField([field, label, type, maxLength]) {
+    const props = { id: `revier-plan-${field}`, value: draft[field], maxLength, disabled, onChange: event => change(field, event) };
+    return <label className={`${styles.field} ${field === "contact" ? styles.wide : ""}`} key={field} htmlFor={props.id}>
+      {label}{type === "textarea" ? <textarea {...props} rows={3} /> : <input {...props} type={type} />}
+    </label>;
+  }
+  const currentPlan = () => currentDraft() && draftRef.current === draft;
   return <section className={styles.panel} aria-labelledby="revier-planning-title" data-account-scope={accountKey ? "confirmed" : "pending"}>
     <h2 id="revier-planning-title">Drückjagd planen</h2>
-    <p className={styles.intro}>Termin, Treffpunkt und Aufgaben für <strong>{territory.name}</strong> zusammenstellen. {onSavePlan ? "Termine zuerst zum Revierentwurf übernehmen und anschliessend im Konto speichern." : "Dein Entwurf bleibt bis zum Verlassen dieser Ansicht im Arbeitsspeicher. Zum Aufbewahren als Datei herunterladen."}</p>
+    <p className={styles.intro}><strong>{territory.name}</strong> · {onSavePlan ? "Personen eintragen, Stände markieren und einzeln teilen." : "Dein Entwurf bleibt bis zum Verlassen dieser Ansicht im Arbeitsspeicher. Zum Aufbewahren als Datei herunterladen."}</p>
     <PlanNotice plans={savedPlans} territoryId={territory.id} isCurrent={isCurrent} />
     {onSavePlan && <label className={styles.field}>Reviertermine<select aria-label="Reviertermin auswählen" value={savedPlans.some(plan => plan.id === draft.id) ? draft.id : ""} onChange={choosePlan}><option value="">Neuer Termin</option>{savedPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.title}{plan.startsAt ? ` · ${plan.startsAt.slice(0, 10)}` : ""}</option>)}</select></label>}
-    <div className={styles.grid}>{fields.map(([field, label, type, maxLength]) => <label className={`${styles.field} ${field === "notes" ? styles.wide : ""}`} key={field} htmlFor={`revier-plan-${field}`}>
-      {label}{type === "textarea" ? <textarea id={`revier-plan-${field}`} value={draft[field]} maxLength={maxLength} rows={3} onChange={event => change(field, event)} /> : <input id={`revier-plan-${field}`} type={type} value={draft[field]} maxLength={maxLength} onChange={event => change(field, event)} />}
-    </label>)}</div>
-    <p className={styles.hint}>Uhrzeiten gelten für Mitteleuropa mit Sommer-/Winterzeit (Europe/Zurich). Die Kalenderdatei enthält eindeutige UTC-Zeitpunkte. Teilnehmende und Kontakte werden durch diese Planung nicht benachrichtigt.</p>
+    {switchTo && <div className={styles.preview} role="alert">
+      <p>Beim Wechsel gehen deine noch nicht übernommenen Eingaben verloren.</p>
+      <div className={styles.actions}>
+        <button type="button" onClick={() => confirmSwitch(false)}>Hier bleiben</button>
+        <button type="button" onClick={() => confirmSwitch(true)}>Verwerfen und wechseln</button>
+      </div>
+    </div>}
+    <div className={styles.grid}>{fields.slice(0, 5).map(renderField)}</div>
+    <RevierStands key={renderedRevision} territory={territory} draft={draft} isCurrent={currentPlan} disabled={!!disabled} onChange={stands => {
+      if (!currentPlan()) return false;
+      const next = { ...draft, stands };
+      if (!stands.length) delete next.stands;
+      return update(next);
+    }} />
+    {onSaveAccount && onSavePlan && <div className={styles.actions}>
+      <button type="button" className={styles.primary} disabled={disabled} onClick={() => savePlan(true)}>Plan im Konto speichern</button>
+      <small>{uncommitted.current && "Geänderter Plan. "}Speichert auch alle offenen Revieränderungen.</small>
+    </div>}
+    <details className={styles.more}>
+      <summary>Aufgaben, Unterlagen und Notizen</summary>
+      <div className={styles.grid}>{fields.slice(5).map(renderField)}</div>
+    </details>
+    <details className={styles.more} open={preview ? true : undefined}>
+      <summary>Datei, Kalender und Revierentwurf</summary>
+    <p className={styles.hint}>Uhrzeiten gelten für Mitteleuropa mit Sommer-/Winterzeit (Europe/Zurich). Die Kalenderdatei enthält die Freitexte, aber keine Standliste. Die Planungsdatei enthält den ganzen Plan. Es werden keine Einladungen verschickt.</p>
     <div className={styles.actions}>
       {onSavePlan && <button type="button" className={styles.primary} onClick={savePlan}>Termin zum Revierentwurf übernehmen</button>}
       {onRemovePlan && savedPlans.some(plan => plan.id === draft.id) && <button type="button" onClick={removePlan}>Termin aus Revierentwurf entfernen</button>}
@@ -146,12 +213,13 @@ function Planner({ territory, accountKey, isCurrent, savedPlans = [], onSavePlan
       <button type="button" onClick={() => download("calendar")}>In den Kalender</button>
       <label className={styles.upload}>Plan öffnen<input aria-label="Planungsdatei öffnen" type="file" accept=".json,application/json" onChange={importFile} /></label>
     </div>
-    {preview && <section className={styles.preview} aria-label="Importvorschau"><h3>Datei prüfen</h3><p><strong>{preview.title}</strong><br />{preview.startsAt ? preview.startsAt.replace("T", " · ") : "Noch kein Beginn eingetragen"}{preview.meeting && <><br />{preview.meeting}</>}</p><p>Die Übernahme ersetzt den aktuellen Entwurf in diesem Revier.</p><div className={styles.actions}><button type="button" onClick={applyPreview}>Entwurf übernehmen</button><button type="button" onClick={() => { if (!currentDraft() || previewRef.current !== preview) return; reading.current++; previewRef.current = null; setPreview(null); }}>Verwerfen</button></div></section>}
+    {preview && <section className={styles.preview} aria-label="Importvorschau"><h3>Datei prüfen</h3><p><strong>{preview.title}</strong><br />{preview.startsAt ? preview.startsAt.replace("T", " · ") : "Noch kein Beginn eingetragen"}{preview.meeting && <><br />{preview.meeting}</>}{preview.stands && <><br />{preview.stands.length} Personen · {preview.stands.filter(row => row.point).length} markiert</>}</p><p>Die Übernahme ersetzt den aktuellen Entwurf in diesem Revier.</p><div className={styles.actions}><button type="button" onClick={applyPreview}>Entwurf übernehmen</button><button type="button" onClick={() => { if (!currentDraft() || previewRef.current !== preview) return; reading.current++; previewRef.current = null; setPreview(null); }}>Verwerfen</button></div></section>}
+    </details>
     {message && <p role="status" aria-live="polite" className={styles.message}>{message}</p>}
   </section>;
 }
 
-export default function RevierPlanning({ territory, accountKey, savedPlans = [], onSavePlan, onRemovePlan, isCurrent = alwaysCurrent }) {
+export default function RevierPlanning({ territory, accountKey, savedPlans = [], onSavePlan, onRemovePlan, onSaveAccount, disabled, isCurrent = alwaysCurrent }) {
   const key = JSON.stringify([accountKey || null, territory?.id || null]);
   const address = plannerAddress(), parentGuard = useRef(isCurrent); parentGuard.current = isCurrent;
   const identity = useRef({ key, address });
@@ -163,5 +231,5 @@ export default function RevierPlanning({ territory, accountKey, savedPlans = [],
     try { return typeof isCurrent === "function" && isCurrent() === true && typeof parentGuard.current === "function" && parentGuard.current() === true; } catch { return false; }
   }
   if (!territory?.id || !accountKey) return <p>Wähle zuerst dein Revier, um einen Termin zu planen.</p>;
-  return <Planner key={key} territory={territory} accountKey={accountKey} savedPlans={savedPlans} onSavePlan={onSavePlan} onRemovePlan={onRemovePlan} isCurrent={currentScope} />;
+  return <Planner key={key} territory={territory} accountKey={accountKey} savedPlans={savedPlans} onSavePlan={onSavePlan} onRemovePlan={onRemovePlan} onSaveAccount={onSaveAccount} disabled={disabled} isCurrent={currentScope} />;
 }
