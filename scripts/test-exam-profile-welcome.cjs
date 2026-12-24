@@ -67,7 +67,7 @@ test('A GET error offers an explicit reload; expired account sessions offer safe
   const target = '/kurse/wildkunde?modus=test#quiz'; const s = await fixture(t, { deferGet: true, props: { destination: target } });
   await s.respond(0, null, A, 503); assert.equal(s.container.querySelector('form'), null); assert.ok(s.button('Erneut laden'));
   await s.click('Erneut laden'); assert.equal(s.calls.length, 2); await s.respond(1, null, A, 401);
-  assert.equal(s.container.querySelector('a').getAttribute('href'), `/login?next=${encodeURIComponent(target)}`); assert.equal(s.container.querySelector('form'), null); assert.deepEqual(s.navigations, []);
+  assert.equal(s.container.querySelector('a').getAttribute('href'), `/login?reauth=1&next=${encodeURIComponent(target)}`); assert.equal(s.container.querySelector('form'), null); assert.deepEqual(s.navigations, []);
 });
 
 test('The first confirmed empty account focuses the actual page heading once; changing country and region does not repeatedly scroll', async t => {

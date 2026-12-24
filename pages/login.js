@@ -27,7 +27,7 @@ export default function LoginPage({ registration = false, allowRegistration = fa
   const router = useRouter();
   const nextUrl = getNextUrl(router.query.next);
   const nextPath = decodeURIComponent(new URL(nextUrl, "https://jagdlatein.invalid").pathname).replace(/\/+$/, "");
-  const forSubscription = nextPath === "/preise";
+  const forSubscription = nextPath === "/preise" || nextUrl === "/konto#abo-und-zugang";
   // Keep a selected lesson, purchase or community destination intact.
   const offerRevierSetup = router.query.reauth !== "1" && (nextUrl === "/" || nextUrl === "/konto");
   // The registration OTP also signs existing members in without replacing
@@ -202,18 +202,20 @@ export default function LoginPage({ registration = false, allowRegistration = fa
 
   if (welcome?.flow === flow) return <ExamProfileWelcome key={flow.key} destination={welcome.destination} isCurrent={welcomeGuard.current.isCurrent} freshLogin />;
 
-  const title = forSubscription ? "Dein Konto für das Abo" : registrationMode ? "Dein Lernkonto" : "Willkommen zurück";
+  const title = forSubscription ? "Dein Jagdlatein-Konto" : registrationMode ? "Dein Lernkonto" : "Willkommen zurück";
   const description = forSubscription
-    ? "Mit deinem Jagdlatein-Konto bleibt dein Abo dir zugeordnet. Erst danach bestätigst du dein Angebot und die Zahlung."
+    ? "Ein Abo beginnt erst, wenn du das Angebot bestätigst."
     : registrationMode ? "Mit E-Mail anmelden oder ein kostenloses Konto erstellen. Du bestätigst deine Adresse mit einem einmaligen Code." : "Melde dich mit deiner E-Mail-Adresse und einem einmaligen Login-Code an.";
 
-  return <LearningToolLayout title={title} description={description} icon="account" eyebrow="Dein Zugang zu Jagdlatein" robots="noindex, nofollow" hideCommunity compact>
+  return <LearningToolLayout title={title} description={description} icon="account" className={forSubscription ? authStyles.offerPage : undefined} eyebrow={forSubscription ? "Anmeldung" : "Dein Zugang zu Jagdlatein"} robots="noindex, nofollow" hideCommunity compact>
     <section className={`${styles.panel} ${authStyles.formPanel}`} aria-labelledby="login-heading">
       {forSubscription && <ol className={authStyles.progress} aria-label="Schritte zum Abo">
-        {["E-Mail", "Code bestätigen", "Prüfungsziel", "Abo wählen"].map((label, index) => <li key={label} aria-current={(step === "email" ? 0 : 1) === index ? "step" : undefined}><span aria-hidden="true">{index + 1}</span>{label}</li>)}
+        {["E-Mail", "Code", "Prüfungsziel", "Angebot"].map((label, index) => <li key={label} aria-current={(step === "email" ? 0 : 1) === index ? "step" : undefined}><span aria-hidden="true">{index + 1}</span>{label}</li>)}
       </ol>}
       <h2 id="login-heading">{step === "email" ? (registrationMode ? "Anmelden oder Konto erstellen" : "Mit E-Mail anmelden") : (registrationMode ? "E-Mail bestätigen" : "Login-Code bestätigen")}</h2>
-      <p>{step === "email" ? (registrationMode ? "Mit deiner E-Mail anmelden oder ein kostenloses Konto erstellen. Dein bestehendes Konto bleibt erhalten. Ein neues Konto entsteht erst nach der Codebestätigung. Dieser Schritt löst keine Zahlung aus." : "Gib die E-Mail-Adresse deines Jagdlatein-Kontos ein.") : <>Code für <strong className={authStyles.emailAddress}>{email}</strong></>}</p>
+      {step === "email" && forSubscription ? <p className={authStyles.lead}>{registrationMode
+        ? "Gib deine E-Mail-Adresse ein. Wir schicken dir einen einmaligen Code."
+        : "Gib die E-Mail-Adresse deines Jagdlatein-Kontos ein."}</p> : <p>{step === "email" ? (registrationMode ? "Mit deiner E-Mail anmelden oder ein kostenloses Konto erstellen. Dein bestehendes Konto bleibt erhalten. Ein neues Konto entsteht erst nach der Codebestätigung. Dieser Schritt löst keine Zahlung aus." : "Gib die E-Mail-Adresse deines Jagdlatein-Kontos ein.") : <>Code für <strong className={authStyles.emailAddress}>{email}</strong></>}</p>}
       {isTestMail && <p className={styles.note}>
         <strong>Testumgebung:</strong> {testMailMode === "tester-smtp"
           ? "Freigegebene Tester erhalten ihren Anmelde- oder Registrierungscode per E-Mail. Bitte prüfe auch den Spamordner."
@@ -223,11 +225,11 @@ export default function LoginPage({ registration = false, allowRegistration = fa
       </p>}
       <form className={authStyles.form} onSubmit={event => submitCode(event, step === "code")} aria-busy={loading}>
         {step === "email" ? <label>E-Mail-Adresse
-          <input key="email" type="email" inputMode="email" enterKeyHint="next" autoComplete="email" autoCapitalize="none" spellCheck={false} autoFocus placeholder="name@beispiel.de" value={email} disabled={loading} onChange={event => { if (!isCurrentForm() || busy.current) return; updateDraft({ email: event.target.value }); setEmail(event.target.value); updateResendWait(event.target.value); }} aria-describedby="login-help" required />
+          <input key="email" type="email" inputMode="email" enterKeyHint="next" autoComplete="email" autoCapitalize="none" spellCheck={false} autoFocus={!forSubscription || Boolean(email)} placeholder="name@beispiel.de" value={email} disabled={loading} onChange={event => { if (!isCurrentForm() || busy.current) return; updateDraft({ email: event.target.value }); setEmail(event.target.value); updateResendWait(event.target.value); }} aria-describedby="login-help" required />
         </label> : <label>{registrationMode ? "6-stelliger Bestätigungscode" : "6-stelliger Login-Code"}
           <input key="code" type="text" inputMode="numeric" enterKeyHint="go" autoComplete="one-time-code" autoFocus placeholder="123456" value={code} maxLength={6} pattern="[0-9]{6}" disabled={loading} onChange={event => { if (!isCurrentForm() || busy.current) return; const value = event.target.value.replace(/\D/g, "").slice(0, 6); updateDraft({ code: value }); setCode(value); }} className={authStyles.code} aria-describedby="login-help" required />
         </label>}
-        <p id="login-help" className={authStyles.help}>{step === "email" ? "Kein Passwort nötig: Du bestätigst deine E-Mail mit einem einmaligen Code." : isTestMail && testMailMode === "sink" ? "Der Code steht im getrennten Testpostfach. Gib den neuesten Code ein; er ist 10 Minuten gültig." : "Öffne dein E-Mail-Postfach und gib den neuesten Code ein; er ist 10 Minuten gültig. Prüfe auch den Spamordner."}</p>
+        <p id="login-help" className={authStyles.help}>{step === "email" ? forSubscription ? "Kein Passwort nötig." : "Kein Passwort nötig: Du bestätigst deine E-Mail mit einem einmaligen Code." : isTestMail && testMailMode === "sink" ? "Der Code steht im getrennten Testpostfach. Gib den neuesten Code ein; er ist 10 Minuten gültig." : "Öffne dein E-Mail-Postfach und gib den neuesten Code ein; er ist 10 Minuten gültig. Prüfe auch den Spamordner."}</p>
         <button type="submit" className={styles.primary} disabled={loading}>{loading ? (step === "email" ? "Wird gesendet …" : "Wird geprüft …") : (step === "email" ? (registrationMode ? "Bestätigungscode senden" : "Login-Code senden") : (forSubscription ? "Bestätigen und weiter" : "Einloggen"))}</button>
       </form>
       {msg && <p className={`${styles.note} ${authStyles.message}`} role="status" aria-live="polite">{msg}</p>}
@@ -236,6 +238,7 @@ export default function LoginPage({ registration = false, allowRegistration = fa
         <button type="button" className={styles.secondary} disabled={loading || resendSeconds > 0} aria-describedby="resend-help" onClick={event => submitCode(event, false)}>Neuen Code senden</button>
         <p id="resend-help">{resendSeconds > 0 ? <><span aria-hidden="true">Neuer Code in {resendSeconds} {resendSeconds === 1 ? "Sekunde" : "Sekunden"}.</span><span className={authStyles.srOnly}>Bitte warte kurz, bevor du einen neuen Code anforderst.</span></> : "Kein Code angekommen? Prüfe zuerst den Spamordner und fordere dann einen neuen Code an."}</p>
       </div>}
+      {forSubscription && step === "email" && registrationMode && <p className={authStyles.accountNote}>Dein bestehendes Konto bleibt erhalten. Ein neues Konto entsteht erst nach der Codebestätigung und ist kostenlos.</p>}
       {!registration && !isTestMail && allowReviewLogin === true && <p><Link href={`/review-login?next=${encodeURIComponent(reviewNextUrl)}`} className={styles.secondary}>Mit Prüfkonto anmelden</Link></p>}
       {registrationMode && step === "email" && offerRevierSetup && <p className={authStyles.help}><Link href="/registrieren?next=%2Fmein-revier%3Feinrichten%3D1">Mein Revier einrichten</Link> (freiwillig). Nach der Anmeldung wählst du dein Gebiet und entscheidest separat über Benachrichtigungen.</p>}
     </section>

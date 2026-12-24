@@ -186,6 +186,8 @@
   line-height: 1.3;
   transition: background .2s;
 }
+.offer a, .priceLink { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.offer a svg, .priceLink svg { flex: none; }
 .offer a:hover { background: #ffe3a7; }
 .offer p { font-size: .875rem; line-height: 1.48; color: #ebf0e7; max-width: 410px; margin: 10px 0 20px; }
 .download { scroll-margin-top: 24px; }

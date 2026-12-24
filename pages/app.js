@@ -30,13 +30,20 @@ const previewImages = [
     "Heute Schalenwild, morgen Federwild. Wähle im Quiz und bei den Lernkarten genau den Bereich, den du üben willst."],
 ];
 
-function WebOffer() {
+// Keep the offer on the same origin and show its terms from the top after
+// sign-in. A payment anchor could scroll past those terms on small screens.
+const webOfferHref = webTrial ? "/login?next=%2Fpreise" : "/preise";
+const appleOfferHref = "/login?next=%2Fkonto%23abo-und-zugang";
+
+function WebOffer({ appleApp, href }) {
   return <div className={styles.offer}>
-    <a href="/preise" aria-describedby="offer-detail">
-      {webTrial ? "3 Tage kostenlos testen" : "Zum Lernabo"}
+    <a href={href} aria-describedby="offer-detail">
+      {appleApp ? "Zum Jagdlatein-Konto" : webTrial ? "3 Tage kostenlos testen" : "Zum Lernabo"}
       <AppIcon name="arrow-right" size={22} />
     </a>
-    <p id="offer-detail">{webTrial
+    <p id="offer-detail">{appleApp
+      ? "Melde dich an oder erstelle dein Konto. Preis und eine mögliche Probezeit siehst du vor der Bestätigung bei Apple."
+      : webTrial
       ? "Webabo über PayPal, sofern dir die Probezeit angeboten wird. Danach automatisch 10 € pro Monat. Vor Ablauf bei PayPal kündbar."
       : "Webabo über PayPal für 10 € pro Monat. Automatische Verlängerung, jederzeit kündbar."}</p>
   </div>;
@@ -161,6 +168,13 @@ function ShareLink() {
 }
 
 export default function AppDownload() {
+  const [appleApp, setAppleApp] = useState(false);
+  useEffect(() => {
+    // The iOS wrapper intercepts /preise for StoreKit. Continue on the
+    // account screen there, so closing the purchase sheet has a real page.
+    setAppleApp(window.jagdlateinPhotoCapture === true);
+  }, []);
+  const offerHref = appleApp ? appleOfferHref : webOfferHref;
   return <>
     <Seo title="Jagdlatein – App für iPhone, iPad und Android"
       description="Entdecke Jagdlatein für die Jagdprüfung in der Schweiz, Österreich und Deutschland. Probiere eine Bildfrage aus und lade die App für Android, iPhone oder iPad."
@@ -182,7 +196,7 @@ export default function AppDownload() {
             <span className={styles.eyebrow}>Schweiz · Österreich · Deutschland</span>
             <h1 id="app-title">Für die Prüfung. <em>Für dein Revier.</em></h1>
             <p>Erkenne Wildarten, übe mit Lernkarten und Quizfragen und halte draussen deine Sichtungen auf der Karte fest.</p>
-            <WebOffer />
+            <WebOffer appleApp={appleApp} href={offerHref} />
             <div id="download" className={styles.download}>
               <AppStoreLinks />
             </div>
@@ -221,8 +235,11 @@ export default function AppDownload() {
           <div className={styles.explanation}>
             <h2 id="app-costs">Was kostet Jagdlatein?</h2>
             <p>Download und Konto sind kostenlos. Für alle Lerninhalte brauchst du einen aktiven Zugang. Dein Abo gilt auf allen Geräten mit demselben Jagdlatein-Konto.</p>
-            {webTrial && <p><strong>3 Tage kostenlos testen</strong> im Webabo. Melde dich an und prüfe, ob die Probezeit angezeigt wird. Sie beginnt erst mit deiner Bestätigung bei PayPal. Kündigst du dort vor Ablauf, endet der Testzugang ohne Kosten. Sonst zahlst du automatisch 10 € pro Monat.</p>}
-            <a className={styles.priceLink} href="/preise">Webabo ansehen <AppIcon name="arrow-right" size={18} /></a>
+            {!appleApp && webTrial && <p id="trial-terms"><strong>3 Tage kostenlos testen</strong> im Webabo. Melde dich an und prüfe, ob die Probezeit angezeigt wird. Sie beginnt erst mit deiner Bestätigung bei PayPal. Kündigst du dort vor Ablauf, endet der Testzugang ohne Kosten. Sonst zahlst du automatisch 10 € pro Monat.</p>}
+            <a className={styles.priceLink} href={offerHref} aria-describedby={!appleApp && webTrial ? "trial-terms" : "offer-detail"}>
+              {appleApp ? "Zum Jagdlatein-Konto" : webTrial ? "3 Tage kostenlos testen" : "Webabo ansehen"}
+              <AppIcon name="arrow-right" size={18} />
+            </a>
           </div>
           <div className={styles.plan}>
             <h3>Neues Lernabo pro Monat</h3>

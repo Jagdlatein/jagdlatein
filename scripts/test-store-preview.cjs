@@ -184,7 +184,20 @@ test('The public offer is specific to the configured web trial, with renewal and
       process.env[key] = value;
       const landing = render(createLoader({ 'next/head': Head })('pages/app.js').default);
       const cta = landing.querySelector('a[aria-describedby="offer-detail"]');
-      assert.equal(cta.getAttribute('href'), '/preise');
+      const expected = configured ? '/login?next=%2Fpreise' : '/preise';
+      assert.equal(cta.getAttribute('href'), expected);
+      const second = landing.querySelector('[aria-labelledby="app-costs"] a.priceLink');
+      assert.equal(second.getAttribute('href'), expected);
+      for (const link of [cta, second]) {
+        assert.equal(link.target, '');
+        assert.ok(landing.getElementById(link.getAttribute('aria-describedby')));
+        if (configured) {
+          const url = new URL(link.href, 'https://jagdlatein.de');
+          assert.equal(url.pathname, '/login');
+          assert.equal(url.searchParams.get('next'), '/preise');
+          assert.equal(url.searchParams.has('reauth'), false);
+        }
+      }
       assert.equal(cta.textContent.includes('3 Tage kostenlos testen'), configured);
       assert.equal(landing.textContent.includes('3 Tage'), configured);
       assert.match(landing.querySelector('#offer-detail').textContent, /Webabo über PayPal.*10 € pro Monat.*kündbar/);
@@ -216,4 +229,52 @@ test('The interactive photo is the published four-choice card, with the correct 
   assert.equal(sample.querySelector('form, iframe, a'), null);
   const source = landing.querySelector('footer a[href="' + card.sources[0].url + '"]');
   assert.ok(source.closest('li').querySelector('a[href="https://creativecommons.org/licenses/by-sa/4.0/"]'));
+});
+
+test('Web trial buttons keep the same account flow on phone and desktop, with a separate destination for the Apple app', async () => {
+  const key = 'NEXT_PUBLIC_PAYPAL_TRIAL_PLAN_ID';
+  const previous = process.env[key];
+  try {
+    process.env[key] = 'P-EXAMPLEPLAN9';
+    const Landing = createLoader({ 'next/head': Head })('pages/app.js').default;
+    for (const [ua, apple] of [['Android Chrome', false], ['iPhone Safari', false], ['iPhone WKWebView', true], ['Desktop Firefox', false]]) {
+      const element = React.createElement(Landing);
+      const dom = new JSDOM('<div id="root">' + local('react-dom/server').renderToString(element) + '</div>', { url: 'https://jagdlatein.de/app' });
+      const { window } = dom;
+      const { document } = window;
+      const globals = new Map();
+      const errors = [];
+      let root;
+      try {
+        Object.defineProperty(window.navigator, 'userAgent', { value: ua });
+        if (apple) Object.defineProperty(window, 'jagdlateinPhotoCapture', { value: true });
+        for (const [key, value] of Object.entries({ window, document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true })) {
+          globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+          Object.defineProperty(globalThis, key, { value, configurable: true });
+        }
+        await React.act(async () => {
+          root = local('react-dom/client').hydrateRoot(document.querySelector('#root'), element, { onRecoverableError: e => errors.push(e) });
+        });
+        assert.deepEqual(errors, []);
+        const actions = document.querySelectorAll('a[aria-describedby="offer-detail"], a[aria-describedby="trial-terms"]');
+        assert.equal(actions.length, 2);
+        for (const a of actions) {
+          const url = new URL(a.href);
+          assert.equal(url.origin, window.location.origin);
+          assert.equal(url.pathname, '/login');
+          assert.equal(url.searchParams.get('next'), apple ? '/konto#abo-und-zugang' : '/preise');
+          assert.equal(a.target, '');
+          assert.equal(a.textContent.trim(), apple ? 'Zum Jagdlatein-Konto' : '3 Tage kostenlos testen');
+        }
+        if (apple) assert.doesNotMatch(document.body.textContent, /3 Tage kostenlos testen/);
+      } finally {
+        if (root) await React.act(async () => root.unmount());
+        for (const [key, value] of globals) value ? Object.defineProperty(globalThis, key, value) : delete globalThis[key];
+        window.close();
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
 });

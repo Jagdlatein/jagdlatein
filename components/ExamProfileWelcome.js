@@ -89,7 +89,7 @@ export default function ExamProfileWelcome({ destination = "/konto", isCurrent =
   const locked = account.saving || busy.current || navigating;
   return <LearningToolLayout title="Dein Prüfungsziel" description="Land und Prüfungsregion für deinen persönlichen Lernweg auswählen." category="pruefung-sprache" headingOnly robots="noindex,nofollow">
     {!account.ready ? <section className={styles.content}>
-      {account.phase === "signed-out" ? <><p role="alert">{account.error}</p><a className={styles.button} href={`/login?next=${encodeURIComponent(target)}`}>Erneut anmelden</a></> : <>
+      {account.phase === "signed-out" ? <><p role="alert">{account.error}</p><a className={styles.button} href={`/login?reauth=1&next=${encodeURIComponent(target)}`}>Erneut anmelden</a></> : <>
         <p role={account.phase === "error" ? "alert" : "status"}>{account.error || "Dein Prüfungsziel wird geladen."}</p>
         {account.phase === "error" && <button className={styles.button} type="button" onClick={retryLoad}>Erneut laden</button>}
       </>}

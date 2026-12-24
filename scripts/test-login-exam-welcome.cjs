@@ -280,3 +280,52 @@ test('Existing signed-session and explicit reauthentication server flows preserv
   assert.ok(unsigned.props); assert.equal(unsigned.redirect, undefined);
   assert.equal(headers['Cache-Control'], 'private, no-store, max-age=0');
 });
+
+test('App offer signs in to the selected plan area without a purchase, with and without a saved exam profile', async t => {
+  for (const next of ['/preise', '/konto#abo-und-zugang']) {
+    for (const existing of [false, true]) {
+      const s = await fixture(t, {
+        query: { next }, props: { allowRegistration: true },
+        examProfile: existing ? { country: 'CH', region: 'SG' } : null,
+      });
+      assert.match(s.container.textContent, /Anmelden oder Konto erstellen/);
+      assert.match(s.container.textContent, /Ein Abo beginnt erst/);
+      assert.equal(s.container.querySelectorAll('form').length, 1);
+      assert.equal(s.container.querySelector('input').getAttribute('autocomplete'), 'email');
+      assert.equal(s.container.querySelector('input').hasAttribute('autofocus'), false);
+      assert.deepEqual(s.calls, []);
+      await s.edit('member@example.invalid'); await s.submit();
+      assert.equal(s.container.querySelector('input').getAttribute('autocomplete'), 'one-time-code');
+      assert.equal(s.container.querySelector('input').inputMode, 'numeric');
+      assert.equal(s.container.querySelector('[aria-current="step"]').textContent, '2Code');
+      assert.deepEqual(s.navigations, []);
+      await s.edit('123456'); await s.submit(); await s.advanceRedirect();
+      if (!existing) {
+        assert.deepEqual(s.navigations, []);
+        assert.ok(s.container.querySelector('#exam-welcome-country'));
+        await s.save('CH', 'SG');
+      }
+      assert.deepEqual(s.navigations, [{ method: 'replace', href: next }]);
+      assert.deepEqual(s.calls.map(call => call.url), ['/api/auth/register-request', '/api/auth/register-verify']);
+      assert.equal(s.examCalls.length, existing ? 1 : 2);
+      await s.close();
+    }
+  }
+});
+
+test('A signed session continues without repeated sign-in, while the explicit recovery link always reopens login', async () => {
+  const load = createLoader({
+    '../lib/account-session': { JL_ACCOUNT_COOKIE: 'session', readAccountSession: value => value === 'synthetic' ? {} : null },
+    '../lib/test-environment': { getTestLoginMailMode: () => null },
+    '../lib/apple-review-login-policy': { reviewLoginConfiguration: () => null },
+  });
+  const { getServerSideProps } = load('pages/login.js');
+  const req = { cookies: { session: 'synthetic' } };
+  for (const next of ['/preise', '/konto#abo-und-zugang']) {
+    const { redirect } = await getServerSideProps({ req, query: { next } });
+    assert.equal(redirect.destination, '/pruefungsziel?next=' + encodeURIComponent(next));
+    const recovery = await getServerSideProps({ req, query: { next, reauth: '1' } });
+    assert.ok(recovery.props);
+    assert.equal(recovery.redirect, undefined);
+  }
+});
