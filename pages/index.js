@@ -20,21 +20,58 @@ import { clearExamGoalProgress } from "../lib/exam-goal-progress";
 import { cleanupWebPushForAccountChange } from "../lib/firebase-web-push";
 import { cleanupNativePushForAccountChange } from "../lib/native-push-preferences";
 import { stopUsageAnalytics } from "../lib/usage-analytics";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { detectWebCoursePlatform, readWebCoursePlatform } from "../lib/web-course-platform";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+
+// Use the request for the first paint, including older WebViews. Never send
+// the user agent to the client or use this presentation hint for permissions.
+const androidAppMarker = /\bJagdlateinMapLocationV1\b/;
+function nativeHomeRequest(userAgent = "") {
+  return androidAppMarker.test(userAgent) ||
+    /\bMacintosh\b.*AppleWebKit\/.*\bMobile\/\S+$/i.test(userAgent) ||
+    detectWebCoursePlatform({ userAgent }) === "native";
+}
+
+// Native bridges are available from document start and stay fixed for this
+// document. On client-side navigation check them before mounting the badges.
+const subscribePlatform = () => () => {};
+function nativeHomeClient() {
+  return window.jagdlateinPhotoCapture === true || window.jagdlateinMapLocationV1 === true ||
+    androidAppMarker.test(navigator.userAgent) ||
+    readWebCoursePlatform({ browserWindow: window, browserNavigator: navigator, capacitor: Capacitor }) === "native";
+}
+
+function HomeDownloads({ nativeRequest }) {
+  const native = useSyncExternalStore(subscribePlatform, nativeHomeClient, () => nativeRequest);
+  if (native) return null;
+  return (
+    <div className={home.btnRow}>
+      <AppStoreLinks />
+      <div className={home.appDetails}>
+        <Link href="/app#vorschau" prefetch={false} className={home.preview}>App-Vorschau</Link>
+        <Link href="/app" prefetch={false} className={home.appInfo}>
+          App-Infos &amp; Preise
+          <AppIcon name="arrow-right" size={18} />
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export async function getServerSideProps({ req }) {
   return {
     props: {
       loggedIn: Boolean(readRequestAccountSession(req)),
+      nativeRequest: nativeHomeRequest(req.headers?.["user-agent"]),
       initialNews: getInitialJagdNews(),
       revierMoment: getRevierMomentPreview(getRevierMoment()),
     },
   };
 }
 
-export default function Home({ loggedIn = false, initialNews, revierMoment }) {
+export default function Home({ loggedIn = false, initialNews, revierMoment, nativeRequest = false }) {
   const mounted = useRef(false), loggingOut = useRef(false), homeIdentity = useRef({loggedIn});
   if(homeIdentity.current.loggedIn !== loggedIn) homeIdentity.current = {loggedIn};
   const currentHomeIdentity = homeIdentity.current;
@@ -191,16 +228,7 @@ export default function Home({ loggedIn = false, initialNews, revierMoment }) {
         </div>
 
         <div className={home.wrap}>
-          <div className={home.btnRow}>
-            <AppStoreLinks />
-            <div className={home.appDetails}>
-              <Link href="/app#vorschau" prefetch={false} className={home.preview}>App-Vorschau</Link>
-              <Link href="/app" prefetch={false} className={home.appInfo}>
-                App-Infos &amp; Preise
-                <AppIcon name="arrow-right" size={18} />
-              </Link>
-            </div>
-          </div>
+          <HomeDownloads nativeRequest={nativeRequest} />
 
           <HomeKnowledgeNavigation />
           <RevierMomentEntry preview={revierMoment} />

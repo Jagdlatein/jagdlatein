@@ -9,6 +9,7 @@
   color: var(--pine);
 }
 .wrap { margin-inline: var(--edge); }
+.wrap > section:first-child { padding-top: clamp(18px, 3vw, 25px); }
 .hero {
   isolation: isolate;
   position: relative;

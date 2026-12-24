@@ -13,16 +13,19 @@ const google = 'https://play.google.com/store/apps/details?id=de.jagdlatein.app&
 const doc = new JSDOM(renderToStaticMarkup(React.createElement(Page)), { url }).window.document;
 
 const Empty = () => null;
-const Home = createLoader({
+const homeModule = (platform = "web") => createLoader({
   'next/head': ({ children }) => children,
   'next/link': ({ prefetch, ...props }) => React.createElement('a', props),
-  '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
-  '@capacitor/push-notifications': { PushNotifications: {} },
-  '../lib/account-access': {}, '../lib/revier-moment-server': {}, '../lib/jagd-news-server': {},
+  '@capacitor/core': { Capacitor: { isNativePlatform: () => platform !== 'web', getPlatform: () => platform } },
+  '@capacitor/push-notifications': { PushNotifications: { checkPermissions: async () => ({ receive: 'denied' }) } },
+  '../lib/account-access': { readRequestAccountSession: req => req.session },
+  '../lib/revier-moment-server': { getRevierMoment: () => ({}), getRevierMomentPreview: () => ({}) },
+  '../lib/jagd-news-server': { getInitialJagdNews: () => ({}) },
   '../components/HomeNews': Empty, '../components/CommunityInvite': Empty,
   '../components/RevierMomentEntry': Empty,
   '../components/HomeKnowledgeNavigation': () => React.createElement('section', { id: 'learning' }),
-})('pages/index.js').default;
+})('pages/index.js');
+const Home = homeModule().default;
 
 for (const loggedIn of [false, true]) {
   test('Homepage links straight to both apps before the learning section, loggedIn=' + loggedIn, () => {
@@ -44,6 +47,78 @@ for (const loggedIn of [false, true]) {
     assert.ok(page.querySelector(loggedIn ? 'a[href="/konto"]' : 'a[href="/login?next=/"]'));
   });
 }
+
+const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const ipad = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const chrome = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/133.0 Mobile Safari/537.36';
+const webview = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Version/4.0 Chrome/133.0 Mobile Safari/537.36';
+
+function checkHome(document, stores, loggedIn, country = 'de') {
+  const main = document.querySelector('main');
+  const links = [...main.querySelectorAll('a[href*="apps.apple.com"],a[href*="play.google.com"]')];
+  assert.deepEqual(links.map(link => link.href), stores ? [apple(country), google] : []);
+  for (const selector of ['.btnRow', '.appDetails', 'a[href="/app#vorschau"]', 'a[href="/app"]'])
+    assert.equal(main.querySelectorAll(selector).length, Number(stores), selector);
+  assert.equal(main.querySelectorAll('img[src^="/stores/"]').length, stores ? 2 : 0);
+  assert.equal(main.querySelector('#learning').previousElementSibling === null, !stores);
+  assert.ok(main.querySelector(loggedIn ? 'a[href="/konto"]' : 'a[href="/login?next=/"]'));
+  assert.ok(main.querySelector(loggedIn ? 'a[href="/lernen"]' : 'a[href="/preise"]'));
+}
+
+for (const [name, userAgent, stores, options = {}] of [
+  ['Android GPS', webview + ' JagdlateinMapLocationV1', false, { platform: 'android' }],
+  ['Android WebView', webview, false],
+  ['Android app marker without wv', chrome + ' JagdlateinMapLocationV1', false],
+  ['iPhone WKWebView', iphone, false],
+  ['iPad WKWebView', ipad, false, { tablet: true }],
+  ['iOS bridge with Safari UA', iphone + ' Version/18.0 Safari/604.1', false, { bridge: true, serverStores: true }],
+  ['Capacitor with browser UA', chrome, false, { platform: 'android', serverStores: true }],
+  ['iOS Safari', iphone + ' Version/18.0 Safari/604.1', true],
+  ['iOS Chrome', iphone + ' CriOS/140.0 Safari/604.1', true],
+  ['iPad Safari', ipad + ' Version/18.0 Safari/605.1.15', true, { tablet: true }],
+  ['Android Chrome', chrome, true],
+  ['Desktop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/145.0', true],
+]) test('Home downloads on first load, hydration and return to home: ' + name, async () => {
+  const page = homeModule(options.platform);
+  const propsFor = async loggedIn => (await page.getServerSideProps({ req: { headers: { 'user-agent': userAgent }, session: loggedIn } })).props;
+  const guest = await propsFor(false), account = await propsFor(true);
+  assert.equal(guest.nativeRequest, !(options.serverStores ?? stores));
+  assert.equal(guest.nativeRequest, account.nativeRequest);
+  assert.ok(!JSON.stringify(guest).includes(userAgent));
+  const view = props => React.createElement(page.default, props);
+  const render = local('react-dom/server').renderToString;
+  const { window } = new JSDOM('<div id="root">' + render(view(guest)) + '</div>', { url: 'https://jagdlatein.de/' });
+  const { document, navigator } = window;
+  const previous = new Map(), errors = [];
+  let app;
+  try {
+    checkHome(document, options.serverStores ?? stores, false);
+    Object.defineProperties(navigator, {
+      userAgent: { value: userAgent }, language: { value: 'de-CH' },
+      platform: { value: options.tablet ? 'MacIntel' : '' }, maxTouchPoints: { value: options.tablet ? 5 : 0 },
+    });
+    if (options.bridge) Object.defineProperty(window, 'jagdlateinPhotoCapture', { value: true });
+    for (const [key, value] of Object.entries({ window, document, navigator, IS_REACT_ACT_ENVIRONMENT: true })) {
+      previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+      Object.defineProperty(globalThis, key, { configurable: true, value });
+    }
+    await React.act(async () => {
+      app = local('react-dom/client').hydrateRoot(document.getElementById('root'), view(guest), { onRecoverableError: error => errors.push(error) });
+    });
+    checkHome(document, stores, false, 'ch');
+    await React.act(async () => app.render(null));
+    await React.act(async () => app.render(view(account)));
+    checkHome(document, stores, true, 'ch');
+    assert.deepEqual(errors, []);
+  } finally {
+    if (app) await React.act(async () => app.unmount());
+    window.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
 
 test('Shared URL and both store destinations are available without JavaScript', async () => {
   assert.equal(doc.querySelector('link[rel=canonical]').href, url);
