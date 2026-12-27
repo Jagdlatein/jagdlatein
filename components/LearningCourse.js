@@ -31,6 +31,8 @@ import CourseOralExamLinks from "./CourseOralExamLinks";
 import CoursePracticeLinks from "./CoursePracticeLinks";
 
 const countryNames = { DE: "Deutschland", AT: "Österreich", CH: "Schweiz" };
+const browserAddress = () => typeof window === "undefined" ? null :
+  `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 function makeRun(questions, mode = "full", answerSeed = 0, lessonPractice = null) {
   return { questions, mode, answerSeed, index: 0, answers: {}, score: 0, started: false, complete: false, showResult: false,
@@ -57,86 +59,138 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   const panelTarget = useRef(null);
   const lessonHeading = useRef(null);
   const revealLesson = useRef(null);
-  const menuLesson = useRef(null);
-  const lessonMounted = useRef(false), lessonRequest = useRef(0);
-  const [lessonError, setLessonError] = useState("");
+  const pendingLesson = useRef(null);
+  const lessonMounted = useRef(false);
+  const [lessonError, setLessonError] = useState(null);
+  const [readingFrom, setReadingFrom] = useState(null);
+  const currentReading = useRef(null);
+  function rememberReading(value) {
+    currentReading.current = value;
+    setReadingFrom(value);
+  }
+  const [hashRevision, setHashRevision] = useState(0);
   const lessonRoute = `${module.id}:${router.asPath || ""}`;
   const currentLessonRoute = useRef(lessonRoute);
   currentLessonRoute.current = lessonRoute;
   const quizCatalog = useRef(null);
   if (!quizCatalog.current || quizCatalog.current.module !== module || quizCatalog.current.questions !== module.questions || quizCatalog.current.lessons !== module.lessons) quizCatalog.current = { module, questions: module.questions, lessons: module.lessons };
   const catalog = quizCatalog.current;
-  const readQuizAddress = () => JSON.stringify([router.isReady !== false, router.asPath, router.query, typeof window === "undefined" ? null : `${window.location.pathname}${window.location.search}${window.location.hash}`]);
+  const rawHref = browserAddress();
+  const readQuizAddress = () => JSON.stringify([router.isReady !== false, router.asPath, router.query, browserAddress()]);
   const quizAddress = readQuizAddress();
   const quizView = useRef(null);
   if (!quizView.current || quizView.current.address !== quizAddress || quizView.current.catalog !== catalog) quizView.current = { address: quizAddress, catalog };
   const quizOrigin = quizView.current;
   const { focusSelection, cancelSelectionFocus } = useSelectionPageStart(`${module.id}:${lessonIndex}`, router.isReady !== false);
-  useEffect(() => { lessonMounted.current = true; return () => { lessonMounted.current = false; lessonRequest.current++; }; }, []);
+  useEffect(() => { lessonMounted.current = true; return () => { lessonMounted.current = false; pendingLesson.current = null; }; }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    function readLesson() {
-      const href = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (menuLesson.current?.href && menuLesson.current.href !== href) menuLesson.current = null;
-      if (window.location.hash === "#wissenscheck") { cancelSelectionFocus(); panelTarget.current = "quiz-heading"; setQuizOpen(true); }
-      if (["#quellen", "#learning-sources"].includes(window.location.hash)) { cancelSelectionFocus(); panelTarget.current = "learning-sources"; setSourcesOpen(true); }
+    let lastAddress = rawHref;
+    function onHistory() {
+      const href = browserAddress();
+      if (lastAddress === href) return;
+      lastAddress = href;
+      if (pendingLesson.current?.href !== href) pendingLesson.current = null;
+      if (currentReading.current?.href !== href) rememberReading(null);
+      // Render the selected text in the first history paint. The address
+      // effect below still owns focus and a possible return to the quiz.
       const index = lessonIndexFromHash(module.lessons, window.location.hash);
-      if (index >= 0) { revealLesson.current = index; setLessonIndex(index); }
+      if (index >= 0) setLessonIndex(index);
+      setHashRevision(value => value + 1);
     }
-    readLesson();
-    window.addEventListener("hashchange", readLesson);
-    window.addEventListener("popstate", readLesson);
-    return () => { window.removeEventListener("hashchange", readLesson); window.removeEventListener("popstate", readLesson); };
-  }, [module.id, module.lessons, router.asPath]);
+    window.addEventListener("hashchange", onHistory);
+    window.addEventListener("popstate", onHistory);
+    return () => { window.removeEventListener("hashchange", onHistory); window.removeEventListener("popstate", onHistory); };
+  }, [rawHref, module.lessons]);
+  useEffect(() => {
+    if (typeof window === "undefined" || rawHref !== browserAddress()) return;
+    const request = pendingLesson.current;
+    const previous = currentReading.current;
+    revealLesson.current = null;
+    // Router and native history can settle in either order. Never treat the
+    // old hash as a fresh visit during the first half of a pending switch.
+    if (request && router.asPath === request.href && rawHref === request.before && rawHref !== request.href) return;
+    if (request?.href !== rawHref) pendingLesson.current = null;
+    if (previous && previous.origin !== quizOrigin) {
+      if (!request && previous.href === rawHref && router.asPath === rawHref &&
+          previous.catalog === catalog && previous.query === JSON.stringify(router.query) &&
+          previous.run === run && currentQuizAction()) {
+        rememberReading({ ...previous, origin:quizOrigin });
+        return;
+      }
+      rememberReading(null);
+    }
+    if (window.location.hash === "#wissenscheck") { cancelSelectionFocus(); panelTarget.current = "quiz-heading"; setQuizOpen(true); }
+    if (["#quellen", "#learning-sources"].includes(window.location.hash)) { cancelSelectionFocus(); panelTarget.current = "learning-sources"; setSourcesOpen(true); }
+    const index = lessonIndexFromHash(module.lessons, window.location.hash);
+    if (index >= 0) { revealLesson.current = index; setLessonIndex(index); }
+  }, [module.id, module.lessons, router.asPath, rawHref, hashRevision]);
   useEffect(() => {
     if (!panelTarget.current || typeof document === "undefined") return;
     if (panelTarget.current === "quiz-heading" && !quizOpen || panelTarget.current === "learning-sources" && !sourcesOpen) return;
-    const target = document.getElementById(panelTarget.current);
-    if (!target) return;
+    const intent = panelTarget.current;
+    const target = document.getElementById(typeof intent === "string" ? intent : intent.id);
     panelTarget.current = null;
+    const canFocus = () => typeof intent === "string" || (quizOpen && intent.from === currentReading.current &&
+      intent.from.run === run && intent.from.origin === quizOrigin && currentQuizAction() && target.isConnected &&
+      !target.closest('[inert], [aria-hidden="true"], [hidden], details:not([open])'));
+    if (!target || !canFocus()) return;
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "start", behavior: "auto" });
-  }, [quizOpen, sourcesOpen, router.asPath, panelRevision]);
+    if (canFocus()) target.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [quizOpen, sourcesOpen, router.asPath, rawHref, hashRevision, panelRevision]);
   useEffect(() => {
     if (revealLesson.current !== lessonIndex || !lessonHeading.current) return;
     revealLesson.current = null;
-    const fromMenu = menuLesson.current?.index === lessonIndex;
-    menuLesson.current = null;
-    closePageMenu(); setLessonError("");
-    focusSelection(lessonHeading.current, { anchor: !fromMenu });
-  }, [lessonIndex, router.asPath]);
-  async function selectLesson(index) {
+    const request = pendingLesson.current;
+    const requested = request?.index === lessonIndex && request.catalog === catalog &&
+      request.query === JSON.stringify(router.query) && (!request.item || currentQuizAction() && request.run === run);
+    pendingLesson.current = null;
+    closePageMenu(); setLessonError(null);
+    rememberReading(requested && request.item ? { ...request, origin:quizOrigin } : null);
+    focusSelection(lessonHeading.current, { anchor: !requested });
+  }, [lessonIndex, router.asPath, rawHref, hashRevision]);
+
+  function lessonAlert(source, item = null) {
+    if (lessonError?.source !== source || lessonError.origin !== quizOrigin || lessonError.item !== item ||
+        item && lessonError.run !== run) return null;
+    return <p className={styles.lessonAlert} role="alert">Die Lektion konnte nicht geöffnet werden. Bitte versuche es erneut.</p>;
+  }
+
+  async function selectLesson(index, source = "reader", item = null) {
     if (!Number.isInteger(index) || !module.lessons[index]) return;
-    if (typeof window !== "undefined" && (!lessonMounted.current || currentLessonRoute.current !== lessonRoute || router.isReady === false)) return;
+    const current = () => lessonMounted.current && currentLessonRoute.current === lessonRoute && router.isReady !== false &&
+      quizView.current === quizOrigin && readQuizAddress() === quizAddress && (!item || currentQuizAction());
+    if (typeof window !== "undefined" && !current()) return;
     cancelSelectionFocus();
-    menuLesson.current = { index, href: null };
-    setLessonError("");
+    const request = { index, source, item, run:item ? run : null, catalog, query:JSON.stringify(router.query), origin:quizOrigin, before:rawHref };
+    pendingLesson.current = request;
+    setLessonError(null);
     if (typeof window !== "undefined" && typeof router.replace === "function") {
       const href = `${window.location.pathname}${window.location.search}${lessonHash(module.lessons[index].id)}`;
-      menuLesson.current.href = href;
+      request.href = href;
       if (index === lessonIndex && window.location.hash === lessonHash(module.lessons[index].id)) {
-        menuLesson.current = null; closePageMenu(); focusSelection(lessonHeading.current); return;
+        pendingLesson.current = null;
+        rememberReading(item ? request : null);
+        closePageMenu(); focusSelection(lessonHeading.current); return;
       }
-      const ticket = ++lessonRequest.current;
+      let cancelled = false;
       try {
         const accepted = await router.replace(href, undefined, { shallow: true, scroll: false });
-        if (accepted === false && lessonMounted.current && lessonRequest.current === ticket && currentLessonRoute.current === lessonRoute) {
-          menuLesson.current = null; setLessonError("Die Lektion konnte nicht geöffnet werden. Bitte wähle sie erneut.");
-        }
+        // Only the committed address above can change the reading pane.
+        if (accepted !== false) return;
       } catch (error) {
-        if (lessonMounted.current && lessonRequest.current === ticket && currentLessonRoute.current === lessonRoute) {
-          menuLesson.current = null;
-          if (!error?.cancelled) setLessonError("Die Lektion konnte nicht geöffnet werden. Bitte wähle sie erneut.");
-        }
+        cancelled = !!error?.cancelled;
       }
-      // Only readLesson adopts the lesson when the actual URL is committed.
+      if (pendingLesson.current !== request) return;
+      pendingLesson.current = null;
+      if (!cancelled && current()) setLessonError(request);
       return;
     }
     // Static isolated readers have no browser/router navigation.
     closePageMenu(); revealLesson.current = index;
     if (index === lessonIndex && lessonHeading.current) {
       revealLesson.current = null;
-      menuLesson.current = null;
+      pendingLesson.current = null;
       focusSelection(lessonHeading.current);
     }
     setLessonIndex(index);
@@ -162,6 +216,9 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
       // stay intact; only a real page opening starts another quiz context.
       quizContext.current.paused = true;
       currentRun.current = null;
+      pendingLesson.current = null;
+      rememberReading(null);
+      setLessonError(null);
       setQuizPaused(true);
       setRun(makeRun(module.questions));
     }
@@ -187,6 +244,9 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   const runCatalogCurrent = !run.started || run.questions.every(item => module.questions.includes(item));
 
   function updateRun(next) {
+    pendingLesson.current = null;
+    rememberReading(null);
+    setLessonError(null);
     currentRun.current = next;
     setRun(next);
   }
@@ -230,14 +290,29 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
     event.preventDefault();
     if (!currentQuizAction() || !run.showResult || !wrongQuestions.includes(item)) return;
     const target = mistakeLesson(item);
-    if (target) void selectLesson(module.lessons.indexOf(target));
+    if (target) void selectLesson(module.lessons.indexOf(target), "mistake", item);
   }
 
   function openFeedbackLesson(event, item) {
     event.preventDefault();
     if (!currentQuizAction() || !run.started || run.showResult || question !== item || selected === undefined) return;
     const target = mistakeLesson(item);
-    if (target) void selectLesson(module.lessons.indexOf(target));
+    if (target) void selectLesson(module.lessons.indexOf(target), "feedback", item);
+  }
+
+  // Several mistakes can point to the same lesson. Return to the question the
+  // learner actually opened, without a new URL or another recorded answer.
+  const readingItem = readingFrom && readingFrom.run === run && readingFrom.origin === quizOrigin &&
+    readingFrom.index === lessonIndex && !quizPaused && runCatalogCurrent ? readingFrom.item : null;
+  const mistakeNumber = readingItem && run.showResult ? wrongQuestions.indexOf(readingItem) + 1 : 0;
+  const returnTarget = mistakeNumber ? `course-mistake-${mistakeNumber}` :
+    readingItem && !run.showResult && readingItem === question && selected !== undefined ? "course-feedback-title" : null;
+  function returnToQuiz() {
+    if (!returnTarget || currentReading.current !== readingFrom || !currentQuizAction()) return;
+    cancelSelectionFocus();
+    panelTarget.current = { id:returnTarget, from:readingFrom };
+    setSourcesOpen(false); setQuizOpen(true);
+    setPanelRevision(value => value + 1);
   }
 
   function practiceCurrentLesson() {
@@ -289,12 +364,12 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
             {countrySelection && <CourseCountryMenu module={module} country={country} onChoose={setCountry} />}
             <nav className={styles.lessonNav} aria-label="Lektionen">
               <div className={styles.mobileLessonChoice}>
-                <MenuChoice label="Lektion" id="lesson-selection" value={lessonIndex} onChange={event => selectLesson(Number(event.target.value))}>
+                <MenuChoice label="Lektion" id="lesson-selection" value={lessonIndex} onChange={event => selectLesson(Number(event.target.value), "menu")}>
                   {module.lessons.map((item, index) => <option value={index} key={item.id}>{index + 1}. {item.title}</option>)}
                 </MenuChoice>
               </div>
             </nav>
-            {lessonError && <p role="alert">{lessonError}</p>}
+            {lessonAlert("menu")}
             {lessonQuestions.length > 0 && <button type="button" className={styles.secondaryButton} data-course-lesson-practice={lesson.id} disabled={quizPaused || !runCatalogCurrent || router.isReady === false} aria-label={`${lesson.title}: ${lessonQuestions.length} ${lessonQuestions.length === 1 ? "Frage" : "Fragen"} üben`} onClick={practiceCurrentLesson}>Lektion üben</button>}
             {videos.length > 0 && <nav aria-label="Videos"><h3>Videos</h3><ul className={styles.sources}>{videos.map(video => <li key={video.id}><Link href={video.href} prefetch={false}>{video.title}</Link></li>)}</ul></nav>}
             <CourseWildlifeLinks links={wildlifeLinks} lessonId={module.lessons[lessonIndex].id} />
@@ -313,11 +388,17 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
               <LessonDiagram diagram={lesson.diagram} />
               <aside className={styles.takeaway}><h3>Merke dir</h3><p>{lesson.takeaway}</p></aside>
               <aside className={styles.exercise}><h3>Zum Nachdenken</h3><p>{lesson.exercise}</p></aside>
+              {returnTarget && <button type="button" className={styles.quizReturn} data-course-quiz-return="" onClick={returnToQuiz}
+                aria-controls="wissenscheck">
+                {mistakeNumber ? `Zurück zu Fehler ${mistakeNumber} von ${wrongQuestions.length}` : "Zurück zur Erklärung"}
+              </button>}
               {flashcards?.lessons?.[lesson.id] > 0 && <p className={styles.lessonCards}><Link href={{ pathname: "/lernen/lernkarten", query: { kurs: module.id, lektion: lesson.id } }} prefetch={false}>Diese Lektion mit {flashcards.lessons[lesson.id]} {flashcards.lessons[lesson.id] === 1 ? "Lernkarte" : "Lernkarten"} wiederholen</Link></p>}
-              <div className={styles.actions}>
+              {(module.lessons.length > 1 || !returnTarget) && <div className={styles.actions}>
                 {lessonIndex > 0 && <button type="button" className={styles.secondaryButton} onClick={() => selectLesson(lessonIndex - 1)}>Vorherige Lektion</button>}
-                {lessonIndex + 1 < module.lessons.length ? <button type="button" className={styles.button} onClick={() => selectLesson(lessonIndex + 1)}>Nächste Lektion</button> : <a href="#wissenscheck" onClick={openQuizPanel} className={styles.button}>Zum Wissenscheck</a>}
-              </div>
+                {lessonIndex + 1 < module.lessons.length ? <button type="button" className={styles.button} onClick={() => selectLesson(lessonIndex + 1)}>Nächste Lektion</button> :
+                  !returnTarget && <a href="#wissenscheck" onClick={openQuizPanel} className={styles.button}>Zum Wissenscheck</a>}
+              </div>}
+              {lessonAlert("reader")}
             </article>
           </div>
           <details className={`${styles.card} ${styles.supplement}`}>
@@ -358,16 +439,17 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
                 {wrongQuestions.length > 0 && <section aria-labelledby="course-mistakes-title" className={styles.mistakeReview}>
                   <h4 id="course-mistakes-title">Fehler verstehen</h4>
                   <p>Hier stehen die in dieser Runde falsch beantworteten Fragen. Lies die Erklärung und prüfe den Zusammenhang in der passenden Lektion. Deine Runde und dein Ergebnis bleiben beim Nachlesen erhalten.</p>
-                  <ol className={styles.mistakeList}>{wrongQuestions.map(item => {
+                  <ol className={styles.mistakeList}>{wrongQuestions.map((item, index) => {
                     const ownAnswer = item.answers.find(answer => answer.id === run.answers[item.id]);
                     const target = mistakeLesson(item);
                     return <li key={item.id}>
-                      <h5>{questionTitles?.[item.id] ?? item.q}</h5>
+                      <h5 id={`course-mistake-${index + 1}`} tabIndex={-1}>{questionTitles?.[item.id] ?? item.q}</h5>
                       {(item.topic === "Recht" || item.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {item.countries.map(code => countryNames[code] || code).join(" · ")}</p>}
                       <p><strong>Deine Antwort:</strong> {ownAnswer ? ownAnswer.text : "Die damalige Auswahl ist nicht zuordenbar."}</p>
                       <p><strong>Richtig ist:</strong> {item.answers.filter(answer => item.correct.includes(answer.id)).map(answer => answer.text).join(", ")}</p>
                       <p>{item.explain}</p>
                       {target ? <a href={lessonHash(target.id)} className={styles.textButton} onClick={event => openMistakeLesson(event, item)} aria-label={`${questionTitles?.[item.id] ?? item.q}: Lektion ${target.title} nachlesen`}>Lektion nachlesen: {target.title}</a> : <p className={styles.muted}>Für diese Frage ist keine eindeutige passende Lektion hinterlegt.</p>}
+                      {lessonAlert("mistake", item)}
                     </li>;
                   })}</ol>
                 </section>}
@@ -401,11 +483,12 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
                 </div>
                 {selected !== undefined && (
                   <div className={styles.feedback} role="status" aria-live="polite">
-                    <h4>{question.correct.includes(selected) ? "Richtig beantwortet." : "Das ist noch nicht richtig."}</h4>
+                    <h4 id="course-feedback-title" tabIndex={-1}>{question.correct.includes(selected) ? "Richtig beantwortet." : "Das ist noch nicht richtig."}</h4>
                     {!question.correct.includes(selected) && <p><strong>Richtig ist:</strong> {question.answers.filter((answer) => question.correct.includes(answer.id)).map((answer) => answer.text).join(", ")}</p>}
                     <p>{question.explain}</p>
                     <LessonPhotos photos={lessonPhotos[question.lessonId] || []} context="feedback" />
                     {mistakeLesson(question) && <a href={lessonHash(question.lessonId)} className={styles.textButton} onClick={event => openFeedbackLesson(event, question)}>Passende Lektion öffnen</a>}
+                    {lessonAlert("feedback", question)}
                     <div className={styles.actions}><button type="button" className={styles.button} onClick={nextQuestion}>{run.complete ? "Ergebnis ansehen" : "Nächste Frage"}</button></div>
                   </div>
                 )}

@@ -85,6 +85,19 @@
 .course .takeaway h3, .course .exercise h3 { font-size: 21px; }
 .lessonEvidence { border-top: 1px solid #ded2b3; margin-top: 24px; font-size: 17px; }
 .lessonCards { margin:18px 0 8px; }
+.quizReturn {
+  display:flex; align-items:center; justify-content:center; gap:10px; margin:18px 0 0;
+  box-sizing:border-box; width:100%; min-height:52px; padding:11px 14px;
+  border:1px solid #a4c5b6; border-radius:12px; background:#e6f1eb; color:#164c3d;
+  font:inherit; font-weight:700; line-height:1.4; overflow-wrap:anywhere; cursor:pointer;
+}
+.quizReturn::before { content:"↩"; font-size:1.25em; line-height:1; }
+.quizReturn:focus-visible { outline:3px solid #21604b; outline-offset:3px; }
+.course .lessonAlert, .lessonAlert {
+  padding:10px 12px; margin:10px 0; border-left:4px solid #a35424;
+  background:#fff0da; color:#703712; line-height:1.45; overflow-wrap:anywhere;
+}
+.mistakeList h5, .feedback h4 { scroll-margin-top:18px; }
 .supplement > summary { cursor:pointer; min-height:48px; padding:10px 0; font-weight:700; color:#72541d; }
 .supplement { margin-top:18px; }
 .lessonCards a { display:inline-flex; align-items:center; min-height:48px; color:#72541d; font-size:18px; font-weight:650; text-underline-offset:4px; }
