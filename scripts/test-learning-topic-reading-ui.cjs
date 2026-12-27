@@ -75,7 +75,7 @@ test('Real tree only fetches committed branches, reuses their results and jumps 
     const visit = (query, ready = true) => React.act(async () => {
       route.query = query;
       route.isReady = ready;
-      root.render(React.createElement(Tree, { category: data.categoryInfo, modules: data.modules, groups: data.topicGroups }));
+      root.render(React.createElement(Tree, { category: data.categoryInfo, modules: data.modules, groups: data.topicGroups, practiceTopics: data.practiceTopics }));
     });
     await visit({ bereich: deer.group }, false);
     await visit({ bereich: [deer.group, hare.group] });
@@ -88,6 +88,7 @@ test('Real tree only fetches committed branches, reuses their results and jumps 
     await visit({ bereich: hare.group });
     assert.equal(calls[0].options.signal.aborted, true);
     await visit({ bereich: deer.group, kurs: law.outline[0].id });
+    assert.equal(host.querySelector('[data-practice-links]'), null);
     assert.equal(calls[1].options.signal.aborted, true);
     assert.deepEqual(ids(host), deer.outline.map(item => item.id));
     await answer(calls[2], response(deer.body));
@@ -95,6 +96,14 @@ test('Real tree only fetches committed branches, reuses their results and jumps 
     await answer(calls[0], { ok: false, status: 401 });
     assert.equal(host.querySelector('[role="alert"]'), null);
     assert.ok(host.textContent.includes(deer.body.modules[0].lessons[0].paragraphs[0]));
+    const practice = host.querySelector('[data-practice-links="wildkunde/schalenwild"]');
+    assert.deepEqual(hrefs(practice), [
+      '/lernen/lernkarten?kategorie=wildkunde&bereich=schalenwild&modus=alle',
+      '/quiz-app?topic=' + encodeURIComponent('Wildkunde › Schalenwild'),
+    ]);
+    const sources = host.querySelector('#quellen');
+    assert.ok(practice.compareDocumentPosition(sources) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.equal(sources.hasAttribute('open'), false);
     await visit({ bereich: deer.group, kurs: target.id, q: 'Test' });
     assert.equal(calls.length, 3);
     assert.equal(ids(host)[0], target.id);

@@ -30,6 +30,7 @@ export default function AppIcon({ name = "book", size = 24, className, style }) 
     health: <><path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6Z" /><path stroke={accent} d="M12 8v8m-4-4h8" /></>,
     law: <><path d="M12 3v18m-5 0h10M4 7h16M6 7l-3 7h6Zm12 0-3 7h6Z" /><path stroke={accent} d="M3 14c0 4 6 4 6 0m6 0c0 4 6 4 6 0" /></>,
     book: <><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15" /><path stroke={accent} d="M5 8h4m-4 4h4m6-4h4m-4 4h4" /></>,
+    cards: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M5 5h14M8 2h8" /><path stroke={accent} d="M7 13h10m-10 4h6" /></>,
     tree: <><path d="m12 2-6 7h3l-5 6h5l-5 4h16l-5-4h5l-5-6h3Z" /><path stroke={accent} d="M12 15v7m-3 0h6" /></>,
     wheat: <><path d="M12 22V7m0 1c-3-1-5-3-5-6 3 0 5 3 5 6Zm0 5c-4 0-7-2-7-6 4 0 7 2 7 6Zm0 6c-4 0-7-2-7-6 4 0 7 2 7 6Z" /><path stroke={accent} d="M12 8c3-1 5-3 5-6-3 0-5 3-5 6Zm0 5c4 0 7-2 7-6-4 0-7 2-7 6Zm0 6c4 0 7-2 7-6-4 0-7 2-7 6Z" /></>,
     compass: <><circle cx="12" cy="12" r="9" /><path stroke={accent} d="m16 8-2 6-6 2 2-6Z" /><path d="M12 3v2m0 14v2M3 12h2m14 0h2" /></>,

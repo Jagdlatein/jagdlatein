@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import AppIcon from "./AppIcon";
 import PracticeDirectory from "./PracticeDirectory";
+import TopicPracticeLinks from "./TopicPracticeLinks";
 import QuizRevierduellLink from "./QuizRevierduellLink";
 import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import { isCountryQuizTopic, quizLearningUrl } from "../lib/quiz-learning-scope";
@@ -15,7 +16,7 @@ import styles from "../styles/QuizSetup.module.css";
 
 const allLabel = "Alle Kategorien ohne Jagdrecht";
 
-export default function QuizSetup({ commonOptions, countryOptions, initialCountry, initialTopic, legacyTopic = null, countryExplicit = false }) {
+export default function QuizSetup({ commonOptions, countryOptions, initialCountry, initialTopic, legacyTopic = null, countryExplicit = false, practiceTopics = [] }) {
   const [country, setCountry] = useState(initialCountry);
   const [topic, setTopic] = useState(initialTopic);
   const [countryChosen, setCountryChosen] = useState(false);
@@ -100,6 +101,8 @@ export default function QuizSetup({ commonOptions, countryOptions, initialCountr
             </Link>
           )}
         </div>
+        {topic !== "Alle" && !legacyActive && !countryTopic && available > 0 &&
+          <TopicPracticeLinks from="quiz" entry={practiceTopics.find(item => item.topic === topic)} />}
         {countryTopic && !waitingForProfile && profileDetails && selectedCountry.code === profileDetails.country.code && (
           <Link href={examProfileLawHref(exam.profile, "uebung")} className={styles.regional}>Recht für {profileDetails.region.name} üben</Link>
         )}

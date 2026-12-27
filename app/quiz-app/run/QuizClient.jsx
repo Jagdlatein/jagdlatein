@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppIcon from "../../../components/AppIcon";
 import QuizRevierduellLink from "../../../components/QuizRevierduellLink";
+import TopicPracticeLinks from "../../../components/TopicPracticeLinks";
 import styles from "../../../styles/RankedQuiz.module.css";
 import { isCountryQuizTopic, quizCategoryLabel, quizLearningUrl } from "../../../lib/quiz-learning-scope";
 import { recordReviewAnswer } from "../../../lib/daily-review";
@@ -42,7 +43,7 @@ function validRound(round) {
     && Number.isInteger(feedback.earnedPoints) && feedback.earnedPoints >= 0 && feedback.earnedPoints <= 400;
 }
 
-export default function QuizClient() {
+export default function QuizClient({ practiceTopics = [] } = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const exam = useExamProfile();
@@ -313,11 +314,17 @@ export default function QuizClient() {
     {!error && <p><Link href={setupUrl}>Thema wählen</Link></p>}
   </div></main>;
 
+  const scope = countryTopic
+    ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · ${topic === "Jagdrecht" ? "Recht" : topic}`
+    : topic === "Alle" ? "Alle Kategorien ohne Jagdrecht" : topic;
   if (round.phase === "complete") return <main className={styles.main}><div className={styles.wrap}>
     <section className={styles.card} aria-labelledby="ranked-result-title">
       <h1 id="ranked-result-title" tabIndex={-1} ref={questionHeading}><AppIcon name="trophy" size={36} />Quiz abgeschlossen</h1>
+      <p className={styles.score}>{scope}</p>
       <p className={styles.resultPoints}>{round.points} <span>Punkte</span></p>
       <p>{round.correctAnswers} von {round.total} Fragen richtig</p>
+      {round.timedOutAnswers > 0 && <p className={styles.note}>Zeit abgelaufen bei {round.timedOutAnswers} {round.timedOutAnswers === 1 ? "Frage" : "Fragen"}</p>}
+      {!countryTopic && <TopicPracticeLinks from="quiz" entry={practiceTopics.find(item => item.topic === round.topic)} />}
       <p><Link href={setupUrl}>Thema wählen</Link></p>
       {savedNotice()}
       <div className={styles.actions}><Link href="/quiz-app/leaderboard" className={styles.primary}>Rangliste ansehen<AppIcon name="trophy" size={20} /></Link><button type="button" onClick={restart} className={styles.secondary}>Neue Runde starten</button></div>
@@ -328,9 +335,6 @@ export default function QuizClient() {
   const question = round.question;
   const category = quizCategoryLabel(question.category) || quizCategoryLabel(round.topic);
   const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
-  const scope = countryTopic
-    ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · ${topic === "Jagdrecht" ? "Recht" : topic}`
-    : topic === "Alle" ? "Alle Lernbereiche" : topic;
   const feedback = round.phase === "feedback" ? round.feedback : null;
   const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
   const last = round.index === round.total - 1;

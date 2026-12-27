@@ -6,6 +6,7 @@ import AppIcon from "./AppIcon";
 import LearningToolLayout from "./LearningToolLayout";
 import PageMenu, { closePageMenu } from "./PageMenu";
 import PracticeDirectory from "./PracticeDirectory";
+import TopicPracticeLinks from "./TopicPracticeLinks";
 import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import { FLASHCARD_STORAGE_KEY, parseFlashcardReview, rateFlashcardReview, getDueCards } from "../lib/flashcard-review";
 import { flashcardSelectionQuery, matchesFlashcardSelection } from "../lib/flashcard-selection";
@@ -82,7 +83,7 @@ function cardIdentity(value) {
   return value;
 }
 
-export default function LearningFlashcards({ cards = [], categories = [], topicCounts, selection = null, totalCount = cards.length, loading = false, incomplete = false, loadError = "", onReload }) {
+export default function LearningFlashcards({ cards = [], categories = [], topicCounts, practiceTopics = [], selection = null, totalCount = cards.length, loading = false, incomplete = false, loadError = "", onReload }) {
   const router = useRouter();
   const href = flashcardRouterURL(router);
   const routeOriginReady = flashcardRouteOriginIsCurrent(router);
@@ -252,6 +253,8 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const token = generation.current;
   active.current = current?.id || null;
   const canInteract = routeReady && syncRef.current.available() && !syncRef.current.busy();
+  const offerQuiz = canInteract && !selection && !editingCategory && !choosingCategory && !query.trim() && !draftQuery.trim()
+    && !unknownCard && !waitingForCard && (answerShown || (!incomplete && !current && filtered.length > 0));
   const canAdvance = Boolean(current && (available.some(card => card.id !== current.id) || ratingApplied.current === cardKey && !available.length));
   const printQuery = { ...flashcardSelectionQuery(selection), ...(!selection && flashcardTopicQuery(category)), ...(query.trim() ? { q: query.trim() } : {}), ...(mode === "all" ? { modus: "alle" } : {}), ...(current?.id ? { karte: current.id } : {}) };
   const printHref = { pathname: "/lernen/lernkarten-drucken", query: printQuery };
@@ -299,6 +302,11 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       return;
     }
     if (!live()) { event?.preventDefault(); return; }
+    if (typeof href === "string" && href.startsWith("/quiz-app?") &&
+      (!offerQuiz || syncRef.current.busy() || (answerShown && answerRef.current?.key !== cardKey))) {
+      event?.preventDefault();
+      return;
+    }
     const modified = event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event?.button > 0;
     // Flush the draft without attaching an unrelated old card to a new search.
     const desired = navigationRef.current;
@@ -450,6 +458,8 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
         : filtered.length ? <p>Deine Bewertung ist eine Selbsteinschätzung. Für alle passenden Karten schalte im Menü «Nur offene und fällige Karten» aus.</p>
         : <p>{query.trim() ? "Versuche im Menü ein kürzeres Suchwort." : selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie."}</p>}
     </section>)}
+    {offerQuiz && <TopicPracticeLinks from="cards" entry={practiceTopics.find(item => item.key === category)}
+      onNavigate={rememberBeforeLeaving} />}
     <p className={styles.deviceNote}>{canSave ? "Deine Bewertungen werden nur in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht als Prüfungs- oder Ranglistenpunkte gewertet." : "Dieser Browser lässt das Speichern gerade nicht zu. Deine Bewertungen gelten nur für diese geöffnete Sitzung."}</p>
     {!editingCategory && current && (answerShown || current.image) && <details className={styles.sources} key={`sources-${current.id}-${answerShown}`}>
       <summary>{current.sourceScope === "photo" ? (answerShown ? "Bildnachweis und Artenporträt" : "Bildnachweis") : current.sourceScope === "lesson" ? "Quellen der Ausgangslektion und Prüfstand" : "Quellen des Ausgangskurses und Prüfstand"}</summary>

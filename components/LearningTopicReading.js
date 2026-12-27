@@ -4,6 +4,7 @@ import { getLearningNavigationLabel } from "../lib/learning-navigation-labels";
 import { getCourseCountryNotes } from "../lib/learning-country-notes";
 import { lessonHash } from "../lib/learning-lesson-navigation";
 import AppIcon from "./AppIcon";
+import TopicPracticeLinks from "./TopicPracticeLinks";
 import LessonDiagram from "./LessonDiagram";
 import LessonEvidence from "./LessonEvidence";
 import { LessonPhotos, LessonPhotoSources } from "./LessonPhotos";
@@ -114,7 +115,7 @@ function Practice({ entry }) {
 
 // Remount on each new branch, but keep the same reading when only the
 // search context changes. No course progress or quiz state is written here.
-export default function LearningTopicReading({ category, group, outline, current }) {
+export default function LearningTopicReading({ category, group, outline, current, practiceTopic }) {
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState(null);
   useEffect(() => {
@@ -175,6 +176,10 @@ export default function LearningTopicReading({ category, group, outline, current
         {module && <a className={styles.toTop} href="#learning-modules">Zur Übersicht</a>}
       </article>;
     })}</div>
+    {loaded && practiceTopic && <>
+      <h3>{practiceTopic.topic} üben</h3>
+      <TopicPracticeLinks from="reading" entry={practiceTopic} />
+    </>}
     {loaded && <ReadingSources courses={ordered.map(entry => modules.get(entry.id))} />}
   </>;
 }

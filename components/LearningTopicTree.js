@@ -17,7 +17,7 @@ function jumpToCourse(event) {
   target.scrollIntoView({ block: "start" });
 }
 
-export default function LearningTopicTree({ category, groups = [], modules = [], entries = [], examTransfer, practice, children }) {
+export default function LearningTopicTree({ category, groups = [], modules = [], entries = [], examTransfer, practice, practiceTopics = [], children }) {
   const router = useRouter();
   const requested = typeof router.query?.bereich === "string" ? router.query.bereich : "";
   const group = router.isReady ? groups.find(item => item.id === requested) : undefined;
@@ -48,6 +48,7 @@ export default function LearningTopicTree({ category, groups = [], modules = [],
             onClick={jumpToCourse}>{getLearningNavigationLabel(entry)}</a>)}
         </nav>}
         <LearningTopicReading key={`${category.slug}/${group.id}`} category={category.slug} group={group.id}
+          practiceTopic={practiceTopics.find(item => item.key === `${category.slug}/${group.id}`)}
           outline={selected} current={course} />
       </> : <>
         <LearningSubcategories slug={category.slug} groups={groups} entries={entries} />

@@ -104,7 +104,7 @@ export default function LearningOverview({ data }) {
     </section>}
     {!categoryInfo && <QuizLeagueEntry />}
     {categoryInfo ? (
-      <LearningTopicTree key={categoryInfo.slug} category={categoryInfo} groups={data.topicGroups} modules={modules} entries={data.subcategoryTools} examTransfer={data.examTransfer} practice={practice}>
+      <LearningTopicTree key={categoryInfo.slug} category={categoryInfo} groups={data.topicGroups} modules={modules} entries={data.subcategoryTools} examTransfer={data.examTransfer} practice={practice} practiceTopics={data.practiceTopics}>
         {directory.length > 0 && <details className={styles.directory} name="learning-directory">
           <summary>Mehr zum Thema</summary>
           <FeaturedLearning tools={featuredResources} media={featuredMedia} />

@@ -11,5 +11,5 @@ export async function getServerSideProps(context) {
 
 export default function LearningFlashcardsPage(props) {
   const data = useFlashcardDeck(props);
-  return <LearningFlashcards {...data} />;
+  return <LearningFlashcards {...data} practiceTopics={props.practiceTopics} />;
 }

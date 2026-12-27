@@ -1,11 +1,12 @@
 import QuizSetup from "../../components/QuizSetup";
 import { QUESTIONS, PACK_INFO } from "../../data/questions-full";
-import { isQuizGroup, quizLearningOptions, quizLearningPool, quizCategoryForTopic } from "../../lib/quiz-learning-scope";
+import { isQuizGroup, quizLearningPool, quizCategoryForTopic } from "../../lib/quiz-learning-scope";
+import { getPracticeQuizOptions, getPracticeTopics } from "../../lib/practice-topics-server";
 import { learningCategories } from "../../lib/learning-categories";
 
 export default async function Page({ searchParams = {} }) {
   searchParams = (await searchParams) || {};
-  const { commonOptions, countryOptions } = quizLearningOptions(QUESTIONS);
+  const { commonOptions, countryOptions } = getPracticeQuizOptions();
   const requestedCountry = typeof searchParams.country === "string" ? searchParams.country.toUpperCase() : "DE";
   const initialCountry = countryOptions.some(country => country.code === requestedCountry) ? requestedCountry : "DE";
   const rawTopic = typeof searchParams.topic === "string" ? searchParams.topic : "Alle";
@@ -24,5 +25,8 @@ export default async function Page({ searchParams = {} }) {
   const initialTopic = requestedTopic === "Recht" || isQuizGroup(requestedTopic) || legacyTopic
     || commonOptions.topics.some(topic => topic.name === requestedTopic) ? requestedTopic : "Alle";
 
-  return <QuizSetup key={JSON.stringify([searchParams.country ?? null, searchParams.topic ?? null])} commonOptions={commonOptions} countryOptions={countryOptions} initialCountry={initialCountry} initialTopic={initialTopic} legacyTopic={legacyTopic} countryExplicit={Object.prototype.hasOwnProperty.call(searchParams, "country")} />;
+  return <QuizSetup key={JSON.stringify([searchParams.country ?? null, searchParams.topic ?? null])}
+    commonOptions={commonOptions} countryOptions={countryOptions} practiceTopics={getPracticeTopics()}
+    initialCountry={initialCountry} initialTopic={initialTopic} legacyTopic={legacyTopic}
+    countryExplicit={Object.prototype.hasOwnProperty.call(searchParams, "country")} />;
 }
