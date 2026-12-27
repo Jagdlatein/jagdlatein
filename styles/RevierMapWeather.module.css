@@ -13,6 +13,9 @@
 .locations button[aria-pressed=true]{background:#195445;color:white}
 .summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;margin:10px 0}
 .summary small{font-size:12px}
+.summary:focus-visible{outline:3px solid #a6761b;outline-offset:3px}
+.firstHour{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;width:100%;box-sizing:border-box;border:0;background:transparent;color:#235c48;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.firstHour svg{flex-shrink:0}
 .panel .windMeaning{margin:6px 0}
 .panel .secondary,.panel .primary{margin-top:9px;width:100%}
 .panel .metrics strong{font-size:24px}.metrics>div{padding:9px}.panel .time{margin-top:14px}

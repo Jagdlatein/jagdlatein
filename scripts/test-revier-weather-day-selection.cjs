@@ -42,8 +42,8 @@ const panel = h => h.container.querySelector('[data-revier-map-weather]');
 const section = h => panel(h).querySelector('[data-revier-forecast-days]');
 const dayButton = (h, date) => section(h).querySelector('[data-weather-day="' + date + '"]');
 const press = (h, button) => h.act(() => { button.focus(); button.click(); });
-async function openWeather(t) {
-  const h = await fixture(t, {}, { canvas: true, stored: new Map([[PREFIX + ACCOUNT, '0']]) });
+async function openWeather(t, props = {}) {
+  const h = await fixture(t, props, { canvas: true, stored: new Map([[PREFIX + ACCOUNT, '0']]) });
   h.setNow(midnight);
   await h.click('Nur Grenzen anzeigen');
   await h.click('Wind & Wetter');
@@ -143,6 +143,137 @@ test('Changing the forecast point retires the selected day and its values before
 const hourButton = (h, n) => section(h).querySelectorAll('button[aria-label*="auf Karte anzeigen"]')[n];
 const mapStamp = h => h.container.querySelector('[data-map-forecast-time]');
 const mapButton = h => h.container.querySelector('[data-revier-map-weather-control]');
+const firstHour = h => panel(h)?.querySelector('[data-revier-first-hour]');
+const dayWeather = h => [...h.container.querySelectorAll('[data-revier-day] button')]
+  .find(button => button.querySelector('small')?.textContent.includes('Prognose'));
+const savedClick = node => node[Object.keys(node).find(key => key.startsWith('__reactProps$'))].onClick;
+async function lastEvening(h) {
+  await press(h,dayButton(h,dates[4]));
+  await press(h,hourButton(h,23));
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 119 * HOUR));
+}
+
+test('Today opens exactly the advertised forecast, while browsing Today and using the weather tool keep the planned evening', async t => {
+  const h = await openWeather(t, {onDayView: assert.fail});
+  const before = h.dom.window.location.href, area = JSON.stringify(h.props.territory);
+  await lastEvening(h);
+  await h.click('Tagesüberblick öffnen');
+  const old = savedClick(dayWeather(h));
+  await h.click('Tagesüberblick schliessen');
+  assert.equal(mapStamp(h).dataset.mapForecastTime,iso(midnight + 119 * HOUR));
+  await h.click('Wind & Wetter');
+  assert.equal(panel(h).querySelector('select').value,iso(midnight + 119 * HOUR));
+  await h.click('Kartenwetter schliessen');
+  await h.click('Tagesüberblick öffnen');
+  await h.act(() => old());
+  assert.ok(!panel(h));
+  const forecast = dayWeather(h);
+  assert.match(forecast.textContent,/-5 °C · N 18 km\/h.*05\.12\., 00:00/);
+  await press(h,forecast);
+  assert.equal(panel(h).querySelector('select').value,iso(midnight));
+  assert.ok(!h.container.querySelector('[data-revier-day]'));
+  assert.ok(h.dom.window.document.activeElement===panel(h).querySelector('h2'));
+  assert.match(mapButton(h).textContent,/-5°C/);
+  assert.match(mapButton(h).getAttribute('aria-description'),/00:00: -5 Grad, Wind 18 Kilometer pro Stunde aus N/);
+  assert.ok(!firstHour(h));
+  await h.click('Kartenwetter schliessen');
+  assert.ok(!mapStamp(h));
+  assert.ok(h.dom.window.document.activeElement===mapButton(h));
+  assert.equal(h.jobs.length,1);
+  assert.equal(h.created.length+h.navigated.length,0);
+  assert.equal(h.dom.window.location.href,before);
+  assert.equal(JSON.stringify(h.props.territory),area);
+  assert.ok(h.storageCalls.every(([action])=>action==='get'));
+});
+
+test('One tap returns a later forecast to the first available hour in the same panel and follows the clock again', async t => {
+  const h = await openWeather(t);
+  assert.ok(!firstHour(h));
+  await lastEvening(h);
+  await h.click('Wind & Wetter');
+  const current = panel(h), select = current.querySelector('select');
+  const row = current.querySelector('[aria-live="polite"]');
+  Object.defineProperty(row,'offsetTop',{value:128});
+  current.scrollTop = 220;
+  assert.match(firstHour(h).textContent,/Zurück zu 05\.12\., 00:00/);
+  await press(h,firstHour(h));
+  assert.ok(panel(h)===current);
+  assert.ok(!firstHour(h));
+  assert.equal(select.value,iso(midnight));
+  assert.ok(h.dom.window.document.activeElement===row);
+  assert.equal(current.scrollTop,120);
+  assert.match(current.querySelector('[data-revier-precipitation]').textContent,/ 0 mm/);
+  assert.ok(!mapStamp(h));
+  h.setNow(midnight+1);
+  await h.runDue();
+  assert.equal(select.value,iso(midnight+HOUR));
+  assert.ok(!firstHour(h));
+  assert.match(mapButton(h).textContent,/-4°C/);
+  assert.equal(h.jobs.length,1);
+});
+
+test('Retired shortcuts cannot reset another hour, a refreshed forecast or a reopened weather panel', async t => {
+  const h = await openWeather(t);
+  await lastEvening(h);
+  await h.click('Wind & Wetter');
+  const select = panel(h).querySelector('select'), oldTime = savedClick(firstHour(h));
+  const change = value => h.act(() => {
+    select.value=value;
+    select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
+  });
+  await change(iso(midnight+3*HOUR));
+  await h.act(() => oldTime());
+  assert.equal(select.value,iso(midnight+3*HOUR));
+  const firstVisit = savedClick(firstHour(h));
+  await change(iso(midnight+4*HOUR));
+  await change(iso(midnight+3*HOUR));
+  await h.act(() => firstVisit());
+  assert.equal(select.value,iso(midnight+3*HOUR));
+  const oldForecast = savedClick(firstHour(h));
+  await h.click('Prognose laden');
+  await h.respond(h.jobs[1],response(h.jobs[1],2));
+  await h.act(() => oldForecast());
+  assert.equal(select.value,iso(midnight+3*HOUR));
+  const oldPanel = savedClick(firstHour(h));
+  await h.click('Kartenwetter schliessen');
+  await h.click('Wind & Wetter');
+  await h.act(() => oldPanel());
+  assert.equal(panel(h).querySelector('select').value,iso(midnight+3*HOUR));
+  await press(h,firstHour(h));
+  assert.equal(panel(h).querySelector('select').value,iso(midnight));
+  assert.match(mapButton(h).textContent,/-3°C/);
+  assert.equal(h.jobs.length,2);
+});
+
+test('A replaced first hour invalidates the old Today shortcut even when the forecast revision is unchanged', async t => {
+  const h = await openWeather(t, {onDayView: assert.fail});
+  await lastEvening(h);
+  await h.click('Tagesüberblick öffnen');
+  const old = savedClick(dayWeather(h));
+  h.setNow(midnight+1);
+  await h.runDue();
+  assert.match(dayWeather(h).textContent,/-4 °C · O 36 km\/h.*05\.12\., 01:00/);
+  await h.act(() => old());
+  assert.ok(!panel(h));
+  await press(h,dayWeather(h));
+  assert.equal(panel(h).querySelector('select').value,iso(midnight+HOUR));
+  assert.equal(h.jobs.length,1);
+});
+
+test('Without a forecast Today only opens the weather panel, keeping the manual setting and GPS untouched', async t => {
+  const h = await fixture(t, {onDayView: assert.fail}, {canvas:true,stored:new Map([[PREFIX+ACCOUNT,'0']])});
+  await h.click('Nur Grenzen anzeigen');
+  await h.click('Tagesüberblick öffnen');
+  const empty = [...h.container.querySelectorAll('[data-revier-day] button')].find(el=>el.textContent==='Wetter öffnen');
+  await press(h,empty);
+  assert.ok(panel(h));
+  assert.ok(!panel(h).querySelector('select'));
+  assert.ok(!firstHour(h));
+  assert.equal(panel(h).querySelector('input[type=checkbox]').checked,false);
+  assert.equal(h.jobs.length,0);
+  assert.ok(h.storageCalls.every(([action])=>action==='get'));
+});
+
 test('The last evening opens the same map with its model hour, bearing, temperature and focus, without a map fit or request', async t => {
   const h = await openWeather(t), before = h.dom.window.location.href;
   await press(h,dayButton(h,dates[4]));
@@ -191,6 +322,12 @@ test('Map estimates survive reopening with a mark, without turning precipitation
   await h.click('Wind & Wetter');
   assert.equal(panel(h).querySelector('[data-revier-precipitation]'),null);
   assert.match(panel(h).textContent,/08\.12\..*03:00 · geschätzt/);
+  await press(h,firstHour(h));
+  assert.equal(panel(h).querySelector('select').value,iso(midnight));
+  assert.ok(!firstHour(h));
+  assert.match(mapButton(h).textContent,/-5°C/);
+  assert.doesNotMatch(mapButton(h).getAttribute('aria-description'),/geschätzt/);
+  assert.match(panel(h).querySelector('[data-revier-precipitation]').textContent,/ 0 mm/);
   assert.equal(h.jobs.length,2);
 });
 

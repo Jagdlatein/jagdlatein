@@ -76,7 +76,7 @@ function observationDisplayTime(value) {
   catch { return null; }
 }
 const googleConfiguration = getRevierGoogleMapsConfig();
-const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading: 0, orientationKnown: false, rotationSupported: false, map: false, background: null, backgroundTicket: null, backgroundEpoch: 0, permissionDismissed: false, layerPanel: false, infoPanel: false, placeOpen: false, location: null, weatherOpen: false, weatherTime: null, weatherTarget: null, weatherFocus: false, facilities: true, observations: true, others: true, official: true, placing: false, placingIntent: null, measure: null, sketch: null, sketchError: '', selected: null, facilityAction: null, selectedBoundary: null, boundaryTicket: null, boundaryName: null, boundaryError: '', boundaryTap: null, tileError: false, pending: false, placeError: false });
+const emptyState = origin => ({ origin, view: null, cameraIntent: null, heading: 0, orientationKnown: false, rotationSupported: false, map: false, background: null, backgroundTicket: null, backgroundEpoch: 0, permissionDismissed: false, layerPanel: false, infoPanel: false, placeOpen: false, location: null, weatherOpen: false, hourChoice: null, weatherTarget: null, weatherFocus: false, facilities: true, observations: true, others: true, official: true, placing: false, placingIntent: null, measure: null, sketch: null, sketchError: '', selected: null, facilityAction: null, selectedBoundary: null, boundaryTicket: null, boundaryName: null, boundaryError: '', boundaryTap: null, tileError: false, pending: false, placeError: false });
 function Glyph({ name, size = 24 }) {
   const shapes = {
     more: <path strokeWidth="3.6" d="M5 12h.01M12 12h.01M19 12h.01" />,
@@ -472,7 +472,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       clearGesture();
       update(previous => ({
         ...previous, location: result, view: clampRevierMapView({ center: result.point, zoom: 16 }, cameraDimensions), cameraIntent: {}, tileError: false,
-        ...(point ? { weatherTarget: { kind: 'gps', point, measuredAt: result.measuredAt, automaticOnly: true }, weatherTime: null, weatherFocus: false } : {}),
+        ...(point ? { weatherTarget: { kind: 'gps', point, measuredAt: result.measuredAt, automaticOnly: true }, hourChoice: null, weatherFocus: false } : {}),
       }));
     },
   });
@@ -536,7 +536,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   }, [origin, visible.placeOpen, externalPanelOpen]);
   const locationPosition = visible.location ? project(visible.location.point) : null;
   const locationPositionVisible = locationPosition && locationPosition[0] >= 14 && locationPosition[0] <= viewport.width - 14 && locationPosition[1] >= 14 && locationPosition[1] <= viewport.height - 14;
-  const pickedHour = getRevierMapHour(weather.data, visible.weatherTime);
+  // Each explicit choice owns its reset action, including A → B → A in one panel.
+  const pickedHour = getRevierMapHour(weather.data, visible.hourChoice?.time);
   const weatherEntry = pickedHour || weather.data?.entries[0] || null;
   const estimate = weatherEntry?.estimated ? '≈' : '';
   const weatherStamp = weatherEntry && revierWeatherTime(weatherEntry.time, !!pickedHour);
@@ -586,7 +587,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       const point = normalizeRevierWeatherPoint({ lat, lon });
       if (!point) return;
       const weatherTarget = { kind: 'gps', point, measuredAt };
-      update(previous => ({ ...previous, weatherTarget, weatherTime: null, weatherFocus: false }));
+      update(previous => ({ ...previous, weatherTarget, hourChoice: null, weatherFocus: false }));
     },
   });
   function selectWeatherPoint(kind) {
@@ -602,7 +603,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       return;
     }
     const weatherTarget = { kind, point, measuredAt: null };
-    update(previous => ({ ...previous, weatherTarget, weatherTime: null, weatherFocus: false }));
+    update(previous => ({ ...previous, weatherTarget, hourChoice: null, weatherFocus: false }));
   }
   function showHourOnMap(time) {
     const current = weatherRef.current;
@@ -610,12 +611,29 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         current.forecastRevision !== weather.forecastRevision || !getRevierMapHour(current.data, time)) return;
     // Choosing a time changes only the readout. Centre and zoom belong to
     // the separate, explicit "Prognosepunkt ... zeigen" action.
-    update(previous => ({ ...previous, weatherTime: time, weatherOpen: false, weatherFocus: false }));
+    update(previous => ({ ...previous, hourChoice: { time }, weatherOpen: false, weatherFocus: false }));
   }
-  function openWeather() {
+  // The clock can advance the first hour even without a new provider response.
+  function sameFirstHour() {
+    const latest = weatherRef.current;
+    return latest.forecastRevision === weather.forecastRevision &&
+      latest.data?.entries[0]?.time === weather.data?.entries[0]?.time;
+  }
+  function returnToFirstHour() {
+    if (!weatherAction() || !weatherPointEnabled || stateRef.current.pending ||
+        stateRef.current.hourChoice !== visible.hourChoice || !pickedHour || !sameFirstHour()) return false;
+    // Follow the forecast again as hours expire, without pinning a timestamp.
+    update(previous => ({ ...previous, hourChoice: null }));
+    return true;
+  }
+  function openWeather(source) {
     if (selectionPreview) return;
     if (!active() || drawingNow() || stateRef.current.pending || choice.current !== choiceVersion) return;
-    update(previous => ({ ...previous, weatherOpen: true, weatherFocus: false, permissionDismissed: true, layerPanel: false, selected: null, selectedBoundary: null, placing: false }));
+    const fromDay = source === 'day';
+    if (fromDay && (!dayCurrent() || !sameFirstHour())) return;
+    update(previous => ({ ...previous, weatherOpen: true, weatherFocus: false,
+      hourChoice: fromDay ? null : previous.hourChoice,
+      permissionDismissed: true, layerPanel: false, selected: null, selectedBoundary: null, placing: false }));
   }
   useEffect(() => {
     let measuring = true, animation = null;
@@ -1363,14 +1381,14 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </div>
       <RevierDay key={JSON.stringify([accountKey, territory.id])} area={territory} point={weather.areaPoint}
         accountKey={accountKey} start={visible.dayStart} isCurrent={dayCurrent}
-        weatherLabel={weatherLabel} weatherEntry={weather.data?.entries[0] || null} onWeather={openWeather}
+        weatherLabel={weatherLabel} weatherEntry={weather.data?.entries[0] || null} onWeather={() => openWeather('day')}
         onInspect={(item, check) => dayCurrent() && territory.facilities.includes(item) && onInspectFacility?.(item, check)}
         onView={onDayView} onChoose={chooseTrackPoint} onShow={showTrack} onClear={() => {
           if (dayCurrent()) update(previous => ({...previous, dayStart:{section:'tracks'}}));
         }} />
     </aside>}
     {!selectionPreview && <div className={styles.quickTools} role="group" aria-label="Revierinformationen">
-      <button ref={weatherButton} type="button" className={styles.weatherControl} title={`Wind & Wetter · ${weatherDescription}`} aria-label="Wind & Wetter" aria-description={weatherLabel + ' · ' + weatherDescription} aria-expanded={visible.weatherOpen} data-revier-map-weather-control="" data-weather-phase={weather.phase} data-weather-automatic={weather.automatic ? 'true' : 'false'} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={openWeather}>{weatherSymbol ? <WeatherSymbol code={weatherSymbol} size={23}/> : <AppIcon name="wind" size={21} />}<small aria-hidden="true">{weatherEntry ? `${estimate}${formatRevierWeatherNumber(weatherEntry.temperature)}°C` : weather.phase === 'loading' ? '…' : '–'}</small><i className={styles.weatherDot} aria-hidden="true" /></button>
+      <button ref={weatherButton} type="button" className={styles.weatherControl} title={`Wind & Wetter · ${weatherDescription}`} aria-label="Wind & Wetter" aria-description={weatherLabel + ' · ' + weatherDescription} aria-expanded={visible.weatherOpen} data-revier-map-weather-control="" data-weather-phase={weather.phase} data-weather-automatic={weather.automatic ? 'true' : 'false'} disabled={disabled || externalPanelOpen || visible.pending || !!sketch} onClick={() => openWeather('map')}>{weatherSymbol ? <WeatherSymbol code={weatherSymbol} size={23}/> : <AppIcon name="wind" size={21} />}<small aria-hidden="true">{weatherEntry ? `${estimate}${formatRevierWeatherNumber(weatherEntry.temperature)}°C` : weather.phase === 'loading' ? '…' : '–'}</small><i className={styles.weatherDot} aria-hidden="true" /></button>
     </div>}
     {dock && (focused
       ? <button type="button" ref={leaveButton} className={styles.leaveMap} aria-label="Vollbild beenden"
@@ -1409,8 +1427,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       onClose={() => { if (weatherAction()) update(previous => ({ ...previous, weatherOpen: false })); }}
       onLoad={() => { if (weatherAction()) void weather.load(); }}
       onAutomaticChange={event => { if (weatherAction()) weatherRef.current.changeAutomatic(event); }}
-      onMapHour={showHourOnMap}
-      onSelect={time => { if (weatherAction() && weather.forecastRevision && weatherRef.current.forecastRevision === weather.forecastRevision && weatherRef.current.data?.entries.some(entry => entry.time === time)) update(previous => ({ ...previous, weatherTime: time })); }}
+      onMapHour={showHourOnMap} onFirstHour={returnToFirstHour}
+      onSelect={time => { if (weatherAction() && stateRef.current.hourChoice === visible.hourChoice && weather.forecastRevision && weatherRef.current.forecastRevision === weather.forecastRevision && weatherRef.current.data?.entries.some(entry => entry.time === time)) update(previous => ({ ...previous, hourChoice: { time } })); }}
       onFit={() => { if (weatherAction() && weather.forecastRevision && weatherRef.current.forecastRevision === weather.forecastRevision && weatherRef.current.data && weather.point) update(previous => ({ ...previous, weatherOpen: false, weatherFocus: { revision: weather.forecastRevision }, view: clampRevierMapView({ center: [weather.point.lon, weather.point.lat], zoom: Math.max(view.zoom, 12) }, cameraDimensions), cameraIntent: {} })); }}
       onInfo={typeof onInfo === 'function' ? () => { if (weatherAction()) onInfo(); } : undefined}
     />}
