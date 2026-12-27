@@ -32,6 +32,9 @@
 .stands button:active:not(:disabled) { filter:brightness(.92) }
 .actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0 }
 .actions > button { flex:1 1 auto }
+.matches { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; font-size:.94rem }
+.matches + .rows { margin-top:0 }
+.rows:empty { display:none }
 .rows { display:grid; gap:5px; max-height:min(29dvh,250px); overflow:auto; padding:4px; margin:7px -4px 0 }
 .rows button { background:#fafbf7; display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:9px; text-align:left; padding:8px }
 .rows button[aria-pressed=true] { border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); background:var(--leaf) }

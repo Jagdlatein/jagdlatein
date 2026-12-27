@@ -46,7 +46,7 @@ function outline(boundary, project) {
   }).join('') + 'Z')).join('');
 }
 
-function StandMap({ territory, stands, activeId, placing, previewPoint, onSelect, onPlace, isCurrent, disabled, children }) {
+function StandMap({ territory, stands, activeId, rosterScope, placing, previewPoint, onSelect, onPlace, isCurrent, disabled, children }) {
   const frame = useRef(null), gesture = useRef(null), mounted = useRef(false), current = useRef(null);
   const [size, setSize] = useState({ width: 340, height: 300 });
   const [provider, setProvider] = useState(null);
@@ -75,7 +75,7 @@ function StandMap({ territory, stands, activeId, placing, previewPoint, onSelect
   const project = useMemo(() => createRevierMapProjector(view, size), [view, size]);
   const path = useMemo(() => !provider && bounds ? outline(territory.boundary, project) : '', [provider, bounds, territory.boundary, project]);
   const blank = !provider && !bounds && !pins.length && !facilities.length && !preview;
-  const scope = useMemo(() => ({}), [provider, territory, stands, activeId, placing, previewPoint, disabled, size]);
+  const scope = useMemo(() => ({}), [provider, territory, stands, activeId, rosterScope, placing, previewPoint, disabled, size]);
   current.current = scope;
   const live = () => mounted.current && current.current === scope && isCurrent() === true;
   const enabled = () => live() && !disabled;
@@ -159,7 +159,7 @@ function StandMap({ territory, stands, activeId, placing, previewPoint, onSelect
     if (!editing || !preview) return null;
     const point = rotateRevierMapPixel(project(previewPoint), size, heading);
     if (point[0] < 0 || point[0] > size.width || point[1] < 0 || point[1] > size.height - (provider ? 56 : 0)) return null;
-    const currentPin = () => enabled() && !gesture.current && camera.current === cameraScope && (!provider || aligned());
+    const currentPin = () => enabled() && gesture.current?.scope !== scope && camera.current === cameraScope && (!provider || aligned());
     const number = ordinal(active, stands.indexOf(active));
     return <div className={styles.preview}>
       <RevierMapPin point={point} viewport={size} frame={frame} scope={cameraScope} record={active}
@@ -230,7 +230,7 @@ function StandMap({ territory, stands, activeId, placing, previewPoint, onSelect
     place(revierMapViewportToPoint(state.view, size, p));
   }
   function cancel(event) {
-    if (gesture.current?.fingers.has(event.pointerId)) gesture.current = null;
+    if (gesture.current?.scope === scope && gesture.current.fingers.has(event.pointerId)) gesture.current = null;
   }
 
   return <section className={styles.panel} aria-label="Standkarte">

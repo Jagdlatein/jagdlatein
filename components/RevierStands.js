@@ -7,6 +7,13 @@ import styles from "../styles/RevierStands.module.css";
 
 const empty = [];
 const samePoint = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+
+function matchingStands(stands, filter) {
+  const needle = filter.trim().toLocaleLowerCase("de");
+  if (!needle) return stands;
+  return stands.filter(row => [row.name, row.label, String(row.number)].some(text => text.toLocaleLowerCase("de").includes(needle)));
+}
+
 export default function RevierStands({ draft, territory, onChange, standPreview, onPreview, isCurrent, disabled, names, setNames, addNamesRef, confirmPointRef }) {
   const stands = draft.stands || empty;
   const pendingNames = !!names.trim();
@@ -17,7 +24,8 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
   const [filter, setFilter] = useState("");
   const focusAfterAdd = useRef(false), roster = useRef(null);
   const current = useRef(null), live = useRef(false), map = useRef(null);
-  const active = stands.find(row => row.id === selection.id) || stands[0];
+  const rows = matchingStands(stands, filter);
+  const active = rows.find(row => row.id === selection.id);
   const placing = !!active && selection.placing;
   const previewPoint = placing && standPreview?.id === active.id ? standPreview.point : null;
   const occupied = previewPoint && stands.some(row => row !== active && samePoint(row.point, previewPoint));
@@ -25,9 +33,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
   // Follow the full roster, even when the visible list is filtered or renumbered.
   const index = stands.indexOf(active);
   const pending = stands.slice(index + 1).find(row => !row.point) || open.find(row => row !== active);
-  const needle = filter.trim().toLocaleLowerCase("de");
-  const rows = needle ? stands.filter(s => [s.name, s.label, String(s.number)].some(text => text.toLocaleLowerCase("de").includes(needle))) : stands;
-  const origin = useMemo(() => ({}), [draft, selection, disabled, territory, standPreview, names, adding]);
+  const origin = useMemo(() => ({}), [draft, selection, disabled, territory, standPreview, names, adding, filter]);
   current.current = origin;
   const enabled = () => live.current && !disabled && current.current === origin && isCurrent();
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -50,11 +56,23 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
     focusAfterAdd.current = false;
     if (isCurrent()) focusMap();
   }, [stands]);
+  function changeFilter(value) {
+    if (!enabled() || standPreview || value === filter) return;
+    const matches = matchingStands(stands, value);
+    current.current = null;
+    setFilter(value);
+    // A new match must never inherit another person's placement or share action.
+    if (!matches.includes(active)) {
+      setSelection({ id: matches.length === 1 ? matches[0].id : undefined, placing: false });
+      if (!pendingNames) setError("");
+    }
+  }
   function select(id, place = false, scroll = false) {
     const row = stands.find(s => s.id === id);
     if (!enabled() || !row || standPreview) return;
     if (place && row.point) onPreview({ id, point: row.point });
     current.current = null;
+    if (!rows.includes(row)) setFilter("");
     setSelection({ id, placing: place }); setError("");
     if (scroll) focusMap();
   }
@@ -93,7 +111,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
   function changePerson(fields) {
     if (!enabled() || !active) return;
     const next = stands.map(s => s === active ? { ...s, ...fields } : s);
-    if (update(next, active.id, placing, false)) setUndo(null);
+    if (update(next, active.id, placing, false)) { setUndo(null); setFilter(""); }
   }
   function mark(id, point) {
     if (!enabled() || !placing || id !== active.id) return;
@@ -121,7 +139,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
     if (update(undo.stands, undo.id, false, false)) { setUndo(null); setFilter(""); }
   }
   function remove() {
-    if (!enabled()) return;
+    if (!enabled() || !active || standPreview) return;
     const next = stands.filter(row => row !== active);
     if (update(next, next[0]?.id, false)) setFilter("");
   }
@@ -145,24 +163,32 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
             {(stands.length > 0 || pendingNames) && <button type="button" disabled={disabled} onClick={() => { if (enabled()) { setAdding(false); setNames(""); setError(""); } }}>Eingabe abbrechen</button>}
           </div>
         </div>}
-        {stands.length > 6 && <input type="search" value={filter} onChange={event => { if (enabled()) setFilter(event.target.value); }} placeholder="Name, Nummer oder Stand" aria-label="Standliste filtern" />}
-        {stands.length > 0 && <div ref={roster} className={styles.rows} aria-label="Teilnehmende" role="group">
+        {stands.length > 6 && <>
+          <input type="search" value={filter} disabled={disabled || !!standPreview} onChange={event => changeFilter(event.target.value)}
+            placeholder="Name, Nummer oder Stand" aria-label="Standliste filtern" aria-controls="stand-roster" />
+          {filter && <div className={styles.matches}>
+            <span role="status">{rows.length ? `${rows.length} von ${stands.length} Personen` : "Kein passender Eintrag."}</span>
+            <button type="button" className={styles.quiet} disabled={disabled || !!standPreview} onClick={() => changeFilter("")}>Alle anzeigen</button>
+          </div>}
+        </>}
+        {stands.length > 0 && <div id="stand-roster" ref={roster} className={styles.rows} aria-label="Teilnehmende" role="group">
           {rows.map(row => <button type="button" key={row.id} aria-pressed={row === active} disabled={disabled || (!!standPreview && row !== active)} onClick={() => { if (enabled() && row === active && standPreview) focusMap(); else select(row.id, !row.point, true); }}>
             <b>{row.number}</b>
             <span>{row.name || "Name fehlt"}{row.label && <small>{row.label}</small>}</span>
             <small>{row === active && previewPoint ? "Vorschau" : row.point ? "✓ gesetzt" : "offen"}</small>
           </button>)}
-          {!rows.length && <p>Kein passender Eintrag.</p>}
         </div>}
         {!active && undoButton}
         {error && showAdd && !placing && <p role="alert" className={styles.error}>{error}</p>}
       </div>
-      {active && <div className={styles.editor}>
+      {stands.length > 0 && <div className={styles.editor}>
         <div className={styles.current} data-preview={!!previewPoint} ref={map}>
-          <h4 aria-live="polite" aria-atomic="true">Nr. {active.number} · {active.name || "Name fehlt"}</h4>
-          <p aria-live="polite">{previewPoint ? "Nummer ziehen oder neu tippen." : placing ? "Stand auf der Karte antippen." : active.point ? `Markiert · ${revierCoordinateText(active.point)}` : "Noch kein Stand eingetragen"}</p>
+          {active ? <>
+            <h4 aria-live="polite" aria-atomic="true">Nr. {active.number} · {active.name || "Name fehlt"}</h4>
+            <p aria-live="polite">{previewPoint ? "Nummer ziehen oder neu tippen." : placing ? "Stand auf der Karte antippen." : active.point ? `Markiert · ${revierCoordinateText(active.point)}` : "Noch kein Stand eingetragen"}</p>
+          </> : <p role="status">{rows.length ? "Person in der Liste oder auf der Karte auswählen." : "Suche ändern oder eine Nummer auf der Karte antippen."}</p>}
         </div>
-        <RevierStandMap territory={territory} stands={stands} activeId={active.id} placing={placing} previewPoint={previewPoint}
+        <RevierStandMap territory={territory} stands={stands} activeId={active?.id} rosterScope={origin} placing={placing} previewPoint={previewPoint}
           onSelect={id => select(id)} onPlace={mark} isCurrent={isCurrent} disabled={disabled}>
           {occupied && <p role="alert" className={styles.error}>Dieser Punkt ist schon belegt. Wähle einen anderen Stand.</p>}
           {error && (!showAdd || placing) && <p role="alert" className={styles.error}>{error}</p>}
@@ -177,12 +203,12 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
             {territory.facilities.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>}
-        {!placing && <div className={styles.actions}>
+        {active && !placing && <div className={styles.actions}>
           <button type="button" disabled={disabled} onClick={() => select(active.id, true)}>{active.point ? "Verschieben" : "Stand setzen"}</button>
           {pending && <button type="button" className={styles.primary} onClick={() => { if (enabled()) { select(pending.id, true, true); setFilter(""); } }}>Nächster offener Stand</button>}
         </div>}
-        {undoButton}
-        {!standPreview && <details className={styles.edit} key={active.id}>
+        {active && undoButton}
+        {active && !standPreview && <details className={styles.edit} key={active.id}>
           <summary>{active.label || "Bezeichnung und Name bearbeiten"}</summary>
           <label>Name oder Kürzel<input maxLength={60} value={active.name} onChange={event => { if (enabled()) changePerson({ name: event.target.value }); }} /></label>
           <label>Standbezeichnung<input placeholder="z. B. Waldweg" maxLength={60} value={active.label} onChange={event => { if (enabled()) changePerson({ label: event.target.value }); }} /></label>
@@ -191,7 +217,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
             <button type="button" className={styles.remove} onClick={remove}>Person entfernen</button>
           </div>
         </details>}
-        {!placing && !pendingNames && <RevierStandShare draft={draft} territory={territory} active={active} isCurrent={enabled} />}
+        {active && !placing && !pendingNames && <RevierStandShare key={`share:${filter}`} draft={draft} territory={territory} active={active} isCurrent={enabled} />}
       </div>}
     </div>
   </section>;

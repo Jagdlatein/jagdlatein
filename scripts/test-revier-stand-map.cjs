@@ -112,6 +112,35 @@ test('Zwei Finger zoomen ohne einen Punkt zu setzen. Abbruch und Wechsel sperren
   assert.deepEqual(h.placed, []);
 });
 
+for (const changePerson of [true, false]) test(
+  (changePerson ? 'Personenwechsel' : 'Filterwechsel bei gleicher Person') + ' verwirft den alten Kontakt und erlaubt sofort das Ziehen des nächsten Vorschlags',
+  async t => {
+    const h = await fixture(t, { activeId: stands[2].id, placing: true, rosterScope: {} });
+    const next = changePerson ? stands[0] : stands[2];
+    const surface = h.surface();
+    await h.event('down', 120, 140);
+    await h.render(changePerson ? { activeId: next.id } : { rosterScope: {} });
+    assert.equal(h.surface(), surface);
+    // No lostpointercapture, blur or fresh map tap to clear the old contact.
+    await h.event('up', 120, 140);
+    assert.deepEqual(h.placed, []);
+
+    await h.render({ previewPoint: territory.facilities[0].position });
+    assert.equal(h.preview().textContent, String(next.number));
+    const start = pixel(h);
+    await drag(h, 'down');
+    await drag(h, 'move', 18, -12);
+    assert.equal(h.preview().dataset.pinDragging, 'true');
+    assert.deepEqual(h.placed, []);
+    await drag(h, 'up', 18, -12);
+    assert.equal(h.placed.length, 1);
+    assert.equal(h.placed[0].id, next.id);
+    await h.render({ previewPoint: h.placed[0].point });
+    near(pixel(h), [start[0] + 18, start[1] - 12]);
+    assert.deepEqual(h.choices, []);
+  }
+);
+
 test('Leere Gebiete erlauben keinen blinden Entwurf. Die Karte bleibt auch ohne Google-Konfiguration nutzbar', async t => {
   const h = await fixture(t, { placing: true, territory: { ...territory, boundary: null, facilities: [] }, stands: [stands[2]], activeId: 'private-c' }, false);
   assert.ok(!h.button('Satellit'));

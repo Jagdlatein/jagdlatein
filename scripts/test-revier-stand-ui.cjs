@@ -414,6 +414,189 @@ for(const mode of ['term','selection','account','unmount','disabled'])test('A de
   if(mode==='disabled'){await s.render({disabled:false});assert.equal(s.by('Einzel-PDF').disabled,false)}
 });
 
+const searchField='[aria-label="Standliste filtern"]';
+const rosterField='[aria-label="Teilnehmende"]';
+const searchPlan={...plan,stands:[
+  row(2,'Anna',[9.342,47.05]),
+  {...row(7,'Berta',[9.356,47.05]),label:'Nordwald'},
+  {...row(19,'Clara',[9.366,47.04]),label:'Nordhang'},
+  row(24,'Dora'),row(36,'Eva'),row(48,'Fritz'),row(60,'Gabi'),row(71,'Heidi'),
+]};
+const visibleNumbers=s=>[...s.el(rosterField).querySelectorAll('button b')].map(n=>Number(n.textContent));
+const filterBy=(s,text)=>s.set(searchField,text);
+function noRecipient(s) {
+  assert.ok(s.el('svg[role=group]'),'The stand map remains usable');
+  assert.ok(!s.el(rosterField).querySelector('[aria-pressed="true"]'));
+  assert.ok(!s.el('[aria-label="Stände auf der Karte"] [aria-pressed="true"]'));
+  assert.ok(!s.el('#stand-list-title').closest('section').querySelector('details input[maxlength="60"]'));
+  for(const label of ['Person entfernen','Punkt lösen','Verschieben','Stand setzen','Stand bestätigen',
+    'Link erstellen','Link kopieren','Einzel-PDF','PDF speichern','Gesamt-PDF für die Jagdleitung']) assert.ok(!s.by(label),label);
+  assert.ok(!s.el('[aria-label="Persönlicher Standlink"]'));
+}
+
+test('Filtering by name, label or number selects one person without moving a point or starting placement',async t=>{
+  const jobs=[];
+  const s=await setup(t,searchPlan,{
+    '../lib/revier-stand-link':{createStandLink:async (plan,area,standId)=>{jobs.push(['link',standId]);return 'synthetic-only'}},
+    '../lib/revier-stand-pdf':{createStandPdf:async ({standId})=>{jobs.push(['pdf',standId]);return new Blob(['test'])}},
+  });
+  assert.equal(s.active(),2);
+  await filterBy(s,'  bErTa ');
+  assert.deepEqual(visibleNumbers(s),[7]);
+  assert.equal(s.active(),7);
+  assert.equal(s.by('Stand 7 auswählen').getAttribute('aria-pressed'),'true');
+  await s.click('Link erstellen');await s.click('Einzel-PDF');
+  assert.deepEqual(jobs,[['link',searchPlan.stands[1].id],['pdf',searchPlan.stands[1].id]]);
+  await filterBy(s,'Nordhang');assert.equal(s.active(),19);
+  await filterBy(s,'24');assert.equal(s.active(),24);
+  assert.ok(s.by('Stand setzen'));assert.ok(!s.by('Stand bestätigen'));
+  assert.ok(!s.by('Link erstellen'));assert.ok(!s.by('Einzel-PDF'));
+  assert.deepEqual(s.calls,[]);assert.deepEqual(s.copied,[]);assert.deepEqual(s.downloaded,[]);
+  await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0].stands,searchPlan.stands);
+});
+
+test('Ambiguous or empty results hide personal actions, offer inline guidance and retain explicit map and list selection',async t=>{
+  const s=await setup(t,searchPlan);
+  const remove=native(s.by('Person entfernen')).onClick;
+  await filterBy(s,'nord');
+  assert.deepEqual(visibleNumbers(s),[7,19]);
+  noRecipient(s);
+  assert.match(s.el('#stand-list-title').closest('section').textContent,/wähle|antippen|tippe|auswählen/i);
+  await act(async()=>{remove();s.el(rosterField).querySelector('button:nth-child(2)').click()});
+  assert.equal(s.active(),19);
+  await filterBy(s,'nordh');assert.equal(s.active(),19);
+  await filterBy(s,'nord');assert.equal(s.active(),19);
+  await s.click('Stand 2 auswählen');
+  assert.equal(s.active(),2);assert.equal(s.el(searchField).value,'');
+  await filterBy(s,'keine-nummer');
+  assert.deepEqual(visibleNumbers(s),[]);noRecipient(s);
+  assert.match(s.host.textContent,/kein.*(?:passend|Treffer|gefunden)/i);
+  await s.click('Stand 7 auswählen');
+  assert.equal(s.active(),7);assert.equal(s.el(searchField).value,'');
+  await filterBy(s,'kein-treffer');
+  await s.click('Alle anzeigen');
+  assert.equal(s.el(searchField).value,'');
+  assert.deepEqual(visibleNumbers(s),searchPlan.stands.map(row=>row.number));
+  await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0].stands,searchPlan.stands);
+});
+
+for(const release of ['retained','current'])test('A '+release+' pointer release cannot mark the same person after narrowing the search',async t=>{
+  const s=await setup(t,searchPlan);
+  await act(async()=>s.el(rosterField).querySelector('button:nth-child(4)').click());
+  await s.click('Abbrechen');assert.equal(s.active(),24);
+  await s.click('Stand setzen');
+  const svg=s.el('svg[role=group]'), up=native(svg).onPointerUp;
+  await act(async()=>s.pointer('pointerdown',152,116));
+  await filterBy(s,'Dora');
+  assert.equal(s.active(),24);
+  if(release==='retained')await act(async()=>up({pointerId:1,clientX:152,clientY:116,currentTarget:svg}));
+  else await act(async()=>s.pointer('pointerup',152,116));
+  assert.ok(!s.by('Vorschlag Stand 24 verschieben'));
+  assert.equal(s.el(searchField).disabled,false);
+  if(s.by('Stand setzen'))await s.click('Stand setzen');
+  assert.equal(s.by('Stand bestätigen').disabled,true);
+  await act(async()=>s.tap(144,105));
+  assert.ok(s.by('Vorschlag Stand 24 verschieben'));
+  await s.click('Abbrechen');
+  await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0].stands,searchPlan.stands);
+});
+
+test('Name and stand label editing clear the search without reassigning the current person during typing',async t=>{
+  const s=await setup(t,searchPlan);
+  await s.click('Stand 7 auswählen');
+  for(const [filter,index,value] of [['Berta',0,'Bettina'],['Nordwald',1,'Westhang']]){
+    await filterBy(s,filter);
+    const inputs=()=>[...s.el('#stand-list-title').closest('section').querySelectorAll('details input[maxlength="60"]')];
+    const field=inputs()[index];
+    field.closest('details').open=true;field.focus();
+    await act(async()=>native(field).onChange({target:{value:''}}));
+    assert.equal(s.el(searchField).value,'');assert.equal(s.active(),7);
+    assert.ok(inputs()[index]===field && document.activeElement===field,'Input retains focus during edits');
+    await act(async()=>native(field).onChange({target:{value}}));
+    assert.equal(s.active(),7);
+  }
+  await s.click('Plan im Konto speichern');
+  assert.deepEqual(s.saves[0].stands,searchPlan.stands.map(item=>item.number===7?{...item,name:'Bettina',label:'Westhang'}:item));
+});
+
+test('Placement locks filtering during preview. Undo and unfinished names remain usable with no matching recipient',async t=>{
+  const s=await setup(t,searchPlan);
+  await filterBy(s,'Anna');
+  const filter=native(s.el(searchField)).onChange;
+  await s.click('Verschieben');
+  assert.equal(s.el(searchField).disabled,true);
+  await act(async()=>filter({target:{value:'Berta'}}));
+  assert.equal(s.el(searchField).value,'Anna');assert.equal(s.active(),2);
+  assert.ok(s.by('Vorschlag Stand 2 verschieben'));
+  await s.click('Abbrechen');
+  assert.equal(s.el(searchField).disabled,false);
+  await s.click('Person entfernen');
+  await s.click('＋ Personen hinzufügen');
+  const field='[aria-label="Namen oder Kürzel"]';
+  await s.set(field,'Neuer Entwurf');
+  await filterBy(s,'kein-treffer');noRecipient(s);
+  await s.click('↶ Rückgängig');
+  assert.equal(s.el(searchField).value,'');assert.equal(s.active(),2);
+  assert.equal(s.el(field).value,'Neuer Entwurf');assert.equal(s.by('Plan im Konto speichern').disabled,true);
+  await s.click('Eingabe abbrechen');
+  await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0].stands,searchPlan.stands);
+});
+
+for(const kind of ['link','pdf'])test('Prepared and pending '+kind+' output cannot outlive a filter change, including an Anna–Berta–Anna return',async t=>{
+  const jobs=[];
+  function prepare(standId,current){
+    return new Promise(resolve=>jobs.push({standId,current,resolve}));
+  }
+  const s=await setup(t,searchPlan,{
+    '../lib/revier-stand-link':{createStandLink:(_,area,standId)=>prepare(standId)},
+    '../lib/revier-stand-pdf':{createStandPdf:({standId,isCurrent})=>prepare(standId,isCurrent)},
+  });
+  const create=kind==='link'?'Link erstellen':'Einzel-PDF';
+  const deliver=kind==='link'?'Link kopieren':'PDF speichern';
+  const finish=async i=>act(async()=>jobs[i].resolve(kind==='link'?'synthetic-'+i:new Blob(['test'])));
+  const empty=()=>{
+    assert.ok(!s.by(deliver));
+    assert.ok(!s.el('[aria-label="Persönlicher Standlink"]'));
+    assert.doesNotMatch(s.host.textContent,/Wird vorbereitet/);
+    assert.deepEqual(s.downloaded,[]);assert.deepEqual(s.copied,[]);assert.deepEqual(s.calls,[]);
+  };
+  const oldPrepare=native(s.by(create)).onClick;
+  await s.click(create);await finish(0);
+  const oldDeliver=native(s.by(deliver)).onClick;
+  await filterBy(s,'Anna');assert.equal(s.active(),2);
+  empty();
+  await act(async()=>{oldPrepare();oldDeliver()});
+  assert.equal(jobs.length,1);
+  await s.click(create);
+  if(kind==='pdf')assert.equal(jobs[1].current(),true);
+  await filterBy(s,'Berta');assert.equal(s.active(),7);
+  if(kind==='pdf')assert.equal(jobs[1].current(),false);
+  empty();
+  await s.click(create);await finish(2);
+  const bertaDeliver=native(s.by(deliver)).onClick;
+  await filterBy(s,'Anna');assert.equal(s.active(),2);
+  empty();
+  await finish(1);
+  await act(async()=>{oldPrepare();oldDeliver();bertaDeliver()});
+  empty();
+  assert.deepEqual(jobs.map(j=>j.standId),[id(12),id(12),id(17)]);
+  await s.click(create);await finish(3);
+  assert.ok(s.by(deliver));
+  if(kind==='link')assert.equal(s.el('[aria-label="Persönlicher Standlink"]').value,'synthetic-3');
+});
+
+test('A filter edit retires previous copy and edit actions before React commits the next recipient',async t=>{
+  const s=await setup(t,searchPlan,{'../lib/revier-stand-link':{createStandLink:async ()=>'synthetic-only'}});
+  await s.click('Link erstellen');
+  const copy=native(s.by('Link kopieren')).onClick;
+  const remove=native(s.by('Person entfernen')).onClick;
+  const change=native(s.el(searchField)).onChange;
+  await act(async()=>{change({target:{value:'Berta'}});copy();remove()});
+  assert.deepEqual(s.copied,[]);
+  assert.equal(s.active(),7);
+  await s.click('Plan im Konto speichern');assert.deepEqual(s.saves[0].stands,searchPlan.stands);
+});
+
 test('100 consecutive placements: stable scale and centre, selected row revealed and a single explicit save',async t=>{
   const s=await setup(t,{...plan,stands:Array.from({length:100},(_,i)=>row(i+1,'Name '+(i+1)))});
   let pageScrolls=0;
