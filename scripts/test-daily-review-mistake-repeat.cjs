@@ -143,3 +143,181 @@ test('Current catalog/category mismatches refuse repetition and actual unmount b
   h.setPool(metadata);await h.render();const repeat=handler(h.button('Diese Fehler üben'));await h.click('Diese Fehler üben');await h.unmount();assert.equal(h.requests[1].options.signal.aborted,true);
   await h.respond(1);await h.act(repeat);assert.equal(h.requests.length,2);assert.equal(h.records.length,8);assert.equal(h.seeds.length,1);
 });
+
+const overview=()=>document.querySelector('nav[aria-label="Fehlerübersicht"]');
+const articles=()=>[...document.querySelectorAll('[aria-labelledby="review-mistakes-title"] > article')];
+const controls=(root,label)=>[...root.querySelectorAll('button')].filter(button=>button.textContent.trim()===label);
+function monitorJumps(h){
+  const scrolls=[],historyCalls=[];
+  window.HTMLElement.prototype.scrollIntoView=function(options){scrolls.push({node:this,block:options?.block})};
+  for(const key of ['pushState','replaceState']){
+    const original=window.history[key].bind(window.history);
+    window.history[key]=(...args)=>{historyCalls.push(key);return original(...args)};
+  }
+  const snapshot=()=>({
+    url:window.location.href,historyLength:window.history.length,historyCalls:historyCalls.length,route:h.router.asPath,
+    pushes:h.pushes.length,requests:h.requests.length,writes:h.writes.length,records:h.records.length,
+    selections:h.selections(),seeds:h.seeds.length,storage:[...h.values],
+  });
+  async function jump(button,target){
+    assert.ok(button&&target);
+    assert.equal(button.getAttribute('type'),'button');
+    assert.equal(button.disabled,false);
+    assert.ok(target.id);
+    assert.equal(button.getAttribute('aria-controls'),target.id);
+    assert.equal(target.getAttribute('tabindex'),'-1');
+    assert.equal([...document.querySelectorAll('[id]')].filter(el=>el.id===target.id).length,1);
+    const before=snapshot(),n=scrolls.length;
+    const original=target.focus,focusOptions=[];
+    target.focus=function(options){focusOptions.push(options?.preventScroll);return original.call(this,options)};
+    button.focus();
+    try{await h.act(()=>button.click())}finally{delete target.focus}
+    assert.deepEqual(focusOptions,[true],'Focusing the heading does not also scroll the browser');
+    assert.ok(document.activeElement===target,'Keyboard focus reaches the heading');
+    assert.equal(scrolls.length,n+1);
+    assert.ok(scrolls.at(-1).node===target);
+    assert.equal(scrolls.at(-1).block,'start');
+    assert.deepEqual(snapshot(),before);
+  }
+  function keep(){
+    const nav=overview();assert.ok(nav);
+    const buttons=[...nav.querySelectorAll('button'),...articles().flatMap(article=>[...article.querySelectorAll('button')])];
+    assert.ok(buttons.length>=5);
+    return buttons.map(button=>{const callback=handler(button);return()=>callback({target:button,currentTarget:button})});
+  }
+  async function blocked(held){
+    const before=snapshot(),n=scrolls.length,focus=document.activeElement;
+    await h.act(()=>{for(const invoke of held)invoke()});
+    assert.equal(scrolls.length,n);
+    assert.ok(document.activeElement===focus);
+    assert.deepEqual(snapshot(),before);
+  }
+  return{jump,keep,blocked};
+}
+
+for(const count of [0,1])test('No extra index or article controls for '+count+' mistake(s)',async t=>{
+  const h=await fixture(t),ids=await h.respond();
+  assert.ok(!overview());
+  await h.finish(new Set(count?[ids.at(-1)]:[]));
+  assert.equal(articles().length,count);assert.ok(!overview());
+  assert.ok(!h.button('Übersicht')&&!h.button('Nächster Fehler'));
+  if(count)assert.ok(articles()[0].textContent.includes(questions.find(q=>q.id===ids.at(-1)).reading.paragraph));
+  assert.equal(h.requests.length,1);assert.equal(h.writes.length,8);
+});
+
+for(const positions of [[0,3],[0,1,2,3,4,5,6,7]])test('Mistake index preserves original positions, jumps to full readings and returns locally for '+positions.length+' misses',async t=>{
+  const h=await fixture(t),ids=h.ids();
+  const details=ids.map(id=>structuredClone(questions.find(item=>item.id===id)));
+  if(positions.length===8){
+    // Distinct IDs can share the same displayed question. Never use the prompt as a DOM key.
+    details[7].q=details[0].q;
+    details.find(item=>item.category==='wildkunde').href='/kurse/wissen-rehwild-jahreslauf#lesson-test';
+  }
+  await h.respond(0,{body:{questions:[...details].reverse()}});
+  for(const [i,item] of details.entries()){
+    await h.click(item.answers.find(answer=>answer.id===(positions.includes(i)?'b':'a')).text);
+    assert.ok(!overview());
+    await h.click(i===details.length-1?'Runde abschließen':'Nächste Frage');
+  }
+  const nav=overview();assert.ok(nav);
+  assert.equal(document.activeElement.id,'review-question-title');
+  assert.ok(!nav.querySelector('a,details,select,dialog'));
+  const buttons=[...nav.querySelectorAll('button')],rows=articles();
+  assert.equal(buttons.length,positions.length);assert.equal(rows.length,positions.length);
+  const title=document.querySelector('h3#review-mistakes-title');
+  const headings=rows.map(row=>row.querySelector('h4'));
+  const {jump}=monitorJumps(h);
+  const before=rows.map(row=>row.textContent);
+  for(const [i,position] of positions.entries()){
+    const item=details[position],button=buttons[i],article=rows[i];
+    const category=item.href.includes('wissen-rehwild-jahreslauf')?'Rehwild':item.category==='hundewesen'?'Hundewesen':'Wildkunde';
+    for(const text of [button.textContent,button.getAttribute('aria-label'),headings[i].textContent]){
+      assert.ok(text?.includes('Frage '+(position+1)));
+      assert.ok(text.includes(category));
+    }
+    assert.ok(button.getAttribute('aria-label').includes(item.q));
+    assert.ok(headings[i].textContent.includes(item.q));
+    for(const value of [item.explain,item.reading.title,item.reading.paragraph,...item.answers.filter(a=>a.id==='b'||item.correct.includes(a.id)).map(a=>a.text)]){
+      assert.ok(article.textContent.includes(value),value);
+    }
+    assert.ok(!article.querySelector('details'));
+    const back=controls(article,'Übersicht'),next=controls(article,'Nächster Fehler');
+    assert.equal(back.length,1);assert.equal(next.length,i+1===rows.length?0:1);
+    await jump(button,headings[i]);
+    if(next.length)await jump(next[0],headings[i+1]);
+    await jump(back[0],title);
+  }
+  assert.deepEqual(articles().map(row=>row.textContent),before);
+  const sources=document.getElementById('review-content').lastElementChild;
+  assert.equal(sources.tagName,'DETAILS');assert.equal(sources.open,false);
+  assert.deepEqual([...sources.querySelectorAll('h3')].map(el=>el.textContent),positions.map(i=>details[i].q));
+  assert.equal(h.requests.length,1);assert.equal(h.writes.length,8);
+});
+
+test('A pending repeat blocks all old jumps, failure restores fresh jumps, a successful repeat retires them',async t=>{
+  const {h,wrong}=await completed(t),m=monitorJumps(h);
+  const first=m.keep(),texts=articles().map(article=>article.textContent);
+  await h.click('Diese Fehler üben');
+  assert.deepEqual(h.ids(),[...wrong]);
+  await m.blocked(first);
+  const pending=overview()?m.keep():[];
+  if(overview())assert.ok([...overview().parentElement.querySelectorAll('button')].every(button=>button.disabled));
+  await m.blocked(pending);
+  await h.respond(1,{status:503});
+  assert.ok(document.querySelector('[role=alert]'));
+  assert.deepEqual(articles().map(article=>article.textContent),texts);
+  await m.blocked([...first,...pending]);
+  const retry=m.keep();
+  await m.jump(overview().querySelector('button'),articles()[0].querySelector('h4'));
+  await h.click('Diese Fehler üben');await h.respond(2);
+  assert.ok(!overview());
+  await m.blocked([...first,...pending,...retry]);
+  await h.finish(wrong);
+  assert.ok(overview());
+  await m.blocked([...first,...pending,...retry]);
+  await m.jump(overview().querySelectorAll('button')[1],articles()[1].querySelector('h4'));
+  assert.equal(h.requests.length,3);assert.equal(h.records.length,10);assert.equal(h.writes.length,10);
+});
+
+test('Router and browser drift, same-key A–B–A, pending category push and unmount invalidate old section actions',async t=>{
+  const {h}=await completed(t),m=monitorJumps(h);
+  const first=m.keep();
+  h.router.asPath+='#andere-ansicht';
+  await m.blocked(first);
+  await h.route({},'#andere-ansicht');const second=m.keep();
+  window.history.replaceState(null,'','/lernen/fuenf-minuten?kontext=b');
+  await m.blocked(second);
+  await h.route({kontext:'b'});await h.route();
+  await m.blocked([...first,...second]);
+  const current=m.keep();
+  await m.jump(overview().querySelector('button'),articles()[0].querySelector('h4'));
+  await h.click('Wildkunde');
+  await m.blocked(current);
+  await h.act(()=>h.pushes[0].resolve(true));await m.blocked(current);
+  await h.route({kategorie:'wildkunde'});
+  assert.ok(!overview());await m.blocked(current);
+  await h.respond(1);await h.finish(new Set(h.ids().slice(0,2)));
+  const fresh=m.keep();await h.unmount();
+  await m.blocked([...first,...second,...current,...fresh]);
+  assert.equal(h.requests.length,2);assert.equal(h.writes.length,14);
+});
+
+test('If focus changes the page context, the old jump must not scroll the new page',async t=>{
+  const {h}=await completed(t),heading=articles()[0].querySelector('h4');
+  const m=monitorJumps(h),held=m.keep(),content=document.getElementById('review-content');
+  for(const key of ['inert','aria-hidden']){
+    content.setAttribute(key,'true');await m.blocked(held);content.removeAttribute(key);
+  }
+  let scrolls=0;
+  window.HTMLElement.prototype.scrollIntoView=()=>scrolls++;
+  const menu=document.getElementById('review-selection');
+  heading.addEventListener('focus',()=>{content.setAttribute('inert','');menu.focus()},{once:true});
+  await h.act(()=>overview().querySelector('button').click());
+  assert.ok(document.activeElement===menu);assert.equal(scrolls,0);
+  content.removeAttribute('inert');
+  heading.addEventListener('focus',()=>window.history.replaceState(null,'','#changed-before-scroll'),{once:true});
+  await h.act(()=>overview().querySelector('button').click());
+  assert.equal(window.location.hash,'#changed-before-scroll');
+  assert.equal(scrolls,0);
+  assert.equal(h.requests.length,1);assert.equal(h.writes.length,8);
+});

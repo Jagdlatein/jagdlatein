@@ -125,6 +125,19 @@ export default function DailyReview({ pool: suppliedPool, catalog }) {
   </LearningToolLayout>;
 }
 
+function completedMistakes(round) {
+  if (!round?.finished) return [];
+  // Two questions can share a title or topic. Keep the original number throughout.
+  return round.questions.flatMap((item, index) => {
+    const chosen = round.selections[index];
+    if (item.correct.includes(chosen)) return [];
+    const category = learningCategoryDetails.find(entry => entry.slug === item.category)?.title;
+    const topic = quizSubcategory(item, category) || category || item.courseTitle;
+    const number = index + 1;
+    return [{ item, chosen, number, topic, target: `review-mistake-${number}` }];
+  });
+}
+
 function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent, disabled, onMixed }) {
   const [round, setRound] = useState(null);
   const [load, setLoad] = useState({ phase: "loading", message: "", status: 0 });
@@ -142,6 +155,7 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
   }
   const mounted = useRef(false);
   const heading = useRef(null), context = useRef(null), verdict = useRef(null);
+  const review = useRef(null);
   const [notice, setNotice] = useState("");
   const renderedRequest = request.current;
   const canAct = () => mounted.current && isCurrent() && request.current === renderedRequest;
@@ -264,8 +278,19 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
   const answered = !!question && round.selected !== null;
   const questionCategory = learningCategoryDetails.find(item => item.slug === question?.category)?.title;
   const subcategory = quizSubcategory(question, questionCategory);
-  const mistakes = round?.finished ? round.questions.filter((item, index) => !item.correct.includes(round.selections[index])) : [];
-  const sourceQuestions = round?.finished ? mistakes : question && round.selected !== null ? [question] : [];
+  const mistakes = completedMistakes(round);
+  const sourceQuestions = round?.finished ? mistakes.map(step => step.item) : question && round.selected !== null ? [question] : [];
+  const showOverview = mistakes.length > 1;
+  const jumpsDisabled = disabled || load.phase === "repeating";
+  function jumpToMistake(id) {
+    const allowed = () => !jumpsDisabled && showOverview && canAct() && !pendingLoad.current && current.current === round
+      && review.current?.isConnected && !review.current.closest('[inert], [aria-hidden="true"]');
+    if (!allowed()) return;
+    const target = review.current.querySelector(`#${id}`);
+    if (!target?.isConnected) return;
+    target.focus({ preventScroll: true });
+    if (allowed() && target.ownerDocument.activeElement === target) target.scrollIntoView?.({ block: "start" });
+  }
   return <>
     {load.phase === "cleared" ? <section className={styles.panel}>
       <h2 id="review-question-title" tabIndex={-1} ref={heading}>Die vorherige Runde wurde geschlossen</h2>
@@ -279,14 +304,26 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
         {mistakes.length > 0 && <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={repeatMistakes}>Diese Fehler üben</button>}
         <button type="button" className={mistakes.length ? styles.secondary : styles.primary} disabled={disabled || load.phase === "repeating"} onClick={() => { if (!pendingLoad.current && current.current === round && round.finished) void start(); }}>Neue kurze Runde</button>
       </div>
-      {mistakes.length > 0 ? <section aria-labelledby="review-mistakes-title"><h3 id="review-mistakes-title">Fehler nachlesen</h3>
-        {mistakes.map(item => {
-          const chosen = round.selections[round.questions.indexOf(item)];
+      {mistakes.length > 0 ? <section ref={review} aria-labelledby="review-mistakes-title">
+        <h3 id="review-mistakes-title" className={styles.mistakeTarget} tabIndex={showOverview ? -1 : undefined}>Fehler nachlesen</h3>
+        {showOverview && <nav aria-label="Fehlerübersicht" className={styles.mistakeIndex}>
+          {mistakes.map(({ item, number, topic, target }) => <button type="button" key={item.id}
+            aria-controls={target} aria-label={`Frage ${number} · ${topic} · ${item.q}`} title={item.q}
+            disabled={jumpsDisabled} onClick={() => jumpToMistake(target)}>
+            <span><AppIcon name={item.category} size={19} />Frage {number}</span>
+            <strong>{topic}</strong>
+          </button>)}
+        </nav>}
+        {mistakes.map(({ item, chosen, number, topic, target }, position) => {
+          const next = mistakes[position + 1];
           const correctAnswers = item.answers.filter(answer => item.correct.includes(answer.id));
           const cards = !disabled && load.phase !== "repeating" && reviewCardHref(item);
           const cardLabel = cards && (item.cardCount === 1 ? "1 Lernkarte" : `${item.cardCount} Lernkarten`);
           return <article key={item.id} className={styles.reviewReading}>
-            <h4>{item.q}</h4>
+            <h4 id={target} className={styles.mistakeTarget} tabIndex={showOverview ? -1 : undefined}>
+              {showOverview && <span>Frage {number} · {topic}</span>}
+              {item.q}
+            </h4>
             <p><strong>Deine Antwort:</strong> {item.answers.find(answer => answer.id === chosen)?.text}</p>
             <p><strong>{correctAnswers.length === 1 ? "Richtige Antwort:" : "Richtige Antworten:"}</strong> {correctAnswers.map(answer => answer.text).join(" · ")}</p>
             <p>{item.explain}</p>
@@ -296,6 +333,16 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
             </Link>}
             {item.reading && <section aria-labelledby={`finished-reading-${item.id}`}><h4 id={`finished-reading-${item.id}`}>Wissen dazu</h4>{renderReviewReading(item.reading)}</section>}
             <Link href={item.href}>In „{item.courseTitle}“ weiterlesen</Link>
+            {showOverview && <div className={styles.mistakeSteps}>
+              <button type="button" disabled={jumpsDisabled} aria-controls="review-mistakes-title"
+                onClick={() => jumpToMistake("review-mistakes-title")}>
+                <AppIcon name="arrow-right" size={18} style={{ transform: "rotate(-90deg)" }} />Übersicht
+              </button>
+              {next && <button type="button" disabled={jumpsDisabled} aria-controls={next.target}
+                onClick={() => jumpToMistake(next.target)}>
+                Nächster Fehler<AppIcon name="arrow-right" size={18} />
+              </button>}
+            </div>}
           </article>;
         })}
       </section> : <p>Alle Antworten dieser Runde sind richtig.</p>}

@@ -29,6 +29,27 @@
 .reviewCards { display: inline-flex; max-width: 100%; min-height: 46px; align-items: center; gap: 9px; padding: 9px 14px; border-radius: 12px; border: 1px solid #b6cfbf; color: #194c3f; background: #eef5ed; text-decoration: none; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .reviewCards:hover, .reviewCards:active { background: #d7e9de; }
 .reviewCards:focus-visible { outline: 3px solid #796021; outline-offset: 2px; }
+.mistakeIndex {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.5rem, 23%)), 1fr));
+}
+.mistakeIndex button, .mistakeSteps button {
+  min-width: 0; min-height: 46px; padding: 8px 10px; border: 1px solid #b6cfbf;
+  border-radius: 12px; color: #194c3f; background: #eef5ed; line-height: 1.35;
+  font-size: 16px; overflow-wrap: anywhere;
+}
+.mistakeIndex button { text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.mistakeIndex button span, .mistakeSteps button { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.mistakeIndex button span { font-size: 14px; color: #455f52; }
+.mistakeIndex svg, .mistakeSteps svg { flex-shrink: 0; }
+.mistakeTarget { scroll-margin-block-start: 16px; }
+.mistakeTarget:focus-visible { outline: 3px solid #355746; outline-offset: 4px; border-radius: 4px; }
+.reviewReading h4.mistakeTarget { margin-top: 0; line-height: 1.45; }
+.mistakeTarget span { display: block; color: #796021; font-size: 15px; margin-bottom: 5px; }
+.mistakeSteps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.mistakeSteps button { justify-content: center; background: #fffdf7; }
+.mistakeIndex button:hover:enabled, .mistakeSteps button:hover:enabled { background: #d7e9de; }
+.mistakeIndex button:disabled, .mistakeSteps button:disabled { opacity: .6; }
 .header h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 16px; overflow-wrap: anywhere; }
 .header h1:focus { outline: 2px solid #b5c4b3; outline-offset: 5px; border-radius: 4px; }
 .header > p:last-of-type { max-width: 860px; font-size: 18px; line-height: 1.7; margin: 0; color: #65563b; }
