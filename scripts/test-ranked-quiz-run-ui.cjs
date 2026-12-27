@@ -92,6 +92,7 @@ function setup() {
     if (id.endsWith('/AppIcon')) return { __esModule: true, default: () => null };
     if (id.endsWith('/QuizRevierduellLink')) return createLoader()('components/QuizRevierduellLink.js');
     if (id.endsWith('/TopicPracticeLinks')) return createLoader()('components/TopicPracticeLinks.js');
+    if (id.endsWith('/RankedQuizReview')) return createLoader()('components/RankedQuizReview.js');
     if (id.endsWith('.module.css')) return { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
     if (id.endsWith('/daily-review')) return { recordReviewAnswer() {} };
     if (id.endsWith('/quiz-feedback-learning-link')) return createLoader()('lib/quiz-feedback-learning-link.js');

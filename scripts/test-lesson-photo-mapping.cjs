@@ -7,7 +7,6 @@ const ceca = require('./helpers/avian-ceca-addition-oct29.cjs');
 const nictitating = require('./helpers/avian-nictitating-addition-nov01.cjs');
 const coot = require('./helpers/coot-swimming-lobes-addition-nov01.cjs');
 const sharp = local('sharp'), swc = local('next/dist/build/swc');
-const revision = '7722b8d0a918bce26e51f7984d3dd877709ab60f';
 const load = createLoader(), project = load('lib/lesson-photos-server.js').getCourseLessonPhotos;
 const curriculum = load('lib/learning-curriculum.js');
 const { learningModules, getLearningModule } = curriculum;
@@ -60,7 +59,7 @@ function formerCourse(course) {
   return coot.stripCootSwimmingLobesAddition(nictitating.stripAvianNictitatingAddition(ceca.stripAvianCecaAddition(course)));
 }
 
-function historicalLoader() {
+function historicalLoader(revision) {
   const cache = new Map();
   function oldLoad(relative) {
     const filename = path.resolve(root, relative), gitPath = path.relative(root, filename).replaceAll('\\', '/');
@@ -78,7 +77,11 @@ function historicalLoader() {
   }
   return oldLoad;
 }
-const old = historicalLoader();
+// Pin both the original three-appendix milestone and the later published
+// inventory. Never derive the expected snapshot from HEAD or the working tree.
+const old = historicalLoader('7722b8d0a918bce26e51f7984d3dd877709ab60f');
+const illustrated = historicalLoader('7d6c08ac718127ae10c14edb87ed93a78e526e7d');
+const published = historicalLoader('2f30e75aca872bcc8e7d8aa6fd0e4205bda90dc4');
 
 test('Exactly sixteen real courses, twenty exact lessons and twenty-five approved photographs receive audited paragraph placements', () => {
   assert.equal(Object.keys(expected).length, 16);
@@ -101,14 +104,20 @@ test('Exactly sixteen real courses, twenty exact lessons and twenty-five approve
   assert.equal(new Set(photos.map(photo => photo.src)).size, 25);
 });
 
-test('The complete876-lesson inventory contains no image on any unapproved lesson or paragraph, including Nickhaut', () => {
+function assertInventory(maps, lessonCount, withoutPhotos) {
   let lessons = 0, unillustrated = 0;
-  for (const [module, map] of allMaps) for (const lesson of module.lessons) {
+  for (const [module, map] of maps) for (const lesson of module.lessons) {
     lessons++;
     if (!expected[module.id]?.[lesson.id]) { unillustrated++; assert.equal(Object.hasOwn(map, lesson.id), false); }
     for (const photo of map[lesson.id] || []) assert.equal(photo.afterParagraph,paragraphFor(photo));
   }
-  assert.equal(lessons, 876); assert.equal(unillustrated, 856);
+  assert.equal(lessons, lessonCount); assert.equal(unillustrated, withoutPhotos);
+}
+
+test('Both the 876- and 912-lesson inventories exclude photographs from unapproved paragraphs and lessons including Nickhaut', () => {
+  const original = illustrated('lib/learning-curriculum.js').learningModules;
+  assertInventory(original.map(module => [module, project(module)]), 876, 856);
+  assertInventory(allMaps, 912, 892);
   const nickhaut = getLearningModule(nictitating.courseId);
   assert.ok(nickhaut.lessons.some(lesson => lesson.id === nictitating.lessonId));
   assert.equal(Object.hasOwn(project(nickhaut), nictitating.lessonId), false, 'The new Nickhaut explanation has no approved illustrative photograph');
@@ -176,18 +185,44 @@ test('Projection does not mutate any raw course or shared photo object and calle
   assert.equal(JSON.stringify(learningModules), beforeCourses); assert.equal(JSON.stringify(sources), beforePhotos);
 });
 
-test('All old courses, lessons, rotated question fields and review dates equal7722b8d beyond the exact ceca, Nickhaut and foot appendices', () => {
+test('The illustrated release retains 7722b8d beyond the three exact appendices and all current course and question fields match publication', () => {
   const baseline = old('lib/learning-curriculum.js');
-  assert.deepEqual(curriculum.learningCounts, { modules: 198, lessons: 876, questions: 2750 });
-  assert.deepEqual(learningModules.map(formerCourse), baseline.learningModules);
-  assert.deepEqual(curriculum.learningQuestions.filter(question => !newQuestions.has(question.id)), baseline.learningQuestions);
+  const milestone = illustrated('lib/learning-curriculum.js');
+  assert.deepEqual(milestone.learningCounts, { modules: 198, lessons: 876, questions: 2750 });
+  assert.deepEqual(milestone.learningModules.map(formerCourse), baseline.learningModules);
+  assert.deepEqual(milestone.learningQuestions.filter(question => !newQuestions.has(question.id)), baseline.learningQuestions);
+  const release = published('lib/learning-curriculum.js');
+  assert.deepEqual(curriculum.learningCounts, { modules: 198, lessons: 912, questions: 2801 });
+  assert.deepEqual(learningModules, release.learningModules);
+  assert.deepEqual(curriculum.learningQuestions, release.learningQuestions);
+  const retained = new Set(milestone.learningQuestions.map(question => question.id));
+  assert.deepEqual(curriculum.learningQuestions.filter(question => retained.has(question.id)), milestone.learningQuestions);
 });
 
-test('All1755 existing cards including the116 starter objects retain full fields/order and no photo metadata enters the ranked question bank', () => {
-  const cards = load('lib/learning-flashcards.js').getFlashcards(), before = old('lib/learning-flashcards.js').getFlashcards();
-  assert.equal(before.length, 1755); assert.equal(cards.length, 1758); const oldIds=new Set(before.map(card=>card.id));assert.deepEqual(cards.filter(card=>oldIds.has(card.id)), before); assert.deepEqual(cards.slice(0, 116), before.slice(0, 116));
-  assert.deepEqual(cards.filter(card => !oldIds.has(card.id)).map(card => card.id).sort(), [...newQuestions].map(id => `flash-${id}`).sort());
-  assert.deepEqual(load('data/questions-full.js').QUESTIONS.filter(question => !newQuestions.has(question.id)), old('data/questions-full.js').QUESTIONS);
+test('All 1755 original cards, the three appendices, the 116 starters and the full published deck retain complete fields and order', () => {
+  const before = old('lib/learning-flashcards.js').getFlashcards();
+  const first = illustrated('lib/learning-flashcards.js').getFlashcards();
+  const cards = load('lib/learning-flashcards.js').getFlashcards();
+  assert.equal(before.length, 1755);
+  assert.equal(first.length, 1758);
+  assert.equal(cards.length, 1809);
+  const oldIds = new Set(before.map(card => card.id));
+  const firstIds = new Set(first.map(card => card.id));
+  assert.deepEqual(first.filter(card => oldIds.has(card.id)), before);
+  assert.deepEqual(first.slice(0, 116), before.slice(0, 116));
+  assert.deepEqual(first.filter(card => !oldIds.has(card.id)).map(card => card.id).sort(), [...newQuestions].map(id => `flash-${id}`).sort());
+  assert.deepEqual(cards.filter(card => firstIds.has(card.id)), first);
+  assert.deepEqual(cards.slice(0, 116), before.slice(0, 116));
+  assert.deepEqual(cards, published('lib/learning-flashcards.js').getFlashcards());
+});
+
+test('The ranked bank retains all original questions without photo metadata and never reveals the solution while asking', () => {
+  const first = illustrated('data/questions-full.js').QUESTIONS;
+  const bank = load('data/questions-full.js').QUESTIONS;
+  assert.deepEqual(first.filter(question => !newQuestions.has(question.id)), old('data/questions-full.js').QUESTIONS);
+  const firstIds = new Set(first.map(question => question.id));
+  assert.deepEqual(bank.filter(question => firstIds.has(question.id)), first);
+  assert.deepEqual(bank, published('data/questions-full.js').QUESTIONS);
   const question = curriculum.learningQuestions.find(question => question.learningCategory === 'Wildkunde');
   const state = { phase: 'asking', index: 0, questions: [question], roundId: 'synthetic', country: 'CH', topic: 'Wildkunde', points: 0, correctAnswers: 0, timedOutAnswers: 0, serverNow: 1000, deadlineAt: 2000 };
   const live = load('lib/ranked-quiz-server.js').publicRound(state);
@@ -196,13 +231,24 @@ test('All1755 existing cards including the116 starter objects retain full fields
   for (const file of ['lib/learning-flashcards.js', 'components/LearningFlashcards.js', 'lib/ranked-quiz-server.js', 'app/quiz-app/run/page.jsx']) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /lesson-photos-server|LessonPhotos|lessonPhotos/);
 });
 
-test('All 198 real SSG routes retain the seven original props and add only their own photo map and shorter question titles', () => {
+test('All 198 SSG routes retain the seven original props at the photo milestone and match the published course, card and title updates', () => {
   const page = load('pages/kurse/[slug].js'), baseline = old('pages/kurse/[slug].js');
+  const first = illustrated('pages/kurse/[slug].js'), release = published('pages/kurse/[slug].js');
   assert.deepEqual(page.getStaticPaths(), baseline.getStaticPaths());
+  assert.deepEqual(page.getStaticPaths(), first.getStaticPaths());
+  assert.deepEqual(page.getStaticPaths(), release.getStaticPaths());
   for (const module of learningModules) {
-    const result = page.getStaticProps({ params: { slug: module.id } }), previous = baseline.getStaticProps({ params: { slug: module.id } });
+    const route = { params: { slug: module.id } };
+    const result = page.getStaticProps(route), previous = baseline.getStaticProps(route);
+    const milestone = first.getStaticProps(route);
+    assert.deepEqual(result, release.getStaticProps(route), module.id);
     assert.deepEqual(Object.keys(result.props), ['module', 'questionTitles', 'flashcards', 'wildlifeLinks', 'miniCourseLinks', 'glossaryLinks', 'oralExamLinks', 'practiceLinks', 'lessonPhotos']);
-    const { lessonPhotos, questionTitles, ...oldProps } = result.props;
+    const { lessonPhotos, questionTitles, module: currentCourse, flashcards, ...links } = result.props;
+    const { lessonPhotos: originalPhotos, ...oldProps } = milestone.props;
+    assert.deepEqual(currentCourse, module, module.id);
+    assert.deepEqual(lessonPhotos, originalPhotos, module.id);
+    for (const [name, value] of Object.entries(links)) assert.deepEqual(value, oldProps[name], name + ': ' + module.id);
+    for (const [id, count] of Object.entries(oldProps.flashcards.lessons)) assert.equal(flashcards.lessons[id], count, module.id + '/' + id);
     for (const [id, text] of Object.entries(questionTitles)) {
       assert.ok(module.questions.some(question => question.id === id));
       assert.equal(typeof text, 'string');

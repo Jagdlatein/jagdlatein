@@ -55,6 +55,9 @@ async function fixture(t, query = 'topic=Jagdpraxis') {
     if (id === 'next/link') return wrap(({ href, children }) => React.createElement('a', { href }, children));
     if (id.endsWith('/AppIcon')) return wrap(() => null);
     if (id.endsWith('/TopicPracticeLinks')) return createLoader()('components/TopicPracticeLinks.js');
+    if (id.endsWith('/RankedQuizReview')) return createLoader({
+      'next/link': ({ href, children }) => React.createElement('a', { href }, children),
+    })('components/RankedQuizReview.js');
     if (id.endsWith('/QuizRevierduellLink')) return createLoader({
       'next/link': ({ href, children }) => React.createElement('a', { href }, children),
     })('components/QuizRevierduellLink.js');

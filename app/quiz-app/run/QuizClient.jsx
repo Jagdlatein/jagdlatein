@@ -6,6 +6,7 @@ import Link from "next/link";
 import AppIcon from "../../../components/AppIcon";
 import QuizRevierduellLink from "../../../components/QuizRevierduellLink";
 import TopicPracticeLinks from "../../../components/TopicPracticeLinks";
+import RankedQuizReview, { canReviewQuiz, newQuizReview, renderQuizExercise, renderQuizFeedback } from "../../../components/RankedQuizReview";
 import styles from "../../../styles/RankedQuiz.module.css";
 import { isCountryQuizTopic, quizCategoryLabel, quizLearningUrl } from "../../../lib/quiz-learning-scope";
 import { recordReviewAnswer } from "../../../lib/daily-review";
@@ -61,6 +62,8 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
   if (selectionIdentity.current.key !== selectionKey) selectionIdentity.current = { key: selectionKey };
   const selection = selectionIdentity.current;
   const [roundState, setRoundState] = useState(null);
+  const [practice, setPractice] = useState(null);
+  const activePractice = useRef(null);
   // A new URL/profile context must not display the old jurisdiction's question
   // during the render before its effect has cancelled and restarted the request.
   const round = roundState?.selection === selection ? roundState.value : null;
@@ -151,6 +154,8 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
     pending.current?.controller?.abort();
     pending.current = null;
     currentRound.current = null;
+    activePractice.current = null;
+    setPractice(null);
     setRoundState(null);
     setSelected(null);
     setError(null);
@@ -253,10 +258,24 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
     void execute(operation);
   }
   function restart() {
-    if (!live() || pending.current?.running) return;
+    if (!live() || pending.current?.running || activePractice.current || currentRound.current !== round) return;
+    currentRound.current = null;
+    setRoundState(null);
     forgetRound();
     startRequest.current = { key: storageKey, id: null };
     setReloadKey(value => value + 1);
+  }
+
+  function startPractice() {
+    if (!live() || currentRound.current !== round || activePractice.current || !canReviewQuiz(round)) return;
+    const session = { round, initial: newQuizReview(round.review) };
+    activePractice.current = session;
+    setPractice(session);
+  }
+  function finishPractice() {
+    if (!live() || currentRound.current !== round || activePractice.current !== practice) return;
+    activePractice.current = null;
+    setPractice(null);
   }
 
   useEffect(() => {
@@ -275,10 +294,11 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
 
   useEffect(() => {
     if (!round) return;
+    if (practice?.round === round) { focusedQuestion.current = "practice"; return; }
     const key = `${round.roundId}:${round.phase === "complete" ? "complete" : round.question?.id}`;
     if (focusedQuestion.current && focusedQuestion.current !== key) questionHeading.current?.focus();
     focusedQuestion.current = key;
-  }, [round?.roundId, round?.question?.id, round?.phase]);
+  }, [round?.roundId, round?.question?.id, round?.phase, practice]);
 
   function errorNotice() {
     if (!error) return null;
@@ -317,6 +337,9 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
   const scope = countryTopic
     ? `${{ DE: "Deutschland", AT: "Österreich", CH: "Schweiz" }[country]} · ${topic === "Jagdrecht" ? "Recht" : topic}`
     : topic === "Alle" ? "Alle Kategorien ohne Jagdrecht" : topic;
+  if (round.phase === "complete" && practice?.round === round) {
+    return <RankedQuizReview key={round.roundId} initial={practice.initial} scope={scope} topic={topic} onDone={finishPractice} />;
+  }
   if (round.phase === "complete") return <main className={styles.main}><div className={styles.wrap}>
     <section className={styles.card} aria-labelledby="ranked-result-title">
       <h1 id="ranked-result-title" tabIndex={-1} ref={questionHeading}><AppIcon name="trophy" size={36} />Quiz abgeschlossen</h1>
@@ -324,6 +347,12 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
       <p className={styles.resultPoints}>{round.points} <span>Punkte</span></p>
       <p>{round.correctAnswers} von {round.total} Fragen richtig</p>
       {round.timedOutAnswers > 0 && <p className={styles.note}>Zeit abgelaufen bei {round.timedOutAnswers} {round.timedOutAnswers === 1 ? "Frage" : "Fragen"}</p>}
+      {canReviewQuiz(round) && <div className={styles.reviewStart}>
+        <button type="button" onClick={startPractice} className={styles.primary} aria-describedby="quiz-review-note">
+          <AppIcon name="refresh" size={20} />Fehler üben ({round.review.length})
+        </button>
+        <span id="quiz-review-note" className={styles.note}>Ohne Zeitdruck und ohne Einfluss auf die Rangliste.</span>
+      </div>}
       {!countryTopic && <TopicPracticeLinks from="quiz" entry={practiceTopics.find(item => item.topic === round.topic)} />}
       <p><Link href={setupUrl}>Thema wählen</Link></p>
       {savedNotice()}
@@ -334,9 +363,7 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
 
   const question = round.question;
   const category = quizCategoryLabel(question.category) || quizCategoryLabel(round.topic);
-  const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
   const feedback = round.phase === "feedback" ? round.feedback : null;
-  const learningHref = quizFeedbackLearningHref(feedback?.learningHref);
   const last = round.index === round.total - 1;
   const locked = round.phase !== "asking" || !!busy || !!error || !!pending.current;
   return <main className={styles.main}><div className={styles.wrap}>
@@ -350,33 +377,14 @@ export default function QuizClient({ practiceTopics = [] } = {}) {
       <span className={seconds <= 5 && round.phase === "asking" ? styles.timeLow : styles.time} role="timer" aria-live="off">{round.phase === "feedback" ? "Antwort ausgewertet" : `${seconds} Sekunden`}</span>
     </div>
     <p className={styles.score}>{round.points} Punkte · {username}</p>
-    <section className={styles.exercise} aria-labelledby="ranked-question-title">
-      <h2 id="ranked-question-title" tabIndex={-1} ref={questionHeading}>
-        {category && <span className={styles.category} data-quiz-category="">
-          {subcategory ? <>{category} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${category}`}
-        </span>}
-        {question.q}
-      </h2>
-      <div className={styles.answers} role="group" aria-label="Eine Antwort wählen">{question.answers.map(option => <button type="button" disabled={locked} key={option.id} onClick={() => answer(option.id, round)} className={`${styles.answer}${feedback?.correctAnswerIds.includes(option.id) ? ` ${styles.correct}` : feedback && selected === option.id ? ` ${styles.wrong}` : selected === option.id ? ` ${styles.selected}` : ""}`}>{option.text}{feedback?.correctAnswerIds.includes(option.id) && <span>Richtige Antwort</span>}{feedback && selected === option.id && !feedback.correctAnswerIds.includes(option.id) && <span>Deine Antwort</span>}</button>)}</div>
-    </section>
+    {renderQuizExercise({ question, category, feedback, selected, locked, heading: questionHeading,
+      choose: id => answer(id, round) })}
     {busy === "answer" && <p role="status">Deine Antwort wird geprüft …</p>}
-    {feedback && <section role="status" aria-live="polite" className={styles.feedback}>
-      <strong>{feedback.timedOut ? "Zeit abgelaufen." : feedback.correct ? "Richtig!" : "Leider falsch."}</strong>
-      <p className={styles.announced}><b>Richtige Antwort:</b>{" "}{question.answers.filter(option => feedback.correctAnswerIds.includes(option.id)).map(option => option.text).join("; ")}</p>
-      {feedback.explain && <p style={{ margin: "8px 0" }}>{feedback.explain}</p>}
-      {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
-      {!feedback.source && learningHref
-        ? <p><Link href={learningHref}>{learningHref.includes("#lesson-") ? "Passende Lektion nachlesen" : "Lerneinheit und zugehörige Quellen öffnen"}</Link></p>
-        : <p><Link href="/lernen">Im Lernwissen nachlesen</Link></p>}
+    {renderQuizFeedback(question, feedback, <>
       <button type="button" disabled={!!busy || !!error} onClick={() => next(round)} className={styles.primary}>{last ? "Ergebnis anzeigen" : "Weiter"}</button>
       <p className={styles.note}>{busy === "next" || busy === "sync" ? "Quizrunde wird geladen …" :
         last ? "Lies in Ruhe nach. Das war die letzte Frage." : "Lies in Ruhe nach. Erst mit «Weiter» läuft die Zeit wieder."}</p>
-      {feedback.source?.startsWith("https://") && <details key={question.id} className={styles.sources}>
-        <summary>Quelle zur Frage</summary>
-        <a href={feedback.source} target="_blank" rel="noopener noreferrer">{feedback.sourceTitle || "Quelle nachlesen"} (neuer Tab)</a>
-        {/^\d{4}-\d{2}-\d{2}$/.test(feedback.sourceCheckedAt || "") && <p className={styles.note}>Quellenabgleich: {feedback.sourceCheckedAt.split("-").reverse().join(".")}</p>}
-      </details>}
-    </section>}
+    </>)}
     {errorNotice()}
     {savedNotice()}
   </div></main>;
