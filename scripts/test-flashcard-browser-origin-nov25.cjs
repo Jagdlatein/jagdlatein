@@ -64,6 +64,97 @@ async function fixture(href = base, extraProps = {}) {
 const target = '/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-hund';
 const blind = s => assert.deepEqual(s.answer(), { hidden: true, text: '' });
 
+test('An interrupted single lesson repeats via one tap, without rating twice or opening another page', async () => {
+  const path = '/lernen/lernkarten?kurs=isolierter-kurs&lektion=audit-reh&ref=uebung#lernkarten-frage';
+  const s = await fixture(path, { cards: [cards[0]], selection: { courseId: 'isolierter-kurs', lessonId: 'audit-reh' } });
+  try {
+    const before = s.writes.length;
+    blind(s);
+    await s.chooseAnswer();
+    await s.click('Noch üben');
+    await s.reject(0);
+    const saved = s.writes.at(-1);
+    assert.equal(s.writes.length, before + 1);
+    assert.equal(saved.value.cards['audit-reh'].rating, 'again');
+    assert.match(s.answer().text, /Reh: isolierte Erklärung/);
+    const retry = s.button('Karte wiederholen');
+    assert.deepEqual([...s.host.querySelectorAll('article button:enabled')], [retry]);
+    const held = nativeHandler(retry, 'onClick');
+    await React.act(async () => { retry.click(); held(); await tick(); });
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.calls[1].href, path.replace('#', '&karte=audit-reh#'));
+    await s.accept(1);
+    assert.equal(s.answer().hidden, false);
+    assert.equal(s.host.querySelectorAll('article button:enabled').length, 0);
+    await s.commit(1);
+    blind(s);
+    assert.equal(s.host.querySelectorAll('[aria-label="Antwort wählen"] button:enabled').length, 4);
+    await s.chooseAnswer();
+    const repeat = nativeHandler(s.button('Noch einmal ohne Bewertung'), 'onClick');
+    const grade = nativeHandler(s.button('Gewusst'), 'onClick');
+    await React.act(async () => { repeat(); grade(); held(); repeat(); await tick(); });
+    blind(s);
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.writes.length, before + 1);
+    assert.equal(s.writes.at(-1), saved);
+  } finally { await s.cleanup(); }
+});
+
+test('In all-cards mode a local single-card repeat does not promise a later return', async () => {
+  const s = await fixture('/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-hund');
+  try {
+    const writes = s.writes.length;
+    await s.chooseAnswer();
+    await s.click('Gewusst');
+    blind(s);
+    assert.equal(s.host.querySelector('[role="status"]').textContent, 'Als gewusst bewertet.');
+    assert.equal(s.calls.length, 0);
+    assert.equal(s.writes.length, writes + 1);
+  } finally { await s.cleanup(); }
+});
+
+test('A rating from a partial deck cannot send the learner back to the same card after more choices arrive', async () => {
+  const props = { cards: [cards[0]], incomplete: true };
+  const s = await fixture('/lernen/lernkarten?kategorie=wildkunde', props);
+  try {
+    await s.chooseAnswer();
+    const oldRate = nativeHandler(s.button('Noch üben'), 'onClick');
+    const oldRepeat = nativeHandler(s.button('Noch einmal ohne Bewertung'), 'onClick');
+    const writes = s.writes.length;
+    Object.assign(props, { cards, incomplete: false });
+    await s.render();
+    await React.act(async () => { oldRate(); oldRepeat(); await tick(); });
+    assert.equal(s.writes.length, writes);
+    assert.equal(s.calls.length, 0);
+    assert.equal(s.answer().hidden, false);
+    await s.click('Noch üben');
+    await s.complete(0);
+    assert.equal(s.question(), cards[1].question);
+    blind(s);
+    assert.equal(s.writes.length, writes + 1);
+  } finally { await s.cleanup(); }
+});
+
+test('A disabled rating during an unrated repeat stays inactive after failure, even if the same card is retained', async () => {
+  const s = await fixture('/lernen/lernkarten?kategorie=hundewesen');
+  try {
+    const writes = s.writes.length;
+    await s.chooseAnswer();
+    await s.click('Noch einmal ohne Bewertung');
+    assert.equal(s.button('Gewusst').disabled, true);
+    const held = nativeHandler(s.button('Gewusst'), 'onClick');
+    await s.accept(0, false);
+    await React.act(async () => { held(); await tick(); });
+    assert.equal(s.writes.length, writes);
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.answer().hidden, false);
+    await s.click('Noch einmal ohne Bewertung');
+    await s.complete(1);
+    blind(s);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
+
 test('Native topic choices wait for the correct cards, remember the selected topic and retire stale answers on a sibling switch', async () => {
   const load = createLoader();
   const seed = load('lib/flashcard-page-data.js').getFlashcardPageData(null, { withChoices: true });

@@ -53,6 +53,7 @@
 .rating { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 26px; }
 .nextCard { display: block; min-height: 44px; margin: 12px auto 0; padding: 8px 12px; border: 0; background: none; color: #73571a; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .nextCard:disabled { opacity: .65; cursor: default; }
+.retryCard { width: 100%; margin-top: 12px; }
 .sources { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0d2af; font-size: 15px; }
 .sources h3 { margin: 0 0 10px; font-size: 17px; }
 .sources summary { min-height: 48px; padding: 12px 0; font-size: 17px; font-weight: 650; cursor: pointer; }

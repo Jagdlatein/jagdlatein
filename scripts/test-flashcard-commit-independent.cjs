@@ -229,3 +229,172 @@ test('Independent: different object-key order preserves the same card content an
   const fixture = { ...cards[0], image: { src: '/isolated-test-photo.png', width: 100, height: 100, alt: 'Isolierter Bildplatzhalter', author: 'Testautor', creditUrl: 'https://example.invalid/test' }, sources: [{ label: 'Isolierte Testquelle', url: 'https://example.invalid/source' }] };
   const s = ui({ initialProps: { cards: [fixture, cards[1]] } }); try { await s.settle(); answer(s); await s.settle(); const rating = s.button('Gewusst').props.onClick; s.setProps({ cards: [reverseKeys(fixture), reverseKeys(cards[1])] }); await s.settle(); assert.match(text(s.tree), /Erklärung Reh/); const writes = s.writes; rating(); s.render(); await s.settle(); assert.ok(s.writes > writes); assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'known'); } finally { s.cleanup(); }
 });
+
+const singleLessonPath = '/lernen/lernkarten?kurs=test-kurs&lektion=test-lektion';
+const singleLesson = (suffix = '') => ui({
+  href: singleLessonPath + suffix,
+  initialProps: { cards: [cards[0]], selection: { courseId: 'test-kurs', lessonId: 'test-lektion', title: 'Probe' } },
+});
+const repeatUnrated = 'Noch einmal ohne Bewertung';
+const retryRated = 'Karte wiederholen';
+function checkBlindCard(s, card = cards[0]) {
+  assert.equal(question(s), card.question);
+  const group = s.find(node => node.props?.['aria-label'] === 'Antwort wählen');
+  const choices = all(group, node => node.type === 'button');
+  assert.equal(choices.length, 4);
+  assert.ok(choices.every(node => !node.props.disabled && node.props['aria-pressed'] === false));
+  assert.deepEqual(choices.map(node => text(node).trim()).sort(), [...card.choices].sort());
+  assert.doesNotMatch(text(article(s)), /Erklärung|Richtige Antwort|Deine Antwort|Gewusst|Noch üben|Karte wiederholen|Noch einmal ohne Bewertung/);
+}
+function checkRevealedCard(s) {
+  assert.equal(question(s), cards[0].question);
+  assert.match(text(article(s)), /Erklärung Reh/);
+  assert.match(text(article(s)), /Richtige Antwort/);
+  assert.equal(all(article(s), node => node.type === 'button' && node.props['aria-pressed'] === true).length, 1);
+}
+
+for (const [mode, label, rating] of [
+  ['', 'Noch üben', 'again'],
+  ['&modus=alle', 'Gewusst', 'known'],
+  ['&modus=alle', 'Noch üben', 'again'],
+]) for (const failure of ['reject', 'false']) {
+  test(`Independent: a single lesson card retries after ${failure} (${mode || 'pending'}, ${label}) without a second rating`, async () => {
+    const s = singleLesson(mode);
+    try {
+      await s.settle();
+      const oldChoice = answerButton(s).props.onClick, before = s.writes;
+      answer(s); await s.settle();
+      const oldUnrated = s.button(repeatUnrated).props.onClick;
+      const rate = s.button(label).props.onClick;
+      rate(); rate(); s.render(); await s.settle();
+      const destination = singleLessonPath + mode + '&karte=test-reh';
+      assert.deepEqual(s.calls.map(call => [call.kind, call.href]), [['push', destination]]);
+      if (failure === 'reject') await s.reject(0); else await s.accept(0, false);
+      assert.equal(s.router.asPath, singleLessonPath + mode);
+      checkRevealedCard(s);
+      assert.match(text(s.tree), /Die Wiederholung konnte nicht starten\. Versuche es unten noch einmal\./);
+      const saved = s.saved;
+      assert.equal(s.writes, before + 1);
+      assert.equal(JSON.parse(saved).cards['test-reh'].rating, rating);
+      assert.equal(s.button('Gewusst').props.disabled, true);
+      assert.equal(s.button('Noch üben').props.disabled, true);
+      assert.deepEqual(all(article(s), n => n.type === 'button' && !n.props.disabled).map(n => text(n).trim()), [retryRated]);
+      oldUnrated(); rate(); s.render(); await s.settle();
+      assert.equal(s.calls.length, 1, 'A stale ungraded action cannot start a retry after rating');
+      const retry = s.button(retryRated).props.onClick;
+      retry(); retry(); s.render(); await s.settle();
+      assert.deepEqual(s.calls.map(call => [call.kind, call.href]), [['push', destination], ['push', destination]]);
+      await s.accept(1);
+      assert.equal(s.router.asPath, singleLessonPath + mode);
+      checkRevealedCard(s);
+      assert.ok(all(article(s), n => n.type === 'button').every(n => n.props.disabled), 'Wait for the actual URL');
+      await s.commit(1);
+      assert.equal(s.router.asPath, destination);
+      checkBlindCard(s);
+      oldChoice(); oldUnrated(); rate(); retry(); s.render(); await s.settle();
+      checkBlindCard(s);
+      answer(s); await s.settle();
+      checkRevealedCard(s);
+      assert.equal(s.button('Gewusst').props.disabled, false);
+      assert.equal(s.button(repeatUnrated).props.disabled, false);
+      assert.equal(s.calls.length, 2);
+      assert.equal(s.writes, before + 1);
+      assert.equal(s.saved, saved);
+    } finally { s.cleanup(); }
+  });
+}
+
+test('Independent: a one-card lesson can repeat without grading, including a failed first push and commit before acceptance', async () => {
+  const s = singleLesson();
+  try {
+    await s.settle();
+    checkBlindCard(s);
+    const writes = s.writes, saved = s.saved;
+    answer(s); await s.settle();
+    s.click(repeatUnrated); await s.reject(0);
+    checkRevealedCard(s);
+    assert.equal(s.button('Noch üben').props.disabled, false);
+    assert.equal(s.button('Gewusst').props.disabled, false);
+    s.click(repeatUnrated); await s.commit(1);
+    checkRevealedCard(s);
+    await s.accept(1);
+    checkBlindCard(s);
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.router.asPath, singleLessonPath + '&karte=test-reh');
+    assert.equal(s.writes, writes);
+    assert.equal(s.saved, saved);
+  } finally { s.cleanup(); }
+});
+
+test('Independent: explicit same-card URL repeats locally and retires the old answer and repeat controls', async () => {
+  const s = singleLesson('&karte=test-reh');
+  try {
+    await s.settle();
+    const writes = s.writes, oldChoice = answerButton(s).props.onClick;
+    answer(s); await s.settle();
+    const oldRate = s.button('Gewusst').props.onClick;
+    const repeat = s.button(repeatUnrated).props.onClick;
+    repeat(); repeat(); s.render(); await s.settle();
+    checkBlindCard(s);
+    oldChoice(); s.render(); await s.settle();
+    checkBlindCard(s);
+    answer(s); await s.settle();
+    repeat(); oldRate(); s.render(); await s.settle();
+    checkRevealedCard(s);
+    assert.equal(s.writes, writes);
+    s.click('Noch üben'); await s.settle();
+    checkBlindCard(s);
+    assert.equal(s.calls.length, 0);
+    assert.equal(s.router.asPath, singleLessonPath + '&karte=test-reh');
+    assert.equal(s.writes, writes + 1);
+    assert.equal(JSON.parse(s.saved).cards['test-reh'].rating, 'again');
+  } finally { s.cleanup(); }
+});
+
+for (const exit of ['history', 'unmount']) test(`Independent: ${exit} retires a pending single-card retry`, async () => {
+  const s = singleLesson();
+  try {
+    await s.settle(); answer(s); await s.settle();
+    s.click('Noch üben'); await s.accept(0, false);
+    const writes = s.writes, saved = s.saved, retry = s.button(retryRated).props.onClick;
+    s.click(retryRated); await s.settle();
+    assert.equal(s.calls.length, 2);
+    if (exit === 'history') {
+      const other = singleLessonPath + '&modus=alle&karte=test-reh#other';
+      await s.history(other);
+      checkBlindCard(s);
+      answer(s); await s.settle();
+      retry(); await s.accept(1);
+      assert.equal(s.router.asPath, other);
+      checkRevealedCard(s);
+      assert.equal(s.button(repeatUnrated).props.disabled, false);
+    } else {
+      s.unmount(); retry(); s.calls[1].task.resolve(true); await tick(); s.flushStaleFrames();
+      assert.equal(s.lateWrites, 0);
+    }
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.writes, writes);
+    assert.equal(s.saved, saved);
+  } finally { s.cleanup(); }
+});
+
+test('Independent: the last known card still finishes and two open cards still advance in order', async () => {
+  const s = ui({ href: '/lernen/lernkarten?kategorie=wildkunde&karte=test-reh' });
+  try {
+    await s.settle(); answer(s); await s.settle();
+    assert.doesNotMatch(text(article(s)), /Noch einmal ohne Bewertung|Karte wiederholen/);
+    s.click('Weiter ohne Bewertung'); await s.complete(0);
+    checkBlindCard(s, cards[1]);
+    const before = s.writes;
+    answer(s); await s.settle(); s.click('Gewusst'); await s.complete(1);
+    checkBlindCard(s);
+    answer(s); await s.settle(); s.click('Gewusst'); await s.accept(2, false);
+    checkRevealedCard(s);
+    assert.doesNotMatch(text(article(s)), /Noch einmal ohne Bewertung|Karte wiederholen/);
+    s.click('Weiter ohne Bewertung'); await s.complete(3);
+    assert.ok(!article(s));
+    assert.match(text(s.tree), /Für jetzt ist deine Auswahl wiederholt/);
+    assert.equal(s.writes, before + 2);
+    assert.deepEqual(Object.keys(JSON.parse(s.saved).cards).sort(), ['test-gams', 'test-reh']);
+  } finally { s.cleanup(); }
+});

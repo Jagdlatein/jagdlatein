@@ -13,6 +13,8 @@ const { plantEnergyBaselineFixture } = require('./helpers/plant-energy-additions
 const { examKnowledgeBaselineFixture } = require('./helpers/exam-knowledge-additions-oct29.cjs');
 const { linkedExamBaselineFixture } = require('./helpers/linked-exam-additions-oct29.cjs');
 const { practiceKnowledgeBaselineFixture } = require('./helpers/practice-knowledge-additions-oct29.cjs');
+const { afterExamKnowledgeSnapshotFixture } = require('./helpers/exam-snapshot-after-oct29.cjs');
+const { lateNovemberBaselineFixture } = require('./helpers/late-november-learning-baseline.cjs');
 const load = createLoader();
 const { learningModules } = load('lib/learning-curriculum.js');
 const { learningTopicTree } = load('lib/learning-topic-tree.js');
@@ -21,11 +23,12 @@ const { learningNavigationLabels, getLearningNavigationLabel } = load('lib/learn
 // explicitly named later appendices are removed by the existing fixtures.
 // Baseline reproduction: work/regional-law-qa/navigation-labels-head74dfb34-independent.json
 // in the chat workspace outside this repository.
+const october29 = afterExamKnowledgeSnapshotFixture(lateNovemberBaselineFixture(fishLateralLineBaselineFixture()));
 const historicalFixture = [
   digestiveIgnitionBaselineFixture, firearmTermsBaselineFixture,
   flightFeatherBaselineFixture, adiposeBaselineFixture, plantEnergyBaselineFixture,
   examKnowledgeBaselineFixture, linkedExamBaselineFixture, practiceKnowledgeBaselineFixture,
-].reduce((overrides, fixture) => fixture(overrides), fishLateralLineBaselineFixture());
+].reduce((overrides, fixture) => fixture(overrides), october29);
 const historicalModules = createLoader(historicalFixture)('lib/learning-curriculum.js').learningModules
   .map(stripOctober27Additions).map(stripOctober26Additions);
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');

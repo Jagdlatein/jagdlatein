@@ -124,6 +124,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const ratingApplied = useRef(null);
   const committedFocus = useRef(null);
   const completion = useRef(null);
+  const advanceTarget = useRef(null);
   const scope = `${selection?.courseId || ""}/${selection?.lessonId || ""}/${Boolean(selection?.invalid)}`;
   const scopeRef = useRef(scope);
   const selectionFocusRequested = useRef(false);
@@ -154,7 +155,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       if (!mounted.current) return;
       if (completion.current?.href === committed) {
         if (completion.current.finish) pinned.current = { key: completion.current.key, id: null };
-        else setRepeatRound(value => value + 1);
+        else if (completion.current.round === round.current) setRepeatRound(value => value + 1);
         completion.current = null;
       }
       if (selectionFocusRequested.current && committed === flashcardNavigationURL(flashcardRouterURL(routerRef.current), navigationRef.current, contextRef.current.categories, contextRef.current.selection)) committedFocus.current = committed;
@@ -165,7 +166,10 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       const confirmed = readFlashcardNavigation(routerRef.current.query, contextRef.current.categories, contextRef.current.selection);
       navigationRef.current = { ...confirmed, query: draftRef.current };
       selectionFocusRequested.current = false; committedFocus.current = null;
-      setMessage("Die Auswahl konnte nicht geöffnet werden. Bitte wähle sie erneut. Deine aktuelle Karte bleibt erhalten.");
+      const repeating = completion.current?.finish === false;
+      completion.current = null;
+      setMessage(repeating ? "Die Wiederholung konnte nicht starten. Versuche es unten noch einmal."
+        : "Die Auswahl konnte nicht geöffnet werden. Bitte wähle sie erneut. Deine aktuelle Karte bleibt erhalten.");
     },
   });
 
@@ -255,7 +259,16 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const canInteract = routeReady && syncRef.current.available() && !syncRef.current.busy();
   const offerQuiz = canInteract && !selection && !editingCategory && !choosingCategory && !query.trim() && !draftQuery.trim()
     && !unknownCard && !waitingForCard && (answerShown || (!incomplete && !current && filtered.length > 0));
-  const canAdvance = Boolean(current && (available.some(card => card.id !== current.id) || ratingApplied.current === cardKey && !available.length));
+  const ratedCurrent = Boolean(current && ratingApplied.current === cardKey);
+  const cardIndex = current ? available.findIndex(card => card.id === current.id) : -1;
+  const successor = available.length ? available[(cardIndex + 1) % available.length] : null;
+  const otherCard = successor?.id !== current?.id ? successor : null;
+  // An explicit link can also open a card that is not due. A fresh attempt
+  // needs no rating. A final successful "Gewusst" still ends a pending deck.
+  const repeatCurrent = Boolean(current && !otherCard && (ratedCurrent ? available.length : answerShown));
+  const canAdvance = Boolean(current && (otherCard || repeatCurrent || ratedCurrent));
+  const nextCard = otherCard || (repeatCurrent ? current : null);
+  advanceTarget.current = nextCard?.id;
   const printQuery = { ...flashcardSelectionQuery(selection), ...(!selection && flashcardTopicQuery(category)), ...(query.trim() ? { q: query.trim() } : {}), ...(mode === "all" ? { modus: "alle" } : {}), ...(current?.id ? { karte: current.id } : {}) };
   const printHref = { pathname: "/lernen/lernkarten-drucken", query: printQuery };
 
@@ -353,29 +366,40 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
     selectionFocusRequested.current = true;
     syncRef.current.flush();
   }
+  function canUseCard() {
+    return canInteract && live() && !syncRef.current.busy() && current && active.current === current.id && round.current === cardKey;
+  }
   function toggleAnswer() {
-    if (choices || !live() || syncRef.current.busy() || !current || active.current !== current.id || round.current !== cardKey) return;
+    if (choices || !canUseCard()) return;
     const alreadyShown = answerRef.current?.key === cardKey;
     setOpenAnswer(alreadyShown ? null : { key: cardKey, choice: null });
   }
   function chooseAnswer(choice) {
-    if (!live() || syncRef.current.busy() || !current || active.current !== current.id || round.current !== cardKey || answerRef.current?.key === cardKey || !choices?.includes(choice)) return;
+    if (!canUseCard() || answerRef.current?.key === cardKey || !choices?.includes(choice)) return;
     setOpenAnswer({ key: cardKey, choice });
   }
-  function nextWithoutRating() {
-    if (!live() || syncRef.current.busy() || !current || !canAdvance || active.current !== current.id || round.current !== cardKey) return;
-    leaving.current = false; completion.current = null; selectionFocusRequested.current = true; cancelSelectionFocus();
-    const index = available.findIndex(card => card.id === current.id);
-    const next = available.length ? available[(index + 1) % available.length] : null;
+  function advanceTo(next) {
+    // A matching URL can commit synchronously. Retire all controls from the
+    // current render before asking the router, even for a local repetition.
+    generation.current++;
+    leaving.current = false; selectionFocusRequested.current = true; cancelSelectionFocus();
     const nextNavigation = { ...navigation, cardId: next?.id || null };
-    if (!next) completion.current = { href: flashcardNavigationURL(href, nextNavigation, categories, selection), finish: true, key: JSON.stringify([scope, category, query, mode, null]) };
+    completion.current = !next || next.id === current.id ? {
+      href: flashcardNavigationURL(href, nextNavigation, categories, selection),
+      finish: !next, round: cardKey,
+      key: JSON.stringify([scope, category, query, mode, nextNavigation.cardId]),
+    } : null;
     updateNavigation(nextNavigation);
+  }
+  function nextWithoutRating() {
+    if (!canUseCard() || !canAdvance || advanceTarget.current !== nextCard?.id) return;
+    if (repeatCurrent && !ratedCurrent && answerRef.current?.key !== cardKey) return;
+    advanceTo(nextCard);
     setMessage("");
   }
   function rate(rating) {
-    if (!live() || syncRef.current.busy() || !loaded || !current || round.current !== cardKey || ratingApplied.current === cardKey || active.current !== current.id || answerRef.current?.key !== cardKey) return;
+    if (!canUseCard() || !loaded || advanceTarget.current !== nextCard?.id || ratingApplied.current === cardKey || answerRef.current?.key !== cardKey) return;
     ratingApplied.current = cardKey;
-    leaving.current = false; selectionFocusRequested.current = true; cancelSelectionFocus();
     const time = Date.now();
     const nextReview = rateFlashcardReview(reviewRef.current, current.id, rating, time);
     const nextAgain = againRef.current.filter(id => id !== current.id);
@@ -388,14 +412,12 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
     const nextIds = new Set(nextCards.map(card => card.id));
     const next = following.find(card => nextIds.has(card.id));
     setReview(nextReview); setAgainIds(nextAgain); setNow(time); setRated(count => count + 1);
-    const nextNavigation = { ...navigation, cardId: next?.id || null };
-    if (!next || next.id === current.id) completion.current = {
-      href: flashcardNavigationURL(href, nextNavigation, categories, selection),
-      finish: !next,
-      key: JSON.stringify([scope, category, query, mode, nextNavigation.cardId]),
-    };
-    updateNavigation(nextNavigation);
-    setMessage(rating === "again" ? "Die Karte kommt nach den übrigen Karten noch einmal." : "Als gewusst bewertet. Die Karte kommt später wieder.");
+    advanceTo(next);
+    if (rating === "again") {
+      setMessage(next?.id === current.id ? "Du übst diese Karte noch einmal." : "Die Karte kommt nach den übrigen Karten noch einmal.");
+    } else {
+      setMessage(mode === "all" ? "Als gewusst bewertet." : "Als gewusst bewertet. Die Karte kommt später wieder.");
+    }
   }
 
   return <LearningToolLayout title="Lernkarten" description="Wildwissen mit Frage und Antwort wiederholen, auf diesem Gerät vormerken oder als Lernkarten ausdrucken." icon="book" category={{ href: "/lernen", title: "Lernbereich" }} headingOnly searchHref="#lernkarten-suche" hideCommunity className={styles.page}>
@@ -449,7 +471,10 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
             <Link href={current.courseHref} className={styles.courseLink} onClick={event => rememberBeforeLeaving(event, current.courseHref)}>{current.moduleTitle}<AppIcon name="arrow-right" size={19} /></Link>
           </>}
         </div>
-        <button type="button" onClick={nextWithoutRating} disabled={!canInteract || !canAdvance} className={styles.nextCard}>Weiter ohne Bewertung</button>
+        <button type="button" onClick={nextWithoutRating} disabled={!canInteract || !canAdvance}
+          className={repeatCurrent && ratedCurrent ? `${styles.primary} ${styles.retryCard}` : styles.nextCard}>
+          {repeatCurrent ? (ratedCurrent ? "Karte wiederholen" : "Noch einmal ohne Bewertung") : "Weiter ohne Bewertung"}
+        </button>
       </div>
     </article> : !choosingCategory && <section className={styles.empty} aria-labelledby="lernkarten-leer">
       <h2 id="lernkarten-leer" ref={headingRef} tabIndex={-1}>{!routeReady || unknownCard ? "Diese Lernkartenauswahl wurde nicht gefunden." : incomplete ? "Deine Auswahl wird vollständig geladen." : filtered.length ? "Für jetzt ist deine Auswahl wiederholt." : "Keine passenden Karten gefunden."}</h2>
