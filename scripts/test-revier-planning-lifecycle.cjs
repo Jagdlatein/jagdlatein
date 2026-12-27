@@ -175,6 +175,47 @@ test('A late file read cannot create a preview or reset input after a raw-addres
   assert.equal(s.field('title').value, plan().title); assert.equal(s.blobs.length, 0);
 });
 
+test('Pending roster names invalidate file reads and import offers and block deletion', async t => {
+  const s = await fixture(t), read = deferred(), field = () => s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  const type = text => React.act(async () => propsOf(field()).onChange({ target: { value: text } }));
+  const actions = s.capture(); let job;
+  await React.act(async () => { job = actions.import({ target: { files: [{ size: 123, text: () => read.promise }] } }); });
+  await type('Testperson');
+  await React.act(async () => { read.resolve(JSON.stringify(plan(second))); await job; actions.remove(); });
+  assert.deepEqual(s.removes, []);
+  assert.equal(s.button('Termin aus Revierentwurf entfernen').disabled, true);
+  assert.equal(s.button('Entwurf übernehmen'), undefined);
+  let accessed = false;
+  await React.act(async () => actions.import({ get target() { accessed = true; } }));
+  assert.equal(accessed, false);
+  await s.click('Eingabe abbrechen');
+  await s.readFile(plan(second, 'Übernommener Termin'));
+  const apply = propsOf(s.button('Entwurf übernehmen')).onClick;
+  await type('Neue Person'); await React.act(async () => apply());
+  assert.equal(s.field('title').value, plan().title);
+  assert.equal(field().value, 'Neue Person');
+  assert.equal(s.button('Entwurf übernehmen'), undefined);
+  await s.click('Eingabe abbrechen'); await s.readFile(plan(second, 'Übernommener Termin'));
+  await s.click('Entwurf übernehmen');
+  assert.equal(s.field('title').value, 'Übernommener Termin');
+  assert.equal(field().value, '');
+});
+
+test('Roster input and pending-name guards belong only to their mounted account and territory', async t => {
+  const planGuard = { current: null };
+  const s = await fixture(t, { strict: true, planGuard });
+  const field = () => s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  for (const next of [{ accountKey: second }, { territory: territory('neues'), savedPlans: [] }]) {
+    await React.act(async () => propsOf(field()).onChange({ target: { value: 'Nur hier' } }));
+    const change = propsOf(field()).onChange, guard = planGuard.current;
+    assert.equal(guard(), true);
+    await s.render(next);
+    await React.act(async () => change({ get target() { throw Error('Stale input read'); } }));
+    assert.equal(field().value, ''); assert.equal(guard(), false); assert.equal(planGuard.current(), false);
+  }
+  await s.unmount(); assert.equal(planGuard.current, null);
+});
+
 async function appFixture(t) {
   const s = controls(await surface(t)), calls = [], navigations = [];
   const router = { isReady: true, pathname: '/mein-revier', asPath: route, query: { ansicht: 'planung', revier: 'wald' }, push(href) { const task = deferred(); navigations.push({ href, ...task }); return task.promise; } };
@@ -189,6 +230,138 @@ async function appFixture(t) {
   s.router = router; s.calls = calls; s.navigations = navigations;
   return s;
 }
+
+test('The Revier dock, page menu, territory selector and separate save bar return to pending names', async t => {
+  const s = await appFixture(t);
+  await s.edit('title','Standliste'); await s.click('Termin zum Revierentwurf übernehmen');
+  const field = s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  await React.act(async () => propsOf(field).onChange({ target: { value: 'Anna' } }));
+  const add = s.button('Zur Liste hinzufügen'), area = s.host.querySelector('[aria-label="Revier auswählen"]');
+  const pick = () => React.act(async () => { propsOf(area).onChange({ target: { value: 'zweites' } }); });
+  const tab = s.host.querySelector('nav[aria-label="Mein Revier Bereiche"] a');
+  const group = document.createElement('nav'), dock = document.createElement('a');
+  group.setAttribute('data-revier-navigation',''); dock.href = '/mein-revier?revier=wald';
+  group.appendChild(dock); document.body.appendChild(group);
+  // Observe cancellation at target time and never allow a real navigation.
+  function blocked(node, init = {}) {
+    let prevented;
+    node.addEventListener('click', event => { prevented = event.defaultPrevented; event.preventDefault(); }, { once: true });
+    node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    return prevented;
+  }
+  assert.equal(blocked(dock, { ctrlKey:true }), false);
+  assert.equal(blocked(dock), true); assert.equal(document.activeElement, add);
+  let stopped = false;
+  propsOf(tab).onClick({ preventDefault() { stopped = true; } });
+  assert.equal(stopped, true);
+  await pick(); assert.equal(s.navigations.length, 0);
+  await s.click('Im Konto speichern');
+  assert.equal(s.calls.some(call => call.options.method === 'PUT'), false);
+  assert.equal(field.value, 'Anna');
+  await s.click('Eingabe abbrechen');
+  assert.equal(blocked(dock), false);
+  await pick(); assert.equal(s.navigations.length, 1);
+  await React.act(async () => s.navigations[0].resolve(false));
+});
+
+test('All three overview shortcuts respect open planning input but allow new tabs and deliberate departures', async t => {
+  const s = await appFixture(t);
+  const links = [...s.host.querySelectorAll('[aria-label="Revierübersicht"] a')];
+  assert.deepEqual(links.map(link => link.querySelector('span').textContent), ['Reviergrenze', 'Einrichtungen', 'Sichtungen']);
+  async function blocked(link, init = {}) {
+    // Inspect after React, then cancel any remaining default in the isolated DOM.
+    let prevented;
+    document.addEventListener('click', event => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    }, { once: true });
+    await React.act(async () => {
+      link.querySelector('span').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    });
+    return prevented;
+  }
+  const field = s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  await React.act(async () => propsOf(field).onChange({ target: { value: 'Anna' } }));
+  for (const link of links) {
+    assert.equal(await blocked(link, { ctrlKey: true }), false);
+    assert.equal(await blocked(link), true);
+    assert.equal(document.activeElement, s.button('Zur Liste hinzufügen'));
+    assert.equal(field.value, 'Anna');
+  }
+  await s.click('Zur Liste hinzufügen');
+  for (const link of links) {
+    assert.equal(await blocked(link), true);
+    assert.equal(document.activeElement, s.button('Plan im Konto speichern'));
+  }
+  await s.click('Planänderungen verwerfen');
+  for (const link of links) assert.equal(await blocked(link), false);
+  assert.equal(s.calls.some(call => call.options.method), false);
+  assert.equal(s.navigations.length, 0);
+});
+
+test('Undoing removal of the last person keeps new names visible and reachable from the territory guard', async t => {
+  const s = await appFixture(t);
+  const field = () => s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  const enter = value => React.act(async () => propsOf(field()).onChange({ target: { value } }));
+  await enter('Anna');
+  await s.click('Zur Liste hinzufügen');
+  await s.click('Person entfernen');
+  await enter('Bert');
+  await s.click('↶ Rückgängig');
+  assert.equal(field()?.value, 'Bert');
+  assert.match(s.host.querySelector('[aria-label="Teilnehmende"]').textContent, /Anna/);
+  assert.equal(s.button('Plan im Konto speichern').disabled, true);
+  assert.ok(s.button('Eingabe abbrechen'));
+  await React.act(async () => propsOf(s.host.querySelector('[aria-label="Revier auswählen"]')).onChange({ target: { value: 'zweites' } }));
+  assert.equal(s.navigations.length, 0);
+  assert.equal(document.activeElement, s.button('Zur Liste hinzufügen'));
+  assert.equal(s.calls.some(call => call.options.method), false);
+  await s.click('Zur Liste hinzufügen');
+  await s.click('Plan im Konto speichern');
+  const writes = s.calls.filter(call => call.options.method === 'PUT');
+  assert.equal(writes.length, 1);
+  const saved = JSON.parse(writes[0].options.body).territories[0].plans.find(item => item.id === account);
+  assert.deepEqual(saved.stands.map(person => person.name), ['Anna', 'Bert']);
+});
+
+test('A roster added to the plan cannot be silently skipped by the outer account save or a territory change', async t => {
+  const s = await appFixture(t);
+  await s.edit('title','Gespeicherter Entwurf'); await s.click('Termin zum Revierentwurf übernehmen');
+  const field = s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  await React.act(async () => propsOf(field).onChange({ target: { value: 'Anna\nBert' } }));
+  await s.click('Zur Liste hinzufügen');
+  const pick = () => React.act(async () => { propsOf(s.host.querySelector('[aria-label="Revier auswählen"]')).onChange({ target: { value: 'zweites' } }); });
+  await pick(); assert.equal(s.navigations.length, 0);
+  assert.equal(document.activeElement, s.button('Plan im Konto speichern'));
+  const staleReset = propsOf(s.button('Planänderungen verwerfen')).onClick;
+  await s.edit('meeting', 'Anderer Treffpunkt');
+  await React.act(async () => staleReset());
+  assert.equal(s.field('meeting').value, 'Anderer Treffpunkt');
+  await s.click('Im Konto speichern');
+  assert.equal(s.calls.some(call => call.options.method === 'PUT'), false);
+  assert.match(s.host.textContent, /0 von 2 gesetzt/);
+  await s.click('Plan im Konto speichern');
+  const writes = s.calls.filter(call => call.options.method === 'PUT');
+  assert.equal(writes.length, 1);
+  const saved = JSON.parse(writes[0].options.body).territories[0].plans.find(item => item.id === account);
+  assert.deepEqual(saved.stands.map(person => person.name), ['Anna', 'Bert']);
+  assert.equal(saved.meeting, 'Anderer Treffpunkt');
+});
+
+test('Explicit discard after a blocked departure restores the last accepted plan without saving it', async t => {
+  const s = await appFixture(t);
+  const field = s.host.querySelector('[aria-label="Namen oder Kürzel"]');
+  await React.act(async () => propsOf(field).onChange({ target: { value: 'Anna' } }));
+  await s.click('Zur Liste hinzufügen');
+  const pick = () => React.act(async () => { propsOf(s.host.querySelector('[aria-label="Revier auswählen"]')).onChange({ target: { value: 'zweites' } }); });
+  await pick(); await s.click('Planänderungen verwerfen');
+  assert.equal(s.field('title').value, plan().title);
+  assert.equal(s.host.querySelector('[aria-label="Namen oder Kürzel"]').value, '');
+  assert.equal(s.host.querySelector('[aria-label="Teilnehmende"]'), null);
+  assert.equal(s.calls.some(call => call.options.method), false);
+  await pick(); assert.equal(s.navigations.length, 1);
+  await React.act(async () => s.navigations[0].resolve(false));
+});
 
 test('Real parent rejects mutable query mismatch before rerender, without changing the private draft', async t => {
   const s = await appFixture(t), actions = s.capture(); s.router.query.ref = 'unconfirmed';

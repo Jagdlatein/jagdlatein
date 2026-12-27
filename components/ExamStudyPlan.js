@@ -10,6 +10,7 @@ import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import useExamProfile from "../lib/use-exam-profile";
 import { getAccountExamSnapshot } from "../lib/account-exam-profile-client";
 import useExamReviewProgress from "../lib/use-exam-review-progress";
+import useExamPlanDetails from "../lib/use-exam-plan-details";
 import { examReviewHref } from "../lib/exam-review-progress";
 import { buildExamGoalCatalog } from "../lib/exam-goal-progress";
 import useExamGoalProgress from "../lib/use-exam-goal-progress";
@@ -56,16 +57,22 @@ function Sources({ region, federal, alignment, blueprint }) {
   </details>;
 }
 
-export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, examBlueprint }) {
+export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: fullAlignment, examBlueprint, goalIndex, reviewSize }) {
   const topicSelection = useExamPlanTopic(data.categories, examBlueprint);
   const { profile: storedProfile, ready, persistence, saveProfile, clearProfile, saving: accountSaving, error: accountError, accountKey } = useExamProfile();
-  const progress = useExamReviewProgress(reviewCatalog);
   const profile = ready ? normalizeExamProfile(storedProfile) : null;
   const details = getExamProfileDetails(profile);
   const key = profileKey(profile);
+  const supplement = useExamPlanDetails({ goalIndex, reviewSize, profile, ready, accountKey, persistence });
+  const examAlignment = supplement ? supplement.examAlignment : fullAlignment;
+  const progress = useExamReviewProgress(supplement ? supplement.reviewCatalog : reviewCatalog);
+  const planReady = !supplement || supplement.phase === "ready";
+  const failed = supplement?.phase === "error";
   const goalCatalog = useRef(null);
-  if (!goalCatalog.current || goalCatalog.current.blueprint !== examBlueprint || goalCatalog.current.alignment !== examAlignment) goalCatalog.current = { blueprint: examBlueprint, alignment: examAlignment, value: buildExamGoalCatalog(examBlueprint, examAlignment) };
-  const goalProgress = useExamGoalProgress({ catalog: goalCatalog.current.value, profile, ready, persistence, accountKey, enabled: Boolean(examBlueprint) });
+  if (!goalCatalog.current || goalCatalog.current.blueprint !== examBlueprint || goalCatalog.current.alignment !== examAlignment || goalCatalog.current.index !== goalIndex) {
+    goalCatalog.current = { blueprint: examBlueprint, alignment: examAlignment, index: goalIndex, value: buildExamGoalCatalog(examBlueprint, examAlignment, goalIndex) };
+  }
+  const goalProgress = useExamGoalProgress({ catalog: goalCatalog.current.value, profile, ready, persistence, accountKey, enabled: Boolean(examBlueprint) && planReady });
   // A changed control stays in place until the reading selection is applied
   // again. Marking must never remove the focused control or move the page.
   const [, redrawRetained] = useState(0);
@@ -81,6 +88,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
   if (focusedGoal && stateFilter && filterReady && !matchesGoal(focusedGoal)) retained.ids.add(focusedGoal.id);
   const showGoal = goal => Boolean(inGoalScope(goal) && stateFilter && filterReady && (matchesGoal(goal) || retained.ids.has(goal.id)));
   const readingProgress = { ...goalProgress,
+    unavailable: failed,
     ready: goalProgress.ready && topicSelection.ready,
     retained: goal => retained.ids.has(goal.id) && !matchesGoal(goal),
     focus(goal, inside) {
@@ -197,7 +205,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
   }
   function openSelection() { if (mounted.current && ready && activeProfile.current === origin) openPageMenu("exam-plan-country"); }
   const draftCountry = examCountries.find(country => country.code === draft.country);
-  const countryData = data.countries.find(country => country.code === profile?.country);
+  const countryData = (supplement?.countries || data.countries).find(country => country.code === profile?.country);
   const regionData = countryData?.regions.find(region => region.code === profile?.region);
   const alignment = ready && profile ? examAlignment?.regions?.find(item => item.country === profile.country && item.region === profile.region) : null;
   const isDraftValid = Boolean(normalizeExamProfile(draft));
@@ -236,6 +244,11 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
       <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!ready} onClick={openSelection}>{details ? "Prüfungsziel ändern" : "Prüfungsziel wählen"}</button>
       {ready && <p className={styles.note}>{persistence === "account" ? "Dein Konto speichert dein Prüfungsziel auch für andere Geräte. Nach der Anmeldung gilt es für neue Seiten. Bereits geöffnete Rechtstexte bleiben erhalten." : persistence === "device" ? "Dein Prüfungsziel ist nur auf diesem Gerät gespeichert." : "Dein Prüfungsziel gilt nur in dieser Sitzung."}</p>}
       {(notice || accountError) && <p role="status">{notice || accountError}</p>}
+      {ready && !planReady && (failed ? <div role="alert">
+        <p>{supplement.outdated ? "Eine neue Version ist verfügbar. Aktualisiere die Seite für deinen Prüfungsplan." :
+          `${details ? "Die Prüfungsdaten für " + details.region.name : "Die Wiederholungsdaten"} konnten nicht geladen werden. Die allgemeinen Lernziele und Lektionen sind weiterhin verfügbar.`}</p>
+        <button type="button" className={styles.button} onClick={supplement.retry}>{supplement.outdated ? "Seite aktualisieren" : "Erneut laden"}</button>
+      </div> : <p role="status">{details ? `Prüfungsdaten für ${details.region.name} werden geladen …` : "Wiederholung wird geladen …"}</p>)}
     </section>
 
     <section className={styles.section} aria-labelledby="exam-plan-learning">
@@ -245,7 +258,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
       {!topicSelection.topic && <p role="status">{topicSelection.ready ? "Dieses Lerngebiet ist nicht verfügbar. Wähle unten im Menü ein Lerngebiet oder alle Lerngebiete. Dein Prüfungsziel und deine bisherigen Antworten bleiben erhalten." : "Deine Lerngebiete werden geladen."}</p>}
       {examBlueprint && topicSelection.ready && topicSelection.topic && !topicSelection.goal && <p role="status">Diese Aufgabe ist in diesem Lerngebiet nicht verfügbar. Wähle unten im Menü eine Aufgabe oder Alle Aufgaben. Dein Prüfungsziel und deine Markierungen bleiben erhalten.</p>}
       {examBlueprint && topicSelection.ready && !stateFilter && <p role="status">Dieser Lernstand ist nicht verfügbar. Wähle unten im Menü Alle, Üben, Offen oder Erklärt. Deine Markierungen bleiben erhalten.</p>}
-      {examBlueprint && stateFilter && !filterReady && <p role="status">{profile ? "Dein Lernstand wird geladen. Danach erscheinen die passenden Lernziele." : "Wähle dein Prüfungsziel, um nach deinem persönlichen Lernstand zu filtern. Unter Alle kannst du die Lernziele bereits lesen."}</p>}
+      {examBlueprint && stateFilter && !filterReady && <p role="status">{failed ? "Wähle «Alle», um die Lernziele ohne Lernstand zu lesen." : profile ? "Dein Lernstand wird geladen. Danach erscheinen die passenden Lernziele." : "Wähle dein Prüfungsziel, um nach deinem persönlichen Lernstand zu filtern. Unter Alle kannst du die Lernziele bereits lesen."}</p>}
       {examBlueprint && topicSelection.topic && matchingGoals !== null && <p className={styles.filterCount}>{matchingGoals} von {candidateGoals.length} {candidateGoals.length === 1 ? "Lernziel" : "Lernzielen"} {matchingGoals === 1 ? "passt" : "passen"} zur Auswahl.{retainedGoals > 0 ? ` ${retainedGoals} ${retainedGoals === 1 ? "geänderter Eintrag bleibt" : "geänderte Einträge bleiben"} sichtbar, bis du den Lernstand erneut wählst.` : ""}</p>}
       {examBlueprint && topicSelection.topic && matchingGoals === 0 && !retainedGoals && <p role="status">Keine Lernziele mit diesem Stand in deiner Auswahl. Wähle einen anderen Lernstand oder ein anderes Lerngebiet im Menü.</p>}
       {examBlueprint && <p className={styles.note}>Was erkennst du? Wie erklärst und begründest du es? Prüfe dich selbst. «Lektion lesen &amp; üben» öffnet den Text mit der passenden Übung. Der Kurscheck umfasst auch andere Lektionen. Die Kriterien sind Lernhilfen und keine amtlichen Bestehensregeln.</p>}
@@ -267,12 +280,12 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment, exam
           <p className={styles.menuHint}>Jedes Prüfungsziel hat eine eigene Liste. Hier zählen alle {goalProgress.counts.total} Lernziele, auch aus anderen Lerngebieten.</p>
           <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!readingProgress.ready || !goalProgress.counts.ueben && !goalProgress.counts.erklaert} onClick={readingProgress.reset}>Diesen Stand zurücksetzen</button>
           <p className={styles.menuHint}>Deine Markierungen sind Selbstbewertungen, keine Prüfungsergebnisse; {goalProgress.persistence === "device" ? "sie bleiben nur auf diesem Gerät und werden nach erfolgreichem Abmelden entfernt." : "sie bleiben nur in dieser Sitzung."}</p>
-        </> : <p role="status">{profile ? "Deine Selbstkontrolle wird geladen …" : "Wähle dein Prüfungsziel, um deinen persönlichen Stand zu markieren."}</p>}
+        </> : <p role="status">{failed ? "Deine Markierungen bleiben erhalten." : profile ? "Deine Selbstkontrolle wird geladen …" : "Wähle dein Prüfungsziel, um deinen persönlichen Stand zu markieren."}</p>}
         {goalProgress.error && <p role="status">{goalProgress.error}</p>}
       </section>}
       <section aria-labelledby="exam-plan-progress" className={styles.progress}>
         <h3 id="exam-plan-progress">Deine Wiederholung</h3>
-        {progress.phase === "loading" ? <p role="status">Deine Antworten auf diesem Gerät werden geladen …</p> : progress.phase === "unavailable" ? <p role="status">Dein Wiederholungsstand ist hier gerade nicht lesbar. Du kannst die Lernkategorien weiterhin öffnen.</p> : <>
+        {failed ? <p>Dein Wiederholungsstand ist gerade nicht verfügbar.</p> : progress.phase === "loading" ? <p role="status">Deine Antworten auf diesem Gerät werden geladen …</p> : progress.phase === "unavailable" ? <p role="status">Dein Wiederholungsstand ist hier gerade nicht lesbar. Du kannst die Lernkategorien weiterhin öffnen.</p> : <>
           <dl className={styles.counts}><div><dt>Beantwortet</dt><dd>{progress.summary.total.answered}</dd></div><div><dt>Fällig</dt><dd>{progress.summary.total.due}</dd></div><div><dt>Zuletzt falsch</dt><dd>{progress.summary.total.mistakes}</dd></div></dl>
           <div className={styles.links}>{progress.summary.total.due > 0 && <Link href={examReviewHref("faellig")} prefetch={false}>Fällige Fragen</Link>}{progress.summary.total.mistakes > 0 && <Link href={examReviewHref("fehler")} prefetch={false}>Fehler üben</Link>}<Link href={examReviewHref("gemischt")} prefetch={false}>Kurze Wissensrunde</Link></div>
         </>}

@@ -119,12 +119,12 @@ export default function DailyReview({ pool: suppliedPool, catalog }) {
       </section>
     </PageMenu>
     <div id="review-content" ref={content} tabIndex={-1} aria-busy={working}>
-      {valid ? <DailyReviewRound key={selectionKey} pool={pool} category={category} mode={mode} returnPath={returnPath} origin={origin} isCurrent={isCurrent} disabled={working} /> : <p role={ready ? undefined : "status"}>{ready ? "Diese Auswahl ist nicht verfügbar. Wähle Runde und Thema unten im Menü." : "Deine Auswahl wird geladen …"}</p>}
+      {valid ? <DailyReviewRound key={selectionKey} pool={pool} category={category} mode={mode} returnPath={returnPath} origin={origin} isCurrent={isCurrent} disabled={working} onMixed={() => select("gemischt", category)} /> : <p role={ready ? undefined : "status"}>{ready ? "Diese Auswahl ist nicht verfügbar. Wähle Runde und Thema unten im Menü." : "Deine Auswahl wird geladen …"}</p>}
     </div>
   </LearningToolLayout>;
 }
 
-function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent, disabled }) {
+function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent, disabled, onMixed }) {
   const [round, setRound] = useState(null);
   const [load, setLoad] = useState({ phase: "loading", message: "", status: 0 });
   const current = useRef(null);
@@ -140,7 +140,7 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
     }
   }
   const mounted = useRef(false);
-  const heading = useRef(null);
+  const heading = useRef(null), context = useRef(null), verdict = useRef(null);
   const [notice, setNotice] = useState("");
   const renderedRequest = request.current;
   const canAct = () => mounted.current && isCurrent() && request.current === renderedRequest;
@@ -237,7 +237,14 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
       browser?.removeEventListener?.("jagdlatein-account-deleted", historyRemoved);
     };
   }, []);
-  useEffect(() => { if (round) { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView?.({ block: "start", behavior: "auto" }); } }, [round?.index, round?.finished]);
+  useEffect(() => {
+    if (!round || current.current !== round) return;
+    heading.current?.focus({ preventScroll: true });
+    (context.current || heading.current)?.scrollIntoView?.({ block: "start", behavior: "auto" });
+  }, [round?.index, round?.finished, round?.questions]);
+  useEffect(() => {
+    if (round && round.selected !== null && current.current === round) verdict.current?.scrollIntoView?.({ block: "nearest" });
+  }, [round?.selected]);
   function choose(id) {
     if (!canAct() || !round || current.current !== round || round.finished || round.selected !== null) return;
     const question = round.questions[round.index];
@@ -253,6 +260,7 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
     current.current = next; setRound(next);
   }
   const question = round?.questions[round.index];
+  const answered = !!question && round.selected !== null;
   const questionCategory = learningCategoryDetails.find(item => item.slug === question?.category)?.title;
   const subcategory = quizSubcategory(question, questionCategory);
   const mistakes = round?.finished ? round.questions.filter((item, index) => !item.correct.includes(round.selections[index])) : [];
@@ -264,6 +272,12 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
       <button type="button" className={styles.primary} disabled={disabled} onClick={() => { if (!pendingLoad.current) void start(); }}>Neue kurze Runde</button>
     </section> : load.phase === "error" ? <section className={styles.panel} role="alert"><p>{load.message}</p>{load.status === 401 ? <Link href={`/login?next=${encodeURIComponent(returnPath)}`}>Zum Jagdlatein-Konto</Link> : load.status === 403 ? <Link href={`/preise?next=${encodeURIComponent(returnPath)}`}>Zugang ansehen</Link> : <button type="button" className={styles.primary} disabled={disabled} onClick={() => { if (!pendingLoad.current) void start(); }}>Erneut versuchen</button>}</section> : !round ? <p role="status">Deine Fragen werden geladen …</p> : round.finished ? <section className={styles.panel}>
       <h2 id="review-question-title" tabIndex={-1} ref={heading}>Deine Runde ist abgeschlossen</h2><p>{round.score} von {round.questions.length} richtig.</p>
+      {load.phase === "repeating" && <p role="status">Die Fehler dieser Runde werden erneut geladen …</p>}
+      {load.phase === "repeat-error" && <div role="alert"><p>{load.message}</p>{load.status === 401 ? <Link href={`/login?next=${encodeURIComponent(returnPath)}`}>Zum Jagdlatein-Konto</Link> : load.status === 403 ? <Link href={`/preise?next=${encodeURIComponent(returnPath)}`}>Zugang ansehen</Link> : null}</div>}
+      <div className={styles.actions}>
+        {mistakes.length > 0 && <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={repeatMistakes}>Diese Fehler üben</button>}
+        <button type="button" className={mistakes.length ? styles.secondary : styles.primary} disabled={disabled || load.phase === "repeating"} onClick={() => { if (!pendingLoad.current && current.current === round && round.finished) void start(); }}>Neue kurze Runde</button>
+      </div>
       {mistakes.length > 0 ? <section aria-labelledby="review-mistakes-title"><h3 id="review-mistakes-title">Fehler nachlesen</h3>
         {mistakes.map(item => {
           const chosen = round.selections[round.questions.indexOf(item)];
@@ -278,20 +292,38 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
           </article>;
         })}
       </section> : <p>Alle Antworten dieser Runde sind richtig.</p>}
-      {load.phase === "repeating" && <p role="status">Die Fehler dieser Runde werden erneut geladen …</p>}
-      {load.phase === "repeat-error" && <div role="alert"><p>{load.message}</p>{load.status === 401 ? <Link href={`/login?next=${encodeURIComponent(returnPath)}`}>Zum Jagdlatein-Konto</Link> : load.status === 403 ? <Link href={`/preise?next=${encodeURIComponent(returnPath)}`}>Zugang ansehen</Link> : null}</div>}
-      {mistakes.length > 0 && <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={repeatMistakes}>Diese Fehler üben</button>}
-      <button type="button" className={styles.primary} disabled={disabled || load.phase === "repeating"} onClick={() => { if (!pendingLoad.current && current.current === round && round.finished) void start(); }}>Neue kurze Runde</button>
     </section> : question ? <section className={styles.panel}>
-      <p className={`${styles.eyebrow} ${styles.reviewContext}`}>{question.reason}{questionCategory ? ` · ${questionCategory}` : ""}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · Frage {round.index + 1} von {round.questions.length}</p>
-      <h2 id="review-question-title" ref={heading} tabIndex={-1}>{question.q}</h2>
-      {round.index === 0 && round.selected === null && <p className={styles.muted}>Wähle eine Antwort. Es gibt kein Zeitlimit.</p>}
-      <div className={styles.choices} role="group" aria-labelledby="review-question-title">{question.answers.map(answer => <button type="button" key={answer.id} className={`${styles.choice} ${round.selected !== null && question.correct.includes(answer.id) ? styles.correct : round.selected === answer.id ? styles.wrong : ""}`} disabled={disabled || round.selected !== null} aria-pressed={round.selected === answer.id} onClick={() => choose(answer.id)}>{answer.text}</button>)}</div>
-      {round.selected !== null && <div className={styles.feedback}><div role="status"><h3>{question.correct.includes(round.selected) ? "Richtig" : "Noch einmal nachlesen"}</h3><p>{question.explain}</p></div>
+      <p id="review-question-context" ref={context} className={`${styles.eyebrow} ${styles.reviewContext}`}>{question.reason}{questionCategory ? ` · ${questionCategory}` : ""}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · Frage {round.index + 1} von {round.questions.length}</p>
+      <h2 id="review-question-title" ref={heading} tabIndex={-1} aria-describedby="review-question-context">{question.q}</h2>
+      {round.index === 0 && !answered && <p className={styles.muted}>Wähle eine Antwort. Es gibt kein Zeitlimit.</p>}
+      <div className={`${styles.choices} ${styles.reviewChoices}`} role="group" aria-labelledby="review-question-title">{question.answers.map(answer => {
+        const right = answered && question.correct.includes(answer.id);
+        const chosen = round.selected === answer.id;
+        return <button type="button" key={answer.id} className={`${styles.choice} ${right ? styles.correct : chosen ? styles.wrong : ""}`} disabled={disabled || answered} aria-pressed={chosen} onClick={() => choose(answer.id)}>
+          {answer.text}
+          {right && <span>{chosen ? "Richtig gewählt" : "Richtige Antwort"}</span>}
+          {chosen && !right && <span>Deine Antwort · falsch</span>}
+        </button>;
+      })}</div>
+      {answered && <div className={styles.feedback}>
+        <div role="status">
+          <h3 ref={verdict} className={styles.reviewVerdict}>{question.correct.includes(round.selected) ? "Richtig" : "Noch einmal nachlesen"}</h3>
+          {!question.correct.includes(round.selected) && <p className={styles.reviewAnnouncement}>
+            {question.correct.length === 1 ? "Richtige Antwort" : "Richtige Antworten"} – {question.answers.filter(answer => question.correct.includes(answer.id)).map(answer => answer.text).join(" · ")}
+          </p>}
+          <p>{question.explain}</p>
+        </div>
+        <button type="button" className={styles.primary} disabled={disabled} onClick={advance}>{round.index + 1 === round.questions.length ? "Runde abschließen" : "Nächste Frage"}</button>
         {question.reading && <section className={styles.reviewReading} aria-labelledby={`reading-${question.id}`}><h3 id={`reading-${question.id}`}>Wissen dazu</h3>{renderReviewReading(question.reading)}</section>}
-        <Link href={question.href}>In „{question.courseTitle}“ weiterlesen</Link></div>}
-      {round.selected !== null && <button type="button" className={styles.primary} disabled={disabled} onClick={advance}>{round.index + 1 === round.questions.length ? "Runde abschließen" : "Nächste Frage"}</button>}
-    </section> : <p>{mode === "faellig" ? "Auf diesem Gerät sind für dieses Thema gerade keine Fragen fällig." : mode === "fehler" ? "Auf diesem Gerät gibt es für dieses Thema gerade keine offenen Fehler." : "Für dieses Thema sind noch keine Fragen in der kurzen Runde verfügbar."} {mode === "gemischt" ? "Wähle im Menü ein anderes Thema." : "Zum Weiterüben wähle im Menü «Gemischt»."}</p>}
+        <Link className={styles.reviewLessonLink} href={question.href}>In „{question.courseTitle}“ weiterlesen</Link>
+      </div>}
+    </section> : <section className={styles.panel}>
+      <h2 id="review-question-title" ref={heading} tabIndex={-1}>{learningCategoryDetails.find(item => item.slug === category)?.title || "Alle Themen"}</h2>
+      <p>{mode === "faellig" ? "Auf diesem Gerät sind für dieses Thema gerade keine Fragen fällig." : mode === "fehler" ? "Auf diesem Gerät gibt es für dieses Thema gerade keine offenen Fehler." : "Für dieses Thema sind noch keine Fragen in der kurzen Runde verfügbar. Wähle im Menü ein anderes Thema."}</p>
+      {mode !== "gemischt" && <button type="button" className={styles.primary} disabled={disabled} onClick={() => {
+        if (canAct() && current.current === round) void onMixed();
+      }}>Gemischt üben</button>}
+    </section>}
     {notice && <p role="status">{notice}</p>}
     <details className={styles.panel}><summary>Wie die Wiederholung funktioniert</summary>
       <p>In jeder Runde übst du mit bis zu acht Fragen aus den ausführlichen Kursen. Fünf Minuten sind ein Richtwert. Du bestimmst das Tempo.</p>

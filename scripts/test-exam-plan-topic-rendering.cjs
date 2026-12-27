@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const{createLoader,local,root}=require('./helpers/project-module.cjs');
 const React=local('react'),{renderToStaticMarkup}=local('react-dom/server');
 const{JSDOM}=require(process.env.JAGDLATEIN_TEST_DOM||path.join(process.env.TEMP,'jagdlatein-page-menu-dom/node_modules/jsdom'));
-const data=createLoader()('pages/lernen/pruefungsplan.js').getStaticProps().props;
+const data=require('./helpers/exam-plan-snapshot.cjs').examPlanSnapshot(createLoader());
 const baselineRevision='69e4417ffc881e88432dfc04e3e444f1b1357659';
 function originalBlueprint(){
  const load=createLoader(),mod={exports:{}},file=path.join(root,'lib/exam-blueprint-server.js');

@@ -7,9 +7,9 @@ import styles from "../styles/RevierStands.module.css";
 
 const empty = [];
 const samePoint = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
-export default function RevierStands({ draft, territory, onChange, standPreview, onPreview, isCurrent, disabled }) {
+export default function RevierStands({ draft, territory, onChange, standPreview, onPreview, isCurrent, disabled, names, setNames, addNamesRef, confirmPointRef }) {
   const stands = draft.stands || empty;
-  const [names, setNames] = useState("");
+  const pendingNames = !!names.trim();
   const [adding, setAdding] = useState(false);
   const [selection, setSelection] = useState({ id: stands[0]?.id, placing: false });
   const [undo, setUndo] = useState(null);
@@ -27,7 +27,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
   const pending = stands.slice(index + 1).find(row => !row.point) || open.find(row => row !== active);
   const needle = filter.trim().toLocaleLowerCase("de");
   const rows = needle ? stands.filter(s => [s.name, s.label, String(s.number)].some(text => text.toLocaleLowerCase("de").includes(needle))) : stands;
-  const origin = useMemo(() => ({}), [draft, selection, disabled, territory, standPreview]);
+  const origin = useMemo(() => ({}), [draft, selection, disabled, territory, standPreview, names, adding]);
   current.current = origin;
   const enabled = () => live.current && !disabled && current.current === origin && isCurrent();
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -125,7 +125,8 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
     const next = stands.filter(row => row !== active);
     if (update(next, next[0]?.id, false)) setFilter("");
   }
-  const showAdd = adding || !stands.length;
+  // Undo can restore the last removed row while the empty roster has new input.
+  const showAdd = adding || !stands.length || pendingNames;
   const undoButton = undo && !standPreview && <button type="button" className={styles.quiet} disabled={disabled} onClick={restore}>↶ Rückgängig</button>;
   return <section className={styles.stands} aria-labelledby="stand-list-title">
     <div className={styles.header}>
@@ -137,10 +138,11 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
       <div className={styles.list}>
         {!showAdd && <button type="button" className={styles.add} disabled={stands.length >= MAX_PLAN_STANDS || disabled || !!standPreview} onClick={() => { if (enabled()) setAdding(true); }}>＋ Personen hinzufügen</button>}
         {showAdd && <div className={styles.adding}>
-          <label>Namen oder Kürzel<textarea aria-label="Namen oder Kürzel" value={names} rows={3} maxLength={6200} placeholder={"Ein Name pro Zeile"} onChange={event => { if (enabled()) { setNames(event.target.value); setError(""); } }} /></label>
+          <label>Namen oder Kürzel<textarea aria-label="Namen oder Kürzel" disabled={disabled} value={names} rows={3} maxLength={6200} placeholder={"Ein Name pro Zeile"} onChange={event => { if (enabled()) { setNames(event.target.value); setError(""); } }} /></label>
+          {pendingNames && <p role="status">{standPreview ? "Zuerst den Stand bestätigen oder abbrechen." : "Diese Namen fehlen noch in der Liste."}</p>}
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} disabled={!names.trim() || disabled || !!standPreview} onClick={add}>Zur Liste hinzufügen</button>
-            {stands.length > 0 && <button type="button" onClick={() => { if (enabled()) { setAdding(false); setNames(""); setError(""); } }}>Eingabe abbrechen</button>}
+            <button type="button" ref={addNamesRef} className={styles.primary} disabled={!pendingNames || disabled || !!standPreview} onClick={add}>Zur Liste hinzufügen</button>
+            {(stands.length > 0 || pendingNames) && <button type="button" disabled={disabled} onClick={() => { if (enabled()) { setAdding(false); setNames(""); setError(""); } }}>Eingabe abbrechen</button>}
           </div>
         </div>}
         {stands.length > 6 && <input type="search" value={filter} onChange={event => { if (enabled()) setFilter(event.target.value); }} placeholder="Name, Nummer oder Stand" aria-label="Standliste filtern" />}
@@ -165,7 +167,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
           {occupied && <p role="alert" className={styles.error}>Dieser Punkt ist schon belegt. Wähle einen anderen Stand.</p>}
           {error && (!showAdd || placing) && <p role="alert" className={styles.error}>{error}</p>}
           {placing && <div className={styles.actions}>
-            <button type="button" className={styles.primary} disabled={!previewPoint || !!occupied || !!error || disabled} onClick={confirmStand}>Stand bestätigen</button>
+            <button type="button" ref={confirmPointRef} className={styles.primary} disabled={!previewPoint || !!occupied || !!error || disabled} onClick={confirmStand}>Stand bestätigen</button>
             <button type="button" disabled={disabled} onClick={cancelPlacement}>Abbrechen</button>
           </div>}
         </RevierStandMap>
@@ -189,7 +191,7 @@ export default function RevierStands({ draft, territory, onChange, standPreview,
             <button type="button" className={styles.remove} onClick={remove}>Person entfernen</button>
           </div>
         </details>}
-        {!placing && <RevierStandShare draft={draft} territory={territory} active={active} isCurrent={enabled} />}
+        {!placing && !pendingNames && <RevierStandShare draft={draft} territory={territory} active={active} isCurrent={enabled} />}
       </div>}
     </div>
   </section>;

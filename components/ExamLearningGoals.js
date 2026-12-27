@@ -30,7 +30,7 @@ export function ExamLearningGoal({ goal, profile, goalProgress }) {
     </details>
     {goalProgress && <label className={styles.goalState}>Mein Stand
       <select aria-label={`${goal.title}: Mein Stand`} value={goalProgress.state(goal)} disabled={!goalProgress.ready} onChange={event => goalProgress.set(goal, event.target.value)}>
-        {!goalProgress.ready && <option value="">{target ? "Wird geladen …" : "Prüfungsziel wählen"}</option>}
+        {!goalProgress.ready && <option value="">{goalProgress.unavailable ? "Nicht verfügbar" : target ? "Wird geladen …" : "Prüfungsziel wählen"}</option>}
         <option value="offen">Offen</option><option value="ueben">Üben</option><option value="erklaert">Erklärt</option>
       </select>
     </label>}

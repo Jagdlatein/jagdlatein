@@ -246,19 +246,93 @@ test('Actual complete-plan SSR shows all new own cases, follow-up questions and 
   }
 });
 
-test('Regional-law datasets and their release gates remain exact; preparation assignments approve no new question', () => {
-  for (const filename of ['data/jagdrecht-regional/ch.json', 'data/jagdrecht-regional/at.json', 'data/jagdrecht-regional/de.json']) assert.deepEqual(currentJson(filename), baselineJson(filename), filename);
+function checkSwissLaw(value) {
+  const expected = baselineJson('data/jagdrecht-regional/ch.json');
+  // fc557331 corrected just the ordinance reference in this one St. Gallen article.
+  const matches = expected.regions.find(r => r.code === 'SG').articles.filter(a => a.id === 'ch-sg-treffsicherheitsnachweis');
+  assert.equal(matches.length, 1);
+  const article = matches[0];
+  assert.equal(article.lawTitle, 'Jagdgesetz (JG), sGS 853.1');
+  assert.equal(article.sources[0].url, 'https://www.gesetzessammlung.sg.ch/api/de/versions/3478/pdf_file');
+  article.lawTitle = 'Jagdverordnung (JV), sGS 853.11';
+  article.sources[0].title = 'Jagdverordnung (JV), sGS 853.11 – geltende Fassung 01.04.2024';
+  article.sources[0].url = 'https://www.gesetzessammlung.sg.ch/api/de/versions/3479/pdf_file_with_annexes';
+  assert.deepEqual(value, expected, 'Swiss legal content and question gates');
+}
+
+test('Only the St. Gallen ordinance reference changed in regional law; preparation assignments approve no new question', () => {
+  checkSwissLaw(currentJson('data/jagdrecht-regional/ch.json'));
+  for (const filename of ['data/jagdrecht-regional/at.json', 'data/jagdrecht-regional/de.json']) assert.deepEqual(currentJson(filename), baselineJson(filename), filename);
   for (const filename of ['lib/regional-law-data.js', 'lib/regional-law-core.js', 'lib/jagdrecht-reader.js']) assert.equal(fs.readFileSync(path.join(root, filename), 'utf8').replace(/\r\n/g, '\n'), baselineText(filename).replace(/\r\n/g, '\n'), filename);
 });
 
-test('Every tracked course source, shared goal bank and oral case bank stays exact apart from the separately tested Nov 8 appendices; the foreign afternoon file is excluded', () => {
+// These are the dedicated later releases of the individual files. A full text
+// match precedes any historical projection, including for every new appendix.
+const laterCourses = new Map([
+  ['data/learning-expansion-biology-2026-10-16.json', '450d88befa54ee63b70a4542e01835da25ed6fdd'],
+  ['data/learning-expansion-ecology-2026-10-16.json', '93072b1a9e33778a99d46d10f02e3eed64b25f43'],
+  ['data/learning-expansion-habitat-depth-2026-10-17.json', 'f1926db0ab56f51fab3a5666dc36b65e756c29d7'],
+  ['data/learning-expansion-nature-equipment-2026-10-16.json', 'c70c91ea4da31653e2b1784a974a5f2e7cd9fc63'],
+  ['data/learning-expansion-wildlife-dogs-2026-10-16.json', 'c6e999b45c5454b0fdc2809a452c97982895b08c'],
+  ['lib/learning-dog-depth.js', '69e4417ffc881e88432dfc04e3e444f1b1357659'],
+  ['lib/learning-expansion-nature.js', 'a0b078b800c5eafd2a31fa5c6a95c0ee3718132c'],
+  ['lib/learning-practice.js', 'a0b078b800c5eafd2a31fa5c6a95c0ee3718132c'],
+  ['lib/learning-wildlife-depth.js', '69e4417ffc881e88432dfc04e3e444f1b1357659'],
+  ['lib/learning-wildlife.js', '59bbeda4e20869acc6f4a2973a90bfffaf99bd96'],
+]);
+const laterUtilities = new Map([
+  ['lib/learning-experiences.js', 'aeba8e9c83ba89a8725b7ec570b80a94b9f04159'],
+  ['lib/learning-flashcards.js', 'e1b4cbbea0a4b61d6813e949655b957d35b0d08b'],
+  ['lib/learning-image-paths.js', 'b9ed55f832c73b5cb7805759ed0b0809267e7e20'],
+  ['lib/learning-overview-server.js', '2f30e75aca872bcc8e7d8aa6fd0e4205bda90dc4'],
+  ['lib/learning-tool-catalog.js', '77cd169f8348aa81266d5e7692b817e46205c120'],
+  ['lib/learning-video-discovery.js', '59bbeda4e20869acc6f4a2973a90bfffaf99bd96'],
+  ['lib/learning-video-links.js', '59bbeda4e20869acc6f4a2973a90bfffaf99bd96'],
+]);
+const published = (revision, filename) => execFileSync('git', ['show', revision + ':' + filename],
+  { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).replace(/\r\n/g, '\n');
+function checkLaterRelease(filename, source) {
+  const revision = laterCourses.get(filename) || laterUtilities.get(filename);
+  assert.ok(revision);
+  assert.ok(source === published(revision, filename), 'Unexpected later change in ' + filename);
+}
+
+test('Historical projections reject altered ordinance links, release gates, answer keys, new lesson text and navigation code', () => {
+  for (const change of [
+    a => { a.sources[0].url = 'https://example.invalid/'; },
+    a => { a.verified = !a.verified; },
+    a => { a.questions[0].correctIndex += 1; },
+  ]) {
+    const changed = currentJson('data/jagdrecht-regional/ch.json');
+    change(changed.regions.find(r => r.code === 'SG').articles.find(a => a.id === 'ch-sg-treffsicherheitsnachweis'));
+    assert.throws(() => checkSwissLaw(changed), assert.AssertionError);
+  }
+  const biology = 'data/learning-expansion-biology-2026-10-16.json';
+  const current = fs.readFileSync(path.join(root, biology), 'utf8').replace(/\r\n/g, '\n');
+  const lesson = JSON.parse(current).modules.flatMap(m => m.lessons).find(l => l.id === 'medulla');
+  const changed = current.replace(JSON.stringify(lesson.paragraphs[0]), '"Unreviewed edit"');
+  assert.notEqual(changed, current);
+  assert.throws(() => checkLaterRelease(biology, changed), /Unexpected later change/);
+  const viewer = 'lib/learning-overview-server.js';
+  assert.throws(() => checkLaterRelease(viewer, fs.readFileSync(path.join(root, viewer), 'utf8').replace(/\r\n/g, '\n') + '// drift'), /Unexpected later change/);
+});
+
+test('Every tracked course, shared goal and oral case retains its original content and exact later releases; the foreign afternoon file is excluded', () => {
   const tracked = execFileSync('git', ['ls-tree', '-r', '--name-only', BASELINE, '--', 'lib', 'data'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
   // The search ranking utility has a separate index-fidelity regression; it is
   // not an authored course bank. Keep all course data and oral questions here.
   const curriculumFiles = tracked.filter(filename => /^(?:lib\/learning[^/]*\.js|data\/learning[^/]*\.json|lib\/oral-exam-trainer\.js|data\/exam-alignment\/learning-goals-2026-11-01\.json)$/.test(filename) && !['data/learning-expansion-afternoon-2026-10-16.json', 'lib/learning-search.js'].includes(filename));
   assert.ok(curriculumFiles.length > 60);
+  for (const file of [...laterCourses.keys(), ...laterUtilities.keys()]) assert.ok(curriculumFiles.includes(file), file);
   for (const filename of curriculumFiles) {
     const current = fs.readFileSync(path.join(root, filename), 'utf8').replace(/\r\n/g, '\n');
+    if (laterCourses.has(filename) || laterUtilities.has(filename)) checkLaterRelease(filename, current);
+    if (laterUtilities.has(filename)) {
+      // These seven viewers and indexes changed after the original November 8
+      // test. Preserve both their November 2–8 equality and the later file above.
+      assert.equal(published('c97475c9a3201e794596a36b77d036378d679e53', filename), baselineText(filename).replace(/\r\n/g, '\n'), filename);
+      continue;
+    }
     if (filename === 'data/exam-alignment/learning-goals-2026-11-01.json') {
       const actual = JSON.parse(current), baseline = JSON.parse(baselineText(filename));
       const goals = actual.categories.flatMap(category => category.goals);
@@ -290,18 +364,33 @@ test('Every tracked course source, shared goal bank and oral case bank stays exa
         const module = { exports: {} }; new Function('module', 'exports', code)(module, module.exports); return module.exports;
       };
       const actual = exported(current);
-      assert.deepEqual({ ...actual, wildlifeModules: actual.wildlifeModules.map(stripEcologyConceptAddition) }, { ...exported(baselineText(filename)) }, filename);
+      const { stripRedDeerFlehmenCourse } = require('./helpers/red-deer-flehmen-addition-nov25.cjs');
+      const { stripTrackPostureAddition } = require('./helpers/track-posture-addition-nov15.cjs');
+      assert.deepEqual({ ...actual, wildlifeModules: actual.wildlifeModules.map(stripRedDeerFlehmenCourse).map(stripTrackPostureAddition).map(stripEcologyConceptAddition) }, { ...exported(baselineText(filename)) }, filename);
       continue;
     }
     if (filename === 'data/learning-expansion-ecology-2026-10-16.json') {
-      // Keep every old object exact; only the separately tested Nov 8 appendix is projected.
-      assert.deepEqual(stripLenticelDataset(JSON.parse(current)), JSON.parse(baselineText(filename)), filename);
+      // Guttation first validates leaf abscission, beech and alder additions.
+      const { stripGuttationDataset } = require('./helpers/guttation-addition-nov25.cjs');
+      assert.deepEqual(stripLenticelDataset(stripGuttationDataset(JSON.parse(current))), JSON.parse(baselineText(filename)), filename);
+      continue;
+    }
+    if (filename === 'data/learning-expansion-habitat-depth-2026-10-17.json') {
+      const { stripInsectRespirationDataset } = require('./helpers/insect-respiration-addition-nov25.cjs');
+      const { stripForestExamDataset } = require('./helpers/forest-exam-additions-nov17.cjs');
+      assert.deepEqual(stripForestExamDataset(stripInsectRespirationDataset(JSON.parse(current))), baselineJson(filename), filename);
+      continue;
+    }
+    if (filename === 'data/learning-expansion-nature-equipment-2026-10-16.json') {
+      const { stripFishGillDataset } = require('./helpers/fish-gill-addition-nov25.cjs');
+      assert.deepEqual(stripFishGillDataset(JSON.parse(current)), baselineJson(filename), filename);
       continue;
     }
     if (filename === 'data/learning-expansion-biology-2026-10-16.json') {
       const { stripBroodPatchDataset } = require('./helpers/brood-patch-addition-nov08.cjs');
       const { stripDigestionAbsorptionDataset } = require('./helpers/digestion-absorption-addition-nov08.cjs');
-      assert.deepEqual(stripBroodPatchDataset(stripDigestionAbsorptionDataset(JSON.parse(current))), JSON.parse(baselineText(filename)), filename);
+      const { stripWoodpeckerFootDataset } = require('./helpers/woodpecker-foot-addition-nov25.cjs');
+      assert.deepEqual(stripBroodPatchDataset(stripDigestionAbsorptionDataset(stripWoodpeckerFootDataset(JSON.parse(current)))), JSON.parse(baselineText(filename)), filename);
       continue;
     }
     if (filename === 'data/learning-exam-habitat-2026-10-18.json') {
@@ -311,7 +400,8 @@ test('Every tracked course source, shared goal bank and oral case bank stays exa
     }
     if (filename === 'data/learning-expansion-wildlife-dogs-2026-10-16.json') {
       const { stripFeatherFieldsDataset } = require('./helpers/feather-fields-additions-nov08.cjs');
-      assert.deepEqual(stripFeatherFieldsDataset(JSON.parse(current)), JSON.parse(baselineText(filename)), filename);
+      const { stripAlulaDataset } = require('./helpers/alula-addition-nov15.cjs');
+      assert.deepEqual(stripFeatherFieldsDataset(stripAlulaDataset(JSON.parse(current))), JSON.parse(baselineText(filename)), filename);
       continue;
     }
     if (filename === 'data/learning-expansion-field-science-2026-10-17.json') {
@@ -319,7 +409,7 @@ test('Every tracked course source, shared goal bank and oral case bank stays exa
       assert.deepEqual(stripFoodSporesToxinsDataset(JSON.parse(current)), JSON.parse(baselineText(filename)), filename);
       continue;
     }
-    if (filename === 'lib/learning-wildlife-depth.js' || filename === 'lib/learning-expansion-nature.js') {
+    if (['lib/learning-wildlife-depth.js', 'lib/learning-expansion-nature.js', 'lib/learning-dog-depth.js', 'lib/learning-practice.js'].includes(filename)) {
       const exported = source => {
         const { code } = local('next/dist/build/swc').transformSync(source, { filename, jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' }, module: { type: 'commonjs' } });
         const module = { exports: {} };
@@ -329,10 +419,18 @@ test('Every tracked course source, shared goal bank and oral case bank stays exa
       const actual = exported(current), prior = exported(baselineText(filename));
       if (filename === 'lib/learning-wildlife-depth.js') {
         const { stripMarmotHibernationAddition } = require('./helpers/marmot-hibernation-addition-nov08.cjs');
-        assert.deepEqual({ ...actual, wildlifeDepthModules: actual.wildlifeDepthModules.map(stripMarmotHibernationAddition) }, { ...prior }, filename);
+        const { stripCapercaillieToeCourse } = require('./helpers/capercaillie-toe-addition-nov17.cjs');
+        assert.deepEqual({ ...actual, wildlifeDepthModules: actual.wildlifeDepthModules.map(stripCapercaillieToeCourse).map(stripMarmotHibernationAddition) }, { ...prior }, filename);
+      } else if (filename === 'lib/learning-practice.js') {
+        const { stripPracticeMeasurementCourse } = require('./helpers/practice-measurement-additions-nov17.cjs');
+        assert.deepEqual({ ...actual, practiceModules: actual.practiceModules.map(stripPracticeMeasurementCourse) }, { ...prior }, filename);
+      } else if (filename === 'lib/learning-dog-depth.js') {
+        const { stripDogExtinctionAddition } = require('./helpers/dog-extinction-addition-nov17.cjs');
+        assert.deepEqual({ ...actual, dogDepthModules: actual.dogDepthModules.map(stripDogExtinctionAddition) }, { ...prior }, filename);
       } else {
         const { stripForestRegenerationAddition } = require('./helpers/forest-regeneration-additions-nov08.cjs');
-        assert.deepEqual({ ...actual, natureExpansionModules: actual.natureExpansionModules.map(stripForestRegenerationAddition) }, { ...prior }, filename);
+        const { stripForestExamCourse } = require('./helpers/forest-exam-additions-nov17.cjs');
+        assert.deepEqual({ ...actual, natureExpansionModules: actual.natureExpansionModules.map(stripForestExamCourse).map(stripForestRegenerationAddition) }, { ...prior }, filename);
       }
       continue;
     }

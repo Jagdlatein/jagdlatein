@@ -247,7 +247,7 @@ test('Actual SSR for every selected profile renders only its preparation and kee
 });
 
 test('SSG passes the compact projection, keeps existing data compatible and erases all build-only banks from its client transform', () => {
-  const props = load('pages/lernen/pruefungsplan.js').getStaticProps().props;
+  const props = require('./helpers/exam-plan-snapshot.cjs').examPlanSnapshot(load);
   const expectedPage = load('lib/exam-study-plan-page-props.js').projectExamStudyPlanPageProps({ examAlignment: getAlignment(), data: getExamStudyPlanData() });
   assert.deepEqual(props.examAlignment, expectedPage.examAlignment); assert.deepEqual(props.data, expectedPage.data);
   const filename = path.join(root, 'pages/lernen/pruefungsplan.js');

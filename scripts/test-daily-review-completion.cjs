@@ -94,6 +94,66 @@ test('Daily review starts with the question and four choices. The short instruct
   assert.equal(finalSources(), undefined);
 });
 
+test('Each verdict follows the actual four options, then a single advance action precedes the uncut reading', async t => {
+  const h = await fixture(t);
+  const scrolls = [];
+  window.HTMLElement.prototype.scrollIntoView = function (options) { scrolls.push([this, options.block]); };
+  const ids = await h.resolve();
+  const card = document.getElementById('review-content').firstElementChild;
+  const before = (first, last) => assert.ok(first.compareDocumentPosition(last) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  for (const [index, id] of ids.entries()) {
+    const item = questions.find(q => q.id === id);
+    const context = card.querySelector('#review-question-context');
+    assert.ok(context.textContent.includes(`Frage ${index + 1} von ${ids.length}`));
+    assert.equal(document.activeElement.getAttribute('aria-describedby'), context.id);
+    assert.deepEqual(scrolls.at(-1), [context, 'start']);
+    const answers = [...card.querySelectorAll('[role="group"] button')];
+    assert.equal(answers.length, 4);
+    assert.ok(answers.every(button => !button.disabled && !button.querySelector('span')));
+    assert.equal(card.querySelector('[role="status"], a'), null);
+    const chosen = index % 2 ? 'a' : 'b';
+    const actual = item.answers.map(answer => [answer, h.button(answer.text)]);
+    await h.click(item.answers.find(answer => answer.id === chosen).text);
+    for (const [answer, button] of actual) {
+      assert.ok(button.disabled);
+      const label = button.querySelector('span')?.textContent;
+      assert.equal(label, item.correct.includes(answer.id)
+        ? (chosen === answer.id ? 'Richtig gewählt' : 'Richtige Antwort')
+        : (chosen === answer.id ? 'Deine Antwort · falsch' : undefined));
+    }
+    const feedback = card.querySelector('[role="status"]');
+    assert.ok(feedback.textContent.includes(item.explain));
+    if (chosen === 'b') for (const answer of item.answers.filter(answer => item.correct.includes(answer.id))) {
+      assert.ok(feedback.textContent.includes(answer.text), 'The status announces all correct answers on a miss');
+    }
+    assert.deepEqual(scrolls.at(-1), [feedback.querySelector('h3'), 'nearest']);
+    const action = index + 1 === ids.length ? 'Runde abschließen' : 'Nächste Frage';
+    assert.equal([...card.querySelectorAll('button')].filter(b => b.textContent === action).length, 1);
+    before(feedback, h.button(action));
+    if (item.reading) {
+      const reading = document.getElementById('reading-' + item.id);
+      before(h.button(action), reading);
+      assert.ok(reading.parentNode.textContent.includes(item.reading.paragraph));
+    }
+    before(h.button(action), card.querySelector('a'));
+    await h.click(action);
+  }
+  assert.equal(h.writes.length, ids.length);
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.navigations.length, 0);
+  assert.equal(document.activeElement.id, 'review-question-title');
+  for (const label of ['Diese Fehler üben', 'Neue kurze Runde']) {
+    assert.equal([...document.querySelectorAll('#review-content button')].filter(b => b.textContent === label).length, 1);
+    before(document.activeElement, h.button(label));
+    before(h.button(label), document.getElementById('review-mistakes-title'));
+  }
+  await h.click('Diese Fehler üben');
+  before(document.querySelector('#review-content [role="status"]'), h.button('Diese Fehler üben'));
+  await h.act(() => h.requests[1].reject(new Error('Testfehler')));
+  before(document.querySelector('#review-content [role="alert"]'), h.button('Diese Fehler üben'));
+  assert.equal(h.writes.length, ids.length);
+});
+
 test('A completed mixed round shows every actual mistake, selected ID text, all correct answers and full existing teaching content', async t => {
   const h = await fixture(t); const ids = await h.resolve(), wrong = new Set([ids[0], ids[2]]); await h.finish(wrong);
   assert.match(h.text(), /6 von 8 richtig/); assert.equal(h.records.length, 8);

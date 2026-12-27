@@ -302,6 +302,82 @@ test('Unconfirmed moves warn before switching and cannot affect a replacement te
   assert.equal(s.saves[0].stands,undefined);
 });
 
+test('Unadded names prevent incomplete account saves, exports and replacement even before the render', async t=>{
+  const s=await setup(t,placed);
+  await s.click('＋ Personen hinzufügen');
+  const field='[aria-label="Namen oder Kürzel"]';
+  const actions=['Plan im Konto speichern','Termin zum Revierentwurf übernehmen','Plan herunterladen','In den Kalender'];
+  const held=actions.map(label=>native(s.by(label)).onClick);
+  const input=native(s.el(field)).onChange;
+  const warning=()=>{
+    const ev=new s.w.Event('beforeunload',{cancelable:true});
+    s.w.dispatchEvent(ev);return ev.defaultPrevented;
+  };
+  await s.set(field,' \n ');
+  assert.equal(warning(),false);
+  assert.equal(s.by('Plan im Konto speichern').disabled,false);
+  const edit=native(s.el(field)).onChange;
+  await act(async()=>{
+    edit({target:{value:'Clara\nDora'}});
+    for(const action of held) action();
+  });
+  for(const label of actions) assert.equal(s.by(label).disabled,true,label);
+  assert.equal(warning(),true);
+  assert.equal(s.el('[aria-label="Planungsdatei öffnen"]').disabled,true);
+  assert.match(s.host.textContent,/Diese Namen fehlen noch/);
+  for (const label of ['Gesamt-PDF für die Jagdleitung','Einzel-PDF','Link erstellen']) assert.equal(s.by(label),undefined);
+  await act(async()=>{for(const action of held) action();input({target:{value:'Veraltet'}})});
+  assert.deepEqual(s.calls,[]);assert.deepEqual(s.downloaded,[]);assert.deepEqual(s.copied,[]);
+  assert.equal(s.el(field).value,'Clara\nDora');
+  await s.click('Zur Liste hinzufügen');
+  assert.equal(s.by('Plan im Konto speichern').disabled,false);
+  assert.equal(warning(),true,'Added people still need to be saved');
+  await s.click('Plan im Konto speichern');
+  assert.deepEqual(s.calls,['draft','account']);assert.equal(warning(),false);
+  assert.deepEqual(s.saves[0].stands.map(p=>p.name),['Anna','Berta','Clara','Dora']);
+});
+
+test('Unsaved names survive staying, expire on switch, and can be cancelled on an empty roster', async t=>{
+  const s=await setup(t);
+  const field='[aria-label="Namen oder Kürzel"]', select='[aria-label="Reviertermin auswählen"]';
+  await s.set(field,'Erste Eingabe');
+  assert.ok(s.by('Eingabe abbrechen'));
+  await s.set(select,id(2));
+  assert.ok(s.el('[role=alert]'));
+  await s.click('Hier bleiben');
+  assert.equal(s.el(field).value,'Erste Eingabe');
+  await s.set(select,id(2));
+  const discard=native(s.by('Verwerfen und wechseln')).onClick;
+  await s.set(field,'Neue Eingabe');
+  await act(async()=>discard());
+  assert.equal(s.el(select).value,id(1));
+  const oldAdd=native(s.by('Zur Liste hinzufügen')).onClick;
+  await s.set(select,id(2));
+  await s.click('Verwerfen und wechseln');await act(async()=>oldAdd());
+  assert.equal(s.el(select).value,id(2));assert.equal(s.el(field).value,'');
+  assert.equal(s.el('[aria-label="Teilnehmende"]'),null);
+  await s.set(field,'Eigene Eingabe');
+  await s.click('Eingabe abbrechen');
+  assert.equal(s.el(field).value,'');assert.equal(s.by('Plan im Konto speichern').disabled,false);
+  await s.set(select,id(1));
+  assert.equal(s.el(select).value,id(1));assert.equal(s.el(field).value,'');
+  assert.deepEqual(s.calls,[]);
+});
+
+test('A pending roster edit retires prepared share actions and pending PDFs, including after cancellation',async t=>{
+  let resolve,job;
+  const s=await setup(t,placed,{'../lib/revier-stand-pdf':{createStandPdf:()=>new Promise(done=>{resolve=done})}});
+  await s.click('＋ Personen hinzufügen');
+  await act(async()=>native(s.by('Link erstellen')).onClick());
+  const copy=native(s.by('Link kopieren')).onClick;
+  await act(async()=>{job=native(s.by('Gesamt-PDF für die Jagdleitung')).onClick()});
+  await s.set('[aria-label="Namen oder Kürzel"]','Noch offen');
+  await s.click('Eingabe abbrechen');
+  await act(async()=>{await copy();resolve(new Blob(['test']));await job});
+  assert.deepEqual(s.copied,[]);assert.equal(s.by('PDF speichern'),undefined);
+  assert.ok(s.by('Link erstellen'));
+});
+
 test('Individual PDF never falls back to full PDF. PDF and link are not sent without a second action', async t=>{
   const jobs=[];
   const s=await setup(t,placed,{'../lib/revier-stand-pdf':{createStandPdf:async args=>{jobs.push(args.standId);return new Blob(['test'])}}});

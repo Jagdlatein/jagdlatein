@@ -140,6 +140,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   const boundaryOrigin = boundaryOwner.current;
   const { focusSelection } = useSelectionPageStart(origin, selection.ready);
   const heading = useRef(null), journalEditor = useRef(null);
+  const planGuard = useRef(null);
   const boundaryTools = useRef(null);
   const live = () => lifetime.current.mounted && lifetime.current.generation === renderGeneration && originRef.current === origin;
   const navigationOriginCurrent = () => live() && accountRef.current.phase === 'ready' && accountRef.current.accountKey === account.accountKey &&
@@ -273,10 +274,10 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, pin.manualChanged]);
 
-  // The bottom navigation is outside the journal. Only intercept a normal
+  // The bottom navigation is outside the editors. Only intercept a normal
   // same-tab link while a manual input would be lost on a route change.
   useEffect(() => {
-    if (!pin.manualChanged || selection.view !== 'einrichtungen') return;
+    if (selection.view !== 'planung' && (!pin.manualChanged || selection.view !== 'einrichtungen')) return;
     function protectInput(event) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target?.closest?.('[data-revier-navigation] a[href]');
@@ -299,6 +300,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   }
   async function save() {
     if (!canEdit() || !dirtyRef.current || accountRef.current.revision !== account.revision) return;
+    if (selection.view === 'planung' && planGuard.current?.()) return;
     const generation = lifetime.current.generation, key = accountRef.current.accountKey;
     const value = settingsRef.current, revision = accountRef.current.revision;
     lifetime.current.busy = true; setBusy(true); setError(''); setNotice('');
@@ -384,6 +386,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     const view = choosing ? 'auswahl' : adding ? 'einrichten' : selection.view === 'auswahl' ? 'karte' : selection.view, chosen = adding || choosing ? territory?.id ?? null : value;
     if (adding ? settingsRef.current.territories.length >= 10 : !choosing && !settingsRef.current.territories.some(item => item.id === value)) return;
     if (chosen === (territory?.id ?? null) && view === selection.view) return;
+    if (selection.view === 'planung' && planGuard.current?.()) return;
     const canvas = selectorCanvas(), sketch = canvas?.getAttribute('data-map-sketch-open') === 'true';
     if (mapEntryPanelRef.current || importPreviewRef.current || sketch || hasManualInput()) {
       const request = { origin: boundaryOrigin, path: boundaryPath, target: chosen, view, adding, choosing, entry: mapEntryPanelRef.current, preview: importPreviewRef.current, session: pinSession.current, canvas, sketch, sketchNode: sketch ? canvas.querySelector('svg[aria-label^="Eigene Grenzskizze"]') : null };
@@ -723,6 +726,10 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   }
   function retainManualInput(event) {
     if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return false;
+    if (selection.view === 'planung' && planGuard.current?.()) {
+      event?.preventDefault();
+      return true;
+    }
     if (!hasManualInput()) return false;
     event?.preventDefault();
     if (canEditPin() && journalEditor.current?.isConnected) {
@@ -800,7 +807,11 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       <section className={styles.hero} data-journal-header={journal ? "" : undefined} aria-label="Revierübersicht"><p className={styles.eyebrow}>Jagdlatein · Mein Revier</p><h2>{territory?.name || 'Dein Gebiet. Dein Überblick.'}</h2><p>{details ? `${details.country.name} · ${details.region.name}` : 'Revier wählen, eigene Einträge festhalten und passende Originalquellen und Lerninhalte öffnen.'}</p>
         {settings.territories.length > 0 && <label>Revier<select aria-label="Revier auswählen" value={territory?.id || ''} disabled={locked || !selection.ready || selection.invalid || navigationPending} onChange={selectTerritory}><option value="" disabled>Revier wählen</option>{settings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value={CHOOSE_REVIER_VALUE}>Anderes Revier wählen</option><option value={ADD_REVIER_VALUE} disabled={settings.territories.length >= 10}>＋ Weiteres Revier</option></select></label>}
         {visibleSwitch && <div className={styles.switchPrompt} role="group" aria-label="Offene Eingaben vor Revierwechsel" data-revier-switch-confirm=""><p><strong>{switchRequest.choosing ? 'Anderes Revier wählen?' : switchRequest.adding ? 'Weiteres Revier einrichten?' : `Zu ${settings.territories.find(item => item.id === switchRequest.target)?.name || 'deinem gewählten Revier'} wechseln?`}</strong> Offene Eingaben wurden noch nicht übernommen. Bereits übernommene Entwürfe bleiben erhalten.</p><button type="button" disabled={locked || navigationPending} onClick={() => confirmTerritorySwitch(switchRequest)}>Offene Eingaben verwerfen und wechseln</button><button type="button" disabled={locked || navigationPending} onClick={() => cancelTerritorySwitch(switchRequest)}>Hier bleiben</button></div>}
-        {territory && !journal && <div className={styles.stats}><Link href={destination('karte')} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link><Link href={destination('einrichtungen')} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link></div>}
+        {territory && !journal && <div className={styles.stats}>
+          <Link href={destination('karte')} onClick={retainManualInput} shallow scroll={false}><strong>{territory.boundary ? '1' : '–'}</strong><span>Reviergrenze</span></Link>
+          <Link href={destination('einrichtungen')} onClick={retainManualInput} shallow scroll={false}><strong>{territory.facilities.length}</strong><span>Einrichtungen</span></Link>
+          <Link href={destination('einrichtungen')} onClick={retainManualInput} shallow scroll={false}><strong>{territory.observations.length}</strong><span>Sichtungen</span></Link>
+        </div>}
       </section>
     </div>
     {nav}
@@ -822,7 +833,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       {territory && selection.view === 'uebersicht' && <><section className={styles.card}><h2>Dein nächster Schritt</h2><p>Reviergrenze aus Google Earth übernehmen, Einrichtungen und Sichtungen festhalten oder passendes Jagdwissen öffnen.</p><div className={styles.actions}><Link className={styles.button} href={destination('karte')} shallow scroll={false}>Revierkarte</Link><Link className={`${styles.button} ${styles.secondary}`} href={destination('wissen')} shallow scroll={false}>Passendes Wissen</Link></div></section></>}
       {territory && selection.view === 'uebersicht' && <RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} />}
       {territory && selection.view === 'uebersicht' && <details className={`${styles.card} ${styles.details}`}><summary>Amtliche Meldungen</summary>{sourceList}</details>}
-      {territory && selection.view === 'planung' && <><RevierPlanning onSaveAccount={save} disabled={locked || navigationPending || mapChoicePending} territory={territory} accountKey={account.accountKey} isCurrent={() => navigationOriginCurrent() && !lifetime.current.busy && !navigation.current && !choiceCommit.current} savedPlans={territory.plans || []} onSavePlan={plan => changeTerritory(current => ({ ...current, plans: [...(current.plans || []).filter(item => item.id !== plan.id), plan] }))} onRemovePlan={planId => changeTerritory(current => ({ ...current, plans: (current.plans || []).filter(item => item.id !== planId) }))} /><RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} /></>}
+      {territory && selection.view === 'planung' && <><RevierPlanning planGuard={planGuard} onSaveAccount={save} disabled={locked || navigationPending || mapChoicePending} territory={territory} accountKey={account.accountKey} isCurrent={() => navigationOriginCurrent() && !lifetime.current.busy && !navigation.current && !choiceCommit.current} savedPlans={territory.plans || []} onSavePlan={plan => changeTerritory(current => ({ ...current, plans: [...(current.plans || []).filter(item => item.id !== plan.id), plan] }))} onRemovePlan={planId => changeTerritory(current => ({ ...current, plans: (current.plans || []).filter(item => item.id !== planId) }))} /><RevierWeather territory={territory} accountKey={account.accountKey} isCurrent={live} /></>}
       {selection.view === 'gruppe' && <section className={styles.card}><RevierTeam key={origin} accountKey={account.accountKey} personalSettings={settings} routePath={router.asPath} isCurrent={groupOriginCurrent} /></section>}
       {territory && selection.view === 'karte' && <><RevierMapCanvas autoOpenConfiguredMap={true} showAllAvailableBoundaries={false} autoLocateGranted={router.query.revier === undefined} selectionHeaderHeight={selectionHeaderHeight} territory={territory} territories={mapTerritories.current.value} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked || mapChoicePending} externalPanelOpen={visibleBoundaryPanel || visibleMapEntryPanel} isCurrent={live} observationSpeciesMatcher={matchObservationSpecies} isObservationSpeciesCurrent={observationSpeciesCurrent} isCoordinateCopyCurrent={coordinateCopyCurrent} onInspectFacility={inspectFacility} onDayView={view => { if (['planung', 'gruppe', 'einrichtungen'].includes(view) && boundaryActive() && !mapEntryPanelRef.current && !boundaryPanelRef.current) return navigate(view, territory.id); }} onCreateAt={prepareMapEntry} onMoveEntry={moveMapEntry} onEditFacility={record => editPin('facility', record)} onRemoveFacility={record => removePin('facility', record)} onEditObservation={record => editPin('observation', record)} onRemoveObservation={record => removePin('observation', record)} onSketchBoundary={previewSketchBoundary} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} onSelectTerritory={chooseMapTerritory} onChooseTerritory={chooseOfficialTerritory} onSessionInvalid={message => { if (live()) invalidateAccount(message); }} />{visibleMapEntryPanel && <aside className={`${styles.boundaryTools} ${styles.mapEntryPanel}`} data-map-entry-panel="" data-revier-editor="" style={selectionPanelStyle} aria-label="Eintrag auf der Karte" onKeyDown={event => cancelMapEntryByKey(event, mapEntryPanel)}>{sharedPinEditor}</aside>}<details ref={boundaryTools} data-revier-editor="" className={styles.boundaryTools} style={selectionPanelStyle} open={visibleBoundaryPanel} onToggle={event => { if (!boundaryActive() || event.currentTarget !== boundaryTools.current || event.target && event.target !== event.currentTarget) return; if (event.currentTarget.open) { if (!visibleBoundaryPanel) event.currentTarget.open = false; } else closeBoundaryTools(boundaryPanel); }}><summary>Reviergrenze und Import</summary><section className={styles.card}><div className={styles.mapTitle} data-revier-editor-title=""><h2 ref={boundaryHeading} tabIndex={-1}>Reviergrenze verwalten</h2><button type="button" className={`${styles.button} ${styles.secondary}`} aria-label="Grenzverwaltung schliessen" onClick={() => closeBoundaryTools(boundaryPanel)}>×</button></div>
         <RevierBoundaryNotice source={territory.boundarySource} /><p className={styles.muted}>Einzeichnungen begründen keine Jagd- oder Zutrittsberechtigung. Amtliche Grenzen und örtliche Sonderregelungen separat prüfen.</p>{visibleBoundaryPanel && error && <p className={`${styles.status} ${styles.error}`} role="alert">{error}</p>}

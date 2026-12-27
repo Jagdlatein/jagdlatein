@@ -49,15 +49,14 @@ test('Only exact public practice mode/category fields enter the practice URL', (
  for(const category of ['jagdrecht','unknown','wildkunde&email=private',['wildkunde'],null])assert.equal(examReviewHref('fehler',category),null);
  for(const mode of ['',null,[], 'fehler&token=private'])assert.equal(examReviewHref(mode),null);
 });
-test('Plan SSG reuses the exact public common catalog while its client transform imports no answer pool or legal bank', () => {
- const actual=load('lib/daily-review-pool.js'),props=load('pages/lernen/pruefungsplan.js').getStaticProps().props;
+test('Plan supplement reuses the exact public common catalog while its client transform imports no answer pool or legal bank', () => {
+ const actual=load('lib/daily-review-pool.js'),props=require('./helpers/exam-plan-snapshot.cjs').examPlanSnapshot(load);
  assert.deepEqual(props.reviewCatalog,actual.getPackedDailyReviewCatalog());
  assert.deepEqual(unpackDailyReviewCatalog(props.reviewCatalog),actual.getDailyReviewCatalog());
  assert.ok(!props.reviewCatalog.categories.includes('jagdrecht'));
  assert.doesNotMatch(JSON.stringify(props.reviewCatalog),/"q"|"answers"|"correct"|"explain"|"reading"|"sources"|email/);
- // The documented all-region metadata now exceeds Next's128KiB advisory.
- // Keep an explicit regression budget without hiding the build warning or
- // calling this local gzip estimate an authenticated production measurement.
+ // Preserve the original total budget even though the page now fetches a single region.
+ assert.ok(Buffer.byteLength(JSON.stringify(load('pages/lernen/pruefungsplan.js').getStaticProps().props))<128*1024);
  const encoded=JSON.stringify(props);
  assert.ok(Buffer.byteLength(encoded)<400000,'All-region study metadata stays within the documented400kB regression budget');
  assert.ok(require('node:zlib').gzipSync(encoded).length<100000,'Local gzip estimate stays within100kB; not a production transfer measurement');
@@ -66,11 +65,33 @@ test('Plan SSG reuses the exact public common catalog while its client transform
  assert.match(code,/__N_SSG/);assert.doesNotMatch(code,/daily-review-pool|learning-curriculum|exam-study-plan-server|regional-law-data/);
 });
 test('The November2 package preserves curriculum, regional law, review storage and official projection source text', () => {
- // Later reviewed biology additions are already in this package baseline.
- // The pool has its own complete positive semantic preservation regression.
+ // Pin the complete later files before undoing exactly the reviewed changes.
+ // The comparison below still checks every byte of the November 2 baseline.
+ const published = (revision, file) => execFileSync('git', ['show', revision + ':' + file],
+   {cwd:root, encoding:'utf8', maxBuffer:20e6}).replace(/\r\n/g,'\n');
  for(const name of ['lib/daily-review.js','lib/daily-review-catalog.js','lib/exam-study-plan-server.js','lib/learning-curriculum.js','data/learning-expansion-biology-2026-10-16.json','data/jagdrecht-regional/at.json','data/jagdrecht-regional/ch.json','data/jagdrecht-regional/de.json']){
-  const before=execFileSync('git',['show',`8b12ce6253ce9bc090aad2c47bd660e5b2280002:${name}`],{cwd:root,maxBuffer:20e6});
-  const current=fs.readFileSync(path.join(root,name));
-  assert.equal(current.toString().replace(/\r\n/g,'\n'),before.toString().replace(/\r\n/g,'\n'),name);
+  const before=published('8b12ce6253ce9bc090aad2c47bd660e5b2280002', name);
+  const current=fs.readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
+  let historical=current;
+  if (name === 'data/learning-expansion-biology-2026-10-16.json') {
+   assert.equal(current, published('450d88befa54ee63b70a4542e01835da25ed6fdd', name), name);
+   const {stripWoodpeckerFootDataset} = require('./helpers/woodpecker-foot-addition-nov25.cjs');
+   const {stripDigestionAbsorptionDataset} = require('./helpers/digestion-absorption-addition-nov08.cjs');
+   const {stripBroodPatchDataset} = require('./helpers/brood-patch-addition-nov08.cjs');
+   // The woodpecker helper first verifies and removes the later medullary-bone lesson.
+   const initial = stripBroodPatchDataset(stripDigestionAbsorptionDataset(stripWoodpeckerFootDataset(JSON.parse(current))));
+   historical = JSON.stringify(initial, null, 2) + '\n';
+  }
+  if (name === 'data/jagdrecht-regional/ch.json') {
+   assert.equal(current, published('fc557331fe2312b73f7cd9ac3d510bed5597b86a', name), name);
+   const data = JSON.parse(current);
+   const block = value => value.regions.find(r => r.code === 'SG').articles.find(a => a.id === 'ch-sg-treffsicherheitsnachweis');
+   const article = block(data), previous = block(JSON.parse(before));
+   article.lawTitle = previous.lawTitle;
+   article.sources[0].title = previous.sources[0].title;
+   article.sources[0].url = previous.sources[0].url;
+   historical = JSON.stringify(data, null, 2) + '\n';
+  }
+  assert.equal(historical,before,name);
  }
 });

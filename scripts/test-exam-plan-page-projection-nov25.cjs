@@ -66,8 +66,10 @@ test('Unknown future fields, null federal rows and missing optional fields survi
   assert.deepEqual(project({ data: null, examAlignment: null }), { data: null, examAlignment: null });
 });
 
-test('The real page applies this one projection and retains the existing 400000-byte budget without a new API or client import', () => {
-  const pageProps = load('pages/lernen/pruefungsplan.js').getStaticProps().props;
+test('The page and protected region responses preserve the complete projection and its original budget without client imports', () => {
+  const initial = load('pages/lernen/pruefungsplan.js').getStaticProps().props;
+  assert.ok(bytes(initial) < 128 * 1024);
+  const pageProps = require('./helpers/exam-plan-snapshot.cjs').examPlanSnapshot(load);
   assert.deepEqual(pageProps, projected); assert.ok(bytes(pageProps) < 400000, 'Existing uncompressed 400000-byte props budget stays unchanged');
   assert.ok(bytes(pageProps) < bytes(raw), 'A real data reduction, not a raised budget');
   assert.deepEqual(Object.keys(pageProps), ['data', 'reviewCatalog', 'examAlignment', 'examBlueprint']);

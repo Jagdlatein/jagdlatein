@@ -80,6 +80,47 @@ test('Empty strict pools explain this device state without a filler fetch or fab
  await h.route({modus:'fehler'});assert.equal(h.requests.length,0);assert.match(h.text(),/gerade keine offenen Fehler/);assert.ok(!h.text().includes('Frage 1 von'));
 });
 
+for (const [modus, kategorie] of [['faellig', 'hundewesen'], ['fehler', 'wildkunde'], ['fehler', '']]) {
+ test(`Empty ${modus} / ${kategorie || 'all'} opens a mixed round only on explicit committed choice`, async t => {
+  const query = { modus, ...(kategorie ? { kategorie } : {}), quelle: 'suche' };
+  const h = await fixture(t, { query, history: review.parseReviewHistory(null) });
+  assert.equal(h.requests.length, 0);
+  assert.equal(document.querySelector('#review-question-title').textContent, categories.find(item => item.slug === kategorie)?.title || 'Alle Themen');
+  const start = callback(h.button('Gemischt üben'));
+  await React.act(async () => { start(); start(); await settle(); });
+  assert.equal(h.navigation.length, 1);
+  assert.ok(h.button('Gemischt üben').disabled);
+  const first = h.navigation[0];
+  assert.deepEqual(first.href, { pathname: base, query: { ...query, modus: 'gemischt' }, hash: 'review-question-title' });
+  await React.act(async () => { first.resolve(false); await settle(); });
+  assert.equal(h.button('Gemischt üben').disabled, false);
+  assert.equal(h.requests.length, 0);
+  assert.equal(chosen('review-mode'), modus);
+  assert.ok(document.querySelector('[role="alert"]'));
+  await h.click('Gemischt üben');
+  const retry = h.navigation[1];
+  await React.act(async () => { retry.resolve(true); await settle(); });
+  assert.equal(h.requests.length, 0);
+  assert.ok(h.button('Gemischt üben').disabled);
+  await h.route(retry.href.query, retry.href.hash);
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.ids().sort(), catalog.filter(item => !kategorie || item.category === kategorie).map(item => item.id).sort());
+  await h.answer();
+  assert.equal(chosen('review-mode'), 'gemischt');
+  assert.equal(h.button('Gemischt üben'), undefined);
+  assert.equal(document.activeElement.id, 'review-question-title');
+  await h.route(query);
+  await React.act(async () => { start(); await settle(); });
+  assert.equal(h.navigation.length, 2);
+  const retained = callback(h.button('Gemischt üben'));
+  await h.unmount();
+  await React.act(async () => { retained(); await settle(); });
+  assert.equal(h.navigation.length, 2);
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.writes.length, 0);
+ });
+}
+
 test('Unknown, empty and repeated selection fields show lower selection help without silently loading a different round',async t=>{
  const h=await fixture(t,{ready:false});
  for(const query of [{modus:''},{modus:'wrong'},{modus:['fehler','faellig']},{kategorie:''},{kategorie:'jagdrecht'},{kategorie:['wildkunde','hundewesen']}]){
