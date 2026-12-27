@@ -22,7 +22,7 @@ async function fixture(t,query={}){
  const oldError=console.error;console.error=(...args)=>{errors.push(args.map(String).join(' '));oldError(...args)};
  const Empty=()=>null,Layout=({children,title})=>React.createElement('main',null,React.createElement('h1',{'data-learning-page-start':'',tabIndex:-1},title),children);
  const Link=({children,href,shallow,scroll,prefetch,...rest})=>React.createElement('a',{...rest,href:typeof href==='string'?href:href.pathname+'?'+new URLSearchParams(href.query||{})},children);
- const Canvas=props=>{maps.push(props);return React.createElement('section',{'data-map-double':'', 'data-panel-open':String(props.externalPanelOpen)},React.createElement('button',{onClick:props.onBoundary},'Test Grenze öffnen'))};
+ const Canvas=props=>{maps.push(props);return React.createElement('section',{'data-map-double':'','data-revier-map':'','data-map-tools-open':'false','data-map-sketch-open':'false','data-panel-open':String(props.externalPanelOpen)},React.createElement('button',{onClick:props.onBoundary},'Test Grenze öffnen'))};
  const Picker=props=>{pickers.push(props);return React.createElement('section',{'data-picker-double':'','data-territory':props.territory.id})};
  const client=createLoader()('lib/revier-client.js');
  const Component=createLoader({'next/router':{useRouter:()=>router},'next/link':wrap(Link),'./LearningToolLayout':wrap(Layout),'./AppIcon':wrap(Empty),'./RevierMapCanvas':wrap(Canvas),'./RevierBoundaryPicker':wrap(Picker),'./RevierPlanning':wrap(Empty),'./RevierWeather':wrap(Empty),'./RevierTeam':wrap(Empty),'../lib/revier-client':{...client,downloadRevierFile:(content,name)=>downloads.push({content,name})},'./PageMenu':wrap(({children})=>React.createElement('nav',null,children))})('components/MeinRevier.js').default;
@@ -71,6 +71,103 @@ function entryField(h,label){const panel=h.container.querySelector('[data-map-en
 async function field(h,label,value){await h.act(()=>propsOf(entryField(h,label)).onChange({target:{value}}));}
 async function openEntry(h,position=[8.12345678,47.12345678]){let accepted;await h.act(async()=>{accepted=await h.map.onCreateAt(position)});return accepted;}
 async function submitEntry(h){const form=h.container.querySelector('[data-map-entry-panel] form');assert.ok(form);await h.act(()=>propsOf(form).onSubmit({preventDefault(){}}));}
+
+const dateError=/gültiges Datum mit Uhrzeit/i,invalidDraft=/Bitte prüfe die Angaben/i;
+const mapEntry=h=>h.container.querySelector('[data-map-entry-panel]');
+const writes=h=>h.calls.filter(call=>call.options.method==='PUT');
+async function invalidDate(h,date=''){
+ await field(h,'Eintrag','observation');
+ await field(h,'Wildart / Beobachtung','Testart');
+ await field(h,'Beobachtete Anzahl','2');
+ // Invoke the actual submit callback even when the native required field would block a click.
+ await field(h,'Beobachtet am',date);await submitEntry(h);
+ const complaints=[...h.container.querySelectorAll('[role=alert]')].filter(node=>dateError.test(node.textContent));
+ assert.equal(complaints.length,1);assert.ok(mapEntry(h).contains(complaints[0]));
+ assert.equal(h.map.territory.observations.length,0);
+}
+
+test('A sighting date error belongs only to its entry type. An old submit cannot poison a facility at the same point',async t=>{
+ const h=await fixture(t);await openEntry(h);await invalidDate(h);
+ const stale=propsOf(mapEntry(h).querySelector('form')).onSubmit;
+ await field(h,'Eintrag','facility');
+ assert.equal(entryField(h,'Eintrag').value,'facility');
+ await h.act(()=>stale({preventDefault(){}}));
+ assert.doesNotMatch(h.container.textContent,dateError);
+ assert.equal(h.map.territory.facilities.length,0);
+ await field(h,'Bezeichnung','Teststand');await submitEntry(h);
+ assert.deepEqual(h.map.territory.facilities[0].position,[8.123457,47.123457]);
+ assert.equal(h.map.territory.observations.length,0);
+ assert.equal(writes(h).length,0);assert.equal(h.pushes.length,0);
+});
+
+test('Cancelling an invalid sighting removes its alert from the map, boundary tools and next point',async t=>{
+ const h=await fixture(t);await openEntry(h);await invalidDate(h,'2026-02-30T12:30');
+ const old=propsOf(entryField(h,'Beobachtet am')).onChange;
+ await h.click('Abbrechen');
+ assert.ok(!mapEntry(h));assert.doesNotMatch(h.container.textContent,dateError);
+ await h.click('Test Grenze öffnen');assert.doesNotMatch(h.details().textContent,dateError);
+ await h.click('Grenzverwaltung schliessen');await openEntry(h,[8.24,47.32]);
+ await h.act(()=>old({target:{value:''}}));
+ assert.doesNotMatch(h.container.textContent,dateError);
+ await submitEntry(h);
+ assert.deepEqual(h.map.territory.facilities[0].position,[8.24,47.32]);
+ assert.equal(h.map.territory.observations.length,0);assert.equal(writes(h).length,0);
+});
+
+test('Correcting a rejected date keeps the sighting data and commits the selected point only once',async t=>{
+ const h=await fixture(t);await openEntry(h);await invalidDate(h,'2026-04-31T10:15');
+ assert.equal(entryField(h,'Wildart / Beobachtung').value,'Testart');
+ await field(h,'Beobachtet am','2026-04-30T10:15');
+ assert.doesNotMatch(h.container.textContent,dateError);
+ assert.equal(h.map.territory.observations.length,0);
+ await submitEntry(h);
+ assert.ok(!mapEntry(h));assert.equal(h.map.territory.observations.length,1);
+ const sighting=h.map.territory.observations[0];
+ assert.equal(sighting.species,'Testart');assert.equal(sighting.count,2);
+ assert.equal(sighting.observedAt,new Date('2026-04-30T10:15').toISOString());
+ assert.deepEqual(sighting.position,[8.123457,47.123457]);assert.equal(writes(h).length,0);
+});
+
+test('Rejected map settings stay local to the invalid form and do not follow type changes or close',async t=>{
+ const h=await fixture(t);await openEntry(h);
+ await field(h,'Kommentar','x'.repeat(281));await submitEntry(h);
+ assert.match(mapEntry(h).textContent,invalidDraft);
+ assert.equal(h.map.territory.facilities.length,0);
+ await field(h,'Eintrag','observation');assert.doesNotMatch(h.container.textContent,invalidDraft);
+ await field(h,'Wildart / Beobachtung','Testart');await field(h,'Beobachtet am','2026-05-03T17:30');
+ await field(h,'Beobachtete Anzahl','10001');await submitEntry(h);
+ assert.match(mapEntry(h).textContent,invalidDraft);
+ await h.click('Karteneintrag schliessen');
+ assert.doesNotMatch(h.container.textContent,invalidDraft);
+ assert.equal(h.map.territory.observations.length,0);assert.equal(writes(h).length,0);
+});
+
+test('A failed account save and its unsaved marker survive an unrelated map validation error and cancellation',async t=>{
+ const h=await fixture(t),warning='Synthetischer Speicherfehler';
+ await openEntry(h);await submitEntry(h);await h.click('Im Konto speichern');
+ assert.equal(writes(h).length,1);
+ await h.act(()=>writes(h)[0].resolve(Response.json({message:warning},{status:503})));
+ const saveFailed=()=>assert.ok([...h.container.querySelectorAll('[role=alert]')].some(node=>
+   !node.closest('[data-map-entry-panel]')&&node.textContent===warning));
+ saveFailed();
+ await openEntry(h,[8.35,47.41]);await invalidDate(h);
+ saveFailed();assert.ok(mapEntry(h).textContent.includes(warning));
+ await field(h,'Eintrag','facility');
+ await field(h,'Bezeichnung','');await submitEntry(h);assert.match(mapEntry(h).textContent,invalidDraft);
+ await h.click('Abbrechen');
+ saveFailed();
+ assert.doesNotMatch(h.container.textContent,invalidDraft);assert.doesNotMatch(h.container.textContent,dateError);
+ assert.match(h.container.textContent,/Ungespeicherter Entwurf/);
+ assert.equal(h.map.territory.facilities.length,1);assert.equal(writes(h).length,1);
+ assert.equal(h.button('Im Konto speichern').disabled,false);assert.equal(h.pushes.length,0);
+ await h.click('Im Konto speichern');
+ const retry=writes(h)[1];
+ assert.deepEqual(JSON.parse(retry.options.body),JSON.parse(writes(h)[0].options.body));
+ await h.act(()=>retry.resolve(Response.json({accountKey:A,revision:3,settings:JSON.parse(retry.options.body)})));
+ assert.ok(!h.container.textContent.includes(warning));
+ assert.doesNotMatch(h.container.textContent,/Ungespeicherter Entwurf/);
+ assert.match(h.container.textContent,/Dein Revier ist im Konto gespeichert/);
+});
 
 test('a map point opens the shared local form and explicit Add shows a draft marker without navigating or autosaving',async t=>{
  const h=await fixture(t),scope=h.map.scopeKey,metadata=h.map.territories,path=h.dom.window.location.href;assert.equal(await openEntry(h),true);assert.equal(h.map.externalPanelOpen,true);const panel=h.container.querySelector('[data-map-entry-panel]'),extra=panel.querySelector('details');assert.equal(extra.querySelector('summary').textContent,'Weitere Angaben');assert.equal(extra.open,false);assert.equal(entryField(h,'Kommentar').closest('details'),extra);assert.doesNotMatch(panel.textContent,/Breitengrad|Längengrad|Koordinaten/);assert.equal(h.dom.window.document.activeElement.textContent,'Einrichtung setzen');assert.equal(h.pushes.length,0);assert.equal(h.map.territory.facilities.length,0);await field(h,'Bezeichnung','Kanzel');await field(h,'Symbol','hochsitz');await field(h,'Kommentar','Nur eigener Kommentar');await submitEntry(h);assert.equal(Boolean(h.container.querySelector('[data-map-entry-panel]')),false);assert.equal(h.map.externalPanelOpen,false);assert.equal(h.map.territory.facilities.length,1);assert.equal(h.map.territory.facilities[0].name,'Kanzel');assert.deepEqual(h.map.territory.facilities[0].position,[8.123457,47.123457]);assert.equal(h.map.territory.facilities[0].note,'Nur eigener Kommentar');assert.equal(h.map.scopeKey,scope);assert.equal(h.map.territories,metadata,'Pin changes do not replace boundary-only map metadata');assert.equal(h.dom.window.location.href,path);assert.match(h.container.textContent,/Ungespeicherter Entwurf/);assert.equal(h.calls.filter(c=>c.options.method==='PUT').length,0);

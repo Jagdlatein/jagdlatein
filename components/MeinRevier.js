@@ -102,6 +102,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   const [importPreview, setImportPreview] = useState(null);
   const [boundaryPanel, setBoundaryPanel] = useState(null);
   const [mapEntryPanel, setMapEntryPanel] = useState(null);
+  const [mapEntryIssue, setMapEntryIssue] = useState(null);
   const mapEntryPanelRef = useRef(null), mapEntryHeading = useRef(null);
   const cancelledEntryFocus = useRef(null);
   const boundaryPanelRef = useRef(null), boundaryOwner = useRef(null), boundaryMounted = useRef(null), boundaryHeading = useRef(null);
@@ -184,10 +185,13 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.nativeEvent?.isComposing) return;
     event.preventDefault(); event.stopPropagation(); closeMapEntryPanel(panel);
   }
-  function resetPin(nextPin = freshPin()) {
+  function resetPin(nextPin = freshPin(), alternateDraft = null) {
     const panel = mapEntryPanelRef.current, mapDraft = mapEntryActive(panel);
     pinSession.current = {}; pinRef.current = nextPin; setPin(nextPin); setEditingPin(null);
-    if (mapDraft) { const next = { ...panel, session: pinSession.current }; mapEntryPanelRef.current = next; setMapEntryPanel(next); }
+    if (mapDraft) {
+      const next = { ...panel, alternateDraft, session: pinSession.current };
+      mapEntryPanelRef.current = next; setMapEntryPanel(next);
+    }
   }
   function invalidateAccount(message = 'Bitte melde dich erneut an.') {
     lifetime.current.generation++; lifetime.current.importTicket++;
@@ -287,16 +291,16 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     return () => window.removeEventListener('click', protectInput, true);
   }, [pin.manualChanged, selection.view, boundaryOrigin, currentPinSession]);
 
-  function change(next) {
+  function change(next, onInvalid = setError) {
     if (!canEdit()) return false;
     const normalized = normalizeRevierSettings(typeof next === 'function' ? next(settingsRef.current) : next);
-    if (!normalized) { setError('Bitte prüfe die Angaben. Der Entwurf wurde nicht übernommen.'); return false; }
+    if (!normalized) { onInvalid('Bitte prüfe die Angaben. Der Entwurf wurde nicht übernommen.'); return false; }
     settingsRef.current = normalized; dirtyRef.current = true; setSettings(normalized); setDirty(true); setNotice(''); setError(''); return true;
   }
-  function changeTerritory(transform) {
+  function changeTerritory(transform, onInvalid) {
     const chosen = territoryRef.current;
     if (!chosen || chosen.id !== territory?.id) return false;
-    return change(current => ({ ...current, territories: current.territories.map(item => item.id === chosen.id ? transform(item) : item) }));
+    return change(current => ({ ...current, territories: current.territories.map(item => item.id === chosen.id ? transform(item) : item) }), onInvalid);
   }
   async function save() {
     if (!canEdit() || !dirtyRef.current || accountRef.current.revision !== account.revision) return;
@@ -528,11 +532,15 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (!field || editingPin && !existingEntry) return;
     const value = pinRef.current;
     const mapPosition = selection.view === 'karte' ? mapEntryPanelRef.current.position : null;
+    function invalidEntry(message, fieldName) {
+      if (mapPosition) setMapEntryIssue({ session: currentPinSession, message, fieldName });
+      else setError(message);
+    }
     if (!mapPosition && (!value.lat.trim() || !value.lon.trim())) { setError('Bitte beide Koordinaten des Ortes eingeben.'); return; }
     const position = mapPosition || [Number(value.lon), Number(value.lat)];
     let entry;
     if (pinKind === 'facility' && existingEntry?.inspection && existingEntry.type !== value.type) {
-      setError('Bitte zuerst den Kontrollvermerk unter «Heute» entfernen, bevor du das Symbol wechselst.'); return;
+      invalidEntry('Bitte zuerst den Kontrollvermerk unter «Heute» entfernen, bevor du das Symbol wechselst.', 'type'); return;
     }
     if (pinKind === 'facility') entry = { id: editingPin || id(), name: value.name, type: value.type, position, note: value.note,
       ...(existingEntry?.inspection ? { inspection: existingEntry.inspection } : {}) };
@@ -544,12 +552,12 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       if (!sameDate) {
         const date = new Date(value.date);
         const parts = value.date.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-        if (!parts || !Number.isFinite(date.getTime()) || date.getFullYear() !== Number(parts[1]) || date.getMonth() + 1 !== Number(parts[2]) || date.getDate() !== Number(parts[3]) || date.getHours() !== Number(parts[4]) || date.getMinutes() !== Number(parts[5])) { setError('Bitte ein gültiges Datum mit Uhrzeit der Beobachtung angeben.'); return; }
+        if (!parts || !Number.isFinite(date.getTime()) || date.getFullYear() !== Number(parts[1]) || date.getMonth() + 1 !== Number(parts[2]) || date.getDate() !== Number(parts[3]) || date.getHours() !== Number(parts[4]) || date.getMinutes() !== Number(parts[5])) { invalidEntry('Bitte ein gültiges Datum mit Uhrzeit der Beobachtung angeben.', 'date'); return; }
         observedAt = date.toISOString();
       }
       entry = { id: editingPin || id(), species: value.species, count: Number(value.count), observedAt, position, note: value.note };
     }
-    if (changeTerritory(current => ({ ...current, [field]: editingPin ? current[field].map(item => item.id === editingPin ? entry : item) : [...current[field], entry] }))) {
+    if (changeTerritory(current => ({ ...current, [field]: editingPin ? current[field].map(item => item.id === editingPin ? entry : item) : [...current[field], entry] }), invalidEntry)) {
       closeMapEntryPanel(mapEntryPanelRef.current, false);
       if (journalEditor.current) journalEditor.current.open = false;
       resetPin(); setNotice('Eintrag im Entwurf übernommen. Bitte im Konto speichern.');
@@ -743,6 +751,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
 
   function pinField(field, value) {
     if (!canEditPin()) return;
+    if (mapEntryIssue?.session === currentPinSession && (!mapEntryIssue.fieldName || mapEntryIssue.fieldName === field)) setMapEntryIssue(null);
     const next = { ...pinRef.current, [field]: value };
     if (selection.view === 'einrichtungen') next.manualChanged = true;
     if (field === 'name') next.suggestedName = false;
@@ -754,11 +763,15 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     pinField(field, event.currentTarget?.value ?? event.target?.value);
   }
   function selectPinKind(event) {
-    if (!canEditPin() || editingPin || hasManualInput()) return;
+    if (!canEditPin() || editingPin || hasManualInput() || switchOwnedContext(switchRef.current)) return;
     const value = event.currentTarget?.value ?? event.target?.value;
     if (!['facility', 'observation'].includes(value) || value === pinKind) return;
     setPinKind(value);
-    resetPin(freshPin(value, visibleMapEntryPanel && value === 'facility' ? 'hochsitz' : undefined));
+    if (!visibleMapEntryPanel) return resetPin(freshPin(value));
+    // Only the open point owns the other form. It never enters territory data.
+    const alternate = mapEntryPanel.alternateDraft;
+    const next = alternate?.kind === value ? alternate.pin : freshPin(value, value === 'facility' ? 'hochsitz' : undefined);
+    resetPin(next, { kind: pinKind, pin: pinRef.current });
   }
   const nav = <PageMenu title="Mein Revier"><nav className={styles.menuLinks} aria-label="Mein Revier Bereiche">{REVIER_VIEWS.map(([view, label, icon]) => <Link key={view} href={destination(view)} onClick={retainManualInput} shallow scroll={false} prefetch={false} aria-current={selection.view === view ? 'page' : undefined}><AppIcon name={icon} size={20} />{label}</Link>)}</nav></PageMenu>;
   const sourceList = <><p className={styles.status}>{coverage?.description || 'Noch keine geprüften regionalen Meldungsquellen eingerichtet.'} Ein erreichbares Original bestätigt keine vollständige Prüfung aller örtlichen Regeln.</p>
@@ -769,7 +782,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     })}</ul><div className={styles.actions}><button type="button" className={`${styles.button} ${styles.secondary}`} disabled={checking || locked || !sources.length} onClick={checkSources}>{checking ? 'Quellen werden geprüft …' : 'Quellen erneut prüfen'}</button></div></>;
 
   const pinPositionFields = <div className={styles.row}><label className={styles.field}>Breitengrad<input required type="number" min="-90" max="90" step="any" value={pin.lat} disabled={locked} onChange={event => pinInput('lat', event)} /></label><label className={styles.field}>Längengrad<input required type="number" min="-180" max="180" step="any" value={pin.lon} disabled={locked} onChange={event => pinInput('lon', event)} /></label></div>;
-  const kindField = <label className={styles.field}>Eintrag<select value={pinKind} disabled={locked || Boolean(editingPin || pin.manualChanged)} onChange={selectPinKind}><option value="facility">Einrichtung</option><option value="observation">Sichtung</option></select></label>;
+  const kindField = <label className={styles.field}>Eintrag<select value={pinKind} disabled={locked || visibleSwitch || navigationPending || Boolean(editingPin || pin.manualChanged)} onChange={selectPinKind}><option value="facility">Einrichtung</option><option value="observation">Sichtung</option></select></label>;
   const timeField = pinKind === 'observation' && <label className={styles.field}>Beobachtet am<input type="datetime-local" required value={pin.date} disabled={locked} onChange={event => pinInput('date', event)} /></label>;
   const noteField = <label className={styles.field}>Kommentar<textarea maxLength={280} value={pin.note} disabled={locked} onChange={event => pinInput('note', event)} /></label>;
   const mapEntryTitle = pinKind === 'observation' ? 'Sichtung eintragen' : pin.type === 'wildkamera' ? 'Wildkamera setzen' : 'Einrichtung setzen';
@@ -780,6 +793,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     </div>
     {!visibleMapEntryPanel && <p>Gib die Koordinaten in Dezimalgrad ein. Ohne Koordinaten kannst du den Punkt direkt auf der Karte setzen.</p>}
     {pin.manualChanged && <p role="status">Bitte zuerst den offenen Eintrag übernehmen oder abbrechen.</p>}
+    {visibleMapEntryPanel && mapEntryIssue?.session === currentPinSession && <p className={`${styles.status} ${styles.error}`} role="alert">{mapEntryIssue.message}</p>}
     {visibleMapEntryPanel && error && <p className={`${styles.status} ${styles.error}`} role="alert">{error}</p>}
     <form className={styles.form} onSubmit={addPin}>
       {!visibleMapEntryPanel && kindField}
@@ -793,6 +807,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       {visibleMapEntryPanel ? <details className={styles.details} onInvalid={event => { if (canEditPin()) event.currentTarget.open = true; }}>
         <summary>Weitere Angaben</summary>
         {timeField}{noteField}{kindField}
+        {mapEntryPanel.alternateDraft && <small>Nur der aktuelle Eintrag wird hinzugefügt.</small>}
       </details> : <>{timeField}{pinPositionFields}{noteField}</>}
       <div className={styles.actions}>
         <button type="submit" className={styles.button} disabled={locked || navigationPending}>{visibleMapEntryPanel ? editingPin ? 'Übernehmen' : 'Hinzufügen' : editingPin ? 'Änderung übernehmen' : 'Zum Entwurf hinzufügen'}</button>

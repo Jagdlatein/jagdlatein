@@ -72,6 +72,130 @@ test('Map facilities need no typing, and a custom name survives subsequent symbo
   assert.equal(puts(h).length, 0);
 });
 
+// Exercise the actual controlled fields, including their browser input/change events.
+async function enterValue(h, label, value) {
+  const node = field(editor(h), label);
+  const details = node.closest('details');
+  if (details && !details.open) await h.act(() => details.querySelector('summary').click());
+  assert.equal(node.disabled, false, label);
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value').set;
+  await h.act(() => {
+    setter.call(node, value);
+    node.dispatchEvent(new h.dom.window.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+  });
+  assert.equal(field(editor(h), label).value, value);
+}
+
+const draftFields = {
+  facility: ['Bezeichnung', 'Symbol', 'Kommentar'],
+  observation: ['Wildart / Beobachtung', 'Beobachtete Anzahl', 'Beobachtet am', 'Kommentar'],
+};
+const typed = {
+  facility: ['Kamera Nord', 'wildkamera', 'Notiz zur Kamera'],
+  observation: ['Reh', '3', '2026-11-06T11:21', 'Notiz zur Sichtung'],
+};
+const freshMinute = '2026-12-17T13:49';
+function readDraft(h, kind) {
+  assert.equal(field(editor(h), 'Eintrag').value, kind);
+  return draftFields[kind].map(label => field(editor(h), label).value);
+}
+async function enterDraft(h, kind) {
+  for (const [index, label] of draftFields[kind].entries()) await enterValue(h, label, typed[kind][index]);
+  assert.deepEqual(readDraft(h, kind), typed[kind]);
+}
+function assertFresh(h, kind, camera = false) {
+  const values = readDraft(h, kind);
+  if (kind === 'facility') {
+    assert.deepEqual(values, camera ? ['Wildkamera', 'wildkamera', ''] : ['Hochsitz', 'hochsitz', '']);
+  } else {
+    assert.deepEqual(values, ['', '1', freshMinute, '']);
+  }
+}
+
+for (const mode of ['Wildkamera', 'Sichtung', 'Einrichtung']) {
+  test('Point editor from ' + mode + ' keeps separate drafts across switches and adds only the visible one', async t => {
+    const h = await ready(t), initial = structuredClone(active(h));
+    h.setNow(new Date(freshMinute).getTime());
+    const first = mode === 'Sichtung' ? 'observation' : 'facility';
+    const other = first === 'facility' ? 'observation' : 'facility';
+    const switchTo = kind => enterValue(h, 'Eintrag', kind);
+    await start(h, mode); await place(h);
+    assertFresh(h, first, mode === 'Wildkamera');
+    await enterDraft(h, first);
+    const staleNote = propsOf(field(editor(h), 'Kommentar')).onChange;
+    const staleSwitch = propsOf(field(editor(h), 'Eintrag')).onChange;
+    const staleSubmit = propsOf(editor(h).querySelector('form')).onSubmit;
+    const staleCancel = propsOf(button(h, 'Abbrechen', editor(h))).onClick;
+    await switchTo(other);
+    assertFresh(h, other);
+    await enterDraft(h, other);
+    await switchTo(first);
+    assert.deepEqual(readDraft(h, first), typed[first]);
+    await h.act(() => {
+      const retired = { get target() { throw Error('Retired form read an event'); } };
+      staleNote(retired); staleSwitch(retired); staleSubmit({ preventDefault() {} }); staleCancel();
+    });
+    assert.deepEqual(readDraft(h, first), typed[first]);
+    await switchTo(other);
+    assert.deepEqual(readDraft(h, other), typed[other]);
+    await switchTo(first);
+    assert.deepEqual(readDraft(h, first), typed[first]);
+    assert.deepEqual(active(h), initial);
+    assert.equal(puts(h).length, 0);
+    await click(h, 'Hinzufügen', editor(h));
+    assert.equal(editor(h), null);
+    const expected = structuredClone(initial);
+    if (first === 'facility') {
+      expected.facilities.push({ id: active(h).facilities.at(-1).id, position: rounded,
+        type: 'wildkamera', name: typed.facility[0], note: typed.facility[2] });
+    } else {
+      expected.observations.push({ id: active(h).observations.at(-1).id, position: rounded,
+        species: typed.observation[0], count: 3, observedAt: new Date(typed.observation[2]).toISOString(), note: typed.observation[3] });
+    }
+    assert.deepEqual(active(h), expected);
+    await start(h, mode); await place(h, [8.508, 47.008]);
+    assertFresh(h, first, mode === 'Wildkamera');
+    await switchTo(other);
+    assertFresh(h, other);
+    await click(h, 'Abbrechen', editor(h));
+    assert.equal(puts(h).length, 0);
+    assert.deepEqual((await save(h)).territories[0], expected);
+  });
+}
+
+test('A proposed camera name keeps following symbol changes after restoring, a typed name stays fixed', async t => {
+  const h = await ready(t);
+  await start(h, 'Wildkamera'); await place(h);
+  await enterValue(h, 'Kommentar', 'Notiz zur Kamera');
+  await enterValue(h, 'Eintrag', 'observation');
+  await enterValue(h, 'Eintrag', 'facility');
+  assert.deepEqual(readDraft(h, 'facility'), ['Wildkamera', 'wildkamera', 'Notiz zur Kamera']);
+  await enterValue(h, 'Symbol', 'huette');
+  assert.deepEqual(readDraft(h, 'facility'), ['Hütte', 'huette', 'Notiz zur Kamera']);
+  await enterValue(h, 'Bezeichnung', 'Mein Standort');
+  await enterValue(h, 'Eintrag', 'observation');
+  await enterValue(h, 'Eintrag', 'facility');
+  await enterValue(h, 'Symbol', 'hochsitz');
+  assert.deepEqual(readDraft(h, 'facility'), ['Mein Standort', 'hochsitz', 'Notiz zur Kamera']);
+  assert.equal(puts(h).length, 0);
+});
+
+test('Cancelling at a point discards both drafts even if the exact same point is selected again', async t => {
+  const h = await ready(t), initial = structuredClone(active(h));
+  h.setNow(new Date(freshMinute).getTime());
+  await start(h, 'Wildkamera'); await place(h);
+  await enterDraft(h, 'facility');
+  await enterValue(h, 'Eintrag', 'observation');
+  await enterDraft(h, 'observation');
+  await click(h, 'Abbrechen', editor(h));
+  await start(h, 'Einrichtung'); await place(h);
+  assertFresh(h, 'facility');
+  await enterValue(h, 'Eintrag', 'observation');
+  assertFresh(h, 'observation');
+  assert.deepEqual(active(h), initial);
+  assert.equal(puts(h).length, 0);
+});
+
 test('An incomplete date reopens the optional sighting fields on submit', async t => {
   const h = await ready(t);
   await start(h,'Sichtung'); await place(h); await fill(h, 'Wildart / Beobachtung','Reh');
