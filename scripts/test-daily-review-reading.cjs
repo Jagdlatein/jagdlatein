@@ -12,6 +12,23 @@ test('Full lesson context is checked as a whole, and a legacy single paragraph r
   for(const invalid of [null,{}, {...text,paragraphs:[]},{...text,paragraphs:['Different first paragraph']},{...text,paragraphs:[text.paragraph,null]},{...text,paragraphs:[text.paragraph,' ']},{...text,paragraphs:Array(33).fill(text.paragraph)},{...text,takeaway:3},{...text,exercise:''}])assert.equal(reader.reviewReadingParagraphs(invalid),null);
 });
 
+test('Cards follow only the exact lesson, independently of foreign destinations or extra response fields', () => {
+  const item = { ...q, cardCount: 2, cardHref: '/lernen/lernkarten?kurs=irrelevant', correct: [] };
+  const href = reader.reviewCardHref(item);
+  assert.equal(href, '/lernen/lernkarten?kurs=wissen-full-reading&lektion=existing');
+  const { readFlashcardSelection } = load('lib/flashcard-selection.js');
+  assert.deepEqual(readFlashcardSelection(new URL(href, 'https://example.invalid').searchParams),
+    { courseId: 'wissen-full-reading', lessonId: 'existing' });
+  for (const value of [null, undefined, { href: q.href }, { cardCount: 1 }, { ...q, cardCount: { toString: null } }]) {
+    assert.equal(reader.reviewCardHref(value), null);
+  }
+  for (const invalid of [q.href + '\n', q.href + '#', q.href + '?lektion=other',
+    '/kurse/../wissen-full-reading#lesson-existing', '/kurse/wissen-full-reading#lesson-%65xisting',
+    '/kurse/wissen-full-reading#lesson-gel%C3%A4nde', 'https://example.invalid' + q.href]) {
+    assert.equal(reader.reviewCardHref({ ...item, href: invalid }), null, invalid);
+  }
+});
+
 for(const stalled of ['fetch','json'])test(`A stalled ${stalled} has a whole-operation deadline and aborts transport`,async t=>{
   const previous=global.fetch;t.after(()=>global.fetch=previous);const controller=new AbortController(),late=deferred();
   global.fetch=()=>stalled==='fetch'?late.promise:Promise.resolve({status:200,json:()=>late.promise});

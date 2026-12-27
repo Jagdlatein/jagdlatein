@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import LearningToolLayout from "./LearningToolLayout";
+import AppIcon from "./AppIcon";
 import PageMenu, { closePageMenu, openPageMenu } from "./PageMenu";
 import MenuChoice from "./MenuChoice";
 import useSelectionPageStart from "../hooks/useSelectionPageStart";
 import { learningCategoryDetails } from "../lib/learning-categories";
 import { REVIEW_STORAGE_KEY, readReviewHistory, recordReviewAnswer, clearReviewHistory, selectDailyReview, reviewMethodSources } from "../lib/daily-review";
 import { unpackDailyReviewCatalog } from "../lib/daily-review-catalog";
-import { reviewReadingParagraphs, requestDailyReviewQuestions } from "../lib/daily-review-reading";
+import { reviewCardHref, reviewReadingParagraphs, requestDailyReviewQuestions } from "../lib/daily-review-reading";
 import styles from "../styles/LearningExperience.module.css";
 
 const browserAddress = () => {
@@ -282,11 +283,17 @@ function DailyReviewRound({ pool, category, mode, returnPath, origin, isCurrent,
         {mistakes.map(item => {
           const chosen = round.selections[round.questions.indexOf(item)];
           const correctAnswers = item.answers.filter(answer => item.correct.includes(answer.id));
+          const cards = !disabled && load.phase !== "repeating" && reviewCardHref(item);
+          const cardLabel = cards && (item.cardCount === 1 ? "1 Lernkarte" : `${item.cardCount} Lernkarten`);
           return <article key={item.id} className={styles.reviewReading}>
             <h4>{item.q}</h4>
             <p><strong>Deine Antwort:</strong> {item.answers.find(answer => answer.id === chosen)?.text}</p>
             <p><strong>{correctAnswers.length === 1 ? "Richtige Antwort:" : "Richtige Antworten:"}</strong> {correctAnswers.map(answer => answer.text).join(" · ")}</p>
             <p>{item.explain}</p>
+            {cards && <Link className={styles.reviewCards} prefetch={false} href={cards}
+              aria-label={`${cardLabel} zur Lektion ${item.reading?.title || item.courseTitle}`}>
+              <AppIcon name="cards" size={21} /><span>{cardLabel} zur Lektion</span>
+            </Link>}
             {item.reading && <section aria-labelledby={`finished-reading-${item.id}`}><h4 id={`finished-reading-${item.id}`}>Wissen dazu</h4>{renderReviewReading(item.reading)}</section>}
             <Link href={item.href}>In „{item.courseTitle}“ weiterlesen</Link>
           </article>;

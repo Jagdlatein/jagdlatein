@@ -109,7 +109,12 @@ test('Daily review preserves order, teaching, sources and answer keys in a mixed
   const original = wire(getDailyReviewQuestions(ids));
   assert.deepEqual(original.map(item => edits.has(item.id)), [true, false, true]);
   assert.ok(original.every(item => item.reading && item.sources.length > 0 && item.answers.length === 4));
-  assert.deepEqual(await repeat(review, ids), { questions: original.map(expectedQuestion) });
+  // Independently count the actual deck of each lesson. The API only adds
+  // this count; the entire previous wire shape and edits are still checked.
+  const deck = load('lib/learning-flashcards.js').getFlashcards();
+  const counts = original.map(item => deck.filter(card => card.courseHref === item.href).length);
+  assert.deepEqual(counts, [1, 1, 8]);
+  assert.deepEqual(await repeat(review, ids), { questions: original.map((item, i) => ({ ...expectedQuestion(item), cardCount: counts[i] })) });
   assert.deepEqual(wire(getDailyReviewQuestions(ids)), original);
   for (const course of lawCourses) {
     const rejected = await repeat(review, [dogId, getLearningModule(course).questions[0].id], 400);

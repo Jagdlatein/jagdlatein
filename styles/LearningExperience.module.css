@@ -26,6 +26,9 @@
 .reviewVerdict { scroll-margin-bottom: min(36vh, 260px); }
 .reviewAnnouncement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .reviewLessonLink { display: block; min-height: 44px; margin-top: 10px; padding-block: 8px; overflow-wrap: anywhere; }
+.reviewCards { display: inline-flex; max-width: 100%; min-height: 46px; align-items: center; gap: 9px; padding: 9px 14px; border-radius: 12px; border: 1px solid #b6cfbf; color: #194c3f; background: #eef5ed; text-decoration: none; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.reviewCards:hover, .reviewCards:active { background: #d7e9de; }
+.reviewCards:focus-visible { outline: 3px solid #796021; outline-offset: 2px; }
 .header h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 16px; overflow-wrap: anywhere; }
 .header h1:focus { outline: 2px solid #b5c4b3; outline-offset: 5px; border-radius: 4px; }
 .header > p:last-of-type { max-width: 860px; font-size: 18px; line-height: 1.7; margin: 0; color: #65563b; }
