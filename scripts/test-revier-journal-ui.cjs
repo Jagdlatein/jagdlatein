@@ -11,8 +11,8 @@ const mount = 'React.createElement(Component,main?{}:props)';
 assert.equal(source.slice(0, end).split(mount).length, 2);
 const realPage = source.slice(0, end).replace(mount, 'React.createElement(Component,main?{observationSpecies:props.observationSpecies}:props)');
 const observationSpecies = require('./helpers/project-module.cjs').createLoader()('lib/revier-observation-species-server.js').revierObservationSpecies;
-const { fixture, own, settings, propsOf, puts, top } = new Function('require', realPage +
-  '\nreturn { fixture, own, settings, propsOf, puts, top };')(createRequire(filename));
+const { fixture, own, settings, propsOf, puts, top, commit } = new Function('require', realPage +
+  '\nreturn { fixture, own, settings, propsOf, puts, top, commit };')(createRequire(filename));
 
 const p = [8.501, 47.001];
 const hit = (id, species, date, offset=0) => ({
@@ -66,6 +66,151 @@ test('Journal filters type and multi-word search locally, keeps CSV scope explic
   assert.deepEqual(h.router.query,query);
   assert.equal(h.navigations.length,0);
   assert.equal(puts(h).length,0);
+});
+
+const inspection = note => ({ checked:'2026-12-10',due:'2027-01-01',battery:0,status:'repair',note });
+const checkedArea = () => ({...area(),facilities:[
+  {...seat,inspection:{...inspection(''),battery:null}},
+  {...camera,note:'Bachufer',inspection:inspection('Dichtung am Gehäuse gerissen')}
+]});
+function visibleInspection(h,label,text) {
+  assert.equal(rows(h).length,1);
+  const [row]=rows(h);
+  assert.match(row.textContent,label);
+  const notes=row.querySelectorAll('[data-journal-inspection]');
+  assert.equal(notes.length,1);
+  assert.ok(notes[0].hasAttribute('data-usage-private'));
+  assert.equal(notes[0].querySelector('bdi').textContent,text);
+  assert.equal(notes[0].closest('details,[hidden],[aria-hidden="true"]'),null);
+  assert.match(notes[0].textContent,/Kontrollnotiz/);
+  assert.ok(notes[0].textContent.includes(text));
+}
+
+test('Journal inspection search matches the camera name, comment and repair together and respects both filters',async t=>{
+  const h=await fixture(t,{main:true,google:false,query:{...query},value:settings({territories:[checkedArea()]})});
+  const before=h.calls.length, url=h.dom.window.location.href;
+  assert.equal(rows(h).length,7);
+  assert.equal(rows(h)[0].querySelector('[data-journal-inspection]'),null,'An empty inspection note has no label');
+  assert.equal(rows(h)[2].querySelector('[data-journal-inspection]'),null,'A sighting can have the same ID');
+  for(const term of ['Dichtung','Gehäuse','geHAEuse suEd bachufer gerissen']){
+    await change(h,search(h),term);
+    visibleInspection(h,/Kamera Süd/,'Dichtung am Gehäuse gerissen');
+    assert.match(rows(h)[0].textContent,/Bachufer/);
+  }
+  await h.click('Sichtungen');
+  assert.equal(rows(h).length,0);
+  await change(h,search(h),'Dichtung');
+  assert.equal(rows(h).length,0);
+  await h.click('Einrichtungen');
+  await change(h,filters(h).querySelector('select'),'hochsitz');
+  assert.equal(rows(h).length,0);
+  await change(h,filters(h).querySelector('select'),'wildkamera');
+  visibleInspection(h,/Kamera Süd/,'Dichtung am Gehäuse gerissen');
+  const date=rows(h)[0].querySelector('[data-journal-inspection] time');
+  assert.equal(date.dateTime,'2026-12-10');
+  assert.equal(date.textContent,'10.12.2026');
+  await h.click('Alle anzeigen');
+  assert.equal(rows(h).length,7);
+  assert.equal(h.calls.length,before);
+  assert.equal(puts(h).length,0);
+  assert.equal(h.navigations.length,0);
+  assert.deepEqual(h.router.query,query);
+  assert.equal(h.dom.window.location.href,url);
+  assert.doesNotMatch(h.core.exportRevierKml(checkedArea()),/Dichtung|Gehäuse/);
+});
+
+test('Journal inspection search keeps identical camera IDs in two territories separate',async t=>{
+  const second={...other(),facilities:[{...camera,name:'Kamera West',inspection:{...inspection('Kabel erneuern'),checked:''}}]};
+  const h=await fixture(t,{main:true,google:false,query:{...query},value:settings({territories:[checkedArea(),second]})});
+  const before=h.calls.length;
+  await change(h,search(h),'Kabel');
+  assert.equal(rows(h).length,0);
+  await change(h,search(h),'Dichtung');
+  visibleInspection(h,/Kamera Süd/,'Dichtung am Gehäuse gerissen');
+  const retired=propsOf(search(h)).onChange;
+  assert.equal(h.calls.length,before);
+  // Opening another territory refreshes its regional notices. Searching does not.
+  const updates=()=>h.calls.slice(before).map(call=>[call.url,call.options?.method || 'GET']);
+  const regional=['/api/revier/updates?country=CH&region=SG','GET'];
+  await h.route({...query,revier:'other'});
+  assert.deepEqual(updates(),[regional]);
+  await h.act(()=>retired({target:{value:'Dichtung'}}));
+  assert.equal(search(h).value,'');
+  assert.doesNotMatch(h.container.textContent,/Dichtung|Gehäuse/);
+  await change(h,search(h),'Dichtung');
+  assert.equal(rows(h).length,0);
+  await change(h,search(h),'West Kabel');
+  visibleInspection(h,/Kamera West/,'Kabel erneuern');
+  assert.ok(!rows(h)[0].querySelector('[data-journal-inspection] time'));
+  assert.deepEqual(updates(),[regional]);
+  await h.route(query);
+  assert.doesNotMatch(h.container.textContent,/Kabel erneuern/);
+  assert.deepEqual(updates(),[regional,regional]);
+  assert.doesNotMatch(JSON.stringify([h.calls,h.router.asPath]),/Dichtung|Gehäuse|Kabel|erneuern/);
+  assert.equal(h.navigations.length,0);
+  assert.deepEqual(h.router.query,query);
+  assert.equal(puts(h).length,0);
+});
+
+test('Today to journal: only an applied inspection is searchable, and removing it leaves the ordinary camera comment',async t=>{
+  const mapQuery={revier:'original',q:'keep'};
+  const h=await fixture(t,{main:true,query:{...mapQuery},value:settings({territories:[area()]})});
+  h.setNow(Date.parse('2026-12-23T11:05:00Z'));
+  const section=id=>h.container.querySelector('[data-field-tool="'+id+'"]');
+  const openTool=id=>h.act(()=>section(id).querySelector(':scope > button').click());
+  const inspect=async()=>{
+    await h.click('Tagesüberblick öffnen');
+    await openTool('checks');
+    await h.act(()=>[...section('checks').querySelectorAll('button')].find(b=>b.querySelector('strong')?.textContent===camera.name).click());
+    return section('checks').querySelector('form');
+  };
+  const toJournal=async()=>{
+    const calls=h.calls.length, count=h.navigations.length;
+    await openTool('stats');
+    await h.act(()=>named(section('stats'),'Zum Reviertagebuch').click());
+    assert.equal(h.navigations.length,count+1);
+    const job=h.navigations.at(-1);
+    assert.deepEqual(job.href,{pathname:'/mein-revier',query});
+    await commit(h,job);
+    assert.equal(h.calls.length,calls);
+    assert.equal(puts(h).length,0);
+  };
+  const first=await inspect();
+  await h.click('Heute kontrolliert');
+  const setNote=(form,value)=>h.act(()=>{
+    const input=form.elements.namedItem('note');
+    input.value=value;
+    input.dispatchEvent(new h.dom.window.Event('input',{bubbles:true}));
+  });
+  await setNote(first,'Scharnier prüfen');
+  await h.click('Kontrolle übernehmen');
+  await toJournal();
+  await change(h,search(h),'Scharnier');
+  visibleInspection(h,/Kamera Süd/,'Scharnier prüfen');
+  await h.route({...mapQuery});
+  const reopened=await inspect();
+  assert.equal(reopened.elements.namedItem('note').value,'Scharnier prüfen');
+  await setNote(reopened,'Entwurfsnotiz');
+  await toJournal();
+  await change(h,search(h),'Entwurfsnotiz');
+  assert.equal(rows(h).length,0);
+  await change(h,search(h),'Scharnier');
+  visibleInspection(h,/Kamera Süd/,'Scharnier prüfen');
+  await h.route({...mapQuery});
+  await inspect();
+  await h.click('Kontrollvermerk löschen');
+  await h.click('Vermerk entfernen');
+  await toJournal();
+  const before=h.calls.length;
+  await change(h,search(h),'Scharnier');
+  assert.equal(rows(h).length,0);
+  await change(h,search(h),'Kamera Süd');
+  assert.equal(rows(h).length,1);
+  assert.ok(rows(h)[0].textContent.includes(camera.note));
+  assert.equal(rows(h)[0].querySelector('[data-journal-inspection]'),null);
+  assert.equal(h.calls.length,before);
+  assert.equal(puts(h).length,0);
+  assert.doesNotMatch(JSON.stringify([h.router.asPath,h.dom.window.location.href,h.googleViews.map(v=>v.markers),h.calls,h.navigations]),/Scharnier|Entwurfsnotiz/);
 });
 
 test('Period filters refresh on resume across local midnight and do not restrict facilities', async t => {

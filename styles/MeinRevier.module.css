@@ -183,6 +183,8 @@
 .journalRow a { text-underline-offset: 4px; color: #185742; }
 .journalRow .muted, .journalExport .muted { color: #526254; display: block; margin: 4px 0; }
 .journalRow p { margin: 6px 0; line-height: 1.45; white-space: pre-wrap; }
+.journalRow .inspectionNote { border-inline-start: 3px solid #96b9a6; padding-inline-start: 10px; overflow-wrap: anywhere; }
+.inspectionNote strong { display: block; color: #315e4e; font-size: 14px; line-height: 1.5; }
 .rowTools { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 20px; }
 .rowTools details[open] { flex-basis: 100%; }
 .rowTools .actions { margin: 8px 0; }

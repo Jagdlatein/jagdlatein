@@ -6,6 +6,7 @@ import Link from 'next/link';
 import LearningToolLayout from './LearningToolLayout';
 import AppIcon from './AppIcon';
 import { useRevierJournal } from './RevierJournal';
+import { dayLabel } from '../lib/revier-day';
 import RevierPlanning from './RevierPlanning';
 import RevierWeather from './RevierWeather';
 import RevierBoundaryPicker from './RevierBoundaryPicker';
@@ -912,6 +913,10 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
               {facility ? entry.name !== facilityNames[entry.type] && <span className={styles.muted}>{facilityNames[entry.type]}</span>
                 : <time className={styles.muted} dateTime={entry.observedAt}>{localDate(entry.observedAt)}</time>}
               {entry.note && <p>{entry.note}</p>}
+              {facility && entry.inspection?.note && <p className={styles.inspectionNote} data-journal-inspection="" data-usage-private="">
+                <strong>Kontrollnotiz{entry.inspection.checked && <> · <time dateTime={entry.inspection.checked}>{dayLabel(entry.inspection.checked)}</time></>}</strong>
+                <bdi>{entry.inspection.note}</bdi>
+              </p>}
               <div className={styles.rowTools}>
                 <button type="button" className={styles.journalEdit} disabled={journalLocked}
                   aria-label={`${label} bearbeiten`} onClick={() => { if (journal.current() && !retainManualInput()) editPin(kind, entry); }}>Bearbeiten</button>

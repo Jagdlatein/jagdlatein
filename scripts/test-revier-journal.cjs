@@ -51,6 +51,39 @@ test('Search uses all terms, supports umlauts, type names, notes and plain text 
   assert.equal(area.observations[0], old);
 });
 
+const inspection = Object.freeze({ checked:'2026-12-20', status:'repair', battery:0,
+  due:'2027-01-03', note:'Dichtung am Gehäuse gerissen' });
+const checkedCamera = Object.freeze({ ...area.facilities[0], inspection });
+const checkedArea = Object.freeze({ ...area, facilities:Object.freeze([checkedCamera, area.facilities[1]]) });
+
+test('One facility can match its label, ordinary note and inspection together without joining neighbouring records', () => {
+  for (const query of ['Dichtung', 'wildkamera gehaeuse', 'auEN weiss Geha\u0308use', 'Dach GERISSEN']) {
+    const hits = journalRows(checkedArea, { query });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].kind, 'facility');
+    assert.equal(hits[0].record, checkedCamera);
+  }
+  for (const query of ['Hütte Dichtung', 'Gämse gerissen', 'Gehäuse Südhang', 'Dicht.*', '2027-01-03', 'repair']) {
+    assert.deepEqual(journalRows(checkedArea, { query }), []);
+  }
+  assert.deepEqual(journalRows(checkedArea, { query:'Dichtung', kind:'facility', type:'hochsitz' }), []);
+  assert.equal(journalRows(checkedArea, { query:'Dichtung', kind:'facility', type:'wildkamera' })[0].record, checkedCamera);
+  assert.deepEqual(journalRows(checkedArea, { query:'Dichtung', kind:'observation' }), []);
+});
+
+test('Dropping a check or reusing an id in a different record removes only the old inspection match', () => {
+  const query = 'Gehäuse';
+  assert.equal(journalRows(checkedArea, { query }).length, 1);
+  assert.deepEqual(journalRows(area, { query }), []);
+  assert.equal(journalRows(area, { query:'Dach' })[0].record, area.facilities[0]);
+  const sighting = { ...current, note:inspection.note };
+  const both = journalRows({ ...checkedArea, observations:[sighting] }, { query });
+  assert.deepEqual(both.map(row => row.kind), ['facility','observation']);
+  assert.equal(both[0].record, checkedCamera);
+  assert.equal(both[1].record, sighting);
+  assert.deepEqual(journalRows({ ...area, observations:[{ ...current, inspection }] }, { query }), []);
+});
+
 test('Radius is in metres and uses recorded locations only, sorted by time rather than proximity', () => {
   const hits = radius => nearbySightings(point, area.observations, radius).map(row => row.record);
   assert.deepEqual(hits(100), [current]);
