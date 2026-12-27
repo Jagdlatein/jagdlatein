@@ -177,3 +177,149 @@ test('Malformed questions expose no exercise', async t => {
   await invalid.update(question({ options: Array(4).fill({ id: 'same', text: 'Doppelt' }) }));
   assert.equal(invalid.container.textContent, '');
 });
+
+function watchFeedback(h, position, height = 40) {
+  const proto = window.HTMLElement.prototype;
+  const scrolls = [], focuses = [], focus = proto.focus;
+  const line = () => h.container.querySelector('[role="status"] p');
+  proto.getBoundingClientRect = function () {
+    const top = this !== line() ? 80 : typeof position === 'function' ? position() : position;
+    return { top, bottom: top + height, height, width: 320, left: 0, right: 320 };
+  };
+  proto.scrollIntoView = function (options) { scrolls.push({ element: this, block: options?.block }); };
+  proto.focus = function (options) { focuses.push(this); return focus.call(this, options); };
+  return { line, scrolls, focuses };
+}
+
+test('The correction names the original option by ID, before retry and the complete explanation', async t => {
+  const original = question();
+  const answer = 'Antwort vier · mit «Originalwortlaut» & Zusatz';
+  const practice = question({
+    options: [original.options[2], { id: 'right-by-id', text: answer }, original.options[0], original.options[1]],
+    correctId: 'right-by-id', explanation: 'Erster Absatz.\n\n' + 'Ein langer Satz. '.repeat(60) + 'Letzte Einschränkung.',
+  });
+  const h = await fixture(t, practice);
+  await h.click(h.button('Kurz üben'));
+  const status = () => h.container.querySelector('[role="status"]');
+  assert.ok(!status() && !h.container.textContent.includes(practice.explanation));
+  await h.click(h.choice('Antwort eins'));
+  const line = status().querySelector('p');
+  assert.ok(line.textContent.includes('Die richtige Antwort ist markiert.'));
+  assert.ok(line.textContent.includes(answer));
+  assert.ok(!line.textContent.includes('Antwort eins'));
+  const explanation = [...status().querySelectorAll('p')].find(node => node.textContent === practice.explanation);
+  assert.ok(explanation);
+  const retry = h.button('Noch einmal');
+  assert.ok(line.compareDocumentPosition(retry) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(retry.compareDocumentPosition(explanation) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  await h.click(retry);
+  assert.ok(!status());
+  assert.ok(document.activeElement === h.container.querySelector('h3'));
+  await h.click(h.choice(answer));
+  assert.ok(status().querySelector('p').textContent.includes('Richtig beantwortet.'));
+  assert.ok(!status().textContent.includes('Die richtige Antwort ist markiert.'));
+  assert.ok(status().textContent.includes(practice.explanation));
+});
+
+for (const edge of ['above', 'visible', 'below']) test('Feedback visibility (' + edge + ') controls scrolling without moving focus or replaying after updates', async t => {
+  const practice = question(), h = await fixture(t, practice);
+  await h.click(h.button('Kurz üben'));
+  const wrong = h.choice('Antwort zwei'), choose = nativeProps(wrong).onClick;
+  const correct = nativeProps(h.choice('Antwort drei')).onClick;
+  wrong.focus();
+  const { line, scrolls, focuses } = watchFeedback(h, edge === 'above' ? -10 : edge === 'below' ? window.innerHeight - 10 : 120);
+  const n = edge === 'visible' ? 0 : 1;
+  await h.act(() => { choose(); correct(); choose(); });
+  assert.equal(focuses.length, 0);
+  assert.equal(scrolls.length, n);
+  if (n) {
+    assert.ok(scrolls[0].element === line());
+    assert.equal(scrolls[0].block, 'nearest');
+  }
+  assert.ok(line().textContent.includes('Die richtige Antwort ist markiert.'));
+  const oldRetry = nativeProps(h.button('Noch einmal')).onClick;
+  await h.update();
+  await h.update(practice, false);
+  await h.update(practice, true);
+  await h.act(() => { choose(); oldRetry(); });
+  assert.ok(line());
+  await h.update(question({ prompt: 'Eine andere Übung mit gleicher ID' }));
+  await h.act(() => { correct(); oldRetry(); });
+  assert.equal(scrolls.length, n); assert.equal(focuses.length, 0);
+  assert.ok(h.button('Kurz üben') && !line());
+});
+
+for (const mode of ['menu', 'inert', 'closed history']) test('A hidden exercise ignores start, choice and retry handlers with ' + mode, async t => {
+  const h = await fixture(t), nav = document.createElement('nav');
+  document.body.appendChild(nav);
+  const history = document.createElement('details');
+  history.open = true;
+  if (mode === 'closed history') { h.container.before(history); history.appendChild(h.container); }
+  function hide(on) {
+    if (mode === 'menu') nav.toggleAttribute('data-single-menu-view', on);
+    else if (mode === 'closed history') history.open = !on;
+    else h.container.toggleAttribute('inert', on);
+  }
+  const { scrolls, focuses, line } = watchFeedback(h, window.innerHeight + 10);
+  async function blocked(button) {
+    const before = h.writes, focusCount = focuses.length, count = scrolls.length;
+    hide(true);
+    await h.click(button);
+    hide(false);
+    assert.equal(h.writes, before);
+    assert.equal(focuses.length, focusCount);
+    assert.equal(scrolls.length, count);
+  }
+  await blocked(h.button('Kurz üben'));
+  await h.click(h.button('Kurz üben'));
+  await blocked(h.choice('Antwort eins')); assert.ok(!line());
+  await h.click(h.choice('Antwort eins')); assert.ok(line());
+  await blocked(h.button('Noch einmal')); assert.ok(line());
+  await h.click(h.button('Noch einmal'));
+  assert.ok(document.activeElement === h.container.querySelector('h3'));
+});
+
+test('A menu opening before the feedback effect cancels the scroll even when the menu closes again', async t => {
+  const h = await fixture(t), nav = document.createElement('nav');
+  document.body.appendChild(nav);
+  await h.click(h.button('Kurz üben'));
+  const { scrolls, focuses } = watchFeedback(h, window.innerHeight + 10);
+  const choose = nativeProps(h.choice('Antwort drei')).onClick;
+  await h.act(() => { choose(); nav.setAttribute('data-single-menu-view', ''); });
+  assert.equal(scrolls.length, 0);
+  nav.removeAttribute('data-single-menu-view');
+  await h.update();
+  assert.equal(scrolls.length, 0); assert.equal(focuses.length, 0);
+});
+
+test('A phone keyboard and bottom navigation use only the visible space for one minimal correction', async t => {
+  const h = await fixture(t);
+  Object.defineProperty(window, 'innerHeight', { value: 850, configurable: true });
+  Object.defineProperty(window, 'visualViewport', { value: { height: 500, offsetTop: 10 }, configurable: true });
+  const bar = document.createElement('nav');
+  bar.setAttribute('aria-label', 'Seitennavigation');
+  bar.getBoundingClientRect = () => ({ top: 430, bottom: 505, height: 75, left: 0, right: 320, width: 320 });
+  document.body.appendChild(bar);
+  const shifts = [];
+  window.scrollBy = options => shifts.push(options);
+  await h.click(h.button('Kurz üben'));
+  let top = 422;
+  const { scrolls, focuses } = watchFeedback(h, () => top, 58);
+  await h.click(h.choice('Antwort eins')); await h.update();
+  assert.equal(shifts.length, 1); assert.equal(shifts[0].behavior, 'auto');
+  assert.ok(shifts[0].top >= 50 && shifts[0].top <= 62, shifts[0].top);
+  assert.equal(scrolls.length, 0); assert.equal(focuses.length, 0);
+  await h.click(h.button('Noch einmal'));
+  assert.ok(document.activeElement === h.container.querySelector('h3'));
+  top = 320;
+  await h.click(h.choice('Antwort drei'));
+  assert.equal(shifts.length, 1); assert.equal(scrolls.length, 0);
+  assert.equal(focuses.length, 1);
+  bar.remove();
+  await h.click(h.button('Noch einmal'));
+  top = 500;
+  await h.click(h.choice('Antwort drei'));
+  assert.equal(shifts.length, 2); assert.equal(shifts[1].behavior, 'auto');
+  assert.ok(shifts[1].top >= 48 && shifts[1].top <= 60, shifts[1].top);
+  assert.equal(scrolls.length, 0); assert.equal(focuses.length, 2);
+});

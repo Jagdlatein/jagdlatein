@@ -13,8 +13,10 @@
 .option.incorrect { border-color: #ad7855; background: #fff2e7; }
 .label { font-size: 14px; font-weight: 750; }
 .feedback { margin-top: 16px; }
-.feedback p { margin: 0 0 12px; white-space: pre-wrap; }
-.feedback .result { color: #284936; font-weight: 750; }
-.repeat { background: transparent; }
+.feedback p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback .result { padding: 12px 14px; color: #284936; background: #eef5ed; border-left: 4px solid #477348; border-radius: 8px; font-weight: 750; line-height: 1.5; white-space: normal; }
+.result span { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
+.result strong { display: block; white-space: pre-wrap; }
+.repeat { background: transparent; margin-bottom: 12px; }
 .inactive { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #dce2d2; font-size: 14px; color: #62654f; }
 .practice button:focus-visible { outline: 3px solid #46614c; outline-offset: 3px; }

@@ -36,12 +36,23 @@ test('Natural foot-posture questions return their exact four-option exercise and
  assert.equal(JSON.stringify({course,chatPracticeBindings,chatTopicBindings}),before,'Reading does not mutate the curriculum or registry');
 });
 
-test('All eighteen published bindings and every topic binding remain complete and ordered; only three explicit reviewed pairs follow',()=>{
- const source=execFileSync('git',['show','d81efdd66f3639cb0184316a714d1e88626c3537:lib/jagdlatein-chat-bindings.js'],{cwd:root,encoding:'utf8'}),module={exports:{}};
+function publishedBindings(commit){
+ const source=execFileSync('git',['show',commit+':lib/jagdlatein-chat-bindings.js'],{cwd:root,encoding:'utf8'}),module={exports:{}};
  const {code}=local('next/dist/build/swc').transformSync(source,{filename:'bindings.js',jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}});
  new Function('module','exports',code)(module,module.exports);
- assert.equal(module.exports.chatPracticeBindings.length,18);
- assert.deepEqual(chatPracticeBindings.slice(0,18),module.exports.chatPracticeBindings);assert.deepEqual(chatTopicBindings,module.exports.chatTopicBindings);
- assert.equal(chatPracticeBindings.length,21);
- assert.deepEqual(chatPracticeBindings.slice(18).map(item=>[item.courseId,item.lessonId,item.questionId]),['auftritt-sohle','auftritt-zehen','auftritt-zehenspitzen'].map(suffix=>[courseId,lessonId,`${courseId}-${suffix}`]));
+ return module.exports;
+}
+
+test('All eighteen previous bindings, the three posture pairs and the four later gill and flehmen pairs retain their exact published order and content',()=>{
+ const before=publishedBindings('d81efdd66f3639cb0184316a714d1e88626c3537');
+ const posture=publishedBindings('603ba099230d7f40fd57d969cd792930b55e0a42');
+ const expanded=publishedBindings('a2034808cf4178a58483c271ebc841c09dddbce5');
+ assert.equal(before.chatPracticeBindings.length,18);
+ assert.deepEqual(chatPracticeBindings.slice(0,18),before.chatPracticeBindings);
+ assert.deepEqual(chatTopicBindings,before.chatTopicBindings);
+ assert.equal(posture.chatPracticeBindings.length,21);
+ assert.deepEqual(chatPracticeBindings.slice(0,21),posture.chatPracticeBindings);
+ assert.deepEqual(chatPracticeBindings.slice(18,21).map(item=>[item.courseId,item.lessonId,item.questionId]),['auftritt-sohle','auftritt-zehen','auftritt-zehenspitzen'].map(suffix=>[courseId,lessonId,`${courseId}-${suffix}`]));
+ assert.equal(expanded.chatPracticeBindings.length,25);
+ assert.deepEqual(chatPracticeBindings,expanded.chatPracticeBindings);
 });

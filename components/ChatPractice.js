@@ -14,11 +14,36 @@ function isUsablePractice(practice) {
     practice.options.some(option => option.id === practice.correctId));
 }
 
+function isVisiblePractice(node) {
+  return node?.isConnected && !node.closest('[inert], [hidden], [aria-hidden="true"], details:not([open])')
+    && !node.ownerDocument.querySelector("[data-single-menu-view]");
+}
+
+// Only move a covered line. A keyboard can shrink the visible area while the
+// layout viewport and the page's normal bottom scroll padding stay unchanged.
+function revealLine(target) {
+  const bounds = target.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const top = Math.max(0, viewport?.offsetTop || 0);
+  let bottom = Math.min(window.innerHeight, top + (viewport?.height || window.innerHeight));
+  const dock = target.ownerDocument.querySelector('nav[aria-label="Seitennavigation"]')?.getBoundingClientRect();
+  if (dock && dock.top > top && dock.bottom > dock.top && !(dock.right <= bounds.left || dock.left >= bounds.right)) {
+    bottom = Math.min(bottom, dock.top);
+  }
+  if (bottom <= top || bounds.bottom <= bounds.top || (bounds.top >= top && bounds.bottom <= bottom)) return;
+  if (top || bottom < window.innerHeight || bounds.bottom - bounds.top > bottom - top) {
+    const alignStart = bounds.top < top || bounds.bottom - bounds.top > bottom - top;
+    window.scrollBy({ top: alignStart ? bounds.top - top : bounds.bottom - bottom, behavior: "auto" });
+  } else {
+    target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
+  }
+}
+
 export default function ChatPractice({ practice, active = true }) {
   const questionId = useId();
   const mounted = useRef(false);
-  const heading = useRef(null);
-  const focusRequest = useRef(null);
+  const section = useRef(null), heading = useRef(null), result = useRef(null);
+  const revealRequest = useRef(null);
   const scope = useRef({ practice, active });
   if (scope.current.practice !== practice || scope.current.active !== active) scope.current = { practice, active };
   const origin = scope.current;
@@ -30,25 +55,27 @@ export default function ChatPractice({ practice, active = true }) {
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; focusRequest.current = null; };
+    return () => { mounted.current = false; revealRequest.current = null; };
   }, []);
 
   useEffect(() => {
-    const pending = focusRequest.current;
-    focusRequest.current = null;
+    const pending = revealRequest.current;
+    revealRequest.current = null;
     if (!pending || pending.view !== view || pending.origin !== origin || !active) return;
-    const target = heading.current;
-    target?.focus({ preventScroll: true });
-    const bounds = target?.getBoundingClientRect();
-    if (bounds && (bounds.top < 0 || bounds.bottom > window.innerHeight)) {
-      target.scrollIntoView?.({ block: "nearest", behavior: "auto" });
+    const target = view.selected === null ? heading.current : result.current;
+    const current = () => mounted.current && scope.current === origin && currentView.current === view && isVisiblePractice(target);
+    if (!current()) return;
+    if (view.selected === null) {
+      target.focus({ preventScroll: true });
+      if (!current() || target.ownerDocument.activeElement !== target) return;
     }
+    revealLine(target);
   }, [view, origin, active]);
 
-  function change(next, focusHeading = false) {
-    if (!mounted.current || !active || !usable || scope.current !== origin || currentView.current !== view) return;
+  function change(next) {
+    if (!mounted.current || !active || !usable || scope.current !== origin || currentView.current !== view || !isVisiblePractice(section.current)) return;
     currentView.current = next;
-    focusRequest.current = focusHeading ? { view: next, origin } : null;
+    revealRequest.current = { view: next, origin };
     setState(next);
   }
 
@@ -61,8 +88,10 @@ export default function ChatPractice({ practice, active = true }) {
   if (!active) return <p className={styles.inactive}>Diese Übung gehört zu einer früheren Prüfungsregion.</p>;
 
   const answered = view.selected !== null;
-  return <section className={styles.practice} aria-label={view.opened ? undefined : "Kurze Übung"} aria-labelledby={view.opened ? questionId : undefined}>
-    {!view.opened ? <button type="button" className={styles.start} onClick={() => change({ ...view, opened: true }, true)}>Kurz üben</button> : <>
+  const correction = answered && view.selected !== practice.correctId
+    ? practice.options.find(option => option.id === practice.correctId) : null;
+  return <section ref={section} className={styles.practice} aria-label={view.opened ? undefined : "Kurze Übung"} aria-labelledby={view.opened ? questionId : undefined}>
+    {!view.opened ? <button type="button" className={styles.start} onClick={() => change({ ...view, opened: true })}>Kurz üben</button> : <>
       <p className={styles.eyebrow}>Kurzer Wissenscheck</p>
       {typeof practice.context === "string" && practice.context.trim() && <p className={styles.context}>{practice.context}</p>}
       <h3 className={styles.prompt} id={questionId} ref={heading} tabIndex={-1}>{practice.prompt}</h3>
@@ -81,9 +110,11 @@ export default function ChatPractice({ practice, active = true }) {
         })}
       </div>
       {answered && <div className={styles.feedback} role="status">
-        <p className={styles.result}>{view.selected === practice.correctId ? "Richtig beantwortet." : "Die richtige Antwort ist markiert."}</p>
+        <p ref={result} className={styles.result}>{correction
+          ? <><span>Die richtige Antwort ist markiert.</span> <strong>{correction.text}</strong></>
+          : "Richtig beantwortet."}</p>
+        <button type="button" className={styles.repeat} onClick={() => change({ ...view, selected: null })}>Noch einmal</button>
         <p>{practice.explanation}</p>
-        <button type="button" className={styles.repeat} onClick={() => change({ ...view, selected: null }, true)}>Noch einmal</button>
       </div>}
     </>}
   </section>;
