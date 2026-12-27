@@ -12,7 +12,7 @@ const byId = data('lib/animal-sounds.js').animalSoundById;
 const { filterAnimalSounds } = data('lib/animal-sound-learning.js');
 const base = '/lernen/tierstimmen';
 
-async function fixture() {
+async function fixture({ realPlayers = false } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://jagdlatein.test' + base });
   const saved = new Map(), handlers = new WeakMap(), players = new Map(), writes = [], pauses = [];
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
@@ -47,7 +47,8 @@ async function fixture() {
     'next/router': { useRouter: () => router },
     'next/link': ({ href, children, prefetch, ...props }) => React.createElement('a', { ...props, href }, children),
     './LearningToolLayout': { __esModule: true, default: ({ children }) => React.createElement('main', null, children) },
-    './AnimalSoundPlayer': { SoundPlayer: Player },
+    ...(!realPlayers && { './AnimalSoundPlayer': { SoundPlayer: Player, SoundCredit: ({ sound }) =>
+      React.createElement('a', { href: sound.sourceUrl, 'data-credit': sound.id }, sound.author) } }),
   });
   const Library = load('components/AnimalSounds.js').default;
   const { createRoot } = local('react-dom/client'), root = createRoot(dom.window.document.getElementById('root'));
@@ -66,7 +67,10 @@ async function fixture() {
     },
     playProps(element = this.audio) { assert.ok(element); return players.get(element.dataset.soundId); },
     async act(fn) { await React.act(async () => { fn(); }); },
-    async render() { await React.act(async () => root.render(React.createElement(Library))); },
+    async render() {
+      const app = React.createElement(Library);
+      await React.act(async () => root.render(realPlayers ? React.createElement(React.StrictMode, null, app) : app));
+    },
     async click(label) { const button = this.button(label); assert.equal(button.disabled, false, label); await this.act(() => this.handler(button).onClick()); },
     async change(id, value) { const element = this.element(id); await this.act(() => this.handler(element).onChange({ target: { value } })); },
     async play() { const audio = this.audio, props = this.playProps(audio); await this.act(() => props.onPlay({ currentTarget: audio })); },
@@ -121,6 +125,23 @@ test('Local library filters, pages and ten/all round sizes remain useful without
     await f.change('sound-round-size', 'all'); await f.click('Hörquiz starten');
     assert.ok(f.text.includes(`Aufnahme 1 von ${sounds.length}`));
     assert.equal(f.router.asPath, base);
+  } finally { await f.dispose(); }
+});
+
+test('Tapping the already open library never disables its filters, player or quiz start', async () => {
+  const f = await fixture();
+  try {
+    await f.click('Stimmen entdecken');
+    await f.click('Stimmen entdecken');
+    await f.change('sound-search', byId.fasan.scientificName);
+    assert.deepEqual(f.visibleIds(), ['fasan']);
+    const audio = f.document.querySelector('audio');
+    await f.act(() => f.playProps(audio).onPlay({currentTarget:audio}));
+    assert.ok(!f.pauses.includes(audio));
+    await f.click('Hörquiz starten');
+    assert.ok(f.pauses.includes(audio));
+    assert.equal(f.questionId, 'fasan');
+    assert.ok(f.button(byId.fasan.name).disabled);
   } finally { await f.dispose(); }
 });
 
@@ -251,5 +272,301 @@ test('A complete filtered round preserves explanations and repeats only its unce
     await f.act(oldRepeat); assert.equal(f.writes.length, count, 'Old result callbacks cannot reset this new round');
     await f.click(byId[skipped].name); await f.click('Ergebnis ansehen');
     assert.match(f.text, /1 von 1 Stimmen erkannt/);
+  } finally { await f.dispose(); }
+});
+
+// The order is random. Fix the outcome per recording, never per button position.
+const reviewPool = filterAnimalSounds({ query: 'Fasan', group: 'gamebirds' }).map(sound => sound.id);
+const reviewButton = (f, id) => f.document.querySelector('button[data-sound-review="' + id + '"]');
+const reviewPanels = f => [...f.document.querySelectorAll('[data-sound-review-panel]')];
+const toggleReview = (f, id) => f.act(() => reviewButton(f, id).click());
+async function finishMixedRound(f) {
+  await f.change('sound-search', 'Fasan');
+  await f.change('sound-group', 'gamebirds');
+  await f.change('sound-round-size', 'all');
+  await f.click('Hörquiz starten');
+  const visited = [];
+  for (let i = 0; i < reviewPool.length; i++) {
+    const id = f.questionId;
+    visited.push(id);
+    assert.equal(f.document.querySelectorAll('[aria-label="Antwortmöglichkeiten"] button').length, 4);
+    if (id === 'rebhuhn') await f.click('Ich weiß es noch nicht / Aufnahme überspringen');
+    else {
+      await f.play();
+      await f.click(byId[id === 'fasan' ? 'kuckuck' : id].name);
+    }
+    await f.click(i + 1 === reviewPool.length ? 'Ergebnis ansehen' : 'Nächste Aufnahme');
+  }
+  assert.deepEqual(visited.sort(), [...reviewPool].sort());
+  assert.ok(f.text.includes(`${reviewPool.length - 2} von ${reviewPool.length} Stimmen erkannt`));
+  assert.equal(f.document.querySelectorAll('button[data-sound-review]').length, 2);
+  assert.equal(reviewPanels(f).length, 0);
+  assert.deepEqual(f.visibleIds(), []);
+}
+
+test('Wrong and skipped voices can be heard individually, keeping the score, learning links and credits in the result', async () => {
+  const f = await fixture();
+  try {
+    await finishMixedRound(f);
+    const initial = f.text;
+    for (const id of ['fasan', 'rebhuhn']) {
+      const sound = byId[id], button = reviewButton(f, id);
+      assert.equal(button.getAttribute('aria-expanded'), 'false');
+      assert.match(button.textContent, /Noch einmal hören/);
+      await toggleReview(f, id);
+      assert.equal(reviewButton(f, id).getAttribute('aria-expanded'), 'true');
+      assert.match(reviewButton(f, id).textContent, /Schliessen/);
+      assert.deepEqual(reviewPanels(f).map(panel => panel.dataset.soundReviewPanel), [id]);
+      const [panel] = reviewPanels(f), audio = panel.querySelector('audio');
+      assert.deepEqual(f.visibleIds(), [id]);
+      assert.equal(audio.autoplay, false);
+      assert.ok(panel.textContent.includes(sound.cue));
+      assert.ok(panel.textContent.includes(sound.confusion));
+      assert.equal(panel.textContent.includes(byId.kuckuck.name), id === 'fasan');
+      const lesson = panel.querySelector('a[href="' + sound.lessonUrl + '"]');
+      assert.ok(lesson);
+      const credit = panel.querySelector('[data-credit="' + id + '"]');
+      assert.ok(credit);
+      const sources = credit.closest('details');
+      assert.equal(sources.open, false);
+      assert.ok(lesson.compareDocumentPosition(sources) & f.document.defaultView.Node.DOCUMENT_POSITION_FOLLOWING);
+      await f.act(() => f.playProps(audio).onPlay({ currentTarget: audio }));
+      assert.ok(f.text.includes(`${reviewPool.length - 2} von ${reviewPool.length} Stimmen erkannt`));
+      assert.equal(f.router.asPath, base);
+      await toggleReview(f, id);
+      assert.ok(f.pauses.includes(audio)); assert.deepEqual(f.visibleIds(), []);
+      assert.equal(f.text, initial);
+    }
+  } finally { await f.dispose(); }
+});
+
+test('A → B → A review switches invalidate stale clicks and player events synchronously, even before React renders', async () => {
+  const f = await fixture();
+  try {
+    await finishMixedRound(f);
+    const open = f.handler(reviewButton(f, 'fasan')).onClick;
+    await f.act(() => { open(); open(); });
+    const first = f.document.querySelector('audio'), play = f.playProps(first).onPlay;
+    await f.act(() => play({ currentTarget: first }));
+    const close = f.handler(reviewButton(f, 'fasan')).onClick;
+    const change = f.handler(reviewButton(f, 'rebhuhn')).onClick;
+    await f.act(() => {
+      change();
+      const before = f.writes.length, paused = f.pauses.length;
+      close(); change(); play({ currentTarget: first });
+      assert.equal(f.writes.length, before);
+      assert.ok(f.pauses.slice(paused).includes(first));
+    });
+    assert.deepEqual(f.visibleIds(), ['rebhuhn']);
+    const second = f.document.querySelector('audio');
+    await f.act(() => f.playProps(second).onPlay({ currentTarget: second }));
+    await toggleReview(f, 'fasan');
+    assert.ok(f.pauses.includes(second));
+    const current = f.document.querySelector('audio');
+    assert.notEqual(current, first);
+    await f.act(() => f.playProps(current).onPlay({ currentTarget: current }));
+    const before = f.writes.length, paused = f.pauses.length;
+    await f.act(() => { close(); change(); open(); play({ currentTarget: first }); });
+    assert.equal(f.writes.length, before);
+    assert.ok(f.pauses.slice(paused).includes(first));
+    assert.ok(!f.pauses.slice(paused).includes(current));
+    assert.deepEqual(f.visibleIds(), ['fasan']);
+    await toggleReview(f, 'fasan');
+    assert.ok(f.pauses.includes(current));
+  } finally { await f.dispose(); }
+});
+
+test('Leaving an open review preserves filters and restarting repeats only the uncertain voices with fresh hearing gates', async () => {
+  for (const action of ['Unsichere Stimmen wiederholen', 'Neue Runde mit meiner Auswahl', 'Zur Stimmenbibliothek']) {
+    const f = await fixture();
+    try {
+      await finishMixedRound(f); await toggleReview(f, 'rebhuhn');
+      const audio = f.document.querySelector('audio'), play = f.playProps(audio).onPlay;
+      const stale = f.handler(reviewButton(f, 'fasan')).onClick;
+      await f.act(() => play({ currentTarget: audio }));
+      await f.click(action);
+      assert.ok(f.pauses.includes(audio)); assert.equal(reviewPanels(f).length, 0);
+      const count = f.writes.length;
+      await f.act(() => { stale(); play({ currentTarget: audio }); });
+      assert.equal(f.writes.length, count);
+      if (action === 'Zur Stimmenbibliothek') {
+        assert.equal(f.element('sound-search').value, 'Fasan');
+        assert.equal(f.element('sound-group').value, 'gamebirds');
+        assert.equal(f.element('sound-round-size').value, 'all');
+        assert.deepEqual(f.visibleIds(), reviewPool);
+      } else {
+        const expected = action === 'Unsichere Stimmen wiederholen' ? ['fasan', 'rebhuhn'] : reviewPool;
+        const seen = [];
+        for (let i = 0; i < expected.length; i++) {
+          const id = f.questionId; seen.push(id);
+          assert.equal(f.button(byId[id].name).disabled, true);
+          await f.play(); await f.click(byId[id].name);
+          await f.click(i + 1 === expected.length ? 'Ergebnis ansehen' : 'Nächste Aufnahme');
+        }
+        assert.deepEqual(seen.sort(), [...expected].sort());
+        assert.ok(f.text.includes(`${expected.length} von ${expected.length} Stimmen erkannt`));
+        assert.equal(f.document.querySelector('[data-sound-review]'), null);
+      }
+    } finally { await f.dispose(); }
+  }
+});
+
+test('Unmount and unrendered address changes block captured result controls and stop late review audio', async () => {
+  for (const departure of ['unmount', 'address', 'query', 'hash', 'ready']) {
+    const f = await fixture();
+    try {
+      await finishMixedRound(f); await toggleReview(f, 'fasan');
+      const audio = f.document.querySelector('audio'), play = f.playProps(audio).onPlay;
+      await f.act(() => play({ currentTarget: audio }));
+      const close = f.handler(reviewButton(f, 'fasan')).onClick, change = f.handler(reviewButton(f, 'rebhuhn')).onClick;
+      const repeat = f.handler(f.button('Unsichere Stimmen wiederholen')).onClick;
+      if (departure === 'unmount') { await f.unmount(); assert.ok(f.pauses.includes(audio)); }
+      else f.depart(departure);
+      const count = f.writes.length, paused = f.pauses.length;
+      await f.act(() => { change(); close(); repeat(); play({ currentTarget: audio }); });
+      assert.equal(f.writes.length, count, departure);
+      assert.ok(f.pauses.slice(paused).includes(audio), departure);
+    } finally { await f.dispose(); }
+  }
+});
+
+// Exercise the real player, credits and parent together. Only the media device,
+// route and layout are doubles. No recording is requested, decoded or uploaded.
+const fire = (f, node, type) => f.act(() => node.dispatchEvent(new f.document.defaultView.Event(type)));
+const audioFor = (f, sound) => {
+  const audio = f.document.querySelectorAll('audio');
+  assert.equal(audio.length, 1);
+  assert.equal(audio[0].preload, 'none');
+  assert.equal(audio[0].autoplay, false);
+  assert.equal(audio[0].querySelector('source').getAttribute('src'), sound.src);
+  return audio[0];
+};
+async function finishWrong(f, pool) {
+  await f.change('sound-round-size', 'all');
+  await f.click('Hörquiz starten');
+  const wrong = new Map();
+  for (let i = 0; i < pool.length; i++) {
+    const url = f.document.querySelector('audio source').getAttribute('src');
+    const sound = pool.find(item => item.src === url);
+    assert.ok(sound && !wrong.has(sound.id));
+    const buttons = [...f.document.querySelectorAll('[aria-label="Antwortmöglichkeiten"] button')];
+    assert.equal(buttons.length, 4);
+    assert.equal(new Set(buttons.map(btn => btn.textContent)).size, 4);
+    assert.ok(buttons.every(btn => btn.disabled));
+    assert.ok(!f.document.querySelector('[data-sound-review]'));
+    await fire(f, audioFor(f, sound), 'play');
+    const other = byId[sound.options.find(id => id !== sound.id)];
+    wrong.set(sound.id, other);
+    await f.click(other.name);
+    await f.click(i + 1 === pool.length ? 'Ergebnis ansehen' : 'Nächste Aufnahme');
+  }
+  assert.equal(f.document.querySelectorAll('[data-sound-review]').length, pool.length);
+  assert.equal(f.document.querySelectorAll('audio').length, 0);
+  assert.equal(f.document.activeElement.id, 'sound-result');
+  return wrong;
+}
+const listenButton = (f, id) => f.document.querySelector('[data-review-listen="' + id + '"]');
+
+test('A focus-time departure or a menu covering the result must not cause a late page jump', async () => {
+  for (const reason of ['visible','hash','inert','menu','focus-moved']) {
+    const f = await fixture();
+    try {
+      const doc = f.document, win = doc.defaultView, scrolled = [];
+      win.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.id || this.dataset.soundReview); };
+      doc.addEventListener('focusin', e => {
+        if (e.target.id !== 'sound-result') return;
+        if (reason === 'hash') f.depart('hash');
+        if (reason === 'inert') e.target.parentNode.setAttribute('inert','');
+        if (reason === 'menu') doc.body.appendChild(doc.createElement('nav')).dataset.singleMenuView = '';
+        if (reason === 'focus-moved') f.button('Stimmen entdecken').focus();
+      });
+      await f.change('sound-search', byId.fasan.scientificName);
+      await f.click('Hörquiz starten');
+      await f.click('Ich weiß es noch nicht / Aufnahme überspringen');
+      await f.click('Ergebnis ansehen');
+      assert.deepEqual(scrolled,reason === 'visible' ? ['sound-result'] : [],reason);
+      if (reason === 'focus-moved') continue;
+      await toggleReview(f,'fasan');
+      assert.deepEqual(scrolled,reason === 'visible' ? ['sound-result','fasan'] : [],reason);
+      assert.equal(reviewPanels(f).length,reason === 'visible' ? 1 : 0);
+    } finally { await f.dispose(); }
+  }
+});
+
+test('All four-choice recordings offer a direct comparison, the original lesson and both full credits without changing the result', async () => {
+  const f = await fixture({ realPlayers: true });
+  try {
+    const wrong = await finishWrong(f, sounds);
+    const result = f.element('sound-result').closest('section');
+    const score = result.querySelector('p').textContent;
+    assert.equal(score, '0 von ' + sounds.length + ' Stimmen erkannt');
+    for (const sound of sounds) {
+      const other = wrong.get(sound.id);
+      await toggleReview(f, sound.id);
+      const panels = reviewPanels(f);
+      assert.equal(panels.length, 1);
+      const panel = panels[0];
+      assert.equal(panel.id, reviewButton(f, sound.id).getAttribute('aria-controls'));
+      assert.equal(panel.querySelectorAll('[data-review-listen]').length, 2);
+      assert.equal(panel.querySelector('a[href^="/"]').getAttribute('href'), sound.lessonUrl);
+      assert.ok(panel.textContent.includes(sound.explanation) && panel.textContent.includes(sound.confusion));
+      const credits = panel.lastElementChild;
+      assert.ok(credits.matches('details') && !credits.open);
+      for (const voice of [sound, other]) {
+        assert.ok(credits.textContent.includes(voice.author));
+        for (const href of [voice.sourceUrl, voice.licenseUrl, voice.factsUrl]) {
+          assert.ok([...credits.querySelectorAll('a')].some(a => a.getAttribute('href') === href));
+        }
+        const btn = listenButton(f, voice.id);
+        if (voice === other) await f.act(() => btn.click());
+        assert.equal(btn.getAttribute('aria-pressed'), 'true');
+        assert.equal(panel.querySelectorAll('[aria-pressed="true"]').length, 1);
+        const player = audioFor(f, voice);
+        assert.ok(player.getAttribute('aria-label').includes(voice.name));
+        assert.ok(panel.querySelector('[aria-live="polite"]').textContent.includes(voice.cue));
+        assert.equal(result.querySelector('p').textContent, score);
+      }
+    }
+    assert.equal(f.router.asPath, base);
+  } finally { await f.dispose(); }
+});
+
+test('Comparison pauses before switching, rejects callbacks from A → B → A, and isolates media retry from the next round', async () => {
+  const f = await fixture({ realPlayers: true });
+  try {
+    await f.change('sound-search', byId.fasan.scientificName);
+    const wrong = await finishWrong(f, [byId.fasan]), other = wrong.get('fasan');
+    await toggleReview(f, 'fasan');
+    const first = audioFor(f, byId.fasan), compare = f.handler(listenButton(f, other.id)).onClick;
+    await fire(f, first, 'play');
+    const before = f.pauses.length;
+    await f.act(() => { compare(); compare(); });
+    assert.ok(f.pauses.slice(before).includes(first));
+    const second = audioFor(f, other);
+    await fire(f, second, 'error');
+    assert.ok(f.document.querySelector('[role="alert"]'));
+    const retry = f.handler(f.button('Noch einmal laden')).onClick;
+    await f.act(() => listenButton(f, 'fasan').click());
+    const current = audioFor(f, byId.fasan);
+    assert.ok(current !== first && !f.document.querySelector('[role="alert"]'));
+    await fire(f, current, 'play');
+    const writes = f.writes.length, paused = f.pauses.length;
+    await f.act(() => { compare(); retry(); });
+    await fire(f, second, 'error');
+    assert.equal(f.writes.length, writes);
+    assert.ok(!f.pauses.slice(paused).includes(current));
+    assert.ok(audioFor(f, byId.fasan) === current);
+    await fire(f, current, 'error');
+    await f.click('Noch einmal laden');
+    const replaced = audioFor(f, byId.fasan);
+    assert.ok(replaced !== current && !f.document.querySelector('[role="alert"]'));
+    await fire(f, replaced, 'play');
+    const stale = f.handler(listenButton(f, other.id)).onClick;
+    await f.click('Unsichere Stimmen wiederholen');
+    await f.act(stale);
+    assert.ok(f.pauses.includes(replaced));
+    assert.equal(reviewPanels(f).length, 0);
+    assert.ok(f.button(byId.fasan.name).disabled);
+    assert.ok(audioFor(f, byId.fasan) !== replaced);
   } finally { await f.dispose(); }
 });

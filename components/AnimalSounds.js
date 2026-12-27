@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import AppIcon from "./AppIcon";
-import { SoundPlayer } from "./AnimalSoundPlayer";
+import { SoundCredit, SoundPlayer } from "./AnimalSoundPlayer";
 export { SoundPlayer } from "./AnimalSoundPlayer";
 import LearningToolLayout from "./LearningToolLayout";
 import { animalSounds, animalSoundById, shuffledSoundIds, soundFeedback } from "../lib/animal-sounds";
@@ -11,6 +11,11 @@ import { filterAnimalSounds, soundGroups, soundRound, SOUND_PAGE_SIZE, SOUND_ROU
 import { animalSoundAddressKey } from "../lib/animal-sound-navigation";
 import experienceStyles from "../styles/LearningExperience.module.css";
 import styles from "../styles/AnimalSounds.module.css";
+
+function visibleResult(node) {
+  return node?.isConnected && !node.closest('[inert], [hidden], [aria-hidden="true"], details:not([open])')
+    && !node.ownerDocument.querySelector("[data-single-menu-view]");
+}
 
 export default function AnimalSounds() {
   const router = useRouter();
@@ -26,6 +31,10 @@ export default function AnimalSounds() {
   const [results, setResults] = useState([]);
   const [finished, setFinished] = useState(false);
   const [answerSeed, setAnswerSeed] = useState(0);
+  const [review, setReview] = useState({});
+  const reviewRef = useRef(review);
+  const reviewButton = useRef(null);
+  const resultHeading = useRef(null);
   const playing = useRef(null);
   const mounted = useRef(false);
   const key = animalSoundAddressKey(router);
@@ -52,6 +61,20 @@ export default function AnimalSounds() {
     playerIdentity.current = { origin, generation, index, mode };
   }
   const playerScope = playerIdentity.current;
+  const openId = finished && review.scope === playerScope ? review.id : null;
+  useEffect(() => {
+    const heading = resultHeading.current;
+    if (!finished || !currentReview() || !visibleResult(heading)) return;
+    heading.focus({ preventScroll: true });
+    if (resultHeading.current !== heading || heading.ownerDocument.activeElement !== heading ||
+        !currentReview() || !visibleResult(heading)) return;
+    heading.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [finished]);
+  useEffect(() => {
+    // Closing an earlier row can move the new player above the phone viewport.
+    const button = reviewButton.current;
+    if (openId && currentReview() && visibleResult(button)) button.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [openId]);
   const sound = animalSoundById[order[index]];
   const mistakes = results.filter(result => !result.correct).map(result => result.id);
   const correct = results.filter(result => result.correct).length;
@@ -129,7 +152,74 @@ export default function AnimalSounds() {
     else { setIndex(index + 1); setAnswer(null); setHeard(false); }
   }
 
-  function openLibrary() { if (!currentView()) return; pauseAudio(); quizGuard.current.generation += 1; setMode("library"); }
+  function openLibrary() {
+    if (!currentView() || mode === "library") return;
+    pauseAudio();
+    quizGuard.current.generation += 1;
+    setMode("library");
+  }
+
+  function currentReview() {
+    return finished && mode === "quiz" && currentView() && quizGuard.current.index === order.length && reviewRef.current === review;
+  }
+
+  function changeReview(result, listenId) {
+    if (!currentReview() || !visibleResult(resultHeading.current) || result.correct || !results.includes(result)) return;
+    const comparing = listenId !== undefined;
+    if (comparing && (openId !== result.id || listenId === review.listenId ||
+        (listenId !== result.id && listenId !== result.selected))) return;
+    // Retire the old player synchronously, even on a quick A → B → A change.
+    const next = !comparing && openId === result.id ? {} :
+      { scope: playerScope, id: result.id, listenId: listenId || result.id };
+    reviewRef.current = next;
+    pauseAudio();
+    setReview(next);
+  }
+
+  function resultRow(result) {
+    const item = animalSoundById[result.id];
+    if (result.correct) return <li key={item.id} className={styles.recognised}>
+      <strong>{item.name}</strong><span>Erkannt</span>
+    </li>;
+    const choice = result.selected ? animalSoundById[result.selected] : null;
+    const open = openId === item.id;
+    const recording = open ? animalSoundById[review.listenId] : null;
+    const id = `sound-review-${item.id}`;
+    return <li key={item.id} className={styles.reviewRow}>
+      <button type="button" ref={open ? reviewButton : null} data-sound-review={item.id} aria-expanded={open}
+        className={styles.reviewToggle} aria-controls={open ? id : undefined} onClick={() => changeReview(result)}>
+        <span><strong>{item.name}</strong><small>{choice ? `Deine Wahl · ${choice.name}` : "Übersprungen"}</small></span>
+        <span className={styles.reviewLabel}><AppIcon name={open ? "arrow-left" : "sound"} size={18} />{open ? "Schliessen" : "Noch einmal hören"}</span>
+      </button>
+      {open && <div className={styles.reviewPanel} data-sound-review-panel={item.id} id={id} role="region" aria-label={`Hörvergleich für ${item.name}`}>
+        {choice && <div className={styles.compare} role="group" aria-label="Aufnahmen vergleichen">
+          {[item, choice].map(voice => <button type="button" key={voice.id} data-review-listen={voice.id}
+            aria-pressed={voice === recording} onClick={() => changeReview(result, voice.id)}>
+            <small>{voice === item ? "Lösung" : "Deine Wahl"}</small>{voice.name}
+          </button>)}
+        </div>}
+        <div className={styles.listenFor} aria-live="polite">
+          <strong>{recording.name} · {recording.call}</strong><p>{recording.cue}</p>
+        </div>
+        <SoundPlayer key={recording.id} sound={recording} label={`${recording.name} abspielen`} scope={review}
+          showSpectrogram={false} showCredit={false} isCurrent={currentReview}
+          onPlay={event => { if (currentReview()) playAudio(event); else event.currentTarget.pause?.(); }} />
+        <h3>Gesucht war {item.name}</h3>
+        <p>{item.explanation}</p>
+        <p>{item.confusion}</p>
+        <Link className={styles.reviewLink} href={item.lessonUrl} prefetch={false}>
+          {item.lessonUrl.startsWith("/wildkunde/") ? "Artenporträt öffnen" : "Zur passenden Lerneinheit"}<AppIcon name="arrow-right" size={18} />
+        </Link>
+        <details><summary>Quellen und Aufnahmen</summary>
+          {(choice ? [item, choice] : [item]).map(voice => <div key={voice.id}>
+            <strong>{voice.name}</strong>
+            <SoundCredit sound={voice} />
+            <a className={styles.sourceLink} href={voice.factsUrl} target="_blank" rel="noreferrer">{voice.factsTitle}</a>
+          </div>)}
+        </details>
+      </div>}
+    </li>;
+  }
 
   return <LearningToolLayout title="Tierstimmen entdecken" description="Höre echte Originalaufnahmen aus der Natur, entdecke typische Hörmerkmale und übe im erklärten Hörquiz." icon="sound" category="wildkunde" stats={[{ value: animalSounds.length, label: "Originalaufnahmen" }, { value: "immer", label: "erklärte Antworten" }, { value: "ohne", label: "Zeitdruck" }]}>
       <div className={experienceStyles.modeButtons} aria-label="Lernmodus">
@@ -161,11 +251,12 @@ export default function AnimalSounds() {
         <div className={styles.startPanel}><h2>Bereit, nur mit den Ohren zu bestimmen?</h2><p>Die Reihenfolge wird bei jedem Start neu gemischt. Du kannst jede Aufnahme mehrmals hören. Eine kurze Runde zieht bis zu zehn verschiedene Stimmen aus deiner Auswahl; die vollständige Runde umfasst alle Treffer.</p><button type="button" className={experienceStyles.primary} disabled={!roundCount} onClick={() => startQuiz()}>Hörquiz mit {roundCount} {roundCount === 1 ? "Stimme" : "Stimmen"} starten<AppIcon name="arrow-right" size={20} /></button></div>
       </> : finished ? <section className={styles.result} aria-labelledby="sound-result">
         <span className={styles.resultIcon}><AppIcon name="sound" size={38} /></span>
-        <h2 id="sound-result">Deine Hörrunde ist abgeschlossen</h2>
+        <h2 id="sound-result" ref={resultHeading} tabIndex={-1}>Deine Hörrunde ist abgeschlossen</h2>
         <p className={styles.score}>{correct} von {order.length} Stimmen erkannt</p>
-        <p>{mistakes.length ? "Vergleiche die Hörmerkmale noch einmal. Bei der Wiederholung kommen nur die Stimmen vor, die du noch nicht erkannt oder übersprungen hast." : "Du hast alle Stimmen in dieser Runde erkannt. Eine neue Runde mischt die Reihenfolge erneut."}</p>
-        <ul className={styles.resultList}>{results.map(result => <li key={result.id}><strong>{animalSoundById[result.id].name}</strong><span>{result.correct ? "Erkannt" : result.selected ? "Noch einmal hören" : "Übersprungen"}</span></li>)}</ul>
-        <div className={styles.actions}>{mistakes.length > 0 && <button type="button" className={experienceStyles.primary} onClick={() => startQuiz(mistakes, true)}>Unsichere Stimmen wiederholen</button>}<button type="button" className={experienceStyles.secondary} onClick={() => startQuiz()}>Neue Runde mit meiner Auswahl</button><button type="button" className={experienceStyles.secondary} onClick={openLibrary}>Zur Stimmenbibliothek</button></div>
+        <p>{mistakes.length ? "Tippe auf eine unsichere Stimme zum Nachhören. Bei einer falschen Antwort kannst du beide Aufnahmen vergleichen." : "Du hast alle Stimmen in dieser Runde erkannt. Eine neue Runde mischt die Reihenfolge erneut."}</p>
+        {mistakes.length > 0 && <button type="button" className={experienceStyles.primary} onClick={() => startQuiz(mistakes, true)}>Unsichere Stimmen wiederholen</button>}
+        <ul className={styles.resultList}>{results.map(resultRow)}</ul>
+        <div className={styles.actions}><button type="button" className={experienceStyles.secondary} onClick={() => startQuiz()}>Neue Runde mit meiner Auswahl</button><button type="button" className={experienceStyles.secondary} onClick={openLibrary}>Zur Stimmenbibliothek</button></div>
         <p className={styles.sessionNote}>Das Ergebnis gilt für diese Übungsrunde und wird nicht als Kursabschluss gespeichert.</p>
       </section> : <section className={styles.quiz} aria-labelledby="sound-question">
         <div className={styles.quizTop}><span>Aufnahme {index + 1} von {order.length}</span><span>{correct} richtig erkannt</span></div>
