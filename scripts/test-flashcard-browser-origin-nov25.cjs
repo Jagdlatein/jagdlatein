@@ -64,6 +64,83 @@ async function fixture(href = base, extraProps = {}) {
 const target = '/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-hund';
 const blind = s => assert.deepEqual(s.answer(), { hidden: true, text: '' });
 
+const choiceButtons = s => [...s.host.querySelectorAll('[aria-label="Antwort wählen"] button')];
+function choiceOrder(s, item) {
+  // Read the option text independently of the feedback appended after selection.
+  const order = choiceButtons(s).map(button => button.firstElementChild.textContent);
+  assert.equal(order.length, 4);
+  assert.deepEqual([...order].sort(), [...item.choices].sort());
+  return order;
+}
+function checkRepeat(s, item, previous) {
+  blind(s);
+  const next = choiceOrder(s, item);
+  assert.notDeepEqual(next, previous, 'The full order must change, not necessarily the correct position');
+  assert.ok(choiceButtons(s).every(node => !node.disabled && node.getAttribute('aria-pressed') === 'false'));
+  return next;
+}
+
+for (const failure of ['reject', 'false']) test(`One-card retry keeps the four choices stable through ${failure} and shuffles only on commit`, async () => {
+  const item = cards[0];
+  const s = await fixture('/lernen/lernkarten?kurs=isolierter-kurs&lektion=audit-reh',
+    { cards: [item], selection: { courseId: item.moduleId, lessonId: item.lessonId } });
+  try {
+    const before = s.writes.length, initial = choiceOrder(s, item);
+    await s.render();
+    assert.deepEqual(choiceOrder(s, item), initial);
+    const held = nativeHandler(s.answerButton(), 'onClick');
+    await s.click(item.choices[1]);
+    assert.match(s.answer().text, /Das ist noch nicht richtig/);
+    assert.deepEqual(choiceOrder(s, item), initial);
+    const rate = nativeHandler(s.button('Noch üben'), 'onClick');
+    await s.click('Noch üben');
+    assert.equal(s.writes.length, before + 1);
+    const recorded = s.writes.slice();
+    assert.deepEqual(choiceOrder(s, item), initial);
+    if (failure === 'reject') await s.reject(0); else await s.accept(0, false);
+    assert.deepEqual(choiceOrder(s, item), initial);
+    await s.click('Karte wiederholen');
+    await s.accept(1);
+    await s.render();
+    assert.equal(s.answer().hidden, false);
+    assert.deepEqual(choiceOrder(s, item), initial);
+    await s.commit(1);
+    const next = checkRepeat(s, item, initial);
+    await React.act(async () => { held(); rate(); await tick(); });
+    blind(s);
+    await s.click(item.answer);
+    assert.match(s.answer().text, /Richtig beantwortet/);
+    assert.deepEqual(choiceOrder(s, item), next);
+    assert.deepEqual(s.writes, recorded);
+    assert.equal(s.calls.length, 2);
+  } finally { await s.cleanup(); }
+});
+
+test('Consecutive local single-card attempts change order once each, preserving answer identity and rating guards', async () => {
+  const s = await fixture(target), item = cards[2];
+  try {
+    const writes = s.writes.length;
+    let previous = choiceOrder(s, item);
+    for (let round = 0; round < 5; round++) {
+      const held = nativeHandler(s.answerButton(), 'onClick');
+      const correct = round % 2 === 0;
+      await s.click(correct ? item.answer : item.choices[2]);
+      assert.match(s.answer().text, correct ? /Richtig beantwortet/ : /Das ist noch nicht richtig/);
+      assert.equal(choiceButtons(s).find(node => node.textContent.includes('Richtige Antwort')).firstElementChild.textContent, item.answer);
+      assert.deepEqual(choiceOrder(s, item), previous);
+      const repeat = nativeHandler(s.button('Noch einmal ohne Bewertung'), 'onClick');
+      const rate = nativeHandler(s.button('Gewusst'), 'onClick');
+      await s.click(round === 4 ? 'Gewusst' : 'Noch einmal ohne Bewertung');
+      previous = checkRepeat(s, item, previous);
+      await React.act(async () => { held(); repeat(); rate(); await tick(); });
+      await s.render(); blind(s);
+      assert.deepEqual(choiceOrder(s, item), previous);
+      assert.equal(s.writes.length, writes + Number(round === 4));
+      assert.equal(s.calls.length, 0);
+    }
+  } finally { await s.cleanup(); }
+});
+
 test('An interrupted single lesson repeats via one tap, without rating twice or opening another page', async () => {
   const path = '/lernen/lernkarten?kurs=isolierter-kurs&lektion=audit-reh&ref=uebung#lernkarten-frage';
   const s = await fixture(path, { cards: [cards[0]], selection: { courseId: 'isolierter-kurs', lessonId: 'audit-reh' } });

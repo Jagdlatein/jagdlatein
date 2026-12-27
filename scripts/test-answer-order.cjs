@@ -43,7 +43,22 @@ function setup(file, props, extra = {}) {
   };
   h.render(); return h;
 }
-const { answerOrder, newAnswerSeed } = load('lib/answer-order.js');
+const { answerOrder, newAnswerSeed, repeatAnswerOrder } = load('lib/answer-order.js');
+
+test('Repeat orders handle matching seeds, keep all choices and do not rule out any answer position', () => {
+  const id = 'same-card';
+  const initial = Object.freeze(answerOrder(['a', 'b', 'c', 'd'], id));
+  const positions = initial.map(() => new Set());
+  for (let seed = 0; seed < 80; seed++) {
+    const next = repeatAnswerOrder(initial, id, seed);
+    assert.notDeepEqual(next, initial);
+    assert.deepEqual([...next].sort(), [0, 1, 2, 3]);
+    next.forEach((value, index) => positions[value].add(index));
+  }
+  assert.deepEqual(positions.map(set => set.size), [4, 4, 4, 4]);
+  assert.deepEqual(repeatAnswerOrder([], id, 0), []);
+  assert.deepEqual(repeatAnswerOrder([0], id, 0), [0]);
+});
 
 test('Answer display ordering is a stable permutation without random reads during rendering or changing answer records', () => {
   const answers = Object.freeze(['a', 'b', 'c', 'd'].map(id => Object.freeze({ id, text: `Option ${id}` })));

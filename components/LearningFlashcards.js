@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { answerOrder } from "../lib/answer-order";
+import { answerOrder, repeatAnswerOrder } from "../lib/answer-order";
 import AppIcon from "./AppIcon";
 import LearningToolLayout from "./LearningToolLayout";
 import PageMenu, { closePageMenu } from "./PageMenu";
@@ -95,7 +95,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const switchRef = useRef(null);
   const [draftQuery, setDraftQuery] = useState(query);
   const [, setNavigationVersion] = useState(0);
-  const [repeatRound, setRepeatRound] = useState(0);
+  const [repeat, setRepeat] = useState({ round: 0 });
   const [review, setReview] = useState(EMPTY_REVIEW);
   const [loaded, setLoaded] = useState(false);
   const [canSave, setCanSave] = useState(true);
@@ -155,7 +155,11 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       if (!mounted.current) return;
       if (completion.current?.href === committed) {
         if (completion.current.finish) pinned.current = { key: completion.current.key, id: null };
-        else if (completion.current.round === round.current) setRepeatRound(value => value + 1);
+        else if (completion.current.round === round.current) {
+          const { previousOrder, questionId, choiceScope } = completion.current;
+          const repeatChoiceOrder = previousOrder ? repeatAnswerOrder(previousOrder, questionId) : null;
+          setRepeat(last => ({ round: last.round + 1, choiceScope, repeatChoiceOrder }));
+        }
         completion.current = null;
       }
       if (selectionFocusRequested.current && committed === flashcardNavigationURL(flashcardRouterURL(routerRef.current), navigationRef.current, contextRef.current.categories, contextRef.current.selection)) committedFocus.current = committed;
@@ -234,7 +238,10 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const current = routeReady && !waitingForCard ? filtered.find(card => card.id === pinned.current.id) || null : null;
   const unknownCard = routeReady && !waitingForCard && currentId && !current;
   const choices = getAnswerChoices(current);
-  const cardKey = current ? JSON.stringify([scope, category, query, mode, cardIdentity(current), repeatRound]) : null;
+  const choiceScope = current ? JSON.stringify([scope, category, query, mode, cardIdentity(current)]) : null;
+  const cardKey = current ? `${repeat.round}:${choiceScope}` : null;
+  const repeatedOrder = repeat.choiceScope === choiceScope ? repeat.repeatChoiceOrder : null;
+  const choiceOrder = choices && (repeatedOrder || answerOrder(choices, current.id));
   if (routeOriginReady && round.current !== cardKey) { round.current = cardKey; generation.current++; ratingApplied.current = null; }
   const answerShown = cardKey !== null && openAnswer?.key === cardKey;
   const selectedChoice = answerShown ? openAnswer.choice : null;
@@ -387,6 +394,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
     completion.current = !next || next.id === current.id ? {
       href: flashcardNavigationURL(href, nextNavigation, categories, selection),
       finish: !next, round: cardKey,
+      choiceScope, questionId: current.id, previousOrder: choiceOrder,
       key: JSON.stringify([scope, category, query, mode, nextNavigation.cardId]),
     } : null;
     updateNavigation(nextNavigation);
@@ -449,7 +457,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       <FlashcardImage image={current.image} showCredit={false} />
       <div className={styles.back}>
         {choices && <div className={styles.choices} role="group" aria-label="Antwort wählen">
-          {answerOrder(choices, current.id).map(index => {
+          {choiceOrder.map(index => {
             const choice = choices[index];
             const correct = answerShown && choice === current.answer;
             const wrong = selectedChoice === choice && !correct;
