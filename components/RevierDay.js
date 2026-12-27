@@ -74,56 +74,128 @@ function Statistics({ area, today, go }) {
   </>;
 }
 
-function CheckForm({ item, day, save }) {
+// Applying a different check normalises (and clones) every facility. Bind an
+// unfinished check to its original record, not to that temporary object identity.
+function checkOrigin(item) {
+  return JSON.stringify([item.id, item.type, item.position, item.name, item.note, item.inspection]);
+}
+
+function useCheckDrafts(area, accountKey, initialId) {
+  // Only the open day panel owns these edits. Nothing is written to the map or account.
+  const edits = useMemo(() => ({ selected:initialId, byId:new Map() }), [accountKey, area.id]);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    for (const [id, draft] of edits.byId) {
+      const item = area.facilities.find(entry => entry.id === id);
+      if (!item || checkOrigin(item) !== draft.origin) edits.byId.delete(id);
+    }
+    if (!area.facilities.some(item => item.id === edits.selected)) edits.selected = null;
+    setCount(edits.byId.size);
+  }, [area.facilities, edits]);
+  function update(item, values) {
+    const size = edits.byId.size;
+    if (values) edits.byId.set(item.id, { origin:checkOrigin(item), values });
+    else edits.byId.delete(item.id);
+    if (size !== edits.byId.size) setCount(edits.byId.size);
+  }
+  return { edits, count, update };
+}
+
+function CheckForm({ item, day, save, draft, remember, isCurrent }) {
   const initial = item.inspection;
+  const baseline = { status:initial?.status || 'open', checked:initial?.checked || '', due:initial?.due || '',
+    battery:String(initial?.battery ?? ''), note:initial?.note || '' };
+  const [defaults] = useState(() => draft || baseline);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const camera = item.type === 'wildkamera';
   const form = useRef(null), removing = useRef(null);
+  const active = () => form.current?.isConnected && isCurrent();
+  function capture() {
+    if (!active()) return;
+    // Confirmations apply only to the values on screen when deletion was requested.
+    if (removing.current) {
+      removing.current = null;
+      setConfirm(false);
+    }
+    const values = Object.fromEntries(new window.FormData(form.current));
+    remember(item, Object.keys(values).some(name => values[name] !== baseline[name]) ? values : null);
+    return values;
+  }
+  useEffect(() => {
+    const node = form.current;
+    node.addEventListener('input', capture);
+    node.addEventListener('change', capture);
+    return () => {
+      node.removeEventListener('input', capture);
+      node.removeEventListener('change', capture);
+    };
+  }, [capture]);
   return <form ref={form} data-usage-private="" className={styles.form} onSubmit={event => {
     event.preventDefault();
-    if (!form.current?.isConnected || event.currentTarget !== form.current) return;
-    const data = new window.FormData(event.currentTarget);
-    const check = normalizeInspection({ checked:data.get('checked'), due:data.get('due'), status:data.get('status'),
-      battery:camera && data.get('battery') !== '' ? Number(data.get('battery')) : null, note:data.get('note') },item.type);
+    if (event.currentTarget !== form.current) return;
+    const values = capture();
+    if (!values) return;
+    const check = normalizeInspection({ ...values,
+      battery:camera && values.battery !== '' ? Number(values.battery) : null }, item.type);
     if (!check || check.checked > day) { setError('Prüfe Datum und Angaben. Ein Kontrolltermin darf nicht vor der letzten Kontrolle liegen.'); return; }
     save(item, check);
   }}>
-    <label>Zustand<select name="status" defaultValue={initial?.status || 'open'}>
+    <label>Zustand<select name="status" defaultValue={defaults.status}>
       <option value="open">Offen</option><option value="checked">Kontrolliert</option>
       <option value="repair">Reparatur nötig</option>
     </select></label>
-    <label>Letzte Kontrolle<input type="date" name="checked" min="2000-01-01" max={day} defaultValue={initial?.checked || ''} /></label>
+    <label>Letzte Kontrolle<input type="date" name="checked" min="2000-01-01" max={day} defaultValue={defaults.checked} /></label>
     <button type="button" onClick={() => {
-      if (!form.current?.isConnected) return;
+      if (!active()) return;
       const fields = form.current.elements;
       fields.checked.value = day;
       fields.status.value = 'checked';
       if (fields.due.value <= day) fields.due.value = '';
+      capture();
       setError('');
     }}>Heute kontrolliert</button>
-    {camera && <label>Batterie in % · selbst abgelesen<input name="battery" inputMode="numeric" type="number" min="0" max="100" step="1" defaultValue={initial?.battery ?? ''} /></label>}
-    <label>Nächste Kontrolle<input type="date" name="due" min="2000-01-01" max="2099-12-31" defaultValue={initial?.due || ''} /></label>
-    <label>Schaden oder Notiz<input name="note" autoComplete="off" maxLength={180} defaultValue={initial?.note || ''} /></label>
+    {camera && <label>Batterie in % · selbst abgelesen<input name="battery" inputMode="numeric" type="number" min="0" max="100" step="1" defaultValue={defaults.battery} /></label>}
+    <label>Nächste Kontrolle<input type="date" name="due" min="2000-01-01" max="2099-12-31" defaultValue={defaults.due} /></label>
+    <label>Schaden oder Notiz<input name="note" autoComplete="off" maxLength={180} defaultValue={defaults.note} /></label>
     {error && <p role="alert">{error}</p>}
     <button className={styles.primary}>Kontrolle übernehmen</button>
     {initial && (confirm ? <div className={styles.buttons}>
-      <button type="button" onClick={() => { if (form.current?.isConnected && removing.current === confirm) { removing.current = null; save(item, null); } }}>Vermerk entfernen</button>
-      <button type="button" onClick={() => { if (removing.current === confirm) { removing.current = null; setConfirm(false); } }}>Behalten</button>
-    </div> : <button type="button" onClick={() => { if (form.current?.isConnected) { removing.current = {}; setConfirm(removing.current); } }}>Kontrollvermerk löschen</button>)}
+      <button type="button" onClick={() => { if (active() && removing.current === confirm) { removing.current = null; setConfirm(false); save(item, null); } }}>Vermerk entfernen</button>
+      <button type="button" onClick={() => { if (active() && removing.current === confirm) { removing.current = null; setConfirm(false); } }}>Behalten</button>
+    </div> : <button type="button" onClick={() => { if (active()) { removing.current = {}; setConfirm(removing.current); } }}>Kontrollvermerk löschen</button>)}
   </form>;
 }
 
-function Checks({ area, day, onInspect, initialId }) {
-  const [chosen, setChosen] = useState(initialId);
+function Checks({ area, day, onInspect, initialId, drafts, isCurrent }) {
+  const { edits, update } = drafts;
+  const [choice, setChoice] = useState(() => ({ id:edits.selected }));
+  const selected = useRef(choice);
+  const version = useMemo(() => ({}), [area.facilities, day]);
+  const currentVersion = useRef(null);
+  currentVersion.current = version;
+  const chosen = choice.id;
+  const active = () => selected.current === choice && currentVersion.current === version && isCurrent();
+  useEffect(() => {
+    if (chosen && !area.facilities.some(item => item.id === chosen)) select(null);
+  }, [area.facilities, chosen]);
+  function select(id) {
+    edits.selected = id;
+    selected.current = { id };
+    setChoice(selected.current);
+  }
   const [message, setMessage] = useState('');
   const items = inspectionOrder(area.facilities, day);
   // Jump directly to the camera or stand opened from its map marker.
   const direct = items.findIndex(item => item.id === initialId);
   if (direct > 0) items.unshift(...items.splice(direct, 1));
   const save = (item, check) => {
+    if (!active() || item.id !== chosen) return;
     if (onInspect(item, check)) {
-      setChosen(null); setMessage('Im Entwurf übernommen. Schliesse «Heute» und tippe auf Speichern.');
+      update(item, null);
+      select(null);
+      setMessage(edits.byId.size ? 'Im Entwurf übernommen. Weitere Eingaben sind noch offen.' :
+        'Im Entwurf übernommen. Schliesse «Heute» und tippe auf Speichern.');
     } else setMessage('Kontrolle konnte nicht übernommen werden. Bitte erneut öffnen.');
   };
   return <>
@@ -132,17 +204,25 @@ function Checks({ area, day, onInspect, initialId }) {
     {items.map(item => {
       const check = item.inspection;
       const due = needsAttention(check, day);
+      const origin = checkOrigin(item);
+      const draft = edits.byId.get(item.id);
+      const values = draft?.origin === origin ? draft.values : null;
       return <div className={styles.check} key={item.id}>
-        <button type="button" aria-expanded={chosen===item.id} data-due={due} onClick={() => { setMessage(''); setChosen(chosen===item.id ? null : item.id); }}>
+        <button type="button" aria-expanded={chosen===item.id} data-due={due} onClick={() => {
+          if (!active()) return;
+          setMessage(''); select(chosen===item.id ? null : item.id);
+        }}>
           <AppIcon name={getRevierFacilityIcon(item.type)} size={20} />
           <span><strong>{item.name}</strong><small>{check ? [
             check.status === 'repair' ? 'Reparatur nötig' : check.status === 'checked' ? 'Kontrolliert' : '',
             check.battery !== null ? check.battery + ' % Batterie' : '',
             check.due ? (check.due <= day ? 'Fällig ' : 'Termin ') + dayLabel(check.due) : '',
-          ].filter(Boolean).join(' · ') || 'Vermerk' : 'Kontrolle eintragen'}</small></span>
+          ].filter(Boolean).join(' · ') || 'Vermerk' : 'Kontrolle eintragen'}</small>
+          {values && <small className={styles.draftHint} data-inspection-draft="">Eingabe offen</small>}</span>
           <span aria-hidden="true">{chosen===item.id?'−':'+'}</span>
         </button>
-        {chosen===item.id && <CheckForm item={item} day={day} save={save} />}
+        {chosen===item.id && <CheckForm key={origin} item={item} day={day} save={save}
+          draft={values} remember={update} isCurrent={active} />}
       </div>;
     })}
   </>;
@@ -155,14 +235,20 @@ export default function RevierDay({ area, accountKey, point, weatherEntry, weath
   const wind = getRevierWindDisplay(weatherEntry);
   const plans = useMemo(() => dayPlans(area, time), [area, time]);
   const next = plans[0];
-  const session = useMemo(() => ({}), [section]);
+  const drafts = useCheckDrafts(area, accountKey, start?.itemId);
+  const session = useMemo(() => ({}), [section, drafts.edits]);
   const latestSession = useRef(null);
   latestSession.current = session;
-  const go = view => { if (latestSession.current === session && isCurrent()) onView(view); };
+  const active = () => latestSession.current === session && isCurrent();
+  const go = view => { if (active()) onView(view); };
   function row(id, icon, name, hint, content) {
     const expanded = section === id;
     return <div className={styles.tool} data-field-tool={id}>
-      <button type="button" aria-expanded={expanded} onClick={() => { if (latestSession.current === session && isCurrent()) setSection(expanded ? '' : id); }}>
+      <button type="button" aria-expanded={expanded} onClick={() => {
+        if (!active()) return;
+        latestSession.current = null;
+        setSection(expanded ? '' : id);
+      }}>
         {icon === 'moon' && sky ? <RevierMoon sky={sky} size={24} /> : <AppIcon name={icon} size={23} />}
         <span><strong>{name}</strong><small>{hint}</small></span><span aria-hidden="true">{expanded ? '−' : '+'}</span>
       </button>
@@ -171,7 +257,7 @@ export default function RevierDay({ area, accountKey, point, weatherEntry, weath
   }
   return <div className={styles.day} data-usage-private="">
     <div className={styles.date}>{area.name} · {dayLabel(day)}</div>
-    <button type="button" className={styles.weather} onClick={() => { if (isCurrent()) onWeather(); }}>
+    <button type="button" className={styles.weather} onClick={() => { if (active()) onWeather(); }}>
       <AppIcon name="wind" size={23} />
       <span>{weatherEntry ? <><strong>{formatRevierWeatherNumber(weatherEntry.temperature)} °C
         {wind && ' · ' + (wind.from || 'Wind') + ' ' + Math.round(wind.speedKmh) + ' km/h'}</strong>
@@ -181,8 +267,11 @@ export default function RevierDay({ area, accountKey, point, weatherEntry, weath
     </button>
     {row('sky', 'moon', 'Sonne & Mond', sky ? 'Ca. ↑ ' + sky.sunrise + ' · ↓ ' + sky.sunset + ' · Mond ' + sky.moonPercent + ' %' : 'Reviergrenze erforderlich',
       <RevierSky day={day} point={point ? [point.lon, point.lat] : null} />)}
-    {row('checks','camera','Kontrollen',due ? due + ' fällig oder zu prüfen' : 'Kameras, Hochsitze und weitere Orte',
-      <Checks area={area} day={day} onInspect={onInspect} initialId={start?.itemId} />)}
+    {row('checks','camera','Kontrollen',<>
+      {due ? due + ' fällig oder zu prüfen' : !drafts.count && 'Kameras, Hochsitze und weitere Orte'}
+      {drafts.count > 0 && <span className={styles.draftHint}>{drafts.count} offen · Vor dem Schliessen von «Heute» übernehmen</span>}
+    </>, <Checks key={JSON.stringify([accountKey, area.id])} area={area} day={day} onInspect={onInspect}
+      initialId={start?.itemId} drafts={drafts} isCurrent={active} />)}
     {row('stats','chart','Wildbeobachtungen',today.length + ' heute · ' + area.observations.length + ' insgesamt',
       <Statistics area={area} today={today} go={go} />)}
     {row('tracks','paw','Fährtenbuch',start?.point ? 'Fundort ausgewählt' : 'Spuren mit Ort und Foto festhalten',

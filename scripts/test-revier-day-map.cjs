@@ -152,6 +152,144 @@ test('Stand inspection does not allow battery input. Invalid due date is refused
   assert.deepEqual(sent.territories[0].facilities[1],camera);
 });
 
+const inspectionValues=h=>Object.fromEntries(new h.dom.window.FormData(form(h)));
+async function fillInspection(h,values) {
+  for(const [name,value] of Object.entries(values)) {
+    await h.act(()=>{
+      const node=field(h,name);
+      assert.ok(node,name);
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node),'value').set.call(node,value);
+      for(const type of ['input','change']) node.dispatchEvent(new h.dom.window.Event(type,{bubbles:true}));
+    });
+  }
+}
+
+test('Inspection: folding the camera or briefly checking plans and sightings keeps the full unsaved check until Today closes',async t=>{
+  const h=await ready(t), before=structuredClone(active(h)), calls=h.calls.length;
+  await edit(h);
+  await fillInspection(h,{battery:'0',note:'Batterie am Waldrand tauschen',due:'2027-01-14'});
+  await h.click('Heute kontrolliert');
+  const expected={status:'checked',checked:'2026-12-23',battery:'0',note:'Batterie am Waldrand tauschen',due:'2027-01-14'};
+  assert.deepEqual(inspectionValues(h),expected);
+  await choose(h,camera.name);
+  assert.equal(form(h),null);
+  await choose(h,camera.name);
+  assert.deepEqual(inspectionValues(h),expected);
+  for(const id of ['plans','stats']){
+    await show(h,id);
+    assert.equal(form(h),null);
+    await show(h,'checks');
+    assert.equal(tool(h,'checks').querySelectorAll('form').length,1);
+    assert.deepEqual(inspectionValues(h),expected);
+  }
+  await close(h);
+  await edit(h);
+  assert.deepEqual(inspectionValues(h),{status:'open',checked:'',battery:'',note:'',due:''});
+  assert.deepEqual(active(h),before);
+  assert.equal(h.calls.length,calls);
+  assert.equal(puts(h).length,0);
+  assert.equal(h.navigations.length,0);
+  assert.doesNotMatch(JSON.stringify([h.google.markers,h.router.asPath,h.calls]),/Waldrand/);
+});
+
+test('Inspection: applying a stand check keeps an independent camera draft and commits only the chosen stand',async t=>{
+  const h=await ready(t);
+  await edit(h);
+  const draft={status:'repair',checked:'2026-12-10',due:'2027-02-05',battery:'27',note:'Dichtung prüfen'};
+  await fillInspection(h,draft);
+  await choose(h,'Private seat');
+  assert.deepEqual(inspectionValues(h),{status:'open',checked:'',due:'',note:''});
+  const seat={status:'checked',checked:'2026-12-22',due:'2027-01-02',note:'  Leiter geprüft  '};
+  await fillInspection(h,seat);
+  await choose(h,camera.name);
+  assert.deepEqual(inspectionValues(h),draft);
+  await choose(h,'Private seat');
+  assert.deepEqual(inspectionValues(h),seat);
+  await h.click('Kontrolle übernehmen');
+  const stored={...seat,note:seat.note.trim()};
+  assert.deepEqual(active(h).facilities[0].inspection,{...stored,battery:null});
+  assert.deepEqual(active(h).facilities[1],camera);
+  await choose(h,'Private seat');
+  assert.deepEqual(inspectionValues(h),stored);
+  await choose(h,camera.name);
+  assert.deepEqual(inspectionValues(h),draft);
+  assert.equal(puts(h).length,0);
+  await close(h);
+  const sent=await save(h);
+  assert.deepEqual(sent.territories[0].facilities[1],camera);
+  assert.doesNotMatch(JSON.stringify(sent),/Dichtung/);
+});
+
+test('Inspection: deliberately cleared fields stay blank and Heute kontrolliert clears an overdue date across folding',async t=>{
+  const inspection={status:'checked',checked:'2026-12-10',due:'2026-12-22',battery:61,note:'Erste Kontrolle'};
+  const h=await ready(t,{facilities:[{...camera,inspection}]});
+  await edit(h);
+  await fillInspection(h,{checked:'',battery:'',note:'',status:'repair'});
+  await choose(h,camera.name);
+  await choose(h,camera.name);
+  assert.deepEqual(inspectionValues(h),{checked:'',battery:'',note:'',status:'repair',due:inspection.due});
+  await h.click('Heute kontrolliert');
+  await show(h,'checks');
+  await show(h,'checks');
+  assert.deepEqual(inspectionValues(h),{status:'checked',checked:'2026-12-23',battery:'',note:'',due:''});
+  assert.deepEqual(active(h).facilities[0].inspection,inspection);
+  await h.click('Kontrolle übernehmen');
+  assert.deepEqual(active(h).facilities[0].inspection,{status:'checked',checked:'2026-12-23',battery:null,note:'',due:''});
+  assert.equal(puts(h).length,0);
+});
+
+test('Inspection: an invalid camera date survives switching for correction without errors or values leaking to the stand',async t=>{
+  const h=await ready(t), before=structuredClone(active(h));
+  await edit(h);
+  await h.click('Heute kontrolliert');
+  await fillInspection(h,{due:'2026-12-01',battery:'0',note:'Kabel prüfen'});
+  const invalid=inspectionValues(h);
+  await h.click('Kontrolle übernehmen');
+  assert.ok(form(h).querySelector('[role=alert]'));
+  await choose(h,'Private seat');
+  assert.equal(form(h).querySelector('[role=alert]'),null);
+  assert.equal(field(h,'note').value,'');
+  await choose(h,camera.name);
+  assert.deepEqual(inspectionValues(h),invalid);
+  await h.click('Kontrolle übernehmen');
+  assert.ok(form(h).querySelector('[role=alert]'));
+  assert.deepEqual(active(h),before);
+  await fillInspection(h,{due:'2027-01-01'});
+  await h.click('Kontrolle übernehmen');
+  assert.deepEqual(active(h).facilities[1].inspection,{...invalid,battery:0,due:'2027-01-01'});
+  assert.equal(puts(h).length,0);
+});
+
+test('Inspection: removal requires fresh confirmation, drops only its own draft and leaves other edits untouched',async t=>{
+  const inspection={status:'repair',checked:'2026-12-10',due:'2026-12-22',battery:null,note:'Ersatzteile'};
+  const seat=own().facilities[0];
+  const h=await ready(t,{facilities:[{...seat,inspection},{...camera,inspection:{...inspection,battery:32}}]});
+  await edit(h);
+  await fillInspection(h,{note:'Linse reinigen',battery:'9'});
+  const draft=inspectionValues(h);
+  await h.click('Kontrollvermerk löschen');
+  assert.ok(button(form(h),'Vermerk entfernen'));
+  await choose(h,seat.name);
+  assert.ok(!button(form(h),'Vermerk entfernen'));
+  await fillInspection(h,{note:'Leiter wechseln'});
+  await h.click('Kontrollvermerk löschen');
+  await show(h,'plans');
+  await show(h,'checks');
+  assert.ok(form(h),'The last inspected stand reopens when returning from the plan');
+  assert.equal(field(h,'note').value,'Leiter wechseln');
+  assert.ok(!button(form(h),'Vermerk entfernen'));
+  await h.click('Kontrollvermerk löschen');
+  await h.click('Vermerk entfernen');
+  assert.deepEqual(active(h).facilities[0],seat);
+  await choose(h,seat.name);
+  assert.deepEqual(inspectionValues(h),{status:'open',checked:'',note:'',due:''});
+  await choose(h,camera.name);
+  assert.ok(!button(form(h),'Vermerk entfernen'));
+  assert.deepEqual(inspectionValues(h),draft);
+  assert.deepEqual(active(h).facilities[1].inspection,{...inspection,battery:32});
+  assert.equal(puts(h).length,0);
+});
+
 test('Statistics count sightings separately from animals, by local year and season within one territory',async t=>{
   const h=await ready(t);
   await open(h);

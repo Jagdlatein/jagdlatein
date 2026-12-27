@@ -35,6 +35,7 @@
 .day .check>button[data-due=true] {background:#fdf1ce; color:#694510; padding-inline:7px}
 .day .check>button[data-due=true] small {color:#6b4b15}
 .day .check {margin:5px 0}
+.day .tool .draftHint {display:block; color:#784808; font-weight:700; margin-top:3px}
 .day .form {display:grid; gap:9px; margin:9px 0; grid-template-columns:minmax(0,1fr)}
 .day .form label {font-weight:650; font-size:14px; display:grid; gap:3px; grid-template-columns:minmax(0,1fr)}
 .day .primary {background:#1c5949; color:white; width:100%}
