@@ -1,6 +1,13 @@
 .section { margin: 0 0 28px; min-width: 0; }
 .section > h2 { margin-bottom: 12px; }
 .lead { margin: 0 0 20px; }
+.planJumps { display: flex; flex-wrap: wrap; gap: 5px; margin: 16px 0; }
+.planJumps button { display: flex; flex: 1 1 auto; min-width: 0; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 5px; color: #194c3f; background: #eef5ed; border: 1px solid #b6cfbf; border-radius: 12px; font: inherit; font-size: 0.9375rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; }
+.planJumps span { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; }
+.planJumps strong { padding: 2px 5px; border-radius: 8px; background: #205849; color: white; font-size: 0.8125rem; }
+.planJumps button:focus-visible { outline: 3px solid #796021; outline-offset: 2px; }
+.planJumps button:active { background: #d7e9de; }
+.section [tabindex="-1"] { scroll-margin-top: 12px; }
 .note { padding: 16px 18px; background: #f8f3e6; border-left: 4px solid #a1843f; margin: 18px 0; }
 .summary { border-bottom: 1px solid #dfd0ab; margin: 0 0 20px; padding: 10px 0 18px; min-width: 0; }
 .summary p { margin: 0 0 8px; }

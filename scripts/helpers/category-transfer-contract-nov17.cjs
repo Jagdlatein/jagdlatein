@@ -23,11 +23,33 @@ function assertPreservedBaseBlueprint() {
   assert.deepEqual(current.sources.slice(0, before.sources.length), before.sources);
 }
 function restoreGoalSelfCheckSource(source) {
-  const normalized = source.replaceAll('\r\n', '\n');
+  const oldOption = '        {!goalProgress.ready && <option value="">{target ? "Wird geladen …" : "Prüfungsziel wählen"}</option>}';
+  const unavailable = '        {!goalProgress.ready && <option value="">{goalProgress.unavailable ? "Nicht verfügbar" : target ? "Wird geladen …" : "Prüfungsziel wählen"}</option>}';
+  const current = source.replaceAll('\r\n', '\n');
+  assert.equal(current.split(unavailable).length, 2, 'Exactly one unavailable state for a failed regional load');
+  const normalized = current.replace(unavailable, oldOption);
   const addition = '    <details className={styles.goalSelfCheck}><summary>Selbstkontrolle</summary>\n      {Array.isArray(goal.selfCheck) ? <ul>{goal.selfCheck.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul> : <p>{goal.selfCheck}</p>}\n    </details>';
   const original = '    <p className={styles.goalSelfCheck}><strong>Selbstkontrolle:</strong> {Array.isArray(goal.selfCheck) ? goal.selfCheck.join(" · ") : goal.selfCheck}</p>';
   assert.equal(normalized.split(addition).length, 2, 'Only the exact native-disclosure addition may be projected');
   return normalized.replace(addition, original);
+}
+function restoreGoalProgressSource(source) {
+  const current = source.replaceAll('\r\n', '\n');
+  const signature = 'export function buildExamGoalCatalog(blueprint, alignment, goalIndex) {';
+  const index = [
+    '    // Keep marks of other regions across saves, including before an additional',
+    '    // region has been opened. Only loaded goals have an editable object.',
+    '    if (!selected && goalIndex) for (const id of goalIndex[`${country.code}:${region.code}`]) {',
+    '      if (!goalId(id) || ids.has(id)) throw new Error("Ungültiger Lernzielbezug");',
+    '      ids.set(id, null);',
+    '    }',
+    '',
+  ].join('\n');
+  assert.equal(current.split(signature).length, 2);
+  const before = '      ids.set(goal.id, goal);\n    }\n';
+  const after = '    profiles.set(`${country.code}:${region.code}`, ids);';
+  assert.equal(current.split(before + index + after).length, 2);
+  return current.replace(before + index + after, before + after).replace(signature, 'export function buildExamGoalCatalog(blueprint, alignment) {');
 }
 function restoreTransferSearchSource(source) {
   let normalized = source.replaceAll('\r\n', '\n');
@@ -37,4 +59,4 @@ function restoreTransferSearchSource(source) {
   for (const addition of [extraImport, focusImport, extraEntries]) { assert.equal(normalized.split(addition).length, 2); normalized = normalized.replace(addition, ''); }
   return normalized;
 }
-module.exports = { assertPreservedBaseBlueprint, restoreGoalSelfCheckSource, restoreTransferSearchSource };
+module.exports = { assertPreservedBaseBlueprint, restoreGoalSelfCheckSource, restoreGoalProgressSource, restoreTransferSearchSource };

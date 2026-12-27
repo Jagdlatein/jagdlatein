@@ -79,8 +79,12 @@ export default function useExamPlanTopic(categories, blueprint) {
     } finally { if (!waitForCommit && pending.current?.ticket === ticket && current()) pending.current = null; }
   }
   function open() { if (current()) openPageMenu("exam-plan-topic"); }
+  function jumpTo(target) {
+    if (!target?.isConnected || pending.current) return false;
+    return focusSelection(target, { anchor: true, isCurrent: current });
+  }
   const select = value => choose("topic", value);
   const selectStand = value => choose("stand", value);
   const selectGoal = value => choose("goal", value);
-  return { ready, topic, stand, goal, goalOptions, heading, select, selectStand, selectGoal, open, error, origin, selectionRevision, isCurrent: current };
+  return { ready, topic, stand, goal, goalOptions, heading, select, selectStand, selectGoal, open, jumpTo, error, origin, selectionRevision, isCurrent: current };
 }

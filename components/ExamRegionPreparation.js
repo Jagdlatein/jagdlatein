@@ -25,7 +25,7 @@ export default function ExamRegionPreparation({ region, learningCatalog, goalPro
   const shownAreas = (region.subjectAreas || []).map(area => ({ ...area, goals: area.goals.filter(goalFilter || (() => true)) })).filter(area => area.goals.length);
 
   return <section className={styles.section} aria-labelledby="exam-plan-regional-exam">
-    <h2 id="exam-plan-regional-exam">Deine Prüfung</h2>
+    <h2 id="exam-plan-regional-exam" tabIndex={-1}>Deine Prüfung</h2>
     {!confirmed && <p className={styles.note}><strong>{special ? "Besonderer Prüfungsrahmen" : "Prüfungsrahmen noch im Abgleich"}</strong></p>}
     {region.summary && <p>{region.summary}</p>}
     {formats.length > 0 && <ul className={styles.regionFormats}>{formats.map(format => <li key={format.label}>{format.label}</li>)}</ul>}

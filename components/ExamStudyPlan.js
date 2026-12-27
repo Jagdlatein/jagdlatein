@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import AppIcon from "./AppIcon";
 import LearningToolLayout from "./LearningToolLayout";
 import ExamRegionPreparation from "./ExamRegionPreparation";
 import ExamLearningGoals from "./ExamLearningGoals";
@@ -120,7 +121,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: full
   const origin = activeProfile.current;
   const revision = draftRevision.current;
   const heading = useRef(null);
-  const { focusSelection } = useSelectionPageStart(origin, ready);
+  const { focusSelection, cancelSelectionFocus } = useSelectionPageStart(origin, ready);
   function current() {
     const confirmed = getAccountExamSnapshot();
     return mounted.current && ready && !saving.current && !accountSaving && activeProfile.current === origin && draftRevision.current === revision
@@ -209,6 +210,18 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: full
   const regionData = countryData?.regions.find(region => region.code === profile?.region);
   const alignment = ready && profile ? examAlignment?.regions?.find(item => item.country === profile.country && item.region === profile.region) : null;
   const isDraftValid = Boolean(normalizeExamProfile(draft));
+  const canJump = details && regionData && alignment && topicSelection.goal && stateFilter && !accountSaving;
+  const due = progress.phase === "ready" ? progress.summary.total.due : 0;
+  function jump(event) {
+    if (!canJump || retainedView.current !== retained || !current() || !topicSelection.isCurrent()) return;
+    const button = event.currentTarget;
+    if (!button?.isConnected) return;
+    const target = button.ownerDocument.getElementById(button.getAttribute("aria-controls"));
+    // A section jump keeps the current filters and URL. Cancel the second
+    // scroll-to-top frame from a freshly confirmed profile or topic first.
+    cancelSelectionFocus();
+    topicSelection.jumpTo(target);
+  }
   const candidateCategories = examBlueprint?.categories.filter(category => topicSelection.topic === "alle" || category.slug === topicSelection.topic) || [];
   const goalCategories = candidateCategories.map(category => ({ ...category, goals: category.goals.filter(showGoal), practiceCase: topicSelection.goal === "alle" ? category.practiceCase : null })).filter(category => category.goals.length);
   const candidateGoals = [...candidateCategories.flatMap(category => category.goals), ...(topicSelection.goal === "alle" ? alignment?.subjectAreas || [] : []).flatMap(area => area.goals)];
@@ -242,6 +255,15 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: full
       <h2 ref={heading} id="exam-plan-target" tabIndex={-1}>{details ? `${details.region.name} · ${details.country.name}` : "Dein Prüfungsziel"}</h2>
       <p className={styles.lead}>{details ? "Hier übst du Fachwissen und das Jagdrecht deiner Region." : ready ? "Wähle dein Land und deine Prüfungsregion. Mit dem Fachwissen kannst du gleich beginnen." : "Dein Prüfungsziel wird geladen. Mit dem Fachwissen kannst du gleich beginnen."}</p>
       <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={!ready} onClick={openSelection}>{details ? "Prüfungsziel ändern" : "Prüfungsziel wählen"}</button>
+      {canJump && <nav className={styles.planJumps} aria-label="Im Prüfungsplan">
+        <button type="button" aria-controls={topicSelection.goal === "alle" ? "exam-plan-regional-exam" : "exam-plan-learning"} onClick={jump}>
+          <AppIcon name="book" size={22} />{topicSelection.goal === "alle" ? "Prüfung" : "Lernweg"}
+        </button>
+        <button type="button" aria-controls="exam-plan-law" onClick={jump}><AppIcon name="law" size={22} />Recht</button>
+        <button type="button" aria-controls="exam-plan-progress" onClick={jump}>
+          <span><AppIcon name="refresh" size={22} />{due > 0 && <strong>{due} fällig</strong>}</span>Wiederholen
+        </button>
+      </nav>}
       {ready && <p className={styles.note}>{persistence === "account" ? "Dein Konto speichert dein Prüfungsziel auch für andere Geräte. Nach der Anmeldung gilt es für neue Seiten. Bereits geöffnete Rechtstexte bleiben erhalten." : persistence === "device" ? "Dein Prüfungsziel ist nur auf diesem Gerät gespeichert." : "Dein Prüfungsziel gilt nur in dieser Sitzung."}</p>}
       {(notice || accountError) && <p role="status">{notice || accountError}</p>}
       {ready && !planReady && (failed ? <div role="alert">
@@ -284,7 +306,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: full
         {goalProgress.error && <p role="status">{goalProgress.error}</p>}
       </section>}
       <section aria-labelledby="exam-plan-progress" className={styles.progress}>
-        <h3 id="exam-plan-progress">Deine Wiederholung</h3>
+        <h3 id="exam-plan-progress" tabIndex={-1}>Deine Wiederholung</h3>
         {failed ? <p>Dein Wiederholungsstand ist gerade nicht verfügbar.</p> : progress.phase === "loading" ? <p role="status">Deine Antworten auf diesem Gerät werden geladen …</p> : progress.phase === "unavailable" ? <p role="status">Dein Wiederholungsstand ist hier gerade nicht lesbar. Du kannst die Lernkategorien weiterhin öffnen.</p> : <>
           <dl className={styles.counts}><div><dt>Beantwortet</dt><dd>{progress.summary.total.answered}</dd></div><div><dt>Fällig</dt><dd>{progress.summary.total.due}</dd></div><div><dt>Zuletzt falsch</dt><dd>{progress.summary.total.mistakes}</dd></div></dl>
           <div className={styles.links}>{progress.summary.total.due > 0 && <Link href={examReviewHref("faellig")} prefetch={false}>Fällige Fragen</Link>}{progress.summary.total.mistakes > 0 && <Link href={examReviewHref("fehler")} prefetch={false}>Fehler üben</Link>}<Link href={examReviewHref("gemischt")} prefetch={false}>Kurze Wissensrunde</Link></div>
@@ -296,7 +318,7 @@ export default function ExamStudyPlan({ data, reviewCatalog, examAlignment: full
     {alignment && topicSelection.goal === "alle" && <ExamRegionPreparation region={alignment} learningCatalog={examAlignment.learningCatalog} goalProgress={examBlueprint ? readingProgress : undefined} goalFilter={examBlueprint ? showGoal : undefined} filtered={Boolean(examBlueprint && stateFilter !== "alle")} />}
 
     {details && regionData && <section className={styles.section} aria-labelledby="exam-plan-law">
-      <h2 id="exam-plan-law">Regionales Recht</h2>
+      <h2 id="exam-plan-law" tabIndex={-1}>Regionales Recht</h2>
       <p>{details.region.name} bestimmt deine Rechtsauswahl. {regionData.includesFederal ? "Das zugehörige Bundesrecht ist einmal einbezogen." : "Der Bestand bezieht sich auf das gewählte Bundesland."}</p>
       <dl className={styles.counts}><div><dt>Lesbare Originalpassagen</dt><dd>{regionData.totalArticleCount}</dd></div><div><dt>Eigene freigegebene Rechtsfragen</dt><dd>{regionData.totalQuestionCount}</dd></div></dl>
       <div className={styles.links}><Link href={examProfileLawHref(profile)} prefetch={false}>Recht lesen</Link><Link href={examProfileLawHref(profile, "uebung")} prefetch={false}>Recht üben</Link></div>

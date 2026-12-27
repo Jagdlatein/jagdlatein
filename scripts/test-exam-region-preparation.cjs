@@ -24,7 +24,7 @@ const hrefs = node => nodes(node, item => item.type === Link).map(item => item.p
 test('Confirmed formats are an unordered list; limits and own complete learning tasks precede learning links in actual SSR', () => {
   const node = tree(), markup = html();
   assert.equal(node.type, 'section'); assert.equal(node.props['aria-labelledby'], 'exam-plan-regional-exam');
-  assert.match(markup, /<h2 id="exam-plan-regional-exam">Deine Prüfung<\/h2>/);
+  assert.match(markup, /<h2 id="exam-plan-regional-exam" tabindex="-1">Deine Prüfung<\/h2>/);
   const formats = nodes(node, item => item.type === 'ul' && text(item).includes('Mündliche Theorie'));
   assert.equal(formats.length, 1); assert.deepEqual(nodes(formats[0], item => item.type === 'li').map(text), ['Mündliche Theorie', 'Praktischer Teil']);
   assert.equal(nodes(node, item => item.type === 'ol').length, 0);
