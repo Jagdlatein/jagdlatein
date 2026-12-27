@@ -164,6 +164,199 @@ test('A new manual entry has an explicit cancel action. After cancel the dropdow
   await h.act(()=>h.navigations[0].resolve(true));
 });
 
+// Use local wall-clock times across midnight. No dependency on the test host's timezone.
+const firstMinute = '2026-11-06T23:58', nextMinute = '2026-11-07T06:17';
+const atMinute = (h, value) => h.setNow(new Date(value + ':42').getTime());
+const observed = h => editor(h).querySelector('input[type="datetime-local"]');
+const entryRow = (h, label) => rows(h).find(row => row.querySelector('button[aria-label="' + label + ' bearbeiten"]'));
+async function toggleDetails(h, details = editor(h)) {
+  await h.act(async () => {
+    const toggled = new Promise(resolve => details.addEventListener('toggle', resolve, { once: true }));
+    const open = details.open;
+    details.querySelector('summary').click();
+    assert.equal(details.open, !open);
+    await toggled;
+  });
+}
+async function beginSighting(h) {
+  atMinute(h, firstMinute);
+  await toggleDetails(h);
+  await change(h, editor(h).querySelector('select'), 'observation');
+  assert.equal(observed(h).value, firstMinute);
+}
+async function recordSighting(h, label) {
+  const form = editor(h).querySelector('form');
+  const input = name => [...form.querySelectorAll('label')].find(el => el.textContent.trim().startsWith(name)).querySelector('input');
+  await change(h, input('Wildart'), label);
+  await change(h, input('Breitengrad'), '47.04');
+  await change(h, input('Längengrad'), '8.55');
+  assert.equal(form.checkValidity(), true);
+  await h.act(() => form.querySelector('button[type=submit]').click());
+  assert.equal(editor(h).open, false);
+  return entryRow(h, label).querySelector('time').dateTime;
+}
+async function removeEntry(h, label) {
+  const row = entryRow(h, label);
+  await toggleDetails(h, row.querySelector('details'));
+  await h.act(() => named(row, 'Aus Entwurf entfernen').click());
+  assert.equal(entryRow(h, label), undefined);
+}
+
+for (const action of ['submit', 'cancel', 'close untouched']) {
+  test('The next manual sighting starts at the new opening minute after ' + action, async t => {
+    const h = await ready(t);
+    await beginSighting(h);
+    if (action === 'submit') {
+      assert.equal(await recordSighting(h, 'Erste Sichtung'), new Date(firstMinute).toISOString());
+    } else if (action === 'cancel') {
+      await change(h, note(h), 'Verwerfen');
+      await h.click('Abbrechen');
+    } else await toggleDetails(h);
+    assert.equal(editor(h).open, false);
+    atMinute(h, nextMinute);
+    await toggleDetails(h);
+    assert.equal(observed(h).value, nextMinute);
+    assert.equal(note(h).value, '');
+    assert.equal(await recordSighting(h, 'Zweite Sichtung'), new Date(nextMinute).toISOString());
+    assert.equal(puts(h).length, 0);
+  });
+}
+
+test('A quick first note keeps both the opening minute and the input before the native toggle', async t => {
+  const h = await ready(t);
+  await beginSighting(h);
+  await change(h, note(h), 'Verwerfen');
+  await h.click('Abbrechen');
+  atMinute(h, nextMinute);
+  const details = editor(h);
+  await h.act(async () => {
+    const toggled = new Promise(resolve => details.addEventListener('toggle', resolve, { once: true }));
+    details.querySelector('summary').click();
+    atMinute(h, '2026-11-07T06:18');
+    propsOf(note(h)).onChange({ target: { value: 'Erster Eintrag' } });
+    await toggled;
+  });
+  assert.equal(note(h).value, 'Erster Eintrag');
+  assert.equal(observed(h).value, nextMinute);
+  assert.equal(puts(h).length, 0);
+});
+
+test('Native opening supplies a time once and a delayed toggle does not refresh it', async t => {
+  const h = await ready(t);
+  await beginSighting(h);
+  await toggleDetails(h);
+  atMinute(h, nextMinute);
+  const details = editor(h);
+  await h.act(async () => {
+    const toggled = new Promise(resolve => details.addEventListener('toggle', resolve, { once: true }));
+    details.open = true;
+    await toggled;
+  });
+  assert.equal(observed(h).value, nextMinute);
+  atMinute(h, '2026-11-07T06:20');
+  await h.act(() => details.dispatchEvent(new h.dom.window.Event('toggle')));
+  assert.equal(observed(h).value, nextMinute);
+  assert.equal(puts(h).length, 0);
+});
+
+for (const status of [200, 503]) {
+  test('Saving blocks opening a blank sighting until the isolated PUT finishes with ' + status, async t => {
+    const h = await ready(t);
+    await beginSighting(h);
+    await recordSighting(h, 'Erste Sichtung');
+    await h.click('Im Konto speichern');
+    const [call] = puts(h);
+    assert.ok(call);
+    await h.act(() => editor(h).querySelector('summary').click());
+    assert.equal(editor(h).open, false);
+    await h.respond(call, status === 200 ? {
+      settings: JSON.parse(call.options.body), revision: 4, accountKey: call.options.headers['X-Jagdlatein-Revier-Account'],
+      deliveryReady: false, delivery: { message: 'No delivery in tests' },
+    } : { message: 'Speichern fehlgeschlagen' }, status);
+    assert.match(h.container.textContent, status === 200 ? /Dein Revier ist im Konto gespeichert/ : /Speichern fehlgeschlagen/);
+    atMinute(h, nextMinute);
+    await toggleDetails(h);
+    assert.equal(observed(h).value, nextMinute);
+    assert.equal(puts(h).length, 1);
+  });
+}
+
+test('A new route in the same territory closes an untouched sighting and retires the previous toggle', async t => {
+  const h = await ready(t);
+  await beginSighting(h);
+  const previousToggle = propsOf(editor(h)).onToggle;
+  await h.route({ ...query, q: 'other-context' });
+  assert.equal(editor(h).open, false);
+  atMinute(h, nextMinute);
+  await toggleDetails(h);
+  assert.equal(observed(h).value, nextMinute);
+  atMinute(h, '2026-11-07T06:42');
+  const current = editor(h);
+  await h.act(() => previousToggle({ currentTarget: current, target: current }));
+  assert.equal(current.open, true);
+  assert.equal(observed(h).value, nextMinute);
+  assert.equal(puts(h).length, 0);
+});
+
+test('Reopening an edit preserves the original instant including milliseconds, then the next observation starts fresh', async t => {
+  const original = area(), local = '2026-11-04T11:36';
+  const instant = new Date(local + ':45.123').toISOString();
+  original.observations.find(row => row.species === 'Reh').observedAt = instant;
+  const h = await fixture(t, { main: true, google: false, initial: { observationSpecies },
+    query: { ...query }, value: settings({ territories: [original, other()] }) });
+  atMinute(h, firstMinute);
+  await h.click('Reh bearbeiten');
+  await toggleDetails(h);
+  await toggleDetails(h);
+  assert.equal(observed(h).value, local);
+  await change(h, note(h), 'Nur Kommentar geändert');
+  await h.click('Änderung übernehmen');
+  assert.equal(editor(h).open, false);
+  assert.equal(entryRow(h, 'Reh').querySelector('time').dateTime, instant);
+  assert.match(entryRow(h, 'Reh').textContent, /Nur Kommentar geändert/);
+  atMinute(h, nextMinute);
+  await toggleDetails(h);
+  assert.equal(observed(h).value, nextMinute);
+  assert.equal(puts(h).length, 0);
+});
+
+test('Only removal of the edited record closes the editor, even with an identical facility ID', async t => {
+  const h = await ready(t);
+  atMinute(h, firstMinute);
+  await h.click('Reh bearbeiten');
+  const before = observed(h).value;
+  await removeEntry(h, 'Kamera Süd');
+  assert.equal(editor(h).open, true);
+  assert.equal(observed(h).value, before);
+  await removeEntry(h, 'Reh');
+  assert.equal(editor(h).open, false);
+  atMinute(h, nextMinute);
+  await toggleDetails(h);
+  assert.equal(observed(h).value, nextMinute);
+  assert.equal(note(h).value, '');
+  assert.equal(puts(h).length, 0);
+});
+
+test('Resuming a started sighting preserves its initial, manually chosen and deliberately cleared time', async t => {
+  const h = await ready(t);
+  await beginSighting(h);
+  await change(h, note(h), 'Weiterschreiben');
+  for (const value of [firstMinute, '2026-11-02T15:19', '']) {
+    if (value !== firstMinute) await change(h, observed(h), value);
+    await toggleDetails(h);
+    atMinute(h, nextMinute);
+    if (value === '') {
+      await removeEntry(h, 'Fuchs');
+      assert.equal(editor(h).open, false);
+    }
+    await toggleDetails(h);
+    assert.equal(observed(h).value, value);
+    assert.equal(note(h).value, 'Weiterschreiben');
+  }
+  assert.equal(observed(h).validity.valueMissing, true);
+  assert.equal(puts(h).length, 0);
+});
+
 test('A record remains editable after search, with facility and observation sharing an id',async t=>{
   const h=await ready(t);
   await change(h,search(h),'Reh');

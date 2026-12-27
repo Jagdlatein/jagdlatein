@@ -193,6 +193,10 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       mapEntryPanelRef.current = next; setMapEntryPanel(next);
     }
   }
+  function finishPinEntry() {
+    if (journalEditor.current) journalEditor.current.open = false;
+    resetPin();
+  }
   function invalidateAccount(message = 'Bitte melde dich erneut an.') {
     lifetime.current.generation++; lifetime.current.importTicket++;
     lifetime.current.controller?.abort(); lifetime.current.feedController?.abort(); lifetime.current.busy = false;
@@ -266,6 +270,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     lifetime.current.importTicket++;
     importPreviewRef.current = null; setImportPreview(null);
     pinSession.current = {}; navigation.current = null; setNavigationPending(false); switchRef.current = null; setSwitchRequest(null);
+    if (journalEditor.current) journalEditor.current.open = false;
     pinRef.current = freshPin(); setPin(pinRef.current);
     setEditingPin(null); setError(''); setFeed(null);
     if (noticeRef.current.undoMove) setNotice('');
@@ -559,8 +564,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     }
     if (changeTerritory(current => ({ ...current, [field]: editingPin ? current[field].map(item => item.id === editingPin ? entry : item) : [...current[field], entry] }), invalidEntry)) {
       closeMapEntryPanel(mapEntryPanelRef.current, false);
-      if (journalEditor.current) journalEditor.current.open = false;
-      resetPin(); setNotice('Eintrag im Entwurf übernommen. Bitte im Konto speichern.');
+      finishPinEntry(); setNotice('Eintrag im Entwurf übernommen. Bitte im Konto speichern.');
     }
   }
   function pinRecordField(kind, entry) {
@@ -634,7 +638,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     const field = pinRecordField(kind, entry);
     if (!field || !changeTerritory(current => ({ ...current, [field]: current[field].filter(item => item.id !== entry.id) }))) return false;
     // Removing another row must not discard the current editor's local input.
-    if (editingPin === entry.id && pinKind === kind) resetPin();
+    if (editingPin === entry.id && pinKind === kind) finishPinEntry();
     setNotice(`${kind === 'facility' ? 'Einrichtung' : 'Sichtung'} aus dem Entwurf entfernt. Bitte im Konto speichern.`);
     return true;
   }
@@ -732,6 +736,30 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   function hasManualInput() {
     return selection.view === 'einrichtungen' && pinRef.current.manualChanged;
   }
+  function startManualSighting() {
+    if (pinKind !== 'observation' || editingPin || hasManualInput()) return;
+    // Capture the minute before the first input can arrive. Keep the session
+    // live so this input can merge into the same draft before React renders.
+    const next = { ...pinRef.current, date: revierObservationInputTime() };
+    pinRef.current = next; setPin(next);
+  }
+  function onJournalSummary(event) {
+    const editor = journalEditor.current;
+    if (!editor?.isConnected || event.currentTarget.parentElement !== editor || !canEditPin() || !journal?.current()) {
+      event.preventDefault(); return;
+    }
+    if (!event.defaultPrevented && !editor.open) startManualSighting();
+  }
+  function onJournalEntryToggle(event) {
+    const editor = event.currentTarget;
+    if (editor !== event.target || editor !== journalEditor.current || !editor?.isConnected ||
+        pinKind !== 'observation' || editingPin || !canEditPin() || !journal?.current() || hasManualInput()) return;
+    // Native disclosure can also open without a summary click. A delayed
+    // toggle must never replace the captured time or a deliberately blank field.
+    if (!editor.open) {
+      if (pinRef.current.date) resetPin();
+    } else if (!pinRef.current.date) startManualSighting();
+  }
   function retainManualInput(event) {
     if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return false;
     if (selection.view === 'planung' && planGuard.current?.()) {
@@ -811,7 +839,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       </details> : <>{timeField}{pinPositionFields}{noteField}</>}
       <div className={styles.actions}>
         <button type="submit" className={styles.button} disabled={locked || navigationPending}>{visibleMapEntryPanel ? editingPin ? 'Übernehmen' : 'Hinzufügen' : editingPin ? 'Änderung übernehmen' : 'Zum Entwurf hinzufügen'}</button>
-        {(editingPin || pin.manualChanged) && !visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEditPin()) { resetPin(freshPin(pinKind)); if (journalEditor.current) journalEditor.current.open = false; } }}>Abbrechen</button>}
+        {(editingPin || pin.manualChanged) && !visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEditPin()) finishPinEntry(); }}>Abbrechen</button>}
         {visibleMapEntryPanel && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked || navigationPending} onClick={() => closeMapEntryPanel(mapEntryPanel)}>Abbrechen</button>}
       </div>
     </form>
@@ -863,8 +891,8 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
           <h2 id="journal-title">Reviertagebuch</h2>
           <Link href={destination('karte')} onClick={retainManualInput} shallow scroll={false}><AppIcon name="compass" size={18} /> Karte</Link>
         </div>
-        <details className={styles.manualEntry} ref={journalEditor} key={territory.id}>
-          <summary>{pin.manualChanged ? 'Offenen Eintrag fortsetzen' : editingPin ? 'Eintrag bearbeiten' : 'Mit Koordinaten eintragen'}</summary>
+        <details className={styles.manualEntry} ref={journalEditor} key={territory.id} onToggle={onJournalEntryToggle}>
+          <summary aria-disabled={journalLocked} onClick={onJournalSummary}>{pin.manualChanged ? 'Offenen Eintrag fortsetzen' : editingPin ? 'Eintrag bearbeiten' : 'Mit Koordinaten eintragen'}</summary>
           {sharedPinEditor}
         </details>
         {journal.controls}
