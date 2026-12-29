@@ -10,15 +10,20 @@ import styles from "../styles/RankedQuiz.module.css";
 
 export { canReviewQuiz } from "../lib/quiz-review";
 
+function quizCategory(question, category) {
+  if (!category) return null;
+  const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
+  return <span className={styles.category} data-quiz-category="">
+    {subcategory ? <>{category} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${category}`}
+  </span>;
+}
+
 // Share the visible question, feedback and sources with the timed round.
 // Until an answer is selected the renderer receives no explanation or key.
 export function renderQuizExercise({ question, category, feedback, selected, locked, choose, heading }) {
-  const subcategory = typeof question.subcategory === "string" && question.category === category ? question.subcategory : null;
   return <section className={styles.exercise} aria-labelledby="ranked-question-title">
     <h2 id="ranked-question-title" tabIndex={-1} ref={heading}>
-      {category && <span className={styles.category} data-quiz-category="">
-        {subcategory ? <>{category} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${category}`}
-      </span>}
+      {quizCategory(question, category)}
       {question.q}
     </h2>
     <div className={styles.answers} role="group" aria-label="Eine Antwort wählen">
@@ -36,22 +41,64 @@ export function renderQuizExercise({ question, category, feedback, selected, loc
   </section>;
 }
 
+// Use only the original round's destinations. No lookup by topic or live
+// question ID can substitute another lesson or jurisdiction for this one.
+function lessonLink(feedback) {
+  const learningHref = quizFeedbackLearningHref(feedback.learningHref);
+  if (feedback.source || !learningHref) return null;
+  return <Link href={learningHref} prefetch={false}>
+    {learningHref.includes("#lesson-") ? "Passende Lektion nachlesen" : "Lerneinheit und zugehörige Quellen öffnen"}
+  </Link>;
+}
+
+function sourceLink(feedback) {
+  return <>
+    <a href={feedback.source} target="_blank" rel="noopener noreferrer">{feedback.sourceTitle || "Quelle nachlesen"} (neuer Tab)</a>
+    {/^\d{4}-\d{2}-\d{2}$/.test(feedback.sourceCheckedAt || "") && <p className={styles.note}>Quellenabgleich: {feedback.sourceCheckedAt.split("-").reverse().join(".")}</p>}
+  </>;
+}
+
 export function renderQuizFeedback(question, feedback, actions, verdictRef) {
   if (!feedback) return null;
-  const learningHref = quizFeedbackLearningHref(feedback.learningHref);
   return <section role="status" aria-live="polite" className={styles.feedback}>
     <strong ref={verdictRef}>{feedback.timedOut ? "Zeit abgelaufen." : feedback.correct ? "Richtig!" : "Leider falsch."}</strong>
     <p className={styles.announced}><b>Richtige Antwort:</b>{" "}{question.answers.filter(option => feedback.correctAnswerIds.includes(option.id)).map(option => option.text).join("; ")}</p>
     {feedback.explain && <p style={{ margin: "8px 0" }}>{feedback.explain}</p>}
     {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
-    {!feedback.source && learningHref
-      ? <p><Link href={learningHref} prefetch={false}>{learningHref.includes("#lesson-") ? "Passende Lektion nachlesen" : "Lerneinheit und zugehörige Quellen öffnen"}</Link></p>
-      : <p><Link href="/lernen" prefetch={false}>Im Lernwissen nachlesen</Link></p>}
+    <p>{lessonLink(feedback) || <Link href="/lernen" prefetch={false}>Im Lernwissen nachlesen</Link>}</p>
     {actions}
     {feedback.source?.startsWith("https://") && <details key={question.id} className={styles.sources}>
       <summary>Quelle zur Frage</summary>
-      <a href={feedback.source} target="_blank" rel="noopener noreferrer">{feedback.sourceTitle || "Quelle nachlesen"} (neuer Tab)</a>
-      {/^\d{4}-\d{2}-\d{2}$/.test(feedback.sourceCheckedAt || "") && <p className={styles.note}>Quellenabgleich: {feedback.sourceCheckedAt.split("-").reverse().join(".")}</p>}
+      {sourceLink(feedback)}
+    </details>}
+  </section>;
+}
+
+function PracticeMistakes({ missed, topic }) {
+  const sources = missed.filter(({ feedback }) => feedback.source?.startsWith("https://"));
+  return <section className={styles.mistakes} aria-labelledby="practice-mistakes-title">
+    <h2 id="practice-mistakes-title">Fehler aus dieser Übung</h2>
+    {missed.map(({ question, feedback, selected, number }) => {
+      const chosen = question.answers.find(option => option.id === selected);
+      const correct = question.answers.find(option => option.id === feedback.correctAnswerIds[0]);
+      return <article key={question.id} aria-labelledby={`practice-question-${number}`}>
+        <h3 id={`practice-question-${number}`}>
+          {quizCategory(question, quizCategoryLabel(question.category) || quizCategoryLabel(topic))}
+          Frage {number} · {question.q}
+        </h3>
+        <p><strong>Deine Antwort:</strong> {chosen.text}</p>
+        <p className={styles.solution}><strong>Richtige Antwort:</strong> {correct.text}</p>
+        {feedback.explain && <p>{feedback.explain}</p>}
+        {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
+        {lessonLink(feedback)}
+      </article>;
+    })}
+    {sources.length > 0 && <details className={styles.sources}>
+      <summary>Quellen zur Übung</summary>
+      {sources.map(({ question, feedback, number }) => <div key={question.id}>
+        <strong>Frage {number}</strong>
+        {sourceLink(feedback)}
+      </div>)}
     </details>}
   </section>;
 }
@@ -86,7 +133,10 @@ export default function RankedQuizReview({ initial, scope, topic, onDone }) {
   }
   function choose(id) {
     if (!item || selected !== null || !item.question.answers.some(option => option.id === id)) return;
-    update({ ...turn, selected: id, missed: item.feedback.correctAnswerIds.includes(id) ? missed : [...missed, item] });
+    // The local choice and number belong to this pass only. newQuizReview
+    // takes just question and feedback when starting another pass.
+    const nextMissed = item.feedback.correctAnswerIds.includes(id) ? missed : [...missed, { ...item, selected: id, number: index + 1 }];
+    update({ ...turn, selected: id, missed: nextMissed });
   }
   const feedback = item && selected !== null ? {
     ...item.feedback, correct: item.feedback.correctAnswerIds.includes(selected), timedOut: false,
@@ -114,6 +164,7 @@ export default function RankedQuizReview({ initial, scope, topic, onDone }) {
         {missed.length > 0 && <button type="button" className={styles.primary} onClick={() => update(newQuizReview(missed, turn.seed))}>Nochmals üben ({missed.length})</button>}
         <button type="button" className={styles.secondary} onClick={onDone}>Zurück zum Ergebnis</button>
       </div>
+      {missed.length > 0 && <PracticeMistakes missed={missed} topic={topic} />}
     </section>}
   </div></main>;
 }

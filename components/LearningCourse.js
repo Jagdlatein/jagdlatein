@@ -1,5 +1,5 @@
 import { quizSubcategory } from "../lib/quiz-subcategory";
-import { quizQuestionCategory } from "../lib/quiz-learning-scope";
+import { quizQuestionCategory, quizQuestionCountries, quizQuestionTopic } from "../lib/quiz-learning-scope";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import Link from "next/link";
 import LearningToolLayout from "./LearningToolLayout";
@@ -31,6 +31,12 @@ import CourseOralExamLinks from "./CourseOralExamLinks";
 import CoursePracticeLinks from "./CoursePracticeLinks";
 
 const countryNames = { DE: "Deutschland", AT: "Österreich", CH: "Schweiz" };
+function questionScope(item) {
+  const countries = quizQuestionCountries(item);
+  if (quizQuestionTopic(item) !== "Recht" && countries.length >= 3) return null;
+  return <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {countries.map(code => countryNames[code] || code).join(" · ")}</p>;
+}
+
 const browserAddress = () => typeof window === "undefined" ? null :
   `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
@@ -197,6 +203,7 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   }
   const [run, setRun] = useState(() => makeRun(module.questions));
   const currentRun = useRef(run);
+  const stepFocus = useRef(null);
   const quizContext = useRef({ courseId: module.id, paused: false });
   const [quizPaused, setQuizPaused] = useState(false);
   const [fullProgress, setFullProgress] = useState({
@@ -243,10 +250,29 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   const lessonPractice = run.lessonPractice;
   const runCatalogCurrent = !run.started || run.questions.every(item => module.questions.includes(item));
 
-  function updateRun(next) {
+  // Only a committed step of this round should move focus. Changing the
+  // address, following a lesson or returning from the menu owns its own focus.
+  function focusQuizStep(id) {
+    if (!quizOpen || typeof document === "undefined" || !currentQuizAction()) return;
+    const target = document.getElementById(id);
+    const ready = () => target?.isConnected && currentQuizAction() && !pendingLesson.current &&
+      !target.closest('[inert], [aria-hidden="true"], [hidden], details:not([open])');
+    if (!ready()) return;
+    cancelSelectionFocus();
+    target.focus({ preventScroll: true });
+    if (ready() && document.activeElement === target) target.scrollIntoView?.({ block: "start", behavior: "auto" });
+  }
+  useEffect(() => {
+    const step = stepFocus.current;
+    stepFocus.current = null;
+    if (step?.run === run && step.origin === quizOrigin) focusQuizStep(step.id);
+  }, [run]);
+
+  function updateRun(next, id) {
     pendingLesson.current = null;
     rememberReading(null);
     setLessonError(null);
+    stepFocus.current = { run: next, origin: quizOrigin, id };
     currentRun.current = next;
     setRun(next);
   }
@@ -254,7 +280,7 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   function startRun(questions, mode, lessonContext = null) {
     if (!currentQuizAction() || !questions.length || questions.some(item => !module.questions.includes(item))) return false;
     cancelSelectionFocus();
-    updateRun({ ...makeRun(questions, mode, newAnswerSeed(run.answerSeed), lessonContext), started: true });
+    updateRun({ ...makeRun(questions, mode, newAnswerSeed(run.answerSeed), lessonContext), started: true }, "course-question-block");
     return true;
   }
 
@@ -285,6 +311,17 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
     const matches = module.lessons.filter(entry => entry.id === item.lessonId);
     return matches.length === 1 ? matches[0] : null;
   }
+
+  // Keep the original question order and return anchors, even when mistakes
+  // from one lesson are interleaved with questions from another.
+  const mistakeGroups = new Map();
+  if (run.showResult && wrongQuestions.length > 1) wrongQuestions.forEach((item, index) => {
+    const target = mistakeLesson(item);
+    if (!target) return;
+    const group = mistakeGroups.get(target);
+    if (group) group.count++;
+    else mistakeGroups.set(target, { first: index + 1, count: 1 });
+  });
 
   function openMistakeLesson(event, item) {
     event.preventDefault();
@@ -323,6 +360,7 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
     if (window.location.hash.startsWith("#lesson-") && lessonIndexFromHash(module.lessons, window.location.hash) !== lessonIndex) return;
     const lessonContext = { id: lesson.id, title: lesson.title, questions: lessonQuestions };
     if (!startRun(lessonQuestions, "lesson", lessonContext)) return;
+    stepFocus.current = null;
     closePageMenu();
     panelTarget.current = "quiz-heading";
     setSourcesOpen(false); setQuizOpen(true);
@@ -337,7 +375,7 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
     const score = run.score + (question.correct.includes(answerId) ? 1 : 0);
     const count = Object.keys(answers).length;
     const complete = count === run.questions.length;
-    updateRun({ ...run, answers, score, complete });
+    updateRun({ ...run, answers, score, complete }, "course-feedback-title");
     recordReviewAnswer(question.id, question.correct.includes(answerId));
     if (!practice) {
       setFullProgress({
@@ -353,7 +391,8 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
   function nextQuestion() {
     if (!currentQuizAction() || !module.questions.includes(question) || selected === undefined) return;
     cancelSelectionFocus();
-    updateRun(run.complete ? { ...run, showResult: true } : { ...run, index: run.index + 1 });
+    updateRun(run.complete ? { ...run, showResult: true } : { ...run, index: run.index + 1 },
+      run.complete ? "course-result-title" : "course-question-block");
   }
 
   return (
@@ -433,41 +472,52 @@ function LearningContent({ module, questionTitles, flashcards, wildlifeLinks = [
               </>
             ) : run.showResult ? (
               <div className={styles.result}>
-                <h3>{lessonPractice ? "Lektionsrunde abgeschlossen" : practice ? "Übungsrunde beendet" : "Lerneinheit abgeschlossen"}</h3>
-                <p className={styles.resultScore}>{run.score} von {run.questions.length} richtig <span>({Math.round(run.score / run.questions.length * 100)} %)</span></p>
+                <h3 id="course-result-title" tabIndex={-1} aria-describedby="course-result-score">{lessonPractice ? "Lektionsrunde abgeschlossen" : practice ? "Übungsrunde beendet" : "Lerneinheit abgeschlossen"}</h3>
+                <p id="course-result-score" className={styles.resultScore}>{run.score} von {run.questions.length} richtig <span>({Math.round(run.score / run.questions.length * 100)} %)</span></p>
+                {wrongQuestions.length > 0 && <button type="button" className={styles.button} onClick={() => startRun(wrongQuestions, "practice", lessonPractice)}>Nur Fehler üben ({wrongQuestions.length})</button>}
                 <p>{practice ? "Diese Übungsrunde verändert deinen gespeicherten Kursabschluss nicht." : "Dein Abschluss und dein bestes Ergebnis erscheinen in „Meine Kurse“. Wenn das Speichern fehlschlägt, kannst du es unten erneut versuchen."}</p>
                 {wrongQuestions.length > 0 && <section aria-labelledby="course-mistakes-title" className={styles.mistakeReview}>
                   <h4 id="course-mistakes-title">Fehler verstehen</h4>
-                  <p>Hier stehen die in dieser Runde falsch beantworteten Fragen. Lies die Erklärung und prüfe den Zusammenhang in der passenden Lektion. Deine Runde und dein Ergebnis bleiben beim Nachlesen erhalten.</p>
+                  <p>Deine Runde und dein Ergebnis bleiben beim Nachlesen erhalten.</p>
+                  {mistakeGroups.size > 1 && <nav data-course-mistake-nav="" className={styles.mistakeNav} aria-label="Zum ersten Fehler einer Lektion">
+                    {Array.from(mistakeGroups, ([target, group]) => <button type="button" key={target.id}
+                      onClick={() => focusQuizStep(`course-mistake-${group.first}`)}>
+                      <span>{target.title}</span><strong>{group.count} Fehler</strong>
+                    </button>)}
+                  </nav>}
                   <ol className={styles.mistakeList}>{wrongQuestions.map((item, index) => {
                     const ownAnswer = item.answers.find(answer => answer.id === run.answers[item.id]);
                     const target = mistakeLesson(item);
                     return <li key={item.id}>
                       <h5 id={`course-mistake-${index + 1}`} tabIndex={-1}>{questionTitles?.[item.id] ?? item.q}</h5>
-                      {(item.topic === "Recht" || item.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {item.countries.map(code => countryNames[code] || code).join(" · ")}</p>}
+                      {questionScope(item)}
                       <p><strong>Deine Antwort:</strong> {ownAnswer ? ownAnswer.text : "Die damalige Auswahl ist nicht zuordenbar."}</p>
                       <p><strong>Richtig ist:</strong> {item.answers.filter(answer => item.correct.includes(answer.id)).map(answer => answer.text).join(", ")}</p>
                       <p>{item.explain}</p>
                       {target ? <a href={lessonHash(target.id)} className={styles.textButton} onClick={event => openMistakeLesson(event, item)} aria-label={`${questionTitles?.[item.id] ?? item.q}: Lektion ${target.title} nachlesen`}>Lektion nachlesen: {target.title}</a> : <p className={styles.muted}>Für diese Frage ist keine eindeutige passende Lektion hinterlegt.</p>}
                       {lessonAlert("mistake", item)}
+                      {mistakeGroups.size > 1 && <button type="button" data-course-mistake-back="" className={styles.mistakeBack} onClick={() => focusQuizStep("course-result-title")}>Zur Fehlerübersicht</button>}
                     </li>;
                   })}</ol>
                 </section>}
                 <div className={styles.actions}>
-                  {wrongQuestions.length > 0 && <button type="button" className={styles.button} onClick={() => startRun(wrongQuestions, "practice", lessonPractice)}>Nur Fehler üben ({wrongQuestions.length})</button>}
                   <button type="button" className={styles.secondaryButton} onClick={() => lessonPractice ? startRun(lessonPractice.questions, "lesson", lessonPractice) : startRun(module.questions, "full")}>{lessonPractice ? "Lektion wiederholen" : "Alle Fragen wiederholen"}</button>
                   <Link href="/meine-kurse" className={styles.secondaryButton}>Meine Kurse ansehen</Link>
                 </div>
               </div>
             ) : (
               <>
-                {run.mode === "lesson" ? <p className={styles.trainingNotice}><strong>Lektionsübung: {lessonPractice.title}</strong> Du übst nur die Fragen dieser Lektion. Dein gespeicherter Kursabschluss bleibt erhalten.</p>
-                  : practice && <p className={styles.trainingNotice}><strong>Fehlertraining{lessonPractice ? `: ${lessonPractice.title}` : ""}:</strong> Du übst nur die zuvor falsch beantworteten Fragen. Dein gespeicherter Kursabschluss bleibt erhalten.</p>}
-                <p className={styles.eyebrow}>Frage {run.index + 1} von {run.questions.length} · {answered} beantwortet</p>
-                <progress className={styles.progress} value={answered} max={run.questions.length} aria-label={`${answered} von ${run.questions.length} Fragen beantwortet`} />
-                {(question.topic === "Recht" || question.countries.length < 3) && <p className={styles.countryNote}><strong>Geltungsbereich dieser Frage:</strong> {question.countries.map(item => countryNames[item] || item).join(" · ")}</p>}
-                {quizCategory && <p className={styles.eyebrow} data-quiz-category="">{subcategory ? <>{quizCategory} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${quizCategory}`}</p>}
-                <h3 id="current-question" className={styles.question}>{questionTitles?.[question.id] ?? question.q}</h3>
+                <div id="course-question-block" tabIndex={-1} className={styles.questionBlock} role="group" aria-labelledby="course-question-context current-question">
+                  <div id="course-question-context">
+                    {run.mode === "lesson" ? <p className={styles.trainingNotice}><strong>Lektionsübung: {lessonPractice.title}</strong> Du übst nur die Fragen dieser Lektion. Dein gespeicherter Kursabschluss bleibt erhalten.</p>
+                      : practice && <p className={styles.trainingNotice}><strong>Fehlertraining{lessonPractice ? `: ${lessonPractice.title}` : ""}:</strong> Du übst nur die zuvor falsch beantworteten Fragen. Dein gespeicherter Kursabschluss bleibt erhalten.</p>}
+                    <p className={styles.eyebrow}>Frage {run.index + 1} von {run.questions.length} · {answered} beantwortet</p>
+                    <progress className={styles.progress} value={answered} max={run.questions.length} aria-label={`${answered} von ${run.questions.length} Fragen beantwortet`} />
+                    {questionScope(question)}
+                    {quizCategory && <p className={styles.eyebrow} data-quiz-category="">{subcategory ? <>{quizCategory} › <span data-quiz-subcategory="">{subcategory}</span></> : `Kategorie · ${quizCategory}`}</p>}
+                  </div>
+                  <h3 id="current-question" className={styles.question}>{questionTitles?.[question.id] ?? question.q}</h3>
+                </div>
                 <div className={styles.answers} role="group" aria-labelledby="current-question">
                   {answerOrder(question.answers, question.id, run.answerSeed).map(answerIndex => {
                     const answer = question.answers[answerIndex];

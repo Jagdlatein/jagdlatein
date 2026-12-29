@@ -192,6 +192,158 @@ test('Wrong and timed-out questions are practised locally, with sources last and
   unchanged();
 });
 
+const mistakes = f => f.review()?.querySelector('[aria-labelledby="practice-mistakes-title"]');
+
+test('Only this pass’s mistakes keep their original numbers, answer texts, explanation, scope and stored destinations', async t => {
+  const f = await fixture(t);
+  const first = item('first'), learned = item('learned'), late = item('late', true), last = item('last');
+  last.feedback.source = 'https://quelle.invalid/last';
+  last.feedback.sourceTitle = 'Letzter Nachweis';
+  last.feedback.sourceCheckedAt = null;
+  late.question.q = first.question.q; // Equal prompts must not merge two distinct questions.
+  const rows = [first, learned, late, last];
+  const snapshot = structuredClone(rows);
+  await f.complete(rows);
+  const unchanged = f.checkLocal();
+  await f.click('Fehler üben (4)');
+  for (const [index, entry] of rows.entries()) {
+    unanswered(f, entry);
+    await f.click(entry.question.answers[[3, 1, 0, 2][index]].text);
+    assert.equal(mistakes(f), null);
+    await f.click(index === 3 ? 'Auswertung' : 'Weiter');
+  }
+  const recap = mistakes(f);
+  assert.ok(recap);
+  assert.equal(document.activeElement, f.review().querySelector('h1'));
+  assert.ok(f.button('Nochmals üben (3)').compareDocumentPosition(recap) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.match(f.review().textContent, /1 von 4 richtig/);
+  assert.doesNotMatch(recap.textContent, /learned|Zeit abgelaufen/);
+  const articles = [...recap.querySelectorAll('article')];
+  assert.equal(articles.length, 3);
+  const expected = [[first, 1, 'd', 'b'], [late, 3, 'a', 'c'], [last, 4, 'c', 'b']];
+  for (const [i, [entry, number, selected, correct]] of expected.entries()) {
+    const row = articles[i], heading = row.querySelector('h3');
+    assert.equal(document.getElementById(row.getAttribute('aria-labelledby')), heading);
+    assert.ok(heading.textContent.includes('Frage ' + number + ' · ' + entry.question.q));
+    assert.equal(row.querySelector('[data-quiz-category]').textContent, 'Wildkunde › Rehwild');
+    assert.equal(row.querySelector('[data-quiz-subcategory]').textContent, 'Rehwild');
+    assert.ok(row.textContent.includes('Deine Antwort: Option ' + entry.question.id + '-' + selected));
+    assert.ok(row.textContent.includes('Richtige Antwort: Option ' + entry.question.id + '-' + correct));
+    assert.ok(row.textContent.includes(entry.feedback.explain));
+    if (entry.feedback.sourceScope) assert.ok(row.textContent.includes(entry.feedback.sourceScope));
+    assert.equal(row.querySelector('details, button, [hidden]'), null);
+  }
+  assert.deepEqual([...recap.querySelectorAll('article a')].map(a => a.getAttribute('href')), [lesson]);
+  assert.equal(articles[1].querySelector('a').textContent, 'Passende Lektion nachlesen');
+  const sources = recap.querySelector('details');
+  assert.ok(sources && !sources.open && sources === recap.lastElementChild);
+  assert.equal(recap.querySelectorAll('details').length, 1);
+  assert.deepEqual([...sources.querySelectorAll('strong')].map(b => b.textContent), ['Frage 1', 'Frage 4']);
+  const links = [...sources.querySelectorAll('a')];
+  assert.deepEqual(links.map(a => a.getAttribute('href')), [source, last.feedback.source]);
+  assert.ok(links.every(a => a.target === '_blank' && a.rel === 'noopener noreferrer'));
+  assert.match(sources.textContent, /Isolierter Nachweis.*26\.12\.2026.*Letzter Nachweis/);
+  assert.equal(sources.querySelectorAll('p').length, 1);
+  assert.deepEqual(rows, snapshot);
+  unchanged();
+});
+
+test('A second pass forgets earlier selections, opened sources and solved questions without altering the ranked result', async t => {
+  const f = await fixture(t);
+  const [a, b] = [item('one'), item('two')];
+  await f.complete([a, b]);
+  const unchanged = f.checkLocal();
+  await f.click('Fehler üben (2)');
+  await f.click('Option one-d');
+  await f.click('Weiter');
+  await f.click('Option two-a');
+  await f.click('Auswertung');
+  assert.ok(mistakes(f));
+  const old = f.capture('Nochmals üben (2)');
+  await React.act(async () => mistakes(f).querySelector('summary').click());
+  assert.equal(mistakes(f).querySelector('details').open, true);
+  await f.click('Nochmals üben (2)');
+  unanswered(f, a);
+  await f.click('Option one-b');
+  await f.click('Weiter');
+  unanswered(f, b);
+  await f.click('Option two-d');
+  await f.click('Auswertung');
+  await React.act(async () => old());
+  assert.equal(mistakes(f).querySelectorAll('article').length, 1);
+  assert.equal(mistakes(f).querySelector('details').open, false);
+  assert.match(mistakes(f).textContent, /Frage 2 .*Deine Antwort: Option two-d/);
+  assert.doesNotMatch(mistakes(f).textContent, /Option two-a|Testfrage one/);
+  await f.click('Nochmals üben (1)');
+  unanswered(f, b);
+  await f.click('Option two-b');
+  await f.click('Auswertung');
+  assert.equal(mistakes(f), null);
+  assert.match(f.review().textContent, /Alles richtig!/);
+  await f.click('Zurück zum Ergebnis');
+  assert.match(f.host.textContent, /290\s*Punkte/);
+  assert.match(f.host.textContent, /1 von 3 Fragen richtig/);
+  assert.doesNotMatch(f.host.textContent, /Option two|Fehler aus dieser Übung/);
+  unchanged();
+});
+
+test('The ten-question recap never invents targets or links malformed courses and non-HTTPS sources', async t => {
+  const f = await fixture(t);
+  const rows = Array.from({ length: 10 }, (_, i) => item('row' + i, true));
+  const hrefs = ['/kurse/wissen-legacy', '/kurse/wissen-test#lesson-gel%C3%A4nde',
+    {}, 'https://other.invalid', '/kurse/test#lesson-%2fother', '/kurse/test#lesson-%zz',
+    '/kurse/test#lesson-bad?x=1', '/kurse/test?lektion=other', null, '/kurse/test#lesson-a'];
+  rows.forEach((entry, i) => { entry.feedback.learningHref = hrefs[i]; });
+  rows[9].feedback.source = 'http://nicht-verwenden.invalid';
+  await f.complete(rows, { total: 10, index: 9, correctAnswers: 0, points: 0 });
+  const unchanged = f.checkLocal();
+  await f.click('Fehler üben (10)');
+  for (const [i, entry] of rows.entries()) {
+    unanswered(f, entry);
+    await f.click(entry.question.answers[0].text);
+    await f.click(i === 9 ? 'Auswertung' : 'Weiter');
+  }
+  const recap = mistakes(f);
+  assert.ok(recap);
+  assert.equal(recap.querySelectorAll('article').length, 10);
+  assert.deepEqual([...recap.querySelectorAll('a')].map(a => a.getAttribute('href')), hrefs.slice(0, 2));
+  assert.equal(recap.querySelector('details'), null);
+  assert.ok(f.button('Nochmals üben (10)'));
+  unchanged();
+});
+
+test('Changing law country clears the completed recap before paint and keeps the selected jurisdiction’s lesson and scope', async t => {
+  const f = await fixture(t, 'topic=Recht&country=CH');
+  let old, previous;
+  for (const [country, label] of [['CH', 'Schweiz'], ['AT', 'Österreich'], ['DE', 'Deutschland'], ['CH', 'Schweiz']]) {
+    const frame = f.frames.length;
+    if (old) {
+      f.params.set('country', country);
+      await f.render();
+      assert.equal(f.review(), null);
+    }
+    const entry = item(country, true, true);
+    entry.feedback.sourceScope = 'Beispielgrenze ' + country;
+    entry.feedback.learningHref = '/kurse/wissen-test-' + country.toLowerCase() + '#lesson-eins';
+    assert.equal((await f.complete([entry])).country, country);
+    await f.click('Fehler üben (1)');
+    unanswered(f, entry);
+    await f.click('Option ' + country + '-a');
+    await f.click('Auswertung');
+    if (old) await React.act(async () => old());
+    const recap = mistakes(f);
+    assert.ok(recap);
+    assert.ok(f.review().textContent.includes(label + ' · Recht'));
+    assert.equal(recap.querySelector('[data-quiz-category]').textContent, 'Jagdrecht › Zuständigkeiten');
+    assert.ok(recap.textContent.includes(entry.feedback.sourceScope));
+    assert.deepEqual([...recap.querySelectorAll('a')].map(a => a.getAttribute('href')), [entry.feedback.learningHref]);
+    if (previous) assert.ok(f.frames.slice(frame).every(s => !s.includes('Beispielgrenze ' + previous)));
+    previous = country;
+    old = f.capture('Nochmals üben (1)');
+  }
+  assert.equal(f.requests.length, 8);
+});
+
 test('Ranked feedback stays separate until the result, and a fresh ranked round never inherits the practice session', async t => {
   const { publicRound } = createLoader()('lib/ranked-quiz-server.js');
   const f = await fixture(t);
