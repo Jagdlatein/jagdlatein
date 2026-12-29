@@ -398,3 +398,170 @@ test('Independent: the last known card still finishes and two open cards still a
     assert.deepEqual(Object.keys(JSON.parse(s.saved).cards).sort(), ['test-gams', 'test-reh']);
   } finally { s.cleanup(); }
 });
+
+const reviewedButton = s => s.find(node => node.type === 'button' && node.props['data-practice-reviewed'] === '');
+const reviewedTime = s => s.find(node => node.type === 'time');
+const secondReh = { ...cards[0], id: 'test-reh-zwei', question: 'Zweite Prüffrage Reh?' };
+const reviewedCards = [...cards, secondReh];
+const lesson = { courseId: 'test-kurs', lessonId: 'test-lektion', title: 'Probe' };
+const { rateFlashcardReview, FLASHCARD_STORAGE_KEY } = createLoader()('lib/flashcard-review.js');
+function reviewedFixture(href = singleLessonPath, props = {}, known = reviewedCards) {
+  const s = ui({ href, initialProps: { cards: reviewedCards, selection: lesson, ...props } });
+  // A sibling lesson and another subject fall due before either matching card.
+  let state = { version: 1, cards: {} };
+  const now = Date.now();
+  for (const card of known) {
+    const age = card.id === secondReh.id ? 5 : card.id === cards[0].id ? 1 : 12;
+    state = rateFlashcardReview(state, card.id, 'known', now - age * 3600000);
+  }
+  global.window.localStorage.setItem(FLASHCARD_STORAGE_KEY, JSON.stringify(state));
+  return s;
+}
+
+test('Reviewed lesson: show only its earliest review, commit one filtered push and return to the same dates', async () => {
+  const href = singleLessonPath + '&von=plan#lernziel';
+  const s = reviewedFixture(href);
+  try {
+    await s.settle();
+    const saved = s.saved, writes = s.writes, next = new Date(JSON.parse(saved).cards[secondReh.id].dueAt);
+    assert.equal(reviewedTime(s).props.dateTime, next.toISOString());
+    assert.equal(text(reviewedTime(s)).trim(), next.toLocaleDateString('de-CH', { day:'2-digit', month:'2-digit', year:'numeric' }));
+    assert.equal(text(reviewedButton(s)), 'Alle Karten dieser Lektion üben');
+    assert.equal(article(s), undefined);
+    const open = reviewedButton(s).props.onClick;
+    open(); open(); s.render(); await s.settle();
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls[0].kind, 'push');
+    assert.equal(s.calls[0].href, singleLessonPath + '&von=plan&modus=alle#lernziel');
+    assert.equal(reviewedButton(s).props.disabled, true);
+    await s.accept(0);
+    assert.equal(article(s), undefined, 'router acceptance cannot replace a URL commit');
+    assert.equal(s.focuses.length, 0);
+    await s.commit(0); s.flushFrames();
+    checkBlindCard(s);
+    assert.ok(s.focuses.some(event => event.scroll?.top === 0));
+    assert.equal(reviewedButton(s), undefined);
+    await s.history(href);
+    open(); s.render(); await s.settle();
+    assert.equal(s.calls.length, 1, 'the old button is retired even at the same URL');
+    assert.equal(reviewedButton(s).props.disabled, false);
+    assert.equal(reviewedTime(s).props.dateTime, next.toISOString());
+    assert.equal(s.writes, writes); assert.equal(s.saved, saved);
+  } finally { s.cleanup(); }
+});
+
+test('Reviewed cards: a recent Noch üben from a previous session shows the local due time before practice', async () => {
+  const s = singleLesson();
+  try {
+    const state = rateFlashcardReview(null, cards[0].id, 'again', Date.now() - 60000);
+    const saved = JSON.stringify(state);
+    global.window.localStorage.setItem(FLASHCARD_STORAGE_KEY, saved);
+    await s.settle();
+    const due = new Date(state.cards[cards[0].id].dueAt);
+    assert.equal(reviewedTime(s).props.dateTime, due.toISOString());
+    const clock = due.toLocaleTimeString('de-CH', { hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+    assert.ok(text(s.tree).replace(/\s+/g, ' ').includes('gegen ' + clock + ' Uhr.'));
+    s.click('Karte noch einmal üben'); await s.complete(0);
+    checkBlindCard(s);
+    assert.equal(s.saved, saved);
+    assert.doesNotMatch(s.calls[0].href, /dueAt|again|known|review|rating/);
+  } finally { s.cleanup(); }
+});
+
+for (const failure of ['reject', 'false']) test('Reviewed lesson: retry after ' + failure + ' with no rating or broadening', async () => {
+  const s = reviewedFixture(singleLessonPath, { cards });
+  try {
+    await s.settle();
+    const saved = s.saved, writes = s.writes, stale = reviewedButton(s).props.onClick;
+    s.click('Karte noch einmal üben');
+    if (failure === 'reject') await s.reject(0); else await s.accept(0, false);
+    assert.equal(article(s), undefined);
+    assert.match(text(s.tree), /Karten konnten nicht geöffnet werden/);
+    stale(); s.render(); await s.settle();
+    assert.equal(s.calls.length, 1);
+    s.click('Karte noch einmal üben');
+    await s.commit(1);
+    assert.equal(answerButton(s).props.disabled, true);
+    await s.accept(1);
+    checkBlindCard(s);
+    assert.equal(s.writes, writes); assert.equal(s.saved, saved);
+    assert.equal(s.calls[1].href, singleLessonPath + '&modus=alle');
+  } finally { s.cleanup(); }
+});
+
+test('Reviewed cards: keep search, course and category boundaries when practising early', async () => {
+  for (const [href, selection, label] of [
+    [singleLessonPath + '&q=Reh', lesson, 'Alle Treffer üben'],
+    ['/lernen/lernkarten?kurs=test-kurs', { courseId:'test-kurs' }, 'Alle Karten dieses Kurses üben'],
+    ['/lernen/lernkarten?kategorie=wildkunde', null, 'Alle Karten der Auswahl üben'],
+  ]) {
+    const s = reviewedFixture(href, { selection });
+    try {
+      await s.settle();
+      const saved = s.saved;
+      s.click(label); await s.complete(0);
+      assert.equal(s.calls[0].href, href + '&modus=alle');
+      checkBlindCard(s);
+      s.click('Weiter ohne Bewertung'); await s.complete(1);
+      checkBlindCard(s, selection?.lessonId ? secondReh : cards[1]);
+      assert.equal(s.saved, saved);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('Reviewed cards: no shortcut on loading, invalid or unknown targets, missing hits or pending cards', async () => {
+  for (const [suffix, props, known] of [
+    ['', { incomplete:true, loading:true }], ['', { loadError:'Abruf fehlgeschlagen' }],
+    ['&karte=unbekannt', {}], ['&lektion=test-lektion', {}], ['&q=leerzeichenprobe', {}],
+    ['', { selection:{invalid:true} }], ['', {}, [cards[0]]], ['&modus=alle', {}],
+  ]) {
+    const s = reviewedFixture(singleLessonPath + suffix, props, known);
+    try {
+      await s.settle();
+      assert.equal(reviewedButton(s), undefined);
+      assert.equal(reviewedTime(s), undefined);
+      if (known) checkBlindCard(s, secondReh);
+      assert.equal(s.calls.length, 0);
+    } finally { s.cleanup(); }
+  }
+});
+
+test('Reviewed cards: cancelling external navigation only restores the current button', async () => {
+  const s = reviewedFixture();
+  try {
+    await s.settle();
+    const stale = reviewedButton(s).props.onClick, saved = s.saved;
+    const external = s.router.push('/kurse/other').catch(() => {});
+    stale();
+    assert.equal(s.calls.length, 1);
+    await s.reject(0); await external;
+    stale();
+    assert.equal(s.calls.length, 1);
+    s.click('Alle Karten dieser Lektion üben'); await s.complete(1);
+    checkBlindCard(s);
+    assert.equal(s.saved, saved);
+  } finally { s.cleanup(); }
+});
+
+test('Reviewed cards: a held button cannot override a changed deck, a search, raw history or an unmount', async () => {
+  for (const event of ['change', 'search', 'hash', 'unmount']) {
+    const s = reviewedFixture();
+    try {
+      await s.settle();
+      const stale = reviewedButton(s).props.onClick, writes = s.writes;
+      if (event === 'change') s.setProps({ cards: [] });
+      if (event === 'search') s.input('Gams');
+      if (event === 'hash') s.raw(singleLessonPath + '#neuer-ort');
+      if (event === 'unmount') s.unmount();
+      stale();
+      assert.equal(s.calls.length, 0);
+      assert.equal(s.writes, writes);
+      assert.equal(s.lateWrites, 0);
+      if (event === 'search') {
+        await s.flushTimers();
+        assert.equal(s.calls.length, 1);
+        assert.equal(s.calls[0].href, singleLessonPath + '&q=Gams');
+      }
+    } finally { s.cleanup(); }
+  }
+});

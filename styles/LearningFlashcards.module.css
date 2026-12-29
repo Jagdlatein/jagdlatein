@@ -70,6 +70,8 @@
 .empty { padding: 26px; border: 1px solid #ded1af; border-radius: 18px; background: #fffdf7; }
 .empty h2 { font-size: 25px; }
 .empty p { font-size: 18px; }
+.empty [data-practice-reviewed] { width: 100%; box-sizing: border-box; text-wrap: balance; overflow-wrap: anywhere; }
+.empty [data-practice-reviewed] + p { margin: 10px 0 0; font-size: 15px; line-height: 1.45; }
 .printToolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 20px; }
 .printToolbar .field { flex: 1 1 210px; }
 .printInstructions { margin: 18px 0 22px; padding: 18px 22px; border: 1px solid #ded1af; border-radius: 12px; background: #fffdf7; font-size: 17px; }

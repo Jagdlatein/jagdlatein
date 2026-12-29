@@ -63,6 +63,18 @@ function pendingCards(cards, review, now, againIds = []) {
   return cards.filter(card => !Object.hasOwn(ratings, card.id) || due.has(card.id) || again.has(card.id));
 }
 
+function reviewedDeckDetails(cards, review, query, selection) {
+  // The review was validated on load. Only dates belonging to this selection
+  // count, even when another course has a card due sooner.
+  const firstDue = cards.reduce((earliest, card) => Math.min(earliest, review.cards[card.id]?.dueAt ?? Infinity), Infinity);
+  const label = cards.length === 1 ? "Karte noch einmal üben"
+    : query.trim() ? "Alle Treffer üben"
+    : selection?.lessonId ? "Alle Karten dieser Lektion üben"
+    : selection?.courseId ? "Alle Karten dieses Kurses üben"
+    : "Alle Karten der Auswahl üben";
+  return { label, due: Number.isFinite(firstDue) ? new Date(firstDue) : null };
+}
+
 function getAnswerChoices(card) {
   const choices = card?.choices;
   if (!Array.isArray(choices) || choices.length < 2 || !choices.includes(card.answer)) return null;
@@ -176,6 +188,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       const repeating = completion.current?.finish === false;
       completion.current = null;
       setMessage(repeating ? "Die Wiederholung konnte nicht starten. Versuche es unten noch einmal."
+        : !active.current && confirmed.mode === "pending" && failed.mode === "all" ? "Die Karten konnten nicht geöffnet werden. Versuche es noch einmal."
         : "Die Auswahl konnte nicht geöffnet werden. Bitte wähle sie erneut. Deine aktuelle Karte bleibt erhalten.");
     },
   });
@@ -294,6 +307,14 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const token = generation.current;
   active.current = current?.id || null;
   const canInteract = routeReady && syncRef.current.available() && !syncRef.current.busy();
+  const reviewed = loaded && routeReady && !loading && !incomplete && !loadError && !editingCategory
+    && mode === "pending" && !currentId && !current && filtered.length > 0 && available.length === 0
+    && draftQuery.trim() === query.trim();
+  const reviewedDeck = useMemo(() => reviewed ? reviewedDeckDetails(filtered, review, query, selection) : null,
+    [reviewed, filtered, review, query, selection]);
+  const reviewedAction = useRef(null);
+  const reviewVersion = syncRef.current.version();
+  reviewedAction.current = canInteract ? reviewedDeck : null;
   const offerQuiz = canInteract && !selection && !editingCategory && !choosingCategory && !query.trim() && !draftQuery.trim()
     && !unknownCard && !waitingForCard && (answerShown || (!incomplete && !current && filtered.length > 0));
   const ratedCurrent = Boolean(current && ratingApplied.current === cardKey);
@@ -326,6 +347,14 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
     if (key === "query") { draftRef.current = value; setDraftQuery(value); }
     else { closePageMenu(); selectionFocusRequested.current = true; }
     updateNavigation(next, key === "query" ? 220 : 0, key === "query" ? "replace" : "push");
+  }
+  function practiceReviewed() {
+    if (!reviewedDeck || reviewedAction.current !== reviewedDeck || !canInteract || !live()
+      || leaving.current || !syncRef.current.isCurrent(reviewVersion) || syncRef.current.busy()
+      || draftRef.current.trim() !== query.trim()) return;
+    // Change only the display filter. Do not rate cards or reset their due dates.
+    changeFilter("mode", "all");
+    generation.current++;
   }
   function toggleDirectory() {
     if (!live()) return;
@@ -547,7 +576,15 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       <h2 id="lernkarten-leer" ref={headingRef} tabIndex={-1}>{!routeReady || unknownCard ? "Diese Lernkartenauswahl wurde nicht gefunden." : incomplete ? "Deine Auswahl wird vollständig geladen." : filtered.length ? "Für jetzt ist deine Auswahl wiederholt." : "Keine passenden Karten gefunden."}</h2>
       {!routeReady || unknownCard ? <p>{selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie oder ändere den Filter im Menü."}</p>
         : incomplete ? <p>Sobald alle Karten geladen sind, siehst du das Ergebnis.</p>
-        : filtered.length ? <p>Deine Bewertung ist eine Selbsteinschätzung. Für alle passenden Karten schalte im Menü «Nur offene und fällige Karten» aus.</p>
+        : reviewedDeck ? <>
+          {reviewedDeck.due && <p>Nächste Karte fällig am <time dateTime={reviewedDeck.due.toISOString()}>
+            {reviewedDeck.due.toLocaleDateString("de-CH", { day:"2-digit", month:"2-digit", year:"numeric" })}</time>{" gegen "}
+            {reviewedDeck.due.toLocaleTimeString("de-CH", { hour:"2-digit", minute:"2-digit", hourCycle:"h23" })} Uhr.</p>}
+          <button type="button" className={styles.primary} data-practice-reviewed="" onClick={practiceReviewed}
+            disabled={!canInteract}>{reviewedDeck.label}</button>
+          <p>Deine Bewertung ist eine Selbsteinschätzung. Sie bleibt beim Öffnen erhalten.</p>
+        </>
+        : filtered.length ? <p>Deine Bewertung ist eine Selbsteinschätzung.</p>
         : <p>{query.trim() ? "Versuche im Menü ein kürzeres Suchwort." : selection ? "Öffne im Menü «Alle Lernkarten»." : "Wähle eine andere Kategorie."}</p>}
     </section>)}
     {offerQuiz && <TopicPracticeLinks from="cards" entry={practiceTopics.find(item => item.key === category)}
