@@ -24,7 +24,7 @@ test('The spherical distance matches an independent vector-angle oracle at DACH,
 
 test('Malformed coordinates are rejected without coercion and formatting stays approximate, finite and bounded',()=>{for(const bad of [null,undefined,[],[1],[8,47,12],['8',47],[8,NaN],[Infinity,47],[181,47],[8,91],{lon:8,lat:47}]){assert.equal(math.getRevierMapDistance(bad,Q),null);assert.equal(math.getRevierMapDistance(P,bad),null)}for(const bad of [null,undefined,NaN,Infinity,-1,Math.PI*R+1,'12'])assert.equal(math.formatRevierMapDistance(bad),'–');assert.equal(math.formatRevierMapDistance(.5),'ca. < 1 m');for(const distance of [0,12.3,999,1000,1234,9876]){const text=math.formatRevierMapDistance(distance);assert.match(text,/^ca\. /);near(labelValue(text),distance,distance<999.5?1:51);assert.doesNotMatch(text,/NaN|Infinity|\d{4}\.\d/)}assert.match(math.formatRevierMapDistance(1234),/km$/)});
 
-test('Two actual Google-surface points show the ruler on the map, with no form, save, entry or extra request',async t=>{const value=settings(),before=structuredClone(value),h=await fixture(t,{main:true,value}),requests=h.calls.length;await begin(h);noEntry(h);assert.equal(h.google.measurement,null);assert.equal(h.google.placing,true);await h.act(()=>h.google.onPlace(P));assert.deepEqual(h.google.measurement.points,[P]);noEntry(h);await h.act(()=>h.google.onPlace(Q));assert.deepEqual(h.google.measurement.points,[P,Q]);assert.match(controls(h).textContent,/ca\..*Luftlinie/s);assert(controls(h).textContent.includes(math.formatRevierMapDistance(oracle(P,Q))));assert.equal(button(h,'Punkt in Kartenmitte',controls(h)).disabled,true);const snapshot=structuredClone(h.google.measurement.points);await h.act(()=>h.google.onPlace([8.509,47.009]));assert.deepEqual(h.google.measurement.points,snapshot,'A third point does not replace either endpoint');assert.equal(h.calls.length,requests);assert.equal(h.navigations.length,0);assert.deepEqual(value,before);noEntry(h);await click(h,'Beenden',controls(h));assert.equal(Boolean(controls(h)),false);assert.equal(h.google.measurement,null);assert.equal(h.canvases.at(-1).territory.id,'original');assert.equal([...h.container.querySelectorAll('button')].some(n=>n.getAttribute('aria-label')==='Im Konto speichern'),false)});
+test('Two actual Google-surface points show the ruler on the map, with no form, save, entry or extra request',async t=>{const value=settings(),before=structuredClone(value),h=await fixture(t,{main:true,value}),requests=h.calls.length;await begin(h);noEntry(h);assert.equal(h.google.measurement,null);assert.equal(h.google.placing,true);await h.act(()=>h.google.onPlace(P));assert.deepEqual(h.google.measurement.points,[P]);noEntry(h);await h.act(()=>h.google.onPlace(Q));assert.deepEqual(h.google.measurement.points,[P,Q]);assert.match(controls(h).textContent,/ca\..*Luftlinie/s);assert(controls(h).textContent.includes(math.formatRevierMapDistance(oracle(P,Q))));assert.equal(button(h,'Ziel ändern',controls(h)).disabled,false);assert.equal(controls(h).querySelectorAll('button').length,3);const snapshot=structuredClone(h.google.measurement.points);await h.act(()=>h.google.onPlace([8.509,47.009]));assert.deepEqual(h.google.measurement.points,snapshot,'A third point does not replace either endpoint');assert.equal(h.calls.length,requests);assert.equal(h.navigations.length,0);assert.deepEqual(value,before);noEntry(h);await click(h,'Beenden',controls(h));assert.equal(Boolean(controls(h)),false);assert.equal(h.google.measurement,null);assert.equal(h.canvases.at(-1).territory.id,'original');assert.equal([...h.container.querySelectorAll('button')].some(n=>n.getAttribute('aria-label')==='Im Konto speichern'),false)});
 
 test('Restarting is explicit and old point, clear and end callbacks cannot alter a successor ruler',async t=>{const h=await fixture(t);await begin(h);const point=h.google.onPlace,clear=propsOf(button(h,'Neu messen',controls(h))).onClick,end=propsOf(button(h,'Beenden',controls(h))).onClick;await h.act(()=>h.google.onPlace(P));await h.act(()=>h.google.onPlace(Q));await click(h,'Neu messen',controls(h));assert.equal(h.google.measurement,null);await h.act(()=>{point(Q);clear();end()});assert(controls(h));assert.equal(h.google.measurement,null);await h.act(()=>h.google.onPlace(Q));assert.deepEqual(h.google.measurement.points,[Q]);noEntry(h)});
 
@@ -41,7 +41,250 @@ async function pointerTap(h,at,id=41){const surface=h.container.querySelector('s
 test('Two genuine SVG point taps draw the same projected endpoints and approximate distance without loading imagery',async t=>{const h=await fixture(t,{google:false});await click(h,'Nur Grenzen anzeigen');const vertices=svgPoints(h),before=h.calls.length;await begin(h);await pointerTap(h,vertices[0]);await pointerTap(h,vertices[2]);assert(line(h));const first=line(h);for(const[name,expected]of [['x1',vertices[0][0]],['y1',vertices[0][1]],['x2',vertices[2][0]],['y2',vertices[2][1]]])near(Number(first.getAttribute(name)),expected,.1);const corners=own().boundary.coordinates[0],expected=oracle(corners[0],corners[2]);assert(controls(h).textContent.includes(math.formatRevierMapDistance(expected)));assert.equal(h.container.querySelectorAll('svg image').length,0);assert.equal(h.calls.length,before);noEntry(h);await click(h,'Beenden',controls(h));assert.equal(Boolean(line(h)),false)});
 
 const measurementFeatures=h=>[...h.sdk.layers.at(-1).features.values()].filter(n=>['measurement','measurement-point'].includes(n.getProperty('role')));
-async function sdkPoint(h,p){const host=h.container.querySelector('[data-revier-google-map]');assert(host);await h.act(()=>{for(const type of ['pointerdown','pointerup']){const event=new h.window.Event(type,{bubbles:true,cancelable:true});Object.assign(event,{pointerId:41,pointerType:'mouse',button:0,isPrimary:true,clientX:150,clientY:250});host.dispatchEvent(event)}});const listener=h.sdk.maps.at(-1).listeners.find(n=>n.name==='click'&&!n.removed);assert(listener);await h.act(()=>listener.handler({latLng:{lng:()=>p[0],lat:()=>p[1]}}))}
+const sdkFeature = (h, id) => h.sdk.layers.at(-1).getFeatureById(id);
+const sdkCoordinates = (h, id) => sdkFeature(h, id)?.data.geometry.coordinates;
+const sdkClick = target => target.listeners.find(n => n.name === 'click' && !n.removed).handler;
+async function sdkPoint(h, p, feature, handler) {
+  const host = h.container.querySelector('[data-revier-google-map]');
+  assert(host);
+  await h.act(() => {
+    for (const type of ['pointerdown', 'pointerup']) {
+      const event = new h.window.Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { pointerId: 41, pointerType: 'mouse', button: 0, isPrimary: true, clientX: 150, clientY: 250 });
+      host.dispatchEvent(event);
+    }
+  });
+  const click = handler || sdkClick(feature ? h.sdk.layers.at(-1) : h.sdk.maps.at(-1));
+  let stopped = 0;
+  await h.act(() => click({ feature, latLng: { lng: () => p[0], lat: () => p[1] }, stop() { stopped++; } }));
+  return stopped;
+}
+
+const markerTerritory = (other = Q) => own({
+  facilities: [{ id: 'seat', name: 'Synthetic seat', type: 'hochsitz', position: P, note: '' }],
+  observations: [{ id: 'deer', species: 'Reh', count: 1, observedAt: '2026-12-01T07:00:00.000Z', position: other, note: '' }],
+});
+const offset = ([x, y]) => [x + .0002, y + .0001];
+test('A tap inside a Google seat or sighting symbol uses its saved position at either end of the ruler', async t => {
+  const h = await sdkFixture(t, { initial: { territory: markerTerritory() } });
+  await h.finish();
+  const requests = h.requests.length;
+  await begin(h);
+  assert.equal(await sdkPoint(h, offset(P), sdkFeature(h, 'p0')), 1);
+  assert.deepEqual(sdkCoordinates(h, 'm0'), P);
+  assert.equal(await sdkPoint(h, offset(Q), sdkFeature(h, 'p1')), 1);
+  assert.deepEqual(sdkCoordinates(h, 'ml'), [P, Q]);
+  assert(controls(h).textContent.includes(math.formatRevierMapDistance(oracle(P, Q))));
+  const oldMarker = sdkFeature(h, 'p1'), oldClick = sdkClick(h.sdk.layers.at(-1));
+  await click(h, 'Ziel ändern', controls(h));
+  assert.deepEqual(sdkCoordinates(h, 'm0'), P);
+  assert.equal(sdkFeature(h, 'm1'), undefined);
+  assert.equal(sdkFeature(h, 'ml'), undefined);
+  assert.doesNotMatch(controls(h).textContent, /Luftlinie/);
+  await sdkPoint(h, Q, oldMarker);
+  await sdkPoint(h, Q, sdkFeature(h, 'p1'), oldClick);
+  assert.equal(sdkFeature(h, 'ml'), undefined);
+  await sdkPoint(h, offset(Q));
+  assert.deepEqual(sdkCoordinates(h, 'ml'), [P, offset(Q)], 'Free taps retain their coordinates');
+  assert.equal(h.container.querySelector('[data-revier-pin-card], [data-map-entry-panel]'), null);
+  assert.equal(h.requests.length, requests);
+  assert.equal(h.sdk.maps.length, 1);
+});
+
+for (const [idle, hasPin] of [[false, false], [false, true], [true, false]]) {
+  test(`Target changes preserve the native centre and fractional zoom ${idle ? 'after' : 'before'} idle ${hasPin ? 'with a pin' : 'without pins'}`, async t => {
+    const territory = hasPin ? own() : own({ facilities: [], observations: [] });
+    const h = await sdkFixture(t, { initial: { territory } });
+    await h.finish();
+    await begin(h);
+    assert.equal(Boolean(sdkFeature(h, 'p0')), hasPin);
+    await sdkPoint(h, P);
+    await sdkPoint(h, Q);
+    assert.deepEqual(sdkCoordinates(h, 'ml'), [P, Q]);
+    const map = h.sdk.maps.at(-1);
+    const fire = name => h.act(() => map.listeners.find(n => n.name === name && !n.removed).handler());
+    const center = { lng: 8.506, lat: 47.006 }, zoom = map.zoom + .5;
+    await fire('dragstart');
+    map.center = { ...center };
+    map.zoom = zoom;
+    if (idle) await fire('idle');
+    const retired = sdkClick(map);
+    await click(h, 'Ziel ändern', controls(h));
+    assert.equal(h.sdk.maps.length, 1);
+    assert.deepEqual(map.center, center);
+    near(map.zoom, zoom, 1e-6);
+    await sdkPoint(h, Q, undefined, retired);
+    assert.deepEqual(sdkCoordinates(h, 'm0'), P);
+    assert.equal(sdkFeature(h, 'm1'), undefined);
+    await click(h, 'Punkt in Kartenmitte', controls(h));
+    const [start, end] = sdkCoordinates(h, 'ml');
+    assert.deepEqual(start, P);
+    near(end[0], center.lng, 1e-8);
+    near(end[1], center.lat, 1e-8);
+  });
+}
+
+test('Starting, resetting and ending measurement retain a pan and fractional zoom before idle', async t => {
+  const h = await sdkFixture(t, { initial: { territory: own() } });
+  await h.finish();
+  const map = h.sdk.maps.at(-1);
+  for (const [step, action] of ['start', 'Neu messen', 'Beenden'].entries()) {
+    const center = { lng: 8.506 + .001 * step, lat: 47.006 };
+    const zoom = map.zoom + .25;
+    await h.act(() => map.listeners.find(n => n.name === 'dragstart' && !n.removed).handler());
+    map.center = { ...center };
+    map.zoom = zoom;
+    if (action === 'start') await begin(h);
+    else await click(h, action, controls(h));
+    assert.equal(h.sdk.maps.length, 1);
+    assert.deepEqual(map.center, center, action);
+    near(map.zoom, zoom, 1e-6);
+    assert.equal(sdkFeature(h, 'ml'), undefined);
+    if (action !== 'Beenden') {
+      await sdkPoint(h, P);
+      await sdkPoint(h, Q);
+      assert.deepEqual(sdkCoordinates(h, 'ml'), [P, Q]);
+    }
+  }
+  assert.equal(controls(h), null);
+});
+
+test('A marker from another mode or empty ruler cannot enter a later measurement or open a pin card', async t => {
+  const h = await sdkFixture(t, { initial: { territory: markerTerritory() } });
+  await h.finish();
+  const inactive = sdkFeature(h, 'p0');
+  await begin(h);
+  await sdkPoint(h, P, inactive);
+  assert.equal(sdkFeature(h, 'm0'), undefined);
+  const beforeReset = sdkFeature(h, 'p0');
+  await click(h, 'Neu messen', controls(h));
+  await sdkPoint(h, P, beforeReset);
+  assert.equal(sdkFeature(h, 'm0'), undefined);
+  const beforeExit = sdkFeature(h, 'p0');
+  await click(h, 'Beenden', controls(h));
+  await sdkPoint(h, P, beforeExit);
+  assert.equal(h.container.querySelector('[data-revier-pin-card]'), null);
+  await sdkPoint(h, P, sdkFeature(h, 'p0'));
+  assert(h.container.querySelector('[data-revier-pin-card]'));
+  assert.equal(measurementFeatures(h).length, 0);
+});
+
+test('A new entry on a Google marker still uses the actual tap after ruler mode closes', async t => {
+  const placed = [];
+  const h = await sdkFixture(t, { initial: {
+    territory: markerTerritory(), onCreateAt: point => { placed.push(point); return true; },
+  } });
+  await h.finish();
+  await begin(h);
+  const old = sdkFeature(h, 'p0');
+  await click(h, 'Beenden', controls(h));
+  await click(h, 'Neuen Eintrag auf der Karte anlegen');
+  await sdkPoint(h, P, old);
+  assert.deepEqual(placed, []);
+  await sdkPoint(h, offset(P), sdkFeature(h, 'p0'));
+  assert.deepEqual(placed, [offset(P)]);
+  assert.equal(h.container.querySelector('[data-revier-pin-card]'), null);
+  assert.equal(measurementFeatures(h).length, 0);
+});
+
+test('Retained target and marker callbacks cannot cross a lock or a change of account', async t => {
+  const h = await fixture(t);
+  await begin(h);
+  await h.act(() => h.google.onPlace(P));
+  await h.act(() => h.google.onPlace(Q));
+  const oldChange = propsOf(button(h, 'Ziel ändern', controls(h))).onClick;
+  await h.render({ disabled: true }, oldChange);
+  await h.render({ disabled: false });
+  await h.act(oldChange);
+  assert.deepEqual(h.google.measurement.points, [P, Q]);
+  const change = propsOf(button(h, 'Ziel ändern', controls(h))).onClick;
+  const marker = h.google.onMarker;
+  await h.render({ accountKey: B }, change);
+  await begin(h);
+  await h.act(() => h.google.onPlace(Q));
+  await h.act(() => h.google.onPlace(P));
+  await h.act(change);
+  assert.deepEqual(h.google.measurement.points, [Q, P]);
+  await click(h, 'Ziel ändern', controls(h));
+  await h.act(() => marker('marker:0'));
+  assert.deepEqual(h.google.measurement.points, [Q]);
+  await click(h, 'Punkt in Kartenmitte', controls(h));
+  assert.deepEqual(h.google.measurement.points, [Q, h.google.view.center]);
+  noEntry(h);
+});
+
+test('Google keeps different locations in one cluster unselected while co-located entries yield one point', async t => {
+  const h = await sdkFixture(t, { initial: { territory: markerTerritory(offset(P)) } });
+  await h.finish();
+  await begin(h);
+  assert.equal(sdkFeature(h, 'p0').getProperty('role'), 'cluster');
+  await sdkPoint(h, P, sdkFeature(h, 'p0'));
+  assert.match(controls(h).textContent, /Mehrere Orte/);
+  assert.equal(sdkFeature(h, 'm0'), undefined);
+  await sdkPoint(h, Q);
+  assert.doesNotMatch(controls(h).textContent, /Mehrere Orte/);
+  await sdkPoint(h, P, sdkFeature(h, 'p0'));
+  assert.deepEqual(sdkCoordinates(h, 'm0'), Q);
+  assert.equal(sdkFeature(h, 'ml'), undefined);
+  await h.render({ territory: markerTerritory(P) });
+  await sdkPoint(h, offset(P), sdkFeature(h, 'p0'));
+  assert.deepEqual(sdkCoordinates(h, 'ml'), [Q, P]);
+  assert.equal(h.container.querySelector('[data-revier-pin-card]'), null);
+});
+
+test('A delayed tap on an ambiguous cluster cannot set a point after only the second member moves', async t => {
+  const territory = markerTerritory(offset(P));
+  const h = await sdkFixture(t, { initial: { territory } });
+  await h.finish();
+  await begin(h);
+  const cluster = sdkFeature(h, 'p0'), retired = sdkClick(h.sdk.layers.at(-1));
+  assert.equal(cluster.getProperty('role'), 'cluster');
+  // Preserve the boundary, first coordinate, member IDs and the displayed symbol.
+  await h.render({ territory: { ...territory, observations: [{ ...territory.observations[0], position: P }] } });
+  assert.equal(sdkFeature(h, 'p0').getProperty('role'), 'cluster');
+  await sdkPoint(h, offset(P), cluster, retired);
+  assert.equal(sdkFeature(h, 'm0'), undefined);
+  await sdkPoint(h, offset(P), sdkFeature(h, 'p0'));
+  assert.deepEqual(sdkCoordinates(h, 'm0'), P);
+  assert.equal(sdkFeature(h, 'ml'), undefined);
+});
+
+test('The same SVG start survives a target change, ambiguous taps and retired controls', async t => {
+  const h = await fixture(t, { google: false, initial: { territory: markerTerritory(offset(P)) } });
+  await click(h, 'Nur Grenzen anzeigen');
+  const requests = h.calls.length;
+  await begin(h);
+  const group = '2 Einträge an verschiedenen Orten';
+  await click(h, group);
+  assert.match(controls(h).textContent, /Mehrere Orte/);
+  assert.equal(h.container.querySelector('[data-revier-measure-point]'), null);
+  const [start, second, third] = svgPoints(h);
+  await pointerTap(h, start);
+  await pointerTap(h, second);
+  assert(line(h));
+  const change = propsOf(button(h, 'Ziel ändern', controls(h))).onClick;
+  const reset = propsOf(button(h, 'Neu messen', controls(h))).onClick;
+  const point = n => h.container.querySelector(`[data-revier-measure-point="${n}"]`)?.getAttribute('transform');
+  const first = point(1);
+  await click(h, 'Ziel ändern', controls(h));
+  await h.act(() => { change(); reset(); });
+  assert.equal(point(1), first);
+  assert.equal(point(2), undefined);
+  assert.equal(line(h), null);
+  await click(h, group);
+  assert.equal(point(1), first);
+  assert.equal(point(2), undefined);
+  await pointerTap(h, third);
+  assert.equal(point(1), first);
+  assert(line(h));
+  await h.act(() => { change(); reset(); });
+  assert(line(h));
+  await click(h, 'Neu messen', controls(h));
+  assert.equal(point(1), undefined);
+  assert.equal(point(2), undefined);
+  assert.equal(h.calls.length, requests);
+  noEntry(h);
+});
 test('The actual Google adapter renders two opaque endpoint features and one anchored line without private labels',async t=>{const h=await sdkFixture(t);await h.finish();const requests=h.requests.length;await begin(h);await sdkPoint(h,P);await sdkPoint(h,Q);let features=measurementFeatures(h);assert.equal(features.length,3);const byId=new Map(features.map(n=>[n.getId(),n]));assert.deepEqual([...byId.keys()].sort(),['m0','m1','ml']);assert.deepEqual(byId.get('m0').data.geometry,{type:'Point',coordinates:P});assert.deepEqual(byId.get('m1').data.geometry,{type:'Point',coordinates:Q});assert.deepEqual(byId.get('ml').data.geometry,{type:'LineString',coordinates:[P,Q]});for(const feature of features){assert(Object.keys(feature.data.properties).every(k=>['role','key'].includes(k)));assert.equal(h.sdk.layers.at(-1).style(feature).clickable,false);assert.doesNotMatch(JSON.stringify(feature.data.properties),/synthetic|Privates|11111111|note|name/i)}const map=h.sdk.maps.at(-1),idle=map.listeners.find(n=>n.name==='idle'&&!n.removed);map.center={lng:8.51,lat:47.01};map.zoom+=1;assert(idle);await h.act(()=>idle.handler());features=measurementFeatures(h);assert.deepEqual(features.find(n=>n.getId()==='ml').data.geometry.coordinates,[P,Q]);assert.equal(h.requests.length,requests);assert.equal(h.created.length,0);assert.equal(h.location.length,0);await click(h,'Beenden',controls(h));assert.equal(measurementFeatures(h).length,0);assert.equal(h.sdk.maps.length,1,'The same map and SDK layer remain in use')});
 
 

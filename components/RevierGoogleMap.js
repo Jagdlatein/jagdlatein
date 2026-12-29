@@ -21,7 +21,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, markerStyle, weather = null, measurement = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, markerStyle, weather = null, measurement = null, measureTicket = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -31,9 +31,15 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
   const positionKey = JSON.stringify([view.center[0], view.center[1], view.zoom]);
   const cameraKey = JSON.stringify([view.center[0], view.center[1], view.zoom, actualHeading]);
   if (job.current && latest.current?.disabled && !disabled) job.current.resumePosition = true;
-  if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent || cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background) cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background };
+  // A new ruler must retire old listeners even on an empty map. This does
+  // not request a camera move: a native pan can still be waiting for idle.
+  if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent ||
+      cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background ||
+      cameraIdentity.current.measureTicket !== measureTicket) {
+    cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket };
+  }
   const camera = cameraIdentity.current;
-  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, markerStyle, weather, measurement, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   useEffect(() => {
     // A disposed SDK map cannot switch styles in place. Clear the last known
@@ -133,6 +139,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     // Keep any private display key in the local lookup, outside the GeoJSON.
     ticket.lookup = value.lookup; ticket.layer.addGeoJson(value.geojson);
     ticket.boundaries = latest.current.boundaries; ticket.markers = latest.current.markers; ticket.weather = latest.current.weather; ticket.measurement = latest.current.measurement;
+    // Even before the first point is drawn, a pin tap belongs to one ruler.
+    ticket.measureTicket = latest.current.measureTicket;
     ticket.drawPending = false;
   }
   function cancelTouch(ticket) {
@@ -402,19 +410,23 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
       if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
     });
     listen(ticket.layer, 'click', event => {
-      if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather || ticket.measurement !== latest.current.measurement) return;
+      if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather || ticket.measurement !== latest.current.measurement || ticket.measureTicket !== latest.current.measureTicket) return;
       const id = event.feature.getId();
       if (ticket.layer.getFeatureById(id) !== event.feature || !clickActive()) return;
       event.stop?.();
       if (!clickActive()) return;
+      const item = ticket.lookup.get(id);
       if (latest.current.placing) {
-        if (!suppressPlace.current && event.latLng) {
+        if (suppressPlace.current) return;
+        if (ticket.measureTicket && item?.kind === 'marker') {
+          // Let the local map resolve the record or cluster, not the tap offset.
+          latest.current.onMarker?.(item.key);
+        } else if (event.latLng) {
           const point = [event.latLng.lng(), event.latLng.lat()];
           if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
         }
         return;
       }
-      const item = ticket.lookup.get(id);
       if (item?.kind === 'boundary' && !ticket.boundaryClickSuppressed) latest.current.onBoundary?.(item.key);
       else if (item?.kind === 'marker') latest.current.onMarker?.(item.key);
     });
@@ -540,7 +552,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     ticket.start();
     if (!ticket.map) return;
     try { draw(ticket); } catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
-  }, [origin, boundaries, markers, markerStyle, weather, measurement, disabled]);
+  }, [origin, boundaries, markers, markerStyle, weather, measurement, measureTicket, disabled]);
   useEffect(() => {
     const ticket = job.current;
     if (!ticket || !current(ticket) || !ticket.map) return;

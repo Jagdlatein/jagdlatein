@@ -49,6 +49,11 @@ import windRoseStyles from '../styles/RevierWindRose.module.css';
 const alwaysCurrent = () => true;
 const validEntryPosition = point => Array.isArray(point) && point.length === 2 &&
   Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
+// A cluster can contain nearby records with different coordinates.
+function sharedMarkerPosition(group) {
+  const point = group.records[0].record.position;
+  return group.records.every(({ record }) => record.position[0] === point[0] && record.position[1] === point[1]) ? point : null;
+}
 const validAccount = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const browserPath = () => typeof window === 'undefined' ? null : window.location ? window.location.pathname + window.location.search + window.location.hash : null;
 const placementModes = Object.freeze([
@@ -233,12 +238,12 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const view = clampRevierMapView(visible.view || fit, cameraDimensions);
   const heading = visible.heading;
   const rotationAvailable = !googleActive || visible.rotationSupported;
-  const cameraIdentity = useRef(null), cameraSignature = [origin, ...view.center, view.zoom, heading, visible.cameraIntent, cameraDimensions.width, cameraDimensions.height];
+  const cameraIdentity = useRef(null), cameraSignature = [origin, ...view.center, view.zoom, heading, visible.cameraIntent, measure?.ticket, cameraDimensions.width, cameraDimensions.height];
   if (!cameraIdentity.current || cameraSignature.some((value, index) => !Object.is(value, cameraIdentity.current.signature[index]))) cameraIdentity.current = { signature: cameraSignature };
   const cameraToken = cameraIdentity.current;
   const northProject = useMemo(() => createRevierMapProjector(view, viewport), [view.center[0], view.center[1], view.zoom, viewport.width, viewport.height]);
   const project = useMemo(() => heading ? point => rotateRevierMapPixel(northProject(point), viewport, heading) : northProject, [northProject, viewport, heading]);
-  const gestureIdentity = useRef(null), gestureSignature = [origin, visible.backgroundTicket, visible.background, visible.map, visible.cameraIntent, viewport, disabled, externalPanelOpen];
+  const gestureIdentity = useRef(null), gestureSignature = [origin, visible.backgroundTicket, visible.background, visible.map, visible.cameraIntent, measure?.ticket, viewport, disabled, externalPanelOpen];
   if (!gestureIdentity.current || gestureSignature.some((value, index) => !Object.is(value, gestureIdentity.current.signature[index]))) gestureIdentity.current = { signature: gestureSignature };
   const gestureScope = gestureIdentity.current;
   const parentActive = () => {
@@ -278,8 +283,9 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (next.infoPanel && !previous.infoPanel) { next.layerPanel = false; next.selected = null; next.selectedBoundary = null; next.placing = false; next.weatherOpen = false; }
     else if (next.placeOpen || next.layerPanel || next.selected || next.selectedBoundary || next.placing || next.weatherOpen) next.infoPanel = false;
     if (next.layerPanel || next.selected || next.selectedBoundary || next.placing) next.weatherOpen = false;
+    // The measurement ticket retires its callbacks. Closing the ruler must
+    // not move the camera back while the map still has a pending pan.
     if (next.layerPanel || next.infoPanel || next.placeOpen || next.weatherOpen || next.selected || next.selectedBoundary || next.placing || next.sketch) next.measure = null;
-    if (previous.measure && !next.measure) next.cameraIntent = {};
     if (next.selected !== previous.selected || !next.selected) next.facilityAction = null;
     if (next.pending || ['map', 'background', 'layerPanel', 'infoPanel', 'placeOpen', 'weatherOpen', 'placing', 'placingIntent', 'sketch', 'measure'].some(key => !Object.is(previous[key], next[key]))) clearGesture();
     // Resizing the toolbar must not cancel an in-flight location fix.
@@ -362,28 +368,32 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   }, [origin, visible.layerPanel]);
   function measurementCurrent(value = measure) {
     const state = stateRef.current;
-    return active() && !!value && choice.current === choiceVersion && cameraIdentity.current === cameraToken &&
+    return active() && !!value && choice.current === choiceVersion && cameraIdentity.current === cameraToken && gestureIdentity.current === gestureScope &&
       state.origin === origin && state.measure === value && !state.pending && !state.placing && !state.sketch &&
       !state.placeOpen && !state.layerPanel && !state.infoPanel && !state.weatherOpen && !state.selected && !state.selectedBoundary;
   }
   function startMeasurement() {
     if (!layerAction() || operation.current || cameraIdentity.current !== cameraToken) return;
-    update(previous => ({ ...previous, measure: { ticket: {}, points: Object.freeze([]) }, cameraIntent: {},
+    update(previous => ({ ...previous, measure: { ticket: {}, points: Object.freeze([]) },
       layerPanel: false, infoPanel: false, placeOpen: false, weatherOpen: false, placing: false, sketch: null, selected: null, selectedBoundary: null }));
   }
   function addMeasurementPoint(position) {
     if (!measurementCurrent() || operation.current || measure.points.length >= 2 || !Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) || Math.abs(position[1]) > 85.0511287798066) return;
     const point = Object.freeze([...position]);
     if (getRevierMapDistance(point, point) === null) return;
-    update(previous => ({ ...previous, measure: { ...measure, points: Object.freeze([...measure.points, point]) } }));
+    update(previous => ({ ...previous, measure: { ticket: measure.ticket, points: Object.freeze([...measure.points, point]) } }));
+  }
+  function changeMeasurementTarget() {
+    if (!measurementCurrent() || operation.current || measure.points.length !== 2) return;
+    update(previous => ({ ...previous, measure: { ticket: {}, points: Object.freeze([measure.points[0]]) } }));
   }
   function resetMeasurement() {
     if (!measurementCurrent() || operation.current) return;
-    update(previous => ({ ...previous, measure: { ticket: {}, points: Object.freeze([]) }, cameraIntent: {} }));
+    update(previous => ({ ...previous, measure: { ticket: {}, points: Object.freeze([]) } }));
   }
   function endMeasurement() {
     if (!measurementCurrent() || operation.current) return;
-    update(previous => ({ ...previous, measure: null, cameraIntent: {} }));
+    update(previous => ({ ...previous, measure: null }));
   }
   function startSketch() {
     if (selectionPreview) return;
@@ -446,7 +456,6 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     if (!externalPanelOpen || !alive()) return;
     clearGesture();
     const next = { ...stateRef.current, layerPanel: false, infoPanel: false, placeOpen: false, weatherOpen: false, selected: null, selectedBoundary: null, boundaryName: null, placing: false, measure: null };
-    if (stateRef.current.measure) next.cameraIntent = {};
     stateRef.current = next; setState(next);
   }, [externalPanelOpen, origin]);
   useEffect(() => { clearGesture(); }, [viewport.width, viewport.height]);
@@ -1062,7 +1071,10 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const nextGoogleMarkers = markers.map((group, index) => ({ key: `marker:${index}`, role: group.records.length > 1 ? 'cluster' : group.records[0].kind === 'facility' && group.records[0].record.type === 'wildkamera' ? 'camera' : group.records[0].kind, position: group.records[0].record.position }));
   // Membership stays local. Replacing an entry at identical coordinates must
   // invalidate old SDK feature events without exposing private IDs to Google.
-  const markerMembership = JSON.stringify(markers.map(group => group.records.map(entry => [entry.kind, entry.record.id])));
+  // Moving a second record can make an ambiguous cluster a single location
+  // without changing the visible pin, its ID or the membership list.
+  const markerMembership = JSON.stringify(markers.map(group => group.records.map(({ kind, record }) =>
+    [kind, record.id, record.position[0], record.position[1]])));
   const googleMarkerCache = useRef({ membership: null, markers: [] });
   if (googleMarkerCache.current.membership !== markerMembership || googleMarkerCache.current.markers.length !== nextGoogleMarkers.length || nextGoogleMarkers.some((item, index) => { const previous = googleMarkerCache.current.markers[index]; return previous.key !== item.key || previous.role !== item.role || previous.position[0] !== item.position[0] || previous.position[1] !== item.position[1]; })) googleMarkerCache.current = { membership: markerMembership, markers: nextGoogleMarkers };
   const googleMarkers = googleMarkerCache.current.markers;
@@ -1074,7 +1086,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const googleInputCurrent = () => {
     if (!googleCurrent() || stateRef.current.layerPanel || stateRef.current.infoPanel || stateRef.current.weatherOpen) return false;
     const current = stateRef.current, snapshot = selectionSnapshot.current;
-    return snapshot.origin === origin &&
+    return snapshot.origin === origin && current.measure?.ticket === measure?.ticket &&
       (current.selected === snapshot.markers ? !snapshot.hasMarkers : !current.selected) &&
       (current.selectedBoundary === snapshot.boundary ? !snapshot.hasBoundary : !current.selectedBoundary);
   };
@@ -1092,7 +1104,13 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   }
   function openPin(group) {
     if (!group || !pinCurrent() || stateRef.current.placing) return;
-    if (measuringNow()) { addMeasurementPoint(group.records[0].record.position); return; }
+    if (measuringNow()) {
+      if (!measurementCurrent() || measure.points.length >= 2) return;
+      const point = sharedMarkerPosition(group);
+      if (point) addMeasurementPoint(point);
+      else if (measure.ambiguousView !== cameraToken) update(previous => ({ ...previous, measure: { ...measure, ambiguousView: cameraToken } }));
+      return;
+    }
     update(previous => ({ ...previous, selected: group.records.map(item => `${item.kind}:${item.record.id}`), selectedBoundary: null, layerPanel: false }));
   }
   function renderPins(alignedCamera) {
@@ -1104,10 +1122,13 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       if (googleActive && (!movable || x < 20 || x > viewport.width - 20 || y < 20 || y > viewport.height - 64)) return null;
       const current = () => pinCurrent() && !drag.current && (!googleActive || (googleInputCurrent() && alignedCamera()));
       const label = entry.record.name || entry.record.species;
+      const measureLabel = !measure ? null : !multiple ? `${label} als Messpunkt wählen`
+        : sharedMarkerPosition(group) ? `${group.records.length} Einträge am selben Ort als Messpunkt wählen`
+        : `${group.records.length} Einträge an verschiedenen Orten`;
       return <RevierMapPin key={group.records.map(item => `${item.kind}:${item.record.id}`).join('|')}
         point={group.point} viewport={viewport} frame={frame} scope={cameraToken} record={entry.record}
         google={googleActive} movable={movable} disabled={disabled || visible.placing || !!sketch} sighting={entry.kind === 'observation'}
-        label={measure ? `${label} als Messpunkt wählen` : multiple ? `${group.records.length} Einträge an diesem Ort anzeigen` : `${label} anzeigen`}
+        label={measure ? measureLabel : multiple ? `${group.records.length} Einträge an diesem Ort anzeigen` : `${label} anzeigen`}
         current={current} onOpen={() => { if (!googleActive || current()) openPin(group); }}
         onDrop={point => {
           if (!movable || !current() || googleActive && point[1] > viewport.height - 44) return;
@@ -1328,6 +1349,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     onClick={selected.length ? event => { if (event.target === event.currentTarget) closeEntrySelection(); } : undefined} style={{ ...panelViewportStyle, '--revier-selection-header-height': `${selectionReserve}px`, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-selection-preview={selectionPreview ? 'true' : 'false'} data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-north-up={heading === 0 ? 'true' : 'false'} data-map-windrose={roseVisible ? 'true' : 'false'} data-map-sketch-open={sketch ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing || !!measure ? 'true' : 'false'}>
     <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={panelOpen ? -1 : 0} inert={panelOpen ? true : undefined} aria-hidden={panelOpen ? true : undefined} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
       {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} mapTypeId={background.mapTypeId} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} placing={(visible.placing || !!sketch || !!measure) && !externalPanelOpen}
+        measureTicket={measure?.ticket}
         onOrientationChange={next => {
           if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading || !next ||
               typeof next.supported !== 'boolean' || typeof next.heading !== 'number' || !Number.isFinite(next.heading) ||
@@ -1553,7 +1575,19 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </article>; })}
       {typeof onCreateAt === 'function' && selected.some(item => item.kind === 'facility') && <button type="button" className={styles.entryAdd} disabled={disabled || visible.pending} onClick={addFacilityFromSelection}><Glyph name="plus" size={18} />Einrichtung hinzufügen</button>}
     </aside>}
-    {!externalPanelOpen && measure && <div className={`${styles.placingHint} ${styles.measureHint}`} role="status" data-revier-map-measure=""><strong>{measuredLabel ? `${measuredLabel} · Luftlinie` : 'Abstand messen'}</strong><span>{measure.points.length === 0 ? 'Tippe den Startpunkt auf der Karte an.' : measure.points.length === 1 ? 'Tippe den zweiten Punkt auf der Karte an.' : 'Ungefähre Luftlinie, keine Gelände- oder Wegstrecke.'}</span><div><button type="button" disabled={disabled || visible.pending || measure.points.length >= 2} onClick={() => addMeasurementPoint(view.center)}>Punkt in Kartenmitte</button><button type="button" disabled={disabled || visible.pending} onClick={resetMeasurement}>Neu messen</button><button type="button" disabled={disabled || visible.pending} onClick={endMeasurement}>Beenden</button></div></div>}
+    {!externalPanelOpen && measure && <div className={`${styles.placingHint} ${styles.measureHint}`} role="status" data-revier-map-measure="">
+      <strong>{measuredLabel ? `${measuredLabel} · Luftlinie` : 'Abstand messen'}</strong>
+      <span>{measure.ambiguousView === cameraToken
+        ? view.zoom < 18 ? 'Mehrere Orte. Vergrössere die Karte oder nutze die Kartenmitte.' : 'Mehrere Orte. Verschiebe die Karte und nutze die Kartenmitte.'
+        : measure.points.length === 0 ? 'Tippe den Startpunkt auf der Karte an.' : measure.points.length === 1 ? 'Tippe den zweiten Punkt auf der Karte an.' : 'Ungefähre Luftlinie, keine Gelände- oder Wegstrecke.'}</span>
+      <div>
+        {measure.points.length === 2
+          ? <button type="button" disabled={disabled || visible.pending} onClick={changeMeasurementTarget}>Ziel ändern</button>
+          : <button type="button" disabled={disabled || visible.pending} onClick={() => addMeasurementPoint(view.center)}>Punkt in Kartenmitte</button>}
+        <button type="button" disabled={disabled || visible.pending} onClick={resetMeasurement}>Neu messen</button>
+        <button type="button" disabled={disabled || visible.pending} onClick={endMeasurement}>Beenden</button>
+      </div>
+    </div>}
     {!externalPanelOpen && visible.placing && <div className={styles.placingHint} data-revier-placement-mode={placingIntent?.mode || 'facility'}>
       {!move && <strong className={styles.screenReader}>Ort auf der Karte wählen</strong>}
       {placingIntent?.mode === 'track' && <strong>Fährte · Fundort auf der Karte antippen</strong>}
