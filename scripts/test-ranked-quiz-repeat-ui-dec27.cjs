@@ -440,3 +440,114 @@ test('A mismatched answer or a duplicate question disables the whole optional re
     assert.doesNotMatch(f.host.textContent, /Fehler üben|Testfrage|Begründung für/);
   }
 });
+
+function withReading(id) {
+  const row = item(id, true);
+  Object.assign(row.feedback, {
+    reading: { title: 'Text der Übungslektion', paragraph: 'Erste Zeile', paragraphs: ['Erste Zeile', 'Zweiter Abschnitt'],
+      takeaway: 'Merksatz der Probe', exercise: 'Aufgabe der Probe' },
+    readingScope: 'lesson',
+    readingSources: [{ label: 'Testbeleg', url: 'https://quelle.invalid/lektion' }],
+  });
+  return row;
+}
+
+const press = node => React.act(async () => { node.focus(); node.click(); });
+const readingPanel = node => node.querySelector('details[data-quiz-reading]');
+
+test('After a local choice, reading and returning keep the same question, URL and locked answer', async t => {
+  const f = await fixture(t);
+  const rows = [withReading('eins'), withReading('zwei')];
+  const url = window.location.href;
+  await f.complete(rows);
+  const unchanged = f.checkLocal();
+  await f.click('Fehler üben (2)');
+  unanswered(f, rows[0]);
+  assert.doesNotMatch(f.host.textContent, /Erste Zeile|Testbeleg/);
+  await f.click('Option eins-b');
+  const first = readingPanel(f.review());
+  assert.ok(first && !first.open && !first.closest('[role="status"]'));
+  assert.ok(first.contains(f.review().querySelector('a[href="' + lesson + '"]')));
+  const summary = first.querySelector('summary');
+  await press(summary);
+  assert.ok(first.open);
+  assert.match(first.textContent, /Erste Zeile.*Zweiter Abschnitt.*Merksatz der Probe.*Aufgabe der Probe/);
+  assert.equal(first.textContent.match(/Erste Zeile/g).length, 1);
+  assert.ok(!first.textContent.includes('Testbeleg'));
+  const sources = f.review().querySelector('a[href="https://quelle.invalid/lektion"]').closest('details');
+  assert.ok(!sources.open && first.compareDocumentPosition(sources) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this); };
+  await press(first.querySelector('button'));
+  assert.ok(!first.open && document.activeElement === summary);
+  assert.ok(scrolled.length === 1 && scrolled[0] === summary);
+  assert.match(f.review().textContent, /Leider falsch/);
+  assert.ok([...f.review().querySelectorAll('[aria-label="Eine Antwort wählen"] button')].every(n => n.disabled));
+  await press(summary);
+  await press(sources.querySelector('summary'));
+  await f.click('Weiter');
+  unanswered(f, rows[1]);
+  assert.ok(!first.isConnected && !sources.isConnected);
+  assert.doesNotMatch(f.review().textContent, /Erste Zeile|Testbeleg/);
+  await f.click('Option zwei-c');
+  assert.equal(readingPanel(f.review()).open, false);
+  await f.click('Auswertung');
+  assert.match(f.review().textContent, /1 von 2 richtig/);
+  assert.equal(mistakes(f).querySelectorAll('[data-quiz-reading]').length, 1);
+  assert.equal(window.location.href, url);
+  unchanged();
+});
+
+test('Two misses in one lesson share references at the end, reading either one keeps the repeat available', async t => {
+  const f = await fixture(t), rows = [withReading('eins'), withReading('zwei')];
+  await f.complete(rows);
+  const unchanged = f.checkLocal(), url = window.location.href;
+  await f.click('Fehler üben (2)');
+  await f.click('Option eins-a');
+  await f.click('Weiter');
+  await f.click('Option zwei-b');
+  await f.click('Auswertung');
+  const recap = mistakes(f);
+  const [one, two] = [...recap.querySelectorAll('article')].map(readingPanel);
+  assert.equal(recap.querySelectorAll('a[href="https://quelle.invalid/lektion"]').length, 1);
+  assert.match(recap.lastElementChild.textContent, /Fragen 1, 2.*Testbeleg/);
+  assert.equal(recap.lastElementChild.open, false);
+  await press(two.querySelector('summary'));
+  assert.ok(two.open && !one.open);
+  await press(two.querySelector('button'));
+  assert.equal(document.activeElement, two.querySelector('summary'));
+  await press(one.querySelector('summary'));
+  await f.click('Nochmals üben (2)');
+  unanswered(f, rows[0]);
+  assert.ok(!one.isConnected && !two.isConnected);
+  assert.doesNotMatch(f.review().textContent, /Erste Zeile|Testbeleg/);
+  assert.equal(window.location.href, url);
+  unchanged();
+});
+
+test('An incomplete, regional or unsafe optional reading never disables the local exercise or displays its text', async t => {
+  const f = await fixture(t);
+  const rows = Array.from({ length: 9 }, (_, i) => withReading('case' + i));
+  rows[0].feedback.reading.paragraphs[0] = 'Falscher Text';
+  rows[1].feedback.readingSources[0].url = 'javascript:invalid';
+  rows[2].feedback.readingSources[0].url = 'https://name@example.invalid/';
+  rows[3].feedback.readingSources = [];
+  rows[4].feedback.readingScope = 'unknown';
+  rows[5].feedback.sourceScope = 'Schweiz';
+  rows[6].question.category = 'Jagdrecht';
+  rows[7].feedback.learningHref = '/kurse/alt';
+  rows[8].feedback.reading.title = {};
+  await f.complete(rows);
+  const unchanged = f.checkLocal();
+  await f.click('Fehler üben (9)');
+  for (const [i, entry] of rows.entries()) {
+    await f.click(entry.question.answers[0].text);
+    assert.equal(readingPanel(f.review()), null);
+    assert.ok(f.review().textContent.includes(entry.feedback.explain));
+    await f.click(i === 8 ? 'Auswertung' : 'Weiter');
+  }
+  assert.equal(readingPanel(mistakes(f)), null);
+  assert.doesNotMatch(f.review().textContent, /Erste Zeile|Testbeleg/);
+  assert.ok(f.button('Nochmals üben (9)'));
+  unchanged();
+});

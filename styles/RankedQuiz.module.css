@@ -28,6 +28,15 @@
 .feedback { margin: 18px 0; padding: 16px 0; border-top: 1px solid #c5cea9; line-height: 1.55; overflow-wrap: anywhere; }
 .announced { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sources > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: bold; color: #36583c; }
+.inlineReading { padding-inline: 14px; border-radius: 12px; background: #eef3e7; line-height: 1.55; margin-block: 12px; }
+.inlineReading, .sources { min-width: 0; overflow-wrap: anywhere; }
+.inlineReading > summary { cursor: pointer; min-height: 48px; padding-block: 12px; font-weight: 700; color: #214c39; }
+.inlineReading p > strong { display: block; color: #365024; }
+.inlineReading .takeaway { border-inline-start: 3px solid #527246; padding-inline-start: 12px; }
+.inlineReading > button { width: 100%; margin-block: 16px 4px; }
+.inlineReading > a, .sources li > a { display: block; min-height: 44px; padding-block: 10px; }
+.inlineReading > a { font-size: 16px; text-align: center; }
+.sources ul { padding-inline-start: 20px; margin-block: 0; }
 .feedback a, .main a { color: #72551c; text-underline-offset: 4px; overflow-wrap: anywhere; }
 .feedback > strong { display: block; font-size: 23px; scroll-margin-bottom: min(36vh, 260px); }
 .feedback > p > a { display: inline-block; min-height: 44px; padding-block: 8px; }

@@ -5,7 +5,8 @@ import Link from "next/link";
 import AppIcon from "./AppIcon";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import { quizFeedbackLearningHref } from "../lib/quiz-feedback-learning-link";
-import { quizCategoryLabel } from "../lib/quiz-learning-scope";
+import { isCountryQuizTopic, quizCategoryLabel } from "../lib/quiz-learning-scope";
+import { quizReviewReading } from "../lib/quiz-review";
 import styles from "../styles/RankedQuiz.module.css";
 
 export { canReviewQuiz } from "../lib/quiz-review";
@@ -58,14 +59,14 @@ function sourceLink(feedback) {
   </>;
 }
 
-export function renderQuizFeedback(question, feedback, actions, verdictRef) {
+export function renderQuizFeedback(question, feedback, actions, verdictRef, inlineReading = false) {
   if (!feedback) return null;
   return <section role="status" aria-live="polite" className={styles.feedback}>
     <strong ref={verdictRef}>{feedback.timedOut ? "Zeit abgelaufen." : feedback.correct ? "Richtig!" : "Leider falsch."}</strong>
     <p className={styles.announced}><b>Richtige Antwort:</b>{" "}{question.answers.filter(option => feedback.correctAnswerIds.includes(option.id)).map(option => option.text).join("; ")}</p>
     {feedback.explain && <p style={{ margin: "8px 0" }}>{feedback.explain}</p>}
     {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
-    <p>{lessonLink(feedback) || <Link href="/lernen" prefetch={false}>Im Lernwissen nachlesen</Link>}</p>
+    {!inlineReading && <p>{lessonLink(feedback) || <Link href="/lernen" prefetch={false}>Im Lernwissen nachlesen</Link>}</p>}
     {actions}
     {feedback.source?.startsWith("https://") && <details key={question.id} className={styles.sources}>
       <summary>Quelle zur Frage</summary>
@@ -74,11 +75,59 @@ export function renderQuizFeedback(question, feedback, actions, verdictRef) {
   </section>;
 }
 
+function PracticeReading({ reading, href }) {
+  function close(event) {
+    const panel = event.currentTarget.closest("details");
+    if (!panel?.isConnected || !panel.open) return;
+    const summary = panel.querySelector("summary");
+    panel.open = false;
+    summary.focus({ preventScroll: true });
+    if (summary.isConnected && document.activeElement === summary) {
+      summary.scrollIntoView?.({ block: "center", behavior: "instant" });
+    }
+  }
+  return <details className={styles.inlineReading} data-quiz-reading="">
+    <summary>Hier nachlesen · {reading.title}</summary>
+    {reading.paragraphs.map((text, index) => <p key={index}>{text}</p>)}
+    {reading.takeaway && <p className={styles.takeaway}><strong>Merke dir</strong> {reading.takeaway}</p>}
+    {reading.exercise && <p><strong>Zum Nachdenken</strong> {reading.exercise}</p>}
+    <button type="button" className={styles.secondary} onClick={close}>Zurück zur Frage</button>
+    <Link href={href} prefetch={false}>Übung verlassen und Kurs öffnen</Link>
+  </details>;
+}
+
+function ReadingReferences({ reading }) {
+  return <>
+    <p>{reading.scope === "lesson" ? "Quellen der Lektion" : "Quellen der Lerneinheit"} · {reading.title}</p>
+    <ul>{reading.sources.map(({ url, label }) =>
+      <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>)}</ul>
+  </>;
+}
+
+function practiceReferences(rows) {
+  const result = [], lessons = new Map();
+  for (const { reading, question, feedback, number } of rows) {
+    if (!reading && !feedback.source?.startsWith("https://")) continue;
+    const key = reading && JSON.stringify([feedback.learningHref, reading.title, reading.scope, reading.sources]);
+    if (key && lessons.has(key)) {
+      lessons.get(key).numbers.push(number);
+      continue;
+    }
+    const group = { id: question.id, feedback, reading, numbers: [number] };
+    if (key) lessons.set(key, group);
+    result.push(group);
+  }
+  return result;
+}
+
 function PracticeMistakes({ missed, topic }) {
-  const sources = missed.filter(({ feedback }) => feedback.source?.startsWith("https://"));
+  const rows = missed.map(row => ({ ...row,
+    reading: isCountryQuizTopic(topic) ? null : quizReviewReading(row.question, row.feedback),
+  }));
+  const sources = practiceReferences(rows);
   return <section className={styles.mistakes} aria-labelledby="practice-mistakes-title">
     <h2 id="practice-mistakes-title">Fehler aus dieser Übung</h2>
-    {missed.map(({ question, feedback, selected, number }) => {
+    {rows.map(({ question, feedback, selected, number, reading }) => {
       const chosen = question.answers.find(option => option.id === selected);
       const correct = question.answers.find(option => option.id === feedback.correctAnswerIds[0]);
       return <article key={question.id} aria-labelledby={`practice-question-${number}`}>
@@ -90,14 +139,14 @@ function PracticeMistakes({ missed, topic }) {
         <p className={styles.solution}><strong>Richtige Antwort:</strong> {correct.text}</p>
         {feedback.explain && <p>{feedback.explain}</p>}
         {feedback.sourceScope && <p className={styles.note}>{feedback.sourceScope}</p>}
-        {lessonLink(feedback)}
+        {reading ? <PracticeReading reading={reading} href={feedback.learningHref} /> : lessonLink(feedback)}
       </article>;
     })}
     {sources.length > 0 && <details className={styles.sources}>
       <summary>Quellen zur Übung</summary>
-      {sources.map(({ question, feedback, number }) => <div key={question.id}>
-        <strong>Frage {number}</strong>
-        {sourceLink(feedback)}
+      {sources.map(({ id, feedback, numbers, reading }) => <div key={id}>
+        <strong>{numbers.length > 1 ? "Fragen" : "Frage"} {numbers.join(", ")}</strong>
+        {reading ? <ReadingReferences reading={reading} /> : sourceLink(feedback)}
       </div>)}
     </details>}
   </section>;
@@ -141,6 +190,7 @@ export default function RankedQuizReview({ initial, scope, topic, onDone }) {
   const feedback = item && selected !== null ? {
     ...item.feedback, correct: item.feedback.correctAnswerIds.includes(selected), timedOut: false,
   } : null;
+  const reading = feedback && !isCountryQuizTopic(topic) && quizReviewReading(item.question, feedback);
   return <main className={styles.main} data-quiz-review=""><div className={styles.wrap}>
     {item ? <>
       <header className={styles.header}>
@@ -154,7 +204,14 @@ export default function RankedQuizReview({ initial, scope, topic, onDone }) {
       {renderQuizFeedback(item.question, feedback,
         <button type="button" className={styles.primary} onClick={() => {
           if (feedback) update({ ...turn, index: index + 1, selected: null });
-        }}>{index + 1 === items.length ? "Auswertung" : "Weiter"}</button>, verdict)}
+        }}>{index + 1 === items.length ? "Auswertung" : "Weiter"}</button>, verdict, !!reading)}
+      {reading && <div key={item.question.id}>
+        <PracticeReading reading={reading} href={feedback.learningHref} />
+        <details className={styles.sources}>
+          <summary>Quellen zum Lesetext</summary>
+          <ReadingReferences reading={reading} />
+        </details>
+      </div>}
     </> : <section className={styles.card}>
       <h1 tabIndex={-1} ref={heading}>{missed.length ? "Übung abgeschlossen" : "Alles richtig!"}</h1>
       <p className={styles.score}>{scope}</p>
