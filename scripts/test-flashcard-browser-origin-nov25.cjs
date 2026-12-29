@@ -26,7 +26,11 @@ async function fixture(href = base, extraProps = {}) {
   const router = { pathname: '/lernen/lernkarten', isReady: true, asPath: href, query: query(href), events: { on(name, fn) { const set = events.get(name) || new Set(); set.add(fn); events.set(name, set); }, off(name, fn) { events.get(name)?.delete(fn); } } };
   for (const kind of ['push', 'replace']) router[kind] = href => { const task = deferred(); calls.push({ kind, href, task }); emit('routeChangeStart', href, { shallow: true }); return task.promise; };
   const navigation = createLoader()('lib/flashcard-navigation.js');
-  const Link = ({ href, children, onClick, prefetch, ...props }) => React.createElement('a', { ...props, href: typeof href === 'string' ? href : href.pathname, onClick: event => { onClick?.(event); if (!event.defaultPrevented) { event.preventDefault(); router.push(href); } } }, children);
+  const Link = ({ href, children, onClick, prefetch, ...props }) => React.createElement('a', { ...props, href: typeof href === 'string' ? href : href.pathname, onClick: event => {
+    onClick?.(event);
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
+    if (!event.defaultPrevented) { event.preventDefault(); router.push(href); }
+  } }, children);
   const load = createLoader({ 'next/router': { useRouter: () => router }, 'next/link': { __esModule: true, default: Link }, './LearningToolLayout': { __esModule: true, default: ({ children }) => React.createElement('main', {}, React.createElement('h1', { 'data-learning-page-start': true, tabIndex: -1 }, 'Lernkarten'), children) }, '../lib/flashcard-navigation': { ...navigation, createFlashcardURLSync: options => navigation.createFlashcardURLSync({ ...options, setTimer: dom.window.setTimeout, clearTimer: dom.window.clearTimeout }) } });
   const Component = load('components/LearningFlashcards.js').default, host = dom.window.document.getElementById('probe'), root = createRoot(host);
   async function render() { await React.act(async () => { root.render(React.createElement(Component, { cards, categories, ...extraProps })); await tick(); }); }
@@ -65,6 +69,17 @@ const target = '/lernen/lernkarten?kategorie=hundewesen&modus=alle&karte=audit-h
 const blind = s => assert.deepEqual(s.answer(), { hidden: true, text: '' });
 
 const choiceButtons = s => [...s.host.querySelectorAll('[aria-label="Antwort wählen"] button')];
+const readingDeck = cards.map(item => ({ ...item, courseHref: item.courseHref + '#lesson-' + item.lessonId }));
+const lessonLink = s => s.host.querySelector('#lernkarten-antwort a.courseLink');
+const lessonAlert = s => s.host.querySelector('#lernkarten-antwort a.courseLink + [role="alert"]');
+const lessonButtons = ['Noch üben', 'Gewusst', 'Weiter ohne Bewertung'];
+const lessonLocked = (s, locked) => {
+  for (const label of lessonButtons) assert.equal(s.button(label).disabled, locked, label);
+};
+async function openLesson(s) {
+  assert.ok(lessonLink(s));
+  await React.act(async () => { lessonLink(s).click(); await tick(); });
+}
 function choiceOrder(s, item) {
   // Read the option text independently of the feedback appended after selection.
   const order = choiceButtons(s).map(button => button.firstElementChild.textContent);
@@ -79,6 +94,260 @@ function checkRepeat(s, item, previous) {
   assert.ok(choiceButtons(s).every(node => !node.disabled && node.getAttribute('aria-pressed') === 'false'));
   return next;
 }
+
+for (const failure of ['rejection', 'cancelled', 'false']) test(`A lesson ${failure} restores all card actions and reports the failure at its link`, async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length, initial = choiceOrder(s, cards[0]);
+    blind(s);
+    assert.equal(lessonLink(s), null);
+    await s.click(cards[0].choices[1]);
+    const before = s.answer().text;
+    assert.equal(lessonLink(s).getAttribute('href'), readingDeck[0].courseHref);
+    await openLesson(s);
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls[0].href, readingDeck[0].courseHref);
+    lessonLocked(s, true);
+    assert.equal(lessonAlert(s), null);
+    if (failure === 'rejection') await s.reject(0);
+    else {
+      if (failure === 'cancelled') s.emit('routeChangeError', { cancelled: true }, s.calls[0].href);
+      await s.accept(0, false);
+    }
+    lessonLocked(s, false);
+    assert.equal(s.host.querySelectorAll('[role="alert"]').length, 1);
+    assert.match(lessonAlert(s).textContent, /nicht geöffnet.*erneut/);
+    assert.ok(s.answer().text.startsWith(before));
+    assert.deepEqual(choiceOrder(s, cards[0]), initial);
+    assert.equal(choiceButtons(s).find(b => b.getAttribute('aria-pressed') === 'true').firstElementChild.textContent, cards[0].choices[1]);
+    assert.equal(s.router.asPath, base);
+    assert.equal(s.writes.length, writes);
+    await s.click('Weiter ohne Bewertung');
+    assert.equal(lessonAlert(s), null);
+    assert.equal(s.calls.length, 2);
+    await s.complete(1);
+    assert.equal(s.question(), cards[1].question);
+    blind(s);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
+
+test('A lesson retry clears the old alert, ignores a delayed error event for the same link and permits one rating after recovery', async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].answer);
+    await openLesson(s);
+    await s.accept(0, false);
+    assert.ok(lessonAlert(s));
+    await openLesson(s);
+    assert.equal(lessonAlert(s), null);
+    assert.equal(s.calls[1].href, s.calls[0].href);
+    await React.act(async () => { s.emit('routeChangeError', new Error('late'), s.calls[0].href); await tick(); });
+    await s.render();
+    lessonLocked(s, true);
+    assert.equal(lessonAlert(s), null);
+    await s.reject(1);
+    assert.ok(lessonAlert(s));
+    const rate = nativeHandler(s.button('Gewusst'), 'onClick');
+    await React.act(async () => { rate(); rate(); await tick(); });
+    assert.equal(s.writes.length, writes + 1);
+    assert.equal(s.calls.length, 3);
+    await s.complete(2);
+    assert.equal(s.question(), cards[1].question);
+    blind(s);
+    assert.equal(s.writes.length, writes + 1);
+  } finally { await s.cleanup(); }
+});
+
+test('A lesson failure after the scoped card URL flush preserves its one-card selection and a blind ungraded retry', async () => {
+  const initial = '/lernen/lernkarten?kurs=isolierter-kurs&lektion=audit-reh';
+  const s = await fixture(initial, { cards: [readingDeck[0]], selection: { courseId: 'isolierter-kurs', lessonId: 'audit-reh' } });
+  try {
+    const writes = s.writes.length, before = choiceOrder(s, cards[0]);
+    await s.click(cards[0].choices[2]);
+    await openLesson(s);
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls[0].kind, 'replace');
+    assert.equal(s.calls[0].href, initial + '&karte=audit-reh');
+    await s.commit(0);
+    await s.accept(0);
+    assert.equal(s.calls[1].href, readingDeck[0].courseHref);
+    await s.reject(1);
+    assert.ok(lessonAlert(s));
+    assert.deepEqual(choiceOrder(s, cards[0]), before);
+    await s.click('Noch einmal ohne Bewertung');
+    checkRepeat(s, cards[0], before);
+    assert.equal(s.host.querySelector('[role="alert"]'), null);
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
+
+test('Native History A-B-A retires the first lesson attempt even when a fresh one has the same source and destination', async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].choices[1]);
+    await openLesson(s);
+    await s.history(target);
+    blind(s);
+    await s.history(base);
+    blind(s);
+    await s.click(cards[0].choices[3]);
+    await openLesson(s);
+    await s.reject(0);
+    await s.render();
+    assert.equal(lessonAlert(s), null);
+    lessonLocked(s, true);
+    await s.accept(1, false);
+    assert.ok(lessonAlert(s));
+    lessonLocked(s, false);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
+
+for (const same of [false, true]) test(`An independent navigation supersedes a lesson even for the ${same ? 'same' : 'other'} address`, async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    await s.click(cards[0].choices[1]);
+    await openLesson(s);
+    const other = same ? s.calls[0].href : '/lernen';
+    await React.act(async () => { s.emit('routeChangeStart', other); await tick(); });
+    await s.reject(0);
+    await s.render();
+    lessonLocked(s, true);
+    assert.equal(lessonAlert(s), null);
+    await React.act(async () => { s.emit('routeChangeError', new Error('other'), other); await tick(); });
+    lessonLocked(s, false);
+    assert.equal(lessonAlert(s), null);
+    assert.equal(s.calls.length, 1);
+  } finally { await s.cleanup(); }
+});
+
+test('A lesson cancellation before a same-address external start consumes only its own failure event', async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].choices[1]);
+    await openLesson(s);
+    const destination = s.calls[0].href;
+    await React.act(async () => {
+      s.emit('routeChangeError', { cancelled: true }, destination);
+      s.emit('routeChangeStart', destination);
+      await tick();
+    });
+    lessonLocked(s, true);
+    await React.act(async () => { s.emit('routeChangeError', new Error('independent failure'), destination); await tick(); });
+    lessonLocked(s, false);
+    assert.equal(lessonAlert(s), null);
+    await s.accept(0, false);
+    lessonLocked(s, false);
+    assert.equal(lessonAlert(s), null);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
+
+for (const mismatch of ['browser', 'router', 'hash', 'readiness']) test(`A temporary ${mismatch} mismatch during a failed lesson does not strand the original card`, async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].choices[1]);
+    const before = s.answer();
+    await openLesson(s);
+    if (mismatch === 'browser') s.setBrowser(s.calls[0].href);
+    if (mismatch === 'router') s.setRouter(s.calls[0].href);
+    if (mismatch === 'hash') s.setBrowser(base + '#temporarily-away');
+    if (mismatch === 'readiness') s.router.isReady = false;
+    await s.render();
+    await s.accept(0, false);
+    assert.equal(lessonAlert(s), null);
+    s.setBrowser(base);
+    s.setRouter(base);
+    s.router.isReady = true;
+    await s.render();
+    lessonLocked(s, false);
+    assert.deepEqual(s.answer(), before);
+    assert.equal(lessonAlert(s), null);
+    assert.equal(s.writes.length, writes);
+    assert.equal(s.calls.length, 1);
+  } finally { await s.cleanup(); }
+});
+
+for (const failure of ['delayed start', 'false without start', 'throw without start']) test(`The lesson link locks ratings and repeat taps before the router event (${failure})`, async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].answer);
+    const rate = nativeHandler(s.button('Gewusst'), 'onClick');
+    const next = nativeHandler(s.button('Weiter ohne Bewertung'), 'onClick');
+    s.router.push = href => {
+      const task = deferred();
+      s.calls.push({ href, task });
+      rate(); next();
+      if (failure === 'throw without start') throw new Error('synthetic failure');
+      return task.promise;
+    };
+    await openLesson(s);
+    if (failure !== 'throw without start') {
+      lessonLocked(s, true);
+      await openLesson(s);
+      await React.act(async () => { rate(); next(); await tick(); });
+      if (failure === 'delayed start') {
+        await React.act(async () => { s.emit('routeChangeStart', s.calls[0].href); await tick(); });
+        await s.reject(0);
+      } else await s.accept(0, false);
+    }
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.writes.length, writes);
+    lessonLocked(s, false);
+    assert.ok(lessonAlert(s));
+  } finally { await s.cleanup(); }
+});
+
+test('Modified lesson clicks keep native anchor semantics and stale links cannot navigate a new card', async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    await s.click(cards[0].choices[1]);
+    const fire = nativeHandler(lessonLink(s), 'onClick');
+    const event = { ctrlKey: true, preventDefault() { this.defaultPrevented = true; } };
+    await React.act(async () => { fire(event); await tick(); });
+    assert.equal(Boolean(event.defaultPrevented), false);
+    assert.equal(lessonLink(s).getAttribute('href'), readingDeck[0].courseHref);
+    lessonLocked(s, false);
+    assert.equal(s.calls.length, 0);
+    await s.history(target);
+    const stale = { preventDefault() { this.defaultPrevented = true; } };
+    await React.act(async () => { fire(stale); await tick(); });
+    assert.equal(stale.defaultPrevented, true);
+    assert.equal(s.calls.length, 0);
+    blind(s);
+  } finally { await s.cleanup(); }
+});
+
+for (const exit of ['raw-url', 'unmount']) test(`Lesson failures after ${exit} do not publish an alert or expose the old answer`, async () => {
+  const s = await fixture(base, { cards: readingDeck });
+  try {
+    const writes = s.writes.length;
+    await s.click(cards[0].answer);
+    const answer = s.answer();
+    await openLesson(s);
+    if (exit === 'raw-url') s.setBrowser(target);
+    else await s.unmount();
+    await s.reject(0);
+    assert.equal(lessonAlert(s), null);
+    if (exit === 'raw-url') {
+      assert.equal(s.answer(), null);
+      s.setBrowser(base);
+      await s.render();
+      assert.deepEqual(s.answer(), answer);
+      lessonLocked(s, false);
+    }
+    else assert.equal(s.host.childElementCount, 0);
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.writes.length, writes);
+  } finally { await s.cleanup(); }
+});
 
 for (const failure of ['reject', 'false']) test(`One-card retry keeps the four choices stable through ${failure} and shuffles only on commit`, async () => {
   const item = cards[0];

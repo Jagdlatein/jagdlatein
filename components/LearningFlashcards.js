@@ -103,6 +103,7 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const [rated, setRated] = useState(0);
   const [againIds, setAgainIds] = useState([]);
   const [message, setMessage] = useState("");
+  const [readingError, setReadingError] = useState(null);
   const [openAnswer, setOpenAnswerState] = useState(null);
   const reviewRef = useRef(EMPTY_REVIEW);
   const generation = useRef(0);
@@ -117,6 +118,8 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   const contextRef = useRef({ categories, selection });
   const syncRef = useRef(null);
   const leaving = useRef(false);
+  const externalRoute = useRef(null);
+  const pendingLinks = useRef(new Set());
   const mounted = useRef(true);
   const origin = useRef(null);
   const pinned = useRef(null);
@@ -196,8 +199,35 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
   useEffect(() => {
     const events = router.events;
     if (!events?.on) return;
-    const begin = href => syncRef.current.start(href);
-    const failed = () => { if (mounted.current) syncRef.current.resume(); };
+    const begin = href => {
+      const version = syncRef.current.start(href);
+      if (version === undefined) return; // Our own shallow card change.
+      const ticket = leaving.current;
+      if (ticket && ticket.destination === href && !ticket.started) {
+        // A failure event has no attempt ID. Only the corresponding push
+        // promise may release this lock, even on a retry to the same URL.
+        ticket.started = true;
+        ticket.version = version;
+        externalRoute.current = null;
+      } else {
+        leaving.current = false;
+        externalRoute.current = { href, version };
+      }
+    };
+    const failed = (_, href) => {
+      // Cancellation can arrive before the next start while the original
+      // push is still unsettled. Each started link consumes only one event.
+      for (const ticket of pendingLinks.current) {
+        if (ticket.started && ticket.destination === href) {
+          pendingLinks.current.delete(ticket);
+          return;
+        }
+      }
+      const route = externalRoute.current;
+      if (!mounted.current || !route || route.href !== href || !syncRef.current.isCurrent(route.version)) return;
+      externalRoute.current = null;
+      syncRef.current.resume();
+    };
     events.on("routeChangeStart", begin);
     events.on("routeChangeError", failed);
     return () => { events.off("routeChangeStart", begin); events.off("routeChangeError", failed); };
@@ -314,20 +344,24 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
       if (same) focusSelection(switchRef.current);
     }
   }
-  function rememberBeforeLeaving(event, href) {
+  function rememberBeforeLeaving(event, href, fromAnswer = false) {
     // A mismatched scoped deck has no current card to flush. Only explicit
     // escape links may leave it, bound to this mounted complete address.
     if (selection && !routeReady && (href === "/lernen/lernkarten?kategorie=all" || href === "/lernen/lernkarten")) {
       if (!live(false) || syncRef.current.busy()) event?.preventDefault();
       return;
     }
-    if (!live()) { event?.preventDefault(); return; }
+    if (!live() || fromAnswer && (!answerShown || answerRef.current !== openAnswer)) { event?.preventDefault(); return; }
     if (typeof href === "string" && href.startsWith("/quiz-app?") &&
       (!offerQuiz || syncRef.current.busy() || (answerShown && answerRef.current?.key !== cardKey))) {
       event?.preventDefault();
       return;
     }
     const modified = event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event?.button > 0;
+    if (!modified && fromAnswer && leaving.current?.answer === openAnswer) {
+      event?.preventDefault();
+      return;
+    }
     // Flush the draft without attaching an unrelated old card to a new search.
     const desired = navigationRef.current;
     const targetCards = filterFlashcards(cards, desired.category || "all", desired.query, selection);
@@ -342,29 +376,53 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
     const pending = syncRef.current.flush();
     if (modified || event?.defaultPrevented || typeof routerRef.current.push !== "function") return;
     event?.preventDefault();
-    const ticket = {};
+    const ticket = { version: syncRef.current.version(), answer: fromAnswer ? openAnswer : null };
     leaving.current = ticket;
-    const version = syncRef.current.version();
+    setReadingError(null);
+    const ownsLink = () => mounted.current && leaving.current === ticket && syncRef.current.isCurrent(ticket.version);
+    const failed = () => {
+      if (!ownsLink()) return;
+      // The browser or router may be between addresses during cancellation.
+      // Release only our own lock. A message also requires the original card.
+      syncRef.current.resume();
+      if (!flashcardRouteOriginIsCurrent(routerRef.current) || flashcardOrigin(routerRef.current) !== ticket.source) return;
+      if (!fromAnswer) setMessage("Die Lernseite konnte gerade nicht geöffnet werden. Bitte versuche den Link erneut.");
+      else if (answerRef.current === openAnswer && round.current === cardKey && ticket.generation === generation.current) {
+        setReadingError({ answer: openAnswer, generation: ticket.generation });
+      }
+    };
     let timeout;
     const bounded = Promise.race([pending.then(value => value !== false), new Promise(resolve => { timeout = window.setTimeout(() => resolve(false), 500); })]);
     // Save the current history entry before Next starts the course/print route.
     bounded.then(saved => {
-      if (!mounted.current || leaving.current !== ticket || !syncRef.current.isCurrent(version) || !flashcardRouteOriginIsCurrent(routerRef.current) || ![sourceHref, targetSourceHref].includes(flashcardRouterURL(routerRef.current))) return;
+      if (!ownsLink() || !flashcardRouteOriginIsCurrent(routerRef.current) || ![sourceHref, targetSourceHref].includes(flashcardRouterURL(routerRef.current))) return;
+      if (fromAnswer && (answerRef.current !== openAnswer || round.current !== cardKey)) return;
+      ticket.source = flashcardOrigin(routerRef.current);
+      ticket.generation = generation.current;
+      ticket.destination = typeof destinationHref === "string" ? destinationHref : `${destinationHref.pathname}${Object.keys(destinationHref.query || {}).length ? `?${new URLSearchParams(destinationHref.query)}` : ""}`;
       if (!saved) {
         // A hung shallow router must not trap a real link. Before the ordinary
         // browser navigation, preserve this entry with Next's history key intact.
         const source = flashcardNavigationURL(flashcardRouterURL(routerRef.current), navigationRef.current, contextRef.current.categories, contextRef.current.selection);
-        const destination = typeof destinationHref === "string" ? destinationHref : `${destinationHref.pathname}${Object.keys(destinationHref.query || {}).length ? `?${new URLSearchParams(destinationHref.query)}` : ""}`;
+        const destination = ticket.destination;
         if (!source || window.location.pathname !== "/lernen/lernkarten" || !destination.startsWith("/") || destination.startsWith("//")) return;
         const history = window.history.state;
         window.history.replaceState(history?.__N ? { ...history, url: source, as: source } : history, "", source);
         window.location.assign(destination);
         return;
       }
+      // Next may emit routeChangeStart later. Retire rating and advance
+      // callbacks synchronously, but only after the saved card URL commits.
+      if (fromAnswer) ticket.version = syncRef.current.start(ticket.destination) ?? ticket.version;
+      pendingLinks.current.add(ticket);
       return routerRef.current.push(destinationHref);
-    }).catch(() => {
-      if (mounted.current && leaving.current === ticket && syncRef.current.isCurrent(version)) setMessage("Die Lernseite konnte gerade nicht geöffnet werden. Bitte versuche den Link erneut.");
-    }).finally(() => { window.clearTimeout(timeout); if (leaving.current === ticket) leaving.current = false; });
+    }).then(accepted => {
+      if (accepted === false) failed();
+    }, failed).finally(() => {
+      window.clearTimeout(timeout);
+      pendingLinks.current.delete(ticket);
+      if (leaving.current === ticket) leaving.current = false;
+    });
   }
   function showSelection() {
     if (!live()) return;
@@ -476,7 +534,8 @@ export default function LearningFlashcards({ cards = [], categories = [], topicC
             <p className={styles.explanation}>{current.explanation}</p>
             <div className={styles.rating} role="group" aria-label="Freiwillige Selbsteinschätzung"><button type="button" onClick={() => rate("again")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.secondary}>Noch üben</button><button type="button" onClick={() => rate("known")} disabled={!loaded || !canInteract || ratingApplied.current === cardKey} className={styles.primary}>Gewusst</button></div>
             {current.lessonTitle && current.lessonTitle !== current.moduleTitle && (!selection?.lessonId || selection.lessonId !== current.lessonId) && <p className={styles.context}>{current.lessonTitle}</p>}
-            <Link href={current.courseHref} className={styles.courseLink} onClick={event => rememberBeforeLeaving(event, current.courseHref)}>{current.moduleTitle}<AppIcon name="arrow-right" size={19} /></Link>
+            <Link href={current.courseHref} className={styles.courseLink} onClick={event => rememberBeforeLeaving(event, current.courseHref, true)}>{current.moduleTitle}<AppIcon name="arrow-right" size={19} /></Link>
+            {readingError?.answer === openAnswer && readingError.generation === token && <p className={styles.context} role="alert">Die Lernseite konnte nicht geöffnet werden. Bitte versuche den Link erneut.</p>}
           </>}
         </div>
         <button type="button" onClick={nextWithoutRating} disabled={!canInteract || !canAdvance}

@@ -47,29 +47,48 @@ export function DayButton({ area, point, buttonRef, onClick, disabled }) {
   </button>;
 }
 
-function Statistics({ area, today, go }) {
-  const [year, setYear] = useState(''), [season, setSeason] = useState('');
-  const stats = observationStats(area.observations, year, season);
+function Statistics({ area, today, go, filter, onFilter, isCurrent }) {
+  const { year, season } = filter;
+  const yearControl = useRef(null);
+  const stats = useMemo(() => observationStats(area.observations, year, season), [area.observations, year, season]);
+  const active = () => yearControl.current?.isConnected && isCurrent();
+  const filtered = !!(year || season);
   return <>
-    {today.length > 0 && <p>Heute · {today.map(item => item.species + ' × ' + item.count).join(', ')}</p>}
     <div className={styles.buttons}>
-      <select aria-label="Kalenderjahr" value={year} onChange={e => setYear(e.target.value)}>
+      <select ref={yearControl} aria-label="Kalenderjahr" value={year} onChange={e => {
+        if (!active()) return;
+        const value = e.target.value;
+        if (!value || stats.years.includes(value)) onFilter({ year: value });
+      }}>
         <option value="">Alle Jahre</option>
+        {year && !stats.years.includes(year) && <option value={year}>{year}</option>}
         {stats.years.map(y => <option key={y}>{y}</option>)}
       </select>
-      <select aria-label="Jahreszeit" value={season} onChange={e => setSeason(e.target.value)}>
+      <select aria-label="Jahreszeit" value={season} onChange={e => {
+        if (!active()) return;
+        const value = e.target.value;
+        if (!value || seasons.includes(value)) onFilter({ season: value });
+      }}>
         <option value="">Ganzes Jahr</option>
         {seasons.map(name => <option key={name}>{name}</option>)}
       </select>
     </div>
+    {filtered && <button type="button" data-observation-reset="" onClick={() => {
+      if (!active()) return;
+      onFilter({ year: '', season: '' });
+      yearControl.current?.focus({ preventScroll: true });
+    }}>Filter zurücksetzen</button>}
     {season === 'Winter' && <p>Januar, Februar und Dezember des jeweiligen Kalenderjahrs.</p>}
-    {stats.total ? <><p>{stats.total} {stats.total === 1 ? 'Eintrag' : 'Einträge'} · Ein Tier kann mehrfach erfasst sein.</p>
-      {stats.species.map(row => <div className={styles.stat} key={row.species}>
-        <strong>{row.species}</strong>
-        <span>{row.sightings}× · {row.animals} {row.animals === 1 ? 'Tier' : 'Tiere'}</span>
-        <small>Zuletzt {dayLabel(row.latest)}</small>
-        <meter min={0} max={stats.species[0].sightings} value={row.sightings} aria-label={row.species + ' Sichtungen'} />
-      </div>)}</> : <p>Keine Sichtungen in dieser Auswahl.</p>}
+    {!filtered && today.length > 0 && <p>Heute · {today.map(item => item.species + ' × ' + item.count).join(', ')}</p>}
+    <p role="status">{stats.total
+      ? <>{stats.total} {stats.total === 1 ? 'Eintrag' : 'Einträge'} · Ein Tier kann mehrfach erfasst sein.</>
+      : 'Keine Sichtungen in dieser Auswahl.'}</p>
+    {stats.species.map(row => <div className={styles.stat} key={row.species}>
+      <strong>{row.species}</strong>
+      <span>{row.sightings}× · {row.animals} {row.animals === 1 ? 'Tier' : 'Tiere'}</span>
+      <small>Zuletzt {dayLabel(row.latest)}</small>
+      <meter min={0} max={stats.species[0].sightings} value={row.sightings} aria-label={row.species + ' Sichtungen'} />
+    </div>)}
     <button type="button" onClick={() => go('einrichtungen')}>Zum Reviertagebuch</button>
   </>;
 }
@@ -232,6 +251,11 @@ export default function RevierDay({ area, accountKey, point, weatherEntry, weath
     start, onInspect, isCurrent, onChoose, onShow, onClear }) {
   const { day, time, sky, today, due } = useToday(area, point);
   const [section, setSection] = useState(start?.section || '');
+  // The map keys this panel by account and territory. Keep the two choices
+  // here while switching rows, without keeping private observations mounted.
+  const [filter, setFilter] = useState({ year: '', season: '' });
+  const filterLabel = filter.season && filter.year ? `${filter.season} ${filter.year}`
+    : filter.season ? `${filter.season} · alle Jahre` : filter.year ? `${filter.year} · ganzes Jahr` : '';
   const wind = getRevierWindDisplay(weatherEntry);
   const plans = useMemo(() => dayPlans(area, time), [area, time]);
   const next = plans[0];
@@ -272,8 +296,9 @@ export default function RevierDay({ area, accountKey, point, weatherEntry, weath
       {drafts.count > 0 && <span className={styles.draftHint}>{drafts.count} offen · Vor dem Schliessen von «Heute» übernehmen</span>}
     </>, <Checks key={JSON.stringify([accountKey, area.id])} area={area} day={day} onInspect={onInspect}
       initialId={start?.itemId} drafts={drafts} isCurrent={active} />)}
-    {row('stats','chart','Wildbeobachtungen',today.length + ' heute · ' + area.observations.length + ' insgesamt',
-      <Statistics area={area} today={today} go={go} />)}
+    {row('stats','chart','Wildbeobachtungen',filterLabel || today.length + ' heute · ' + area.observations.length + ' insgesamt',
+      <Statistics area={area} today={today} go={go} filter={filter} isCurrent={active}
+        onFilter={change => setFilter(previous => ({ ...previous, ...change }))} />)}
     {row('tracks','paw','Fährtenbuch',start?.point ? 'Fundort ausgewählt' : 'Spuren mit Ort und Foto festhalten',
       <RevierTracks active={section === 'tracks'} accountKey={accountKey} territoryId={area.id} point={start?.point} day={day} isCurrent={isCurrent} onChoose={onChoose} onShow={onShow} onClear={onClear} />)}
     {row('plans','calendar','Termine & Gruppe',next ? (next.running ? 'Jetzt · ' : dayLabel(next.plan.startsAt.slice(0,10))+' · ' + next.plan.startsAt.slice(11) + ' · ') + next.plan.title : 'Aufgaben und Termine gemeinsam planen',

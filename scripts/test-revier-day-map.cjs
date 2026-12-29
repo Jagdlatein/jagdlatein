@@ -5,8 +5,8 @@ const fs=require('node:fs'), path=require('node:path'), { createRequire }=requir
 const file=path.join(__dirname,'test-revier-map-territory-choice.cjs');
 const source=fs.readFileSync(file,'utf8'), end=source.indexOf('\ntest(');
 assert.ok(end>0);
-const { fixture, own, settings, propsOf, puts, A, commit, weatherCalls, forecast }=new Function('require',source.slice(0,end)+
-  '\nreturn { fixture, own, settings, propsOf, puts, A, commit, weatherCalls, forecast };')(createRequire(file));
+const { fixture, own, settings, propsOf, puts, A, B, commit, weatherCalls, forecast }=new Function('require',source.slice(0,end)+
+  '\nreturn { fixture, own, settings, propsOf, puts, A, B, commit, weatherCalls, forecast };')(createRequire(file));
 const load=require('./helpers/project-module.cjs').createLoader();
 const {createRevierPlan}=load('lib/revier-planning.js');
 const now=Date.parse('2026-12-23T11:05:00Z');
@@ -314,6 +314,141 @@ test('Statistics count sightings separately from animals, by local year and seas
   assert.match(stats.textContent,/Keine Sichtungen/);
   assert.equal(puts(h).length,0);
   assert.equal(h.navigations.length,0);
+});
+
+const statsFilter = (h, name) => tool(h, 'stats').querySelector('select[aria-label="' + name + '"]');
+const resetStats = h => button(tool(h, 'stats'), 'Filter zurücksetzen');
+const selectStats = (h, name, value) => h.act(() => {
+  const control = statsFilter(h, name);
+  control.value = value;
+  assert.equal(control.value, value);
+  control.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }));
+});
+function expectStats(h, year, season) {
+  assert.equal(statsFilter(h, 'Kalenderjahr').value, year);
+  assert.equal(statsFilter(h, 'Jahreszeit').value, season);
+  const title = trigger(h, 'stats').textContent;
+  if (year || season) {
+    assert.ok(title.includes([season, year].filter(Boolean).join(' ')), title);
+    assert.ok(resetStats(h));
+    assert.doesNotMatch(tool(h, 'stats').textContent, /Heute · Reh/);
+  } else {
+    assert.match(title, /1 heute.*3 insgesamt/);
+    assert.equal(resetStats(h), undefined);
+    assert.match(tool(h, 'stats').textContent, /Heute · Reh × 2/);
+  }
+}
+
+test('Statistics filters survive folding, planning and a private camera check in the same day panel', async t => {
+  const h = await ready(t), calls = h.calls.length, before = structuredClone(active(h));
+  await open(h);
+  await show(h, 'stats');
+  await selectStats(h, 'Kalenderjahr', '2026');
+  await selectStats(h, 'Jahreszeit', 'Frühling');
+  for (const section of ['stats', 'plans', 'checks']) {
+    await show(h, section);
+    assert.equal(trigger(h, 'stats').getAttribute('aria-expanded'), 'false');
+    assert.match(trigger(h, 'stats').textContent, /Frühling 2026/);
+    if (section === 'checks') {
+      await choose(h, camera.name);
+      await fillInspection(h, { note: 'Nur im offenen Kontrollentwurf', battery: '27' });
+    }
+    await show(h, 'stats');
+    expectStats(h, '2026', 'Frühling');
+    assert.match(tool(h, 'stats').textContent, /1 Eintrag.*1× · 3 Tiere/);
+    assert.doesNotMatch(tool(h, 'stats').textContent, /Heute · Reh|Hase|Kontrollentwurf/);
+  }
+  await show(h, 'checks');
+  assert.equal(field(h, 'note').value, 'Nur im offenen Kontrollentwurf');
+  assert.equal(field(h, 'battery').value, '27');
+  assert.deepEqual(active(h), before);
+  await h.click('Kontrolle übernehmen');
+  await show(h, 'stats');
+  expectStats(h, '2026', 'Frühling');
+  assert.deepEqual(active(h).observations, before.observations);
+  assert.equal(h.calls.length, calls);
+  assert.equal(puts(h).length + h.navigations.length + h.gps.length, 0);
+});
+
+test('Statistics filters keep an empty period empty, hide unrelated sightings and reset both controls', async t => {
+  const h = await ready(t), calls = h.calls.length, before = structuredClone(active(h));
+  await open(h);
+  await show(h, 'stats');
+  expectStats(h, '', '');
+  await selectStats(h, 'Jahreszeit', 'Sommer');
+  expectStats(h, '', 'Sommer');
+  await selectStats(h, 'Kalenderjahr', '2025');
+  await show(h, 'plans');
+  await show(h, 'stats');
+  expectStats(h, '2025', 'Sommer');
+  assert.match(tool(h, 'stats').querySelector('[role="status"]').textContent, /Keine Sichtungen/);
+  assert.doesNotMatch(tool(h, 'stats').textContent, /Hase/);
+  await selectStats(h, 'Jahreszeit', '');
+  expectStats(h, '2025', '');
+  assert.match(tool(h, 'stats').textContent, /Hase.*1× · 4 Tiere/);
+  await selectStats(h, 'Jahreszeit', 'Winter');
+  await h.act(() => resetStats(h).click());
+  expectStats(h, '', '');
+  assert.ok(h.dom.window.document.activeElement === statsFilter(h, 'Kalenderjahr'));
+  const today = [...tool(h, 'stats').querySelectorAll('p')].find(p => p.textContent.includes('Heute · Reh'));
+  assert.ok(today);
+  for (const name of ['Kalenderjahr', 'Jahreszeit']) {
+    assert.ok(statsFilter(h, name).compareDocumentPosition(today) & h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+      'The returning daily summary must stay below the filter controls');
+  }
+  assert.match(tool(h, 'stats').textContent, /3 Einträge.*2× · 5 Tiere/);
+  assert.deepEqual(active(h), before);
+  assert.equal(h.calls.length, calls);
+  assert.equal(puts(h).length + h.navigations.length + h.gps.length, 0);
+});
+
+test('Statistics filters reject old callbacks after a section change and a fresh Today starts unfiltered', async t => {
+  const h = await ready(t), calls = h.calls.length;
+  await open(h);
+  await show(h, 'stats');
+  await selectStats(h, 'Kalenderjahr', '2026');
+  await selectStats(h, 'Jahreszeit', 'Frühling');
+  const year = propsOf(statsFilter(h, 'Kalenderjahr')).onChange;
+  const season = propsOf(statsFilter(h, 'Jahreszeit')).onChange;
+  const reset = propsOf(resetStats(h)).onClick;
+  const staleFilters = () => {
+    year({ target: { value: '2025' }, currentTarget: { value: '2025' } });
+    season({ target: { value: 'Winter' }, currentTarget: { value: 'Winter' } });
+  };
+  await show(h, 'plans');
+  await h.act(staleFilters);
+  await show(h, 'stats');
+  expectStats(h, '2026', 'Frühling');
+  await h.act(() => reset());
+  expectStats(h, '2026', 'Frühling');
+  const lastYear = propsOf(statsFilter(h, 'Kalenderjahr')).onChange;
+  await close(h);
+  await open(h);
+  await show(h, 'stats');
+  expectStats(h, '', '');
+  await h.act(() => lastYear({ target: { value: '2025' }, currentTarget: { value: '2025' } }));
+  expectStats(h, '', '');
+  assert.equal(h.calls.length, calls);
+  assert.equal(puts(h).length + h.navigations.length, 0);
+});
+
+test('Statistics filters stay local to the territory and account even when the available years match', async t => {
+  const h = await ready(t, {}, { main: false, initial: {
+    territory: area(), showAllAvailableBoundaries: false, onDayView: assert.fail,
+  } });
+  await open(h);
+  await show(h, 'stats');
+  for (const next of [{ territory: area({ id: 'other', name: 'Zweites Gebiet' }) }, { accountKey: B }]) {
+    await selectStats(h, 'Kalenderjahr', '2025');
+    await selectStats(h, 'Jahreszeit', 'Winter');
+    expectStats(h, '2025', 'Winter');
+    await h.render(next);
+    assert.equal(tool(h, 'stats'), null);
+    await open(h);
+    await show(h, 'stats');
+    expectStats(h, '', '');
+  }
+  assert.equal(puts(h).length + h.navigations.length + h.gps.length, 0);
 });
 
 for (const [view,section,label] of [['planung','plans','Mein Plan'],['gruppe','plans','Zur Gruppe'],['einrichtungen','stats','Zum Reviertagebuch']]) {
