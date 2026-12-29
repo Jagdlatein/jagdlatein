@@ -4,8 +4,13 @@ import experienceStyles from "../styles/LearningExperience.module.css";
 import styles from "../styles/AnimalSounds.module.css";
 
 export function SoundCredit({ sound, full = true }) {
+  // Some public-domain records link to a species-named file for licensing.
+  // Keep the credit visible, but only expose that file after the answer.
+  const showLicenseLink = full || sound.licenseUrl?.startsWith("https://creativecommons.org/");
   return <div className={styles.credit}>
-    <span>Aufnahme: {sound.author} · <a href={sound.licenseUrl} target="_blank" rel="noreferrer">{sound.license}</a></span>
+    <span>Aufnahme: {sound.author} · {showLicenseLink
+      ? <a href={sound.licenseUrl} target="_blank" rel="noreferrer">{sound.license}</a>
+      : sound.license}</span>
     {full && <><span>{sound.recording}</span><span>{sound.modifications}</span><a href={sound.sourceUrl} target="_blank" rel="noreferrer">Originalquelle mit Aufnahme- und Lizenznachweis</a></>}
   </div>;
 }

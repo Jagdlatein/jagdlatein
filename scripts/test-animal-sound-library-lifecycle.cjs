@@ -8,7 +8,7 @@ const { createLoader, local } = require('./helpers/project-module.cjs');
 const { JSDOM } = require(process.env.JAGDLATEIN_TEST_DOM || path.join(process.env.TEMP, 'jagdlatein-page-menu-dom/node_modules/jsdom'));
 const React = local('react'), runtime = local('react/jsx-runtime');
 const data = createLoader(), sounds = data('lib/animal-sounds.js').animalSounds;
-const byId = data('lib/animal-sounds.js').animalSoundById;
+const { animalSoundById: byId, soundFeedback } = data('lib/animal-sounds.js');
 const { filterAnimalSounds } = data('lib/animal-sound-learning.js');
 const base = '/lernen/tierstimmen';
 
@@ -466,6 +466,194 @@ async function finishWrong(f, pool) {
   return wrong;
 }
 const listenButton = (f, id) => f.document.querySelector('[data-review-listen="' + id + '"]');
+
+// JSDOM has no layout. Leave its zero rectangles intact unless a test supplies
+// a position, and keep the real focus events so navigation can interrupt them.
+function watchQuiz(f, position) {
+  const win = f.document.defaultView, proto = win.HTMLElement.prototype;
+  const scrolls = [];
+  win.innerHeight = 640;
+  if (position) proto.getBoundingClientRect = function () {
+    const top = position(this);
+    return { top, bottom: top + 44, height: 44, left: 0, right: 320, width: 320 };
+  };
+  proto.scrollIntoView = function (options) { scrolls.push([this.id, options?.block]); };
+  return scrolls;
+}
+
+test('Visible and unmeasured questions and feedback take focus without scrolling', async () => {
+  for (const position of [null, () => 120]) {
+    const f = await fixture();
+    try {
+      const scrolls = watchQuiz(f, position);
+      await f.click('Hörquiz starten');
+      assert.equal(f.document.activeElement.id, 'sound-question');
+      await f.play(); await f.click(byId[f.questionId].name);
+      assert.equal(f.document.activeElement.id, 'sound-feedback');
+      await f.click('Nächste Aufnahme');
+      assert.equal(f.document.activeElement.id, 'sound-question');
+      await f.click('Ich weiß es noch nicht / Aufnahme überspringen');
+      assert.equal(f.document.activeElement.id, 'sound-feedback');
+      assert.deepEqual(scrolls, []);
+    } finally { await f.dispose(); }
+  }
+});
+
+test('Offscreen quiz headings scroll once per transition without stealing focus on play or redraw', async () => {
+  const f = await fixture();
+  try {
+    const scrolls = watchQuiz(f, node => node.id === 'sound-question' ? -60 : 700);
+    await f.click('Hörquiz starten');
+    assert.deepEqual(scrolls, [['sound-question', 'start']]);
+    f.audio.tabIndex = 0;
+    f.audio.focus();
+    assert.ok(f.document.activeElement === f.audio);
+    await f.play(); await f.render();
+    assert.ok(f.document.activeElement === f.audio);
+    assert.equal(scrolls.length, 1);
+    await f.click(byId[f.questionId].name);
+    assert.equal(f.document.activeElement.id, 'sound-feedback');
+    assert.deepEqual(scrolls[1], ['sound-feedback', 'start']);
+    const next = f.button('Nächste Aufnahme');
+    next.focus();
+    await f.play(); await f.render();
+    assert.ok(f.document.activeElement === next);
+    assert.equal(scrolls.length, 2);
+    await f.click('Nächste Aufnahme');
+    assert.equal(f.document.activeElement.id, 'sound-question');
+    assert.deepEqual(scrolls.slice(2), [['sound-question', 'start']]);
+  } finally { await f.dispose(); }
+});
+
+test('A visible heading still needs scrolling if the bottom navigation covers the player or next action', async () => {
+  const f = await fixture();
+  try {
+    const bar = f.document.body.appendChild(f.document.createElement('nav'));
+    bar.setAttribute('aria-label', 'Seitennavigation');
+    bar.style.position = 'fixed';
+    bar.getBoundingClientRect = () => ({ top: 560, bottom: 640, height: 80, left: 0, right: 320, width: 320 });
+    const scrolls = watchQuiz(f, node => node.matches('audio, [data-sound-next]') ? 560 : 440);
+    await f.click('Hörquiz starten');
+    assert.deepEqual(scrolls, [['sound-question', 'start']]);
+    await f.click('Ich weiß es noch nicht / Aufnahme überspringen');
+    assert.deepEqual(scrolls.slice(1), [['sound-feedback', 'start']]);
+  } finally { await f.dispose(); }
+});
+
+test('A departure, menu, inert ancestor or focus change during quiz focus cancels the pending scroll', async () => {
+  for (const id of ['sound-question', 'sound-feedback']) for (const reason of ['hash', 'menu', 'inert', 'focus-moved']) {
+    const f = await fixture();
+    try {
+      if (id === 'sound-feedback') await f.click('Hörquiz starten');
+      const doc = f.document, scrolls = watchQuiz(f, () => 700);
+      let interrupted = false;
+      doc.addEventListener('focusin', event => {
+        if (event.target.id !== id) return;
+        interrupted = true;
+        if (reason === 'hash') f.depart('hash');
+        if (reason === 'menu') doc.body.appendChild(doc.createElement('nav')).dataset.singleMenuView = '';
+        if (reason === 'inert') event.target.parentElement.setAttribute('inert', '');
+        if (reason === 'focus-moved') f.button('Stimmen entdecken').focus();
+      });
+      await f.click(id === 'sound-question' ? 'Hörquiz starten' : 'Ich weiß es noch nicht / Aufnahme überspringen');
+      assert.ok(interrupted, id + ' ' + reason);
+      await f.render();
+      assert.deepEqual(scrolls, [], id + ' ' + reason);
+    } finally { await f.dispose(); }
+  }
+});
+
+function checkSoundSources(container, sound, scope = container) {
+  const details = container.lastElementChild;
+  assert.ok(details.matches('details') && !details.open && details.querySelector('summary'), sound.id);
+  for (const text of [sound.author, sound.license, sound.recording, sound.modifications]) {
+    assert.ok(details.textContent.includes(text), sound.id + ' ' + text);
+  }
+  for (const href of [sound.sourceUrl, sound.licenseUrl, sound.factsUrl]) {
+    const links = [...scope.querySelectorAll('a')].filter(link => link.getAttribute('href') === href);
+    assert.equal(links.length, 1, href);
+    assert.ok(details.contains(links[0]), href);
+  }
+}
+
+test('Real library cards keep the full recording and factual sources together after the learning material', async () => {
+  const f = await fixture({ realPlayers: true });
+  try {
+    const cards = [...f.document.querySelectorAll('article')];
+    assert.equal(cards.length, 12);
+    for (const card of cards) {
+      const src = card.querySelector('audio source').getAttribute('src');
+      const sound = sounds.find(item => item.src === src);
+      assert.ok(sound && card.textContent.includes(sound.cue) && card.textContent.includes(sound.confusion));
+      checkSoundSources(card, sound);
+    }
+  } finally { await f.dispose(); }
+});
+
+test('Quiz credits defer species-revealing Commons links until the answer but keep generic Creative Commons links', async () => {
+  const f = await fixture({ realPlayers: true });
+  try {
+    for (const sound of [byId.amsel, byId.ringeltaube, byId.elster, byId.nebelkraehe, byId.fasan]) {
+      // "Pica pica" alone also matches the substring in "Rupicapra".
+      await f.change('sound-search', sound.name + ' ' + sound.scientificName);
+      await f.click('Hörquiz starten');
+      const quiz = f.element('sound-question').closest('section');
+      const checkCredit = () => {
+        assert.ok(quiz.textContent.includes(sound.author) && quiz.textContent.includes(sound.license), sound.id);
+        assert.ok(!quiz.textContent.includes(sound.recording) && !quiz.textContent.includes(sound.modifications), sound.id);
+        const links = [...quiz.querySelectorAll('a[href^="http"]')].map(link => link.getAttribute('href'));
+        assert.deepEqual(links, sound === byId.fasan ? [sound.licenseUrl] : [], sound.id);
+      };
+      checkCredit();
+      await fire(f, audioFor(f, sound), 'play');
+      checkCredit();
+      await f.click(sound.name);
+      checkSoundSources(f.element('sound-feedback').parentElement, sound, quiz);
+      await f.click('Stimmen entdecken');
+    }
+  } finally { await f.dispose(); }
+});
+
+test('Real quiz players gate four answers and reveal the correct cue, next action, explanation, lesson and sources in order', async () => {
+  const f = await fixture({ realPlayers: true });
+  try {
+    await f.click('Hörquiz starten');
+    for (const outcome of ['wrong', 'correct', 'skipped']) {
+      const quiz = f.element('sound-question').closest('section');
+      const src = quiz.querySelector('audio source').getAttribute('src');
+      const sound = sounds.find(item => item.src === src);
+      const options = () => [...quiz.querySelectorAll('[aria-label="Antwortmöglichkeiten"] button')];
+      const checkHidden = () => {
+        assert.ok(!quiz.querySelector('#sound-feedback, h3'), 'No solution heading before a choice');
+        assert.ok(![...quiz.querySelectorAll('a')].some(link => [sound.sourceUrl, sound.factsUrl].includes(link.getAttribute('href'))));
+        assert.ok(!quiz.textContent.includes(sound.cue) && !quiz.textContent.includes(sound.explanation));
+        assert.equal(options().length, 4);
+      };
+      checkHidden();
+      assert.ok(options().every(button => button.disabled));
+      let selected = null;
+      if (outcome !== 'skipped') {
+        await fire(f, audioFor(f, sound), 'play');
+        checkHidden();
+        assert.ok(options().every(button => !button.disabled));
+        selected = outcome === 'correct' ? sound.id : sound.options.find(id => id !== sound.id);
+        await f.click(byId[selected].name);
+      } else await f.click('Ich weiß es noch nicht / Aufnahme überspringen');
+      const heading = f.element('sound-feedback'), box = heading.parentElement;
+      assert.ok(heading.matches('h3') && heading.textContent.includes(sound.name));
+      assert.ok(f.document.activeElement === heading);
+      const next = f.button('Nächste Aufnahme');
+      const lesson = [...box.querySelectorAll('a')].find(link => link.getAttribute('href') === sound.lessonUrl);
+      assert.ok(box.contains(next) && lesson && !lesson.closest('details'));
+      const text = box.textContent, cue = text.indexOf(sound.cue), action = text.indexOf(next.textContent);
+      const explanation = text.indexOf(soundFeedback(sound, selected));
+      assert.ok(cue >= 0 && cue < action && action < explanation && explanation < text.indexOf(lesson.textContent), outcome);
+      assert.ok(text.includes(sound.confusion));
+      checkSoundSources(box, sound, quiz);
+      await f.click('Nächste Aufnahme');
+    }
+  } finally { await f.dispose(); }
+});
 
 test('A focus-time departure or a menu covering the result must not cause a late page jump', async () => {
   for (const reason of ['visible','hash','inert','menu','focus-moved']) {

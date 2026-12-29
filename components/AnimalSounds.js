@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import AppIcon from "./AppIcon";
+import SoundSpectrogram from "./SoundSpectrogram";
 import { SoundCredit, SoundPlayer } from "./AnimalSoundPlayer";
 export { SoundPlayer } from "./AnimalSoundPlayer";
 import LearningToolLayout from "./LearningToolLayout";
@@ -15,6 +16,31 @@ import styles from "../styles/AnimalSounds.module.css";
 function visibleResult(node) {
   return node?.isConnected && !node.closest('[inert], [hidden], [aria-hidden="true"], details:not([open])')
     && !node.ownerDocument.querySelector("[data-single-menu-view]");
+}
+
+function RecordingSources({ sound }) {
+  return <details className={styles.recordingSources}>
+    <summary>Quellen und Aufnahme</summary>
+    <SoundCredit sound={sound} />
+    <a className={styles.sourceLink} href={sound.factsUrl} target="_blank" rel="noreferrer">{sound.factsTitle}</a>
+  </details>;
+}
+
+// A short phone viewport can leave the new heading or its next action behind
+// the fixed navigation. Keep a readable position if both are already visible.
+function revealStep(heading, control) {
+  const rect = heading.getBoundingClientRect();
+  if (rect.bottom <= rect.top) return;
+  const viewport = window.visualViewport;
+  const top = Math.max(0, viewport?.offsetTop || 0);
+  let bottom = Math.min(window.innerHeight, top + (viewport?.height || window.innerHeight));
+  const dock = heading.ownerDocument.querySelector('nav[aria-label="Seitennavigation"]')?.getBoundingClientRect();
+  if (dock?.top > top && dock.bottom > dock.top && !(dock.right <= rect.left || dock.left >= rect.right)) {
+    bottom = Math.min(bottom, dock.top);
+  }
+  if (bottom > top && (rect.top < top || rect.bottom > bottom || control?.getBoundingClientRect().bottom > bottom)) {
+    heading.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }
 }
 
 export default function AnimalSounds() {
@@ -35,6 +61,8 @@ export default function AnimalSounds() {
   const reviewRef = useRef(review);
   const reviewButton = useRef(null);
   const resultHeading = useRef(null);
+  const questionHeading = useRef(null);
+  const feedbackHeading = useRef(null);
   const playing = useRef(null);
   const mounted = useRef(false);
   const key = animalSoundAddressKey(router);
@@ -62,6 +90,17 @@ export default function AnimalSounds() {
   }
   const playerScope = playerIdentity.current;
   const openId = finished && review.scope === playerScope ? review.id : null;
+  useEffect(() => {
+    if (mode !== "quiz" || finished) return;
+    const ref = answer === null ? questionHeading : feedbackHeading;
+    const heading = ref.current;
+    const live = () => ref.current === heading && currentView() && playerIdentity.current === playerScope &&
+      quizGuard.current.index === index && quizGuard.current.answered === (answer !== null) && visibleResult(heading);
+    if (!live()) return;
+    heading.focus({ preventScroll: true });
+    if (!live() || heading.ownerDocument.activeElement !== heading) return;
+    revealStep(heading, heading.parentElement.querySelector(answer === null ? "audio" : "[data-sound-next]"));
+  }, [mode, finished, generation, index, answer]);
   useEffect(() => {
     const heading = resultHeading.current;
     if (!finished || !currentReview() || !visibleResult(heading)) return;
@@ -238,13 +277,13 @@ export default function AnimalSounds() {
         <p className={experienceStyles.muted} role="status">{filtered.length} von {animalSounds.length} Originalaufnahmen · Die Hörrunde verwendet deine Auswahl.</p>
         <div className={styles.library}>{visible.map(item => <article key={item.id} className={styles.soundCard}>
           <div className={styles.cardHeading}><span className={styles.speciesIcon}><AppIcon name={item.group === "Säugetiere" ? "deer" : "sound"} size={27} /></span><div><h3>{item.name}</h3><p><i>{item.scientificName}</i> · {item.call}</p></div></div>
-          <SoundPlayer sound={item} label={`${item.name}: ${item.call} abspielen`} onPlay={event => playAudio(event)} scope={playerScope} isCurrent={currentView} />
+          <SoundPlayer sound={item} label={`${item.name}: ${item.call} abspielen`} onPlay={event => playAudio(event)} scope={playerScope} isCurrent={currentView} showCredit={false} />
           <div className={styles.cue}><strong>Darauf hörst du</strong><p>{item.cue}</p></div>
           <p>{item.context}</p>
           <details><summary>Ähnliche Stimmen und Grenzen der Bestimmung</summary><p>{item.confusion}</p></details>
-          <a className={styles.sourceLink} href={item.factsUrl} target="_blank" rel="noreferrer">{item.factsTitle}</a>
           {item.speciesSlug && <div className={experienceStyles.actions}><Link className={experienceStyles.secondary} href={`/wildkunde/${item.speciesSlug}`}>Artenporträt öffnen</Link></div>}
           <p><Link className={experienceStyles.secondary} href={`/lernen/tierstimmen?stimme=${encodeURIComponent(item.id)}#tierstimme-title`} prefetch={false}>Einzeln kennenlernen</Link></p>
+          <RecordingSources sound={item} />
         </article>)}</div>
         {filtered.length === 0 && <p className={styles.empty}>Keine passende Stimme gefunden. Suche mit einem anderen Begriff oder <button type="button" onClick={() => changeFilters({ search: "", group: "all", page: 1 })}>zeige alle Stimmen</button>.</p>}
         {pages > 1 && <nav className={experienceStyles.actions} aria-label="Seiten der Stimmenbibliothek"><button className={experienceStyles.secondary} disabled={shownPage <= 1} onClick={() => changeFilters({ page: shownPage - 1 })}>Vorherige Seite</button><span>Seite {shownPage} von {pages}</span><button className={experienceStyles.secondary} disabled={shownPage >= pages} onClick={() => changeFilters({ page: shownPage + 1 })}>Nächste Seite</button></nav>}
@@ -261,16 +300,19 @@ export default function AnimalSounds() {
       </section> : <section className={styles.quiz} aria-labelledby="sound-question">
         <div className={styles.quizTop}><span>Aufnahme {index + 1} von {order.length}</span><span>{correct} richtig erkannt</span></div>
         <progress value={index + (answer !== null ? 1 : 0)} max={order.length} aria-label="Fortschritt der Hörrunde" />
-        <h2 id="sound-question">Welche Art hörst du im Vordergrund?</h2>
-        <p>Starte die Aufnahme und höre sie bei Bedarf noch einmal. Wähle danach deine Antwort.</p>
-        <SoundPlayer key={sound.id} sound={sound} label={`Quizaufnahme ${index + 1} abspielen`} onPlay={event => playAudio(event, true)} reveal={answer !== null} scope={playerScope} isCurrent={() => currentView() && quizGuard.current.index === index} />
+        <h2 id="sound-question" ref={questionHeading} tabIndex={-1}>Welche Art hörst du im Vordergrund?</h2>
+        <SoundPlayer key={sound.id} sound={sound} label={`Quizaufnahme ${index + 1} abspielen`} onPlay={event => playAudio(event, true)} reveal={answer !== null} showCredit={false} showSpectrogram={false} scope={playerScope} isCurrent={() => currentView() && quizGuard.current.index === index} />
         <div className={styles.answers} aria-label="Antwortmöglichkeiten">{answerOrder(sound.options, sound.id, answerSeed).map(index => { const id = sound.options[index]; return <button key={id} type="button" className={[styles.answer, answer !== null && id === sound.id ? styles.right : "", answer === id && id !== sound.id ? styles.wrong : ""].filter(Boolean).join(" ")} disabled={answer !== null || !heard} onClick={() => submitAnswer(id)}>{animalSoundById[id].name}{answer !== null && id === sound.id && <span>Richtige Antwort</span>}{answer === id && id !== sound.id && <span>Deine Antwort</span>}</button>; })}</div>
-        {answer === null && <><p className={styles.hint}>{heard ? "Welche Hörmerkmale passen? Deine Antwort wird anschließend erklärt." : "Die Antworten werden freigeschaltet, sobald die Wiedergabe startet."}</p><button type="button" className={styles.skip} onClick={() => submitAnswer(null)}>Ich weiß es noch nicht / Aufnahme überspringen</button></>}
-        {answer !== null && <div className={styles.feedback} role="status" aria-live="polite">
-          <h3>{answer === sound.id ? "Richtig erkannt" : answer === "skipped" ? "Gemeinsam nachhören" : `Es ist ${sound.name}`}</h3>
+        {answer === null && <><p className={styles.hint}>{heard ? "Wähle eine Antwort oder höre noch einmal hin." : "Starte die Aufnahme, um zu antworten."}</p><button type="button" className={styles.skip} onClick={() => submitAnswer(null)}>Ich weiß es noch nicht / Aufnahme überspringen</button><SoundCredit sound={sound} full={false} /></>}
+        {answer !== null && <div className={styles.feedback}>
+          <h3 id="sound-feedback" tabIndex={-1} ref={feedbackHeading}>{answer === sound.id ? "Richtig erkannt" : "Lösung"} · {sound.name}</h3>
+          {answer !== sound.id && answer !== "skipped" && <p className={styles.yourChoice}>Deine Wahl · {animalSoundById[answer].name}</p>}
+          <p className={styles.hearingCue} role="status"><strong>{sound.call}</strong> · {sound.cue}</p>
+          <button type="button" className={experienceStyles.primary} data-sound-next onClick={nextSound}>{index + 1 === order.length ? "Ergebnis ansehen" : "Nächste Aufnahme"}<AppIcon name="arrow-right" size={20} /></button>
           <p>{soundFeedback(sound, answer === "skipped" ? null : answer)}</p><p><strong>Beachte:</strong> {sound.confusion}</p>
-          <div className={styles.feedbackLinks}><a href={sound.factsUrl} target="_blank" rel="noreferrer">Fachquelle zur Art</a><Link href={sound.lessonUrl}>Passende Lerneinheit</Link></div>
-          <button type="button" className={experienceStyles.primary} onClick={nextSound}>{index + 1 === order.length ? "Ergebnis ansehen" : "Nächste Aufnahme"}<AppIcon name="arrow-right" size={20} /></button>
+          <SoundSpectrogram key={sound.id} sound={sound} />
+          <div className={styles.feedbackLinks}><Link href={sound.lessonUrl} prefetch={false}>{sound.lessonUrl.startsWith("/wildkunde/") ? "Artenporträt öffnen" : "Passende Lerneinheit"}<AppIcon name="arrow-right" size={18} /></Link></div>
+          <RecordingSources sound={sound} />
         </div>}
       </section>}
       <aside className={styles.more}><AppIcon name="book" size={24} /><div><strong>Hören mit Beobachten verbinden</strong><p>Der Wildartenatlas ergänzt die Stimmen um Merkmale und Lebensräume. Für manche Arten liegt noch keine geprüfte Aufnahme vor. Waldkauz, Amsel und Kuckuck helfen als ergänzende Beobachtungsarten beim Hören; aus einer Stimme folgt keine Jagdfreigabe.</p><div className={experienceStyles.actions}><Link href="/wildkunde">Zum Wildartenatlas<AppIcon name="arrow-right" size={18} /></Link><Link href="/jagdrecht/wildarten">Jagdstatus in DACH nachschlagen<AppIcon name="arrow-right" size={18} /></Link></div></div></aside>
