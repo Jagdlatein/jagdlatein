@@ -338,3 +338,183 @@ test('Replacing only the question object rejects its former return before passiv
   assert.equal(backToFeedback(), null);
   watch.inactive();
 });
+
+// Measure only the display, leaving real focus, native details and React effects intact.
+const stepButton = (h, label) => [...h.quiz().querySelectorAll('button')].find(node => node.textContent === label);
+const questionTitle = h => h.quiz().querySelector('[data-offline-question-title]');
+function watchSteps(visible) {
+  const focus = window.HTMLElement.prototype.focus, focused = [], scrolled = [];
+  window.innerHeight = 640;
+  window.HTMLElement.prototype.getBoundingClientRect = function () {
+    const top = visible ? 120 : this.matches('[data-offline-feedback-title]') ? 740 : -90;
+    return { top, bottom: top + 60, height: 60, left: 8, right: 312, width: 304 };
+  };
+  window.HTMLElement.prototype.focus = function (options) {
+    if (this.matches('[data-offline-question-title], [data-offline-feedback-title]')) {
+      focused.push({ node: this, preventScroll: options?.preventScroll });
+    }
+    focus.call(this, options);
+  };
+  window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this); };
+  return { focused, scrolled };
+}
+
+for (const visible of [true, false]) test('Offline quiz steps focus only the new target when it is ' + (visible ? 'visible' : 'offscreen'), async t => {
+  const data = clone(model);
+  data.questions[1].countries = ['AT'];
+  const h = await fixture(t, data), watch = watchSteps(visible), address = window.location.href;
+  assert.ok(document.activeElement === document.body);
+  const summary = h.quiz().querySelector('summary');
+  summary.focus();
+  await toggleQuiz(h);
+  await h.render();
+  assert.ok(document.activeElement === summary);
+  const steps = [
+    ['Falsch eins', feedbackTitle, 'Diese Antwort passt nicht.'],
+    ['Nächste Frage', questionTitle, 'Frage zwei'],
+    ['Richtig zwei', feedbackTitle, 'Richtig.'],
+    ['Noch einmal üben', questionTitle, 'Frage eins'],
+  ];
+  for (const [index, [label, destination, text]] of steps.entries()) {
+    const trigger = stepButton(h, label);
+    assert.ok(trigger && !trigger.disabled, label);
+    trigger.focus();
+    await h.act(() => trigger.click());
+    const target = destination(h);
+    assert.ok(target && document.activeElement === target, label);
+    assert.ok(target.textContent.includes(text), text);
+    assert.equal(target.tabIndex, -1);
+    assert.equal(watch.focused.length, index + 1);
+    assert.ok(watch.focused[index].node === target && watch.focused[index].preventScroll);
+    assert.equal(watch.scrolled.length, visible ? 0 : index + 1);
+    if (!visible) assert.ok(watch.scrolled[index] === target);
+    if (destination === questionTitle) {
+      assert.equal(feedbackTitle(h), null);
+      assert.match(target.querySelector('[data-quiz-category]').textContent, /Wildkunde/);
+      if (index === 1) {
+        assert.match(target.textContent, /Frage 2 von 2 · 0 richtig/);
+        assert.match(target.textContent, /Geltungsbereich dieser Frage: Österreich/);
+      } else assert.match(target.textContent, /Frage 1 von 2 · 0 richtig/);
+    }
+    h.select().focus();
+    await h.render();
+    assert.ok(document.activeElement === h.select());
+    assert.equal(watch.focused.length, index + 1);
+    assert.equal(watch.scrolled.length, visible ? 0 : index + 1);
+  }
+  assert.deepEqual(h.scrolls, []);
+  assert.deepEqual(h.requests, []);
+  assert.equal(window.location.href, address);
+});
+
+test('Actions in a collapsed offline quiz cannot focus it now or when it is opened later', async t => {
+  const h = await fixture(t), watch = watchSteps(false);
+  h.select().focus();
+  assert.equal(h.quiz().open, false);
+  await h.answer();
+  await h.click('Nächste Frage');
+  await h.answer('zwei');
+  await h.click('Noch einmal üben');
+  assert.equal(h.quiz().open, false);
+  await toggleQuiz(h);
+  await h.render();
+  assert.ok(document.activeElement === h.select());
+  assert.equal(watch.focused.length + watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('Closing the open quiz before React commits cancels the requested feedback focus', async t => {
+  const h = await fixture(t), watch = watchSteps(false);
+  await toggleQuiz(h);
+  const answer = h.props(stepButton(h, 'Richtig eins')).onClick;
+  await h.act(() => { answer(); h.quiz().open = false; });
+  assert.equal(h.quiz().open, false);
+  await toggleQuiz(h);
+  await h.render();
+  assert.equal(watch.focused.length + watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('Choosing a different country and replaying older quiz callbacks leave focus on the country selector', async t => {
+  const data = clone(model);
+  data.category = 'Jagdrecht';
+  const h = await fixture(t, data);
+  await toggleQuiz(h);
+  const answer = h.props(stepButton(h, 'Richtig eins')).onClick;
+  await h.answer();
+  const next = h.props(stepButton(h, 'Nächste Frage')).onClick;
+  const country = [...document.querySelectorAll('label')].find(node => node.textContent.startsWith('Land')).querySelector('select');
+  const watch = watchSteps(false);
+  country.focus();
+  await h.act(() => { country.value = 'DE'; country.dispatchEvent(new window.Event('change', { bubbles: true })); });
+  await h.act(() => { answer(); next(); });
+  assert.equal(country.value, 'DE');
+  assert.ok(document.activeElement === country);
+  assert.equal(feedbackTitle(h), null);
+  assert.match(h.quiz().textContent, /Frage 1 von 2 · 0 richtig/);
+  assert.equal(watch.focused.length + watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('Expiry before advancing cannot focus a new question or scroll', async t => {
+  const h = await fixture(t);
+  await toggleQuiz(h);
+  await h.answer();
+  const watch = watchSteps(false), next = stepButton(h, 'Nächste Frage');
+  next.focus();
+  h.clock.now += 60001;
+  await h.act(() => next.click());
+  assert.deepEqual(h.expirations, ['expired']);
+  assert.ok(document.activeElement === next);
+  assert.equal(watch.focused.length + watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('Focus moving away during an offline answer cancels the pending scroll', async t => {
+  const h = await fixture(t), watch = watchSteps(false);
+  await toggleQuiz(h);
+  document.addEventListener('focusin', event => {
+    if (event.target === feedbackTitle(h)) h.select().focus();
+  });
+  await h.answer();
+  assert.ok(document.activeElement === h.select());
+  await h.render();
+  assert.equal(watch.focused.length, 1);
+  assert.equal(watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('Collapsing a quiz with focus inside returns it to the visible summary without stealing outside focus', async t => {
+  const h = await fixture(t), watch = watchSteps(true), summary = h.quiz().querySelector('summary');
+  await toggleQuiz(h);
+  await h.answer();
+  assert.ok(document.activeElement === feedbackTitle(h));
+  await toggleQuiz(h);
+  assert.ok(!h.quiz().open && document.activeElement === summary);
+  await toggleQuiz(h);
+  await h.click('Nächste Frage');
+  assert.ok(document.activeElement === questionTitle(h));
+  await toggleQuiz(h);
+  assert.ok(!h.quiz().open && document.activeElement === summary);
+  await toggleQuiz(h);
+  h.select().focus();
+  await toggleQuiz(h);
+  assert.ok(document.activeElement === h.select());
+  assert.equal(watch.scrolled.length + h.scrolls.length, 0);
+});
+
+test('A visible heading with its explanation or first choice under the navigation scrolls once per step', async t => {
+  const h = await fixture(t), watch = watchSteps(true);
+  const bar = document.createElement('nav');
+  bar.setAttribute('aria-label', 'Seitennavigation');
+  document.body.append(bar);
+  bar.getBoundingClientRect = () => ({ top: 540, bottom: 640, left: 0, right: 320 });
+  const measure = window.HTMLElement.prototype.getBoundingClientRect;
+  window.HTMLElement.prototype.getBoundingClientRect = function () {
+    if (this.matches('[data-offline-feedback-title] + p, .choices button:first-child')) {
+      return { top: 505, bottom: 558, height: 53, left: 8, right: 312 };
+    }
+    return measure.call(this);
+  };
+  await toggleQuiz(h);
+  await h.answer();
+  assert.ok(watch.scrolled.length === 1 && watch.scrolled[0] === feedbackTitle(h));
+  await h.click('Nächste Frage');
+  assert.ok(watch.scrolled.length === 2 && watch.scrolled[1] === questionTitle(h));
+  assert.deepEqual(h.scrolls, []);
+});

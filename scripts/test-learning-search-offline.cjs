@@ -229,13 +229,21 @@ test('Missing download support preserves saved courses, expiry checks and explic
 
 test('Offline legal questions follow the selected country; expired and double answers cannot change scores', () => {
   const React = requireProject('react'); let cursor = 0; const slots = [];
-  // This legacy fixture exercises answer/filter state; the new navigation
-  // effects and their real cleanups are covered by test-offline-feedback-lesson.
-  const hooks = { ...React, useEffect() {}, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => slots[i] = typeof value === 'function' ? value(slots[i]) : value]; }, useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; } };
+  // Mount the reader once so its live-round checks apply to the state harness.
+  // Layout and focus effects run with real DOM refs in test-offline-feedback-lesson.
+  let mount, unmount;
+  const hooks = { ...React, useEffect(effect, deps) { if (deps?.length === 0) mount = effect; }, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => slots[i] = typeof value === 'function' ? value(slots[i]) : value]; }, useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; } };
   const { OfflineCourse } = load('components/OfflineLearning.js', { react: hooks, './LearningToolLayout': { default: () => null } }, new Map(), '\nexports.OfflineCourse = OfflineCourse;');
   const { learningModules } = load('lib/learning-curriculum.js'); const course = learningModules.find(item => item.category === 'Jagdrecht' && item.countries.length === 3);
   assert.ok(course, 'Known legal course fixture'); let expired = 0; let expiry = Date.now() + 60000;
-  function render() { cursor = 0; return OfflineCourse({ course, expiresAt: expiry, onExpired: () => expired++ }); }
+  function render() {
+    cursor = 0;
+    const tree = OfflineCourse({ course, expiresAt: expiry, onExpired: () => expired++ });
+    const heading = find(tree, node => node.props?.['data-offline-lesson-heading']);
+    heading.props.ref.current = { isConnected: true };
+    unmount ??= mount();
+    return tree;
+  }
   function find(node, predicate) { if (Array.isArray(node)) return node.map(child => find(child, predicate)).find(Boolean); if (!node || typeof node !== 'object') return null; return predicate(node) ? node : find(node.props?.children, predicate); }
   const text = node => node == null || typeof node === 'boolean' ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node === 'object' ? text(node.props?.children) : String(node);
   let tree = render(); const country = find(tree, node => node.type === 'select' && node.props.value === 'DE'); assert.ok(country); assert.ok(text(tree).includes(course.countryNotes.DE));
@@ -244,6 +252,7 @@ test('Offline legal questions follow the selected country; expired and double an
   const button = find(tree, node => node.type === 'button' && text(node) === question.answers[0].text); assert.ok(button); button.props.onClick(); button.props.onClick(); tree = render(); assert.ok(text(tree).includes(question.explain));
   assert.equal(slots[2].score, question.correct.includes(question.answers[0].id) ? 1 : 0);
   expiry = Date.now() - 1; tree = render(); const next = find(tree, node => node.type === 'button' && text(node) === 'Nächste Frage'); next.props.onClick(); assert.equal(expired, 1); assert.equal(slots[2].index, 0);
+  unmount(); next.props.onClick(); assert.equal(expired, 1); assert.equal(slots[2].index, 0);
 });
 test('Offline worker excludes APIs/protected pages and supports cached audio byte ranges', async () => {
   const handlers = {}; const entries = new Map(); const cache = { match: async key => entries.get(key)?.clone(), put: async (key, response) => entries.set(key, response.clone()) };

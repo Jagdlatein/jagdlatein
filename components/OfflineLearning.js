@@ -1,4 +1,5 @@
 import { quizSubcategory } from "../lib/quiz-subcategory";
+import { revealStep, visibleResult } from "../lib/learning-step-visibility";
 import { quizQuestionCategory, quizQuestionCountries, quizQuestionTopic } from "../lib/quiz-learning-scope";
 import { answerOrder, newAnswerSeed } from "../lib/answer-order";
 import { useEffect, useRef, useState } from "react";
@@ -70,6 +71,7 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
   const active = useRef(run);
   const mounted = useRef(false), reader = useRef(null), lessonHeading = useRef(null), readingRequest = useRef(null);
   const feedbackHeading = useRef(null), backButton = useRef(null);
+  const questionHeading = useRef(null), stepFocus = useRef(null);
   const [reading, setReading] = useState(null);
   // Use the same per-question scope as the online quiz, including for packs
   // already downloaded with wider course-level country tags.
@@ -82,13 +84,38 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
   const questionLessonIndex = typeof question?.lessonId === "string" ? course.lessons.findIndex(item => item.id === question.lessonId) : -1;
   function allowed() { if (Date.now() < expiresAt) return true; onExpired(); return false; }
   function clearReading() { readingRequest.current = null; setReading(null); }
-  function update(next) { clearReading(); active.current = next; setRun(next); }
-  function choose(id) { if (!allowed() || active.current !== run || !question || answer !== undefined || !question.answers.some(item => item.id === id)) return; update({ ...run, answers: { ...run.answers, [question.id]: id }, score: run.score + Number(question.correct.includes(id)) }); }
-  function currentFeedback() {
+  function currentRound() {
     const latest = reader.current;
     return mounted.current && lessonHeading.current?.isConnected && latest?.course === course
-      && latest.run === run && active.current === run && latest.question === question && latest.expiresAt === expiresAt
-      && answer !== undefined && questionLessonIndex >= 0;
+      && latest.run === run && active.current === run && latest.question === question && latest.expiresAt === expiresAt;
+  }
+  function update(next, target) {
+    clearReading();
+    stepFocus.current = target ? { course, run: next, question: questions[next.index], expiresAt, target } : null;
+    active.current = next;
+    setRun(next);
+  }
+  function choose(id) {
+    if (!currentRound() || !question || answer !== undefined || !question.answers.some(item => item.id === id) || !allowed()) return;
+    update({ ...run, answers: { ...run.answers, [question.id]: id },
+      score: run.score + Number(question.correct.includes(id)) }, feedbackHeading);
+  }
+  function advance() {
+    if (!currentRound() || answer === undefined || !allowed()) return;
+    const next = run.index + 1 < questions.length ? { ...run, index: run.index + 1 }
+      : { index: 0, answers: {}, score: 0, answerSeed: newAnswerSeed(run.answerSeed) };
+    update(next, questionHeading);
+  }
+  function onQuizSummary(event) {
+    const summary = event.currentTarget, quiz = summary.parentElement;
+    // A touch or programmatic click can collapse the panel while focus is
+    // still inside it. Leave focus on the visible disclosure in that case.
+    if (quiz.open && summary !== document.activeElement && quiz.contains(document.activeElement) && visibleResult(summary)) {
+      summary.focus({ preventScroll: true });
+    }
+  }
+  function currentFeedback() {
+    return currentRound() && answer !== undefined && questionLessonIndex >= 0;
   }
   function readQuestionLesson() {
     if (!currentFeedback() || !allowed()) return;
@@ -110,8 +137,22 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
   }
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; readingRequest.current = null; };
+    return () => { mounted.current = false; readingRequest.current = null; stepFocus.current = null; };
   }, []);
+  useEffect(() => {
+    const step = stepFocus.current;
+    stepFocus.current = null;
+    if (!step || step.course !== course || step.run !== run || step.question !== question || step.expiresAt !== expiresAt) return;
+    const target = step.target.current;
+    const ready = () => currentRound() && !readingRequest.current && Date.now() < expiresAt && visibleResult(target);
+    if (!ready()) return;
+    target.focus({ preventScroll: true });
+    if (ready() && document.activeElement === target) {
+      // Include the first answer or the explanation below the focused text.
+      const content = target.nextElementSibling;
+      revealStep(target, answer === undefined ? content?.querySelector("button") : content);
+    }
+  }, [run]);
   useEffect(() => {
     if (!reading || readingRequest.current !== reading) return;
     if (!readingHere || !currentFeedback()) { clearReading(); return; }
@@ -137,9 +178,12 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
       <h3 ref={lessonHeading} tabIndex={-1} data-offline-lesson-heading>{current.title}</h3>{current.paragraphs.map((paragraph, index) => <div key={index}><p>{paragraph}</p><LessonPhotos photos={(photoMap[current.id] || []).filter(photo => photo.afterParagraph === index)} context={`offline:${course.id}:${current.id}:paragraph:${index}`} /></div>)}<aside className={styles.note}><strong>Merke dir</strong><p>{current.takeaway}</p><strong>Zum Nachdenken</strong><p>{current.exercise}</p></aside>
       <LessonDiagram diagram={current.diagram} />
     </section>
-    {question && <details className={styles.panel}><summary>Offline-Wissenscheck zum Kurs</summary><p className={styles.muted}>Ergebnisse gelten für diese Übungsrunde. Ein Kursabschluss wird hier nicht im Konto gespeichert.</p><p>{quizCategory && <strong data-quiz-category="">{quizCategory}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · </strong>}Frage {run.index + 1} von {questions.length} · {run.score} richtig</p>
-      {(quizQuestionTopic(question) === "Recht" || jurisdictions.length < 3) && <p className={styles.note}>Geltungsbereich dieser Frage: {jurisdictions.map(id => countryNames[id]).join(" · ")}</p>}
-      <h3>{question.q}</h3>
+    {question && <details className={styles.panel}><summary onClick={onQuizSummary}>Offline-Wissenscheck zum Kurs</summary><p className={styles.muted}>Ergebnisse gelten für diese Übungsrunde. Ein Kursabschluss wird hier nicht im Konto gespeichert.</p>
+      <div ref={questionHeading} tabIndex={-1} className={extra.questionStep} data-offline-question-title="">
+        <p>{quizCategory && <strong data-quiz-category="">{quizCategory}{subcategory && <span data-quiz-subcategory=""> › {subcategory}</span>} · </strong>}Frage {run.index + 1} von {questions.length} · {run.score} richtig</p>
+        {(quizQuestionTopic(question) === "Recht" || jurisdictions.length < 3) && <p className={styles.note}>Geltungsbereich dieser Frage: {jurisdictions.map(id => countryNames[id]).join(" · ")}</p>}
+        <h3>{question.q}</h3>
+      </div>
       <div className={styles.choices}>{answerOrder(question.answers, question.id, run.answerSeed).map(answerIndex => { const item = question.answers[answerIndex]; return <button className={`${styles.choice} ${answer !== undefined && question.correct.includes(item.id) ? styles.correct : answer === item.id ? styles.wrong : ""}`} key={item.id} disabled={answer !== undefined} onClick={() => choose(item.id)}>{item.text}{answer !== undefined && question.correct.includes(item.id) && " ✓"}</button>; })}</div>
       {answer !== undefined && <div className={styles.feedback} role="status">
         <strong ref={feedbackHeading} className={styles.mistakeTarget} tabIndex={-1} data-offline-feedback-title="">{question.correct.includes(answer) ? "Richtig." : "Diese Antwort passt nicht."}</strong>
@@ -147,9 +191,9 @@ function OfflineCourse({ course, expiresAt, onExpired, photoMap = {} }) {
         <LessonPhotos photos={photoMap[question.lessonId] || []} context={`offline-feedback:${course.id}:${question.id}`} />
         {questionLessonIndex >= 0 && <button type="button" className={styles.secondary} data-offline-feedback-lesson={question.lessonId} onClick={readQuestionLesson}>Passende Lektion lesen</button>}
         {run.index + 1 < questions.length
-          ? <button type="button" className={styles.primary} onClick={() => { if (allowed() && active.current === run) update({ ...run, index: run.index + 1 }); }}>Nächste Frage</button>
+          ? <button type="button" className={styles.primary} onClick={advance}>Nächste Frage</button>
           : <><p>{run.score} von {questions.length} richtig.</p>
-            <button type="button" className={styles.secondary} onClick={() => { if (allowed() && active.current === run) update({ index: 0, answers: {}, score: 0, answerSeed: newAnswerSeed(run.answerSeed) }); }}>Noch einmal üben</button></>}
+            <button type="button" className={styles.secondary} onClick={advance}>Noch einmal üben</button></>}
       </div>}
     </details>}
     <details className={styles.panel}><summary>Quellen und Prüfstand</summary><LessonEvidence lesson={current} reviewedOn={course.reviewedOn} embedded /><p>Zum Öffnen der Originalquellen brauchst du eine Internetverbindung.</p><ul className={styles.sources}>{course.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul><LessonPhotoSources photoMap={photoMap} /></details>
