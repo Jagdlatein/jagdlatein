@@ -104,6 +104,105 @@ test('No boundary means no invented sunrise or lunar times',async t=>{
   assert.doesNotMatch(tool(h,'sky').textContent,/\d\d:\d\d/);
 });
 
+const checkRows=h=>[...tool(h,'checks').querySelectorAll('button[data-due]')];
+const checkRow=(h,name)=>checkRows(h).find(row=>row.querySelector('strong').textContent===name);
+const receipt=h=>tool(h,'checks').querySelector('[data-inspection-result]');
+
+test('Checks show the recorded day separately from the next visit, including open and repair states',async t=>{
+  const add=(name,values)=>({...camera,id:name.replace('ü','ue'),name,inspection:{
+    checked:'2026-12-04',due:'',status:'checked',battery:null,note:'Nur im Formular',...values
+  }});
+  const h=await ready(t,{facilities:[
+    add('Nord',{due:'2026-12-22'}),add('Ost',{status:'open',due:'2026-12-23'}),
+    add('Süd',{status:'repair',checked:'2026-12-22',due:'2027-01-01'}),
+    add('West',{checked:'',status:'open',battery:0}),add('Alt',{checked:'2027-01-01'}),
+    add('Neu',{checked:'',status:'repair'}),camera
+  ]});
+  const before=structuredClone(active(h)),calls=h.calls.length;
+  await open(h);
+  await show(h,'checks');
+  const row=name=>checkRow(h,name);
+  assert.match(row('Nord').textContent,/Kontrolliert am 04.12.2026.*Fällig seit 22.12.2026/);
+  assert.equal(row('Nord').querySelector('time[data-last-inspection]').dateTime,'2026-12-04');
+  assert.equal(row('Nord').querySelector('time[data-next-inspection]').dateTime,'2026-12-22');
+  assert.match(row('Ost').textContent,/Offen · Letzte Kontrolle 04.12.2026.*Heute fällig · 23.12.2026/);
+  assert.match(row('Süd').textContent,/Reparatur nötig · Letzte Kontrolle 22.12.2026.*Termin 01.01.2027/);
+  assert.match(row('West').textContent,/Offen.*0 % Batterie \(abgelesen\)/);
+  assert.match(row('Alt').textContent,/Kontrolldatum prüfen/);
+  assert.match(row('Neu').textContent,/Reparatur nötig/);
+  assert.match(row(camera.name).textContent,/Kontrolle eintragen/);
+  for(const name of ['West','Neu','Alt',camera.name]){
+    assert.equal(row(name).querySelector('time'),null);
+    assert.doesNotMatch(row(name).textContent,/Kontrolliert am|Letzte Kontrolle/);
+  }
+  assert.deepEqual(checkRows(h).map(el=>el.dataset.due),['true','true','true','true','true','false','false']);
+  assert.doesNotMatch(tool(h,'checks').innerHTML,/Nur im Formular|Eigener Kamerakommentar/);
+  assert.equal(receipt(h),null);
+  assert.deepEqual(active(h),before);
+  assert.equal(h.calls.length,calls);
+  assert.equal(h.gps.length+h.navigations.length+puts(h).length,0);
+});
+
+test('Unapplied edits do not replace recorded dates or reveal private notes in the folded row',async t=>{
+  const inspection={checked:'2026-12-05',due:'2026-12-21',status:'checked',battery:39,note:'Alttext'};
+  const h=await ready(t,{facilities:[{...camera,inspection}]});
+  await edit(h);
+  await h.click('Heute kontrolliert');
+  await fillInspection(h,{due:'2027-01-15',battery:'51',note:'Neuer Vermerk'});
+  await choose(h,camera.name);
+  const row=checkRow(h,camera.name);
+  assert.match(row.textContent,/05.12.2026.*21.12.2026.*39 %.*Eingabe offen/);
+  assert.doesNotMatch(row.outerHTML,/23.12.2026|15.01.2027|51 %|Alttext|Neuer Vermerk/);
+  assert.equal(receipt(h),null);
+  await choose(h,camera.name);
+  await h.click('Kontrolle übernehmen');
+  assert.match(row.textContent,/23.12.2026.*15.01.2027.*51 %/);
+  assert.doesNotMatch(row.outerHTML,/Eingabe offen|Alttext|Neuer Vermerk/);
+  assert.equal(puts(h).length,0);
+});
+
+test('Applying a check follows the exact reordered row, even with duplicate names, inside the small day panel only',async t=>{
+  const inspection={checked:'2026-12-04',due:'2026-12-22',status:'checked',battery:null,note:''};
+  const others=Array.from({length:12},(_,i)=>({...camera,id:'camera-'+i,inspection}));
+  const h=await ready(t,{facilities:[...others,{...camera,inspection:{...inspection,due:'2026-12-21'}}]});
+  const doc=h.dom.window.document, calls=h.calls.length;
+  await edit(h);
+  const panel=doc.querySelector('[data-revier-day]'),row=checkRows(h)[0];
+  assert.equal(row.dataset.due,'true');
+  assert.equal(field(h,'due').value,'2026-12-21');
+  const rect=(top,height)=>({top,bottom:top+height,height});
+  panel.getBoundingClientRect=()=>rect(0,360);
+  panel.querySelector('[data-revier-editor-title]').getBoundingClientRect=()=>rect(0,65);
+  panel.scrollTop=300;
+  const top=()=>65+checkRows(h).indexOf(row)*78-panel.scrollTop;
+  row.getBoundingClientRect=()=>rect(top(),76);
+  row.parentElement.getBoundingClientRect=()=>rect(top(),140);
+  await h.click('Heute kontrolliert');
+  const submit=button(form(h),'Kontrolle übernehmen');
+  await h.act(()=>{ submit.focus();submit.click(); });
+  assert.ok(!form(h) && !submit.isConnected);
+  assert.ok(checkRows(h).at(-1)===row && doc.activeElement===row);
+  assert.equal(row.dataset.due,'false');
+  assert.ok(row.parentElement.contains(receipt(h)));
+  assert.equal(receipt(h).getAttribute('role'),'status');
+  assert.match(receipt(h).textContent,/Im Entwurf übernommen.*Speichern/);
+  assert.ok(top()>65 && top()+140<360);
+  assert.equal(active(h).facilities.at(-1).inspection.checked,'2026-12-23');
+  assert.deepEqual(active(h).facilities.slice(0,-1),others);
+  const position=panel.scrollTop;
+  await h.act(()=>row.click());
+  assert.equal(receipt(h),null);
+  await h.click('Kontrollvermerk löschen');
+  const remove=button(form(h),'Vermerk entfernen');
+  await h.act(()=>{ remove.focus(); remove.click(); });
+  assert.ok(doc.activeElement===row && row.parentElement.contains(receipt(h)));
+  assert.equal(panel.scrollTop,position,'An already visible check stays in place');
+  assert.equal(row.querySelector('time'),null);
+  assert.equal(active(h).facilities.at(-1).inspection,undefined);
+  assert.equal(h.calls.length,calls);
+  assert.equal(h.gps.length+h.navigations.length+puts(h).length,0);
+});
+
 test('A checked camera stores a manual zero reading and private note only on explicit save and reopens with exact values',async t=>{
   const h=await ready(t), before=structuredClone(active(h)), calls=h.calls.length;
   await edit(h);

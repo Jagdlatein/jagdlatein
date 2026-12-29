@@ -5,7 +5,7 @@ import RevierTracks from './RevierTracks';
 import RevierOfflineMap from './RevierOfflineMap';
 import { revierSky } from '../lib/revier-sky';
 import { dayLabel, dayPlans, inspectionOrder, observationStats, seasons, territoryDay } from '../lib/revier-day';
-import { needsAttention, normalizeInspection } from '../lib/revier-inspection';
+import { needsAttention, normalizeInspection, validFieldDay } from '../lib/revier-inspection';
 import { getRevierFacilityIcon } from '../lib/revier-entry-types';
 import { getRevierWindDisplay, formatRevierWeatherNumber, revierWeatherTime } from '../lib/revier-weather-display';
 import styles from '../styles/RevierDay.module.css';
@@ -186,6 +186,45 @@ function CheckForm({ item, day, save, draft, remember, isCurrent }) {
   </form>;
 }
 
+function InspectionSummary({ check, day }) {
+  if (!check) return <small>Kontrolle eintragen</small>;
+  const dated = validFieldDay(check.checked) && check.checked <= day;
+  const next = validFieldDay(check.due);
+  const state = check.status === 'repair' ? 'Reparatur nötig' : check.status === 'open' ? 'Offen' : '';
+  return <>
+    <small>{state}{state && (dated || check.checked) ? ' · ' : ''}
+      {dated ? <>{state ? 'Letzte Kontrolle ' : 'Kontrolliert am '}
+        <time data-last-inspection="" dateTime={check.checked}>{dayLabel(check.checked)}</time></>
+        : check.checked || !state ? 'Kontrolldatum prüfen' : null}</small>
+    {(next || check.battery !== null) && <small>
+      {next && <>{check.due < day ? 'Fällig seit ' : check.due === day ? 'Heute fällig · ' : 'Termin '}
+        <time data-next-inspection="" dateTime={check.due}>{dayLabel(check.due)}</time></>}
+      {next && check.battery !== null && ' · '}
+      {check.battery !== null && <>{check.battery} % Batterie (abgelesen)</>}
+    </small>}
+  </>;
+}
+
+// A completed check can sort to the end of the list. Keep the row and its
+// receipt together, scrolling only the day panel, never the map behind it.
+function focusInspection(button) {
+  const panel = button.closest('[data-revier-day]');
+  const doc = button.ownerDocument;
+  if (!panel || button.closest('[hidden], [inert], [aria-hidden="true"]') ||
+      (doc.activeElement !== doc.body && doc.activeElement !== button)) return;
+  button.focus({ preventScroll:true });
+  if (!button.isConnected || doc.activeElement !== button) return;
+  const box = panel.getBoundingClientRect();
+  const header = panel.querySelector('[data-revier-editor-title]')?.getBoundingClientRect();
+  const viewport = doc.defaultView?.visualViewport;
+  const top = Math.max(box.top, header?.bottom || 0, viewport?.offsetTop || 0) + 6;
+  const bottom = Math.min(box.bottom, viewport ? viewport.offsetTop + viewport.height : box.bottom) - 6;
+  const row = button.getBoundingClientRect();
+  const end = Math.max(row.bottom, button.parentElement.getBoundingClientRect().bottom);
+  if (bottom <= top || (row.top >= top && end <= bottom)) return;
+  panel.scrollTop += row.top - top - Math.max(0, (bottom - top - (end - row.top)) / 2);
+}
+
 function Checks({ area, day, onInspect, initialId, drafts, isCurrent }) {
   const { edits, update } = drafts;
   const [choice, setChoice] = useState(() => ({ id:edits.selected }));
@@ -203,7 +242,12 @@ function Checks({ area, day, onInspect, initialId, drafts, isCurrent }) {
     selected.current = { id };
     setChoice(selected.current);
   }
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(null);
+  const resultButton = useRef(null);
+  useEffect(() => {
+    const button = resultButton.current;
+    if (message?.applied && !chosen && active() && button?.isConnected) focusInspection(button);
+  }, [message]);
   const items = inspectionOrder(area.facilities, day);
   // Jump directly to the camera or stand opened from its map marker.
   const direct = items.findIndex(item => item.id === initialId);
@@ -213,35 +257,33 @@ function Checks({ area, day, onInspect, initialId, drafts, isCurrent }) {
     if (onInspect(item, check)) {
       update(item, null);
       select(null);
-      setMessage(edits.byId.size ? 'Im Entwurf übernommen. Weitere Eingaben sind noch offen.' :
-        'Im Entwurf übernommen. Schliesse «Heute» und tippe auf Speichern.');
-    } else setMessage('Kontrolle konnte nicht übernommen werden. Bitte erneut öffnen.');
+      setMessage({ origin:checkOrigin({ ...item, inspection:check }), applied:true,
+        text:edits.byId.size ? 'Im Entwurf übernommen. Weitere Eingaben sind noch offen.' :
+          'Im Entwurf übernommen. Schliesse «Heute» und tippe auf Speichern.' });
+    } else setMessage({ origin:checkOrigin(item), text:'Kontrolle konnte nicht übernommen werden. Bitte erneut öffnen.' });
   };
   return <>
     {!items.length && <p>Tippe auf der Karte auf «Neu» und setze eine Einrichtung oder Wildkamera.</p>}
-    {message && <p role="status">{message}</p>}
     {items.map(item => {
       const check = item.inspection;
       const due = needsAttention(check, day);
       const origin = checkOrigin(item);
+      const result = message?.origin === origin ? message : null;
       const draft = edits.byId.get(item.id);
       const values = draft?.origin === origin ? draft.values : null;
       return <div className={styles.check} key={item.id}>
-        <button type="button" aria-expanded={chosen===item.id} data-due={due} onClick={() => {
+        <button type="button" ref={result?.applied ? resultButton : null} aria-expanded={chosen===item.id} data-due={due} onClick={() => {
           if (!active()) return;
-          setMessage(''); select(chosen===item.id ? null : item.id);
+          setMessage(null); select(chosen===item.id ? null : item.id);
         }}>
           <AppIcon name={getRevierFacilityIcon(item.type)} size={20} />
-          <span><strong>{item.name}</strong><small>{check ? [
-            check.status === 'repair' ? 'Reparatur nötig' : check.status === 'checked' ? 'Kontrolliert' : '',
-            check.battery !== null ? check.battery + ' % Batterie' : '',
-            check.due ? (check.due <= day ? 'Fällig ' : 'Termin ') + dayLabel(check.due) : '',
-          ].filter(Boolean).join(' · ') || 'Vermerk' : 'Kontrolle eintragen'}</small>
+          <span><strong>{item.name}</strong><InspectionSummary check={check} day={day} />
           {values && <small className={styles.draftHint} data-inspection-draft="">Eingabe offen</small>}</span>
           <span aria-hidden="true">{chosen===item.id?'−':'+'}</span>
         </button>
         {chosen===item.id && <CheckForm key={origin} item={item} day={day} save={save}
           draft={values} remember={update} isCurrent={active} />}
+        {result && <p role={result.applied ? 'status' : 'alert'} data-inspection-result="" className={styles.checkResult}>{result.text}</p>}
       </div>;
     })}
   </>;
