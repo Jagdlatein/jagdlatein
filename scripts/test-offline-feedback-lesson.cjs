@@ -159,3 +159,182 @@ test('A later local selection cancels pending reading focus and does not reawake
   assert.equal(h.heading().textContent, 'Lektion andere'); assert.equal(h.scrolls.length, 0);
   await h.chooseLesson(1); assert.equal(h.heading().textContent, 'Lektion passend'); assert.equal(h.scrolls.length, 0);
 });
+
+const backToFeedback = () => document.querySelector('[data-offline-feedback-back]');
+const feedbackTitle = h => h.quiz()?.querySelector('strong[data-offline-feedback-title]');
+const toggleQuiz = h => h.act(() => h.quiz().querySelector('summary').click());
+
+for (const [height, below] of [[580, true], [860, false]]) {
+  test('Reading from a scrolled quiz places the lesson and return above navigation at height ' + height, async t => {
+    const h = await fixture(t), jumps = [];
+    await toggleQuiz(h);
+    await h.answer();
+    Object.defineProperty(window, 'visualViewport', { value: { height }, configurable: true });
+    Object.defineProperty(window, 'scrollY', { value: 1200, configurable: true });
+    h.heading().getBoundingClientRect = () => ({ top: -720, bottom: -680, height: 40 });
+    window.HTMLElement.prototype.scrollIntoView = function (options) { jumps.push([this, options]); };
+    await h.click('Passende Lektion lesen');
+    assert.ok(document.activeElement === h.heading());
+    assert.equal(h.heading().textContent, 'Lektion passend');
+    assert.ok(backToFeedback());
+    assert.equal(jumps.length, Number(below));
+    if (below) {
+      assert.ok(jumps[0][0] === backToFeedback());
+      assert.deepEqual(jumps[0][1], { block: 'start', behavior: 'instant' });
+    }
+    assert.deepEqual(h.scrolls, below ? [] : [{ left: 0, top: 0, behavior: 'instant' }]);
+    await h.click('Zurück zur Erklärung');
+    assert.ok(document.activeElement === feedbackTitle(h));
+    assert.ok(jumps.at(-1)[0] === feedbackTitle(h));
+    assert.deepEqual(h.requests, []);
+  });
+}
+
+async function readFromQuiz(h, correct = false) {
+  assert.equal(backToFeedback(), null);
+  await toggleQuiz(h);
+  await h.answer('eins', correct);
+  assert.equal(backToFeedback(), null);
+  await h.click('Passende Lektion lesen');
+  const back = backToFeedback();
+  assert.ok(back?.matches('button[type="button"]'), 'The selected lesson offers a local return');
+  assert.equal(back.textContent, 'Zurück zur Erklärung');
+  assert.ok(h.heading().previousElementSibling?.contains(back));
+  assert.ok(document.activeElement === h.heading());
+  return h.props(back).onClick;
+}
+
+function watchReturn(h) {
+  const writes = [], jumps = [];
+  for (const method of ['setItem', 'removeItem', 'clear']) {
+    window.Storage.prototype[method] = (...args) => writes.push([method, ...args]);
+  }
+  window.HTMLElement.prototype.scrollIntoView = function () { jumps.push(this); };
+  const count = h.scrolls.length, address = window.location.href, history = window.history.length;
+  return {
+    jumps,
+    local() {
+      assert.equal(window.location.href, address);
+      assert.equal(window.history.length, history);
+      assert.equal(h.scrolls.length, count, 'A return must not repeat the lesson page-top scroll');
+      assert.deepEqual(h.requests, []);
+      assert.deepEqual(writes, []);
+    },
+    inactive() {
+      this.local();
+      assert.equal(h.quiz().open, false);
+      assert.equal(jumps.length, 0);
+      assert.ok(!document.activeElement?.matches('[data-offline-feedback-title]'));
+    },
+  };
+}
+
+for (const correct of [true, false]) test('Return to the same ' + (correct ? 'correct' : 'incorrect') + ' explanation reopens only the original quiz and keeps its score', async t => {
+  const h = await fixture(t);
+  const quiz = h.quiz();
+  await readFromQuiz(h, correct);
+  const title = feedbackTitle(h), before = quiz.textContent, watch = watchReturn(h);
+  assert.equal(title.textContent, correct ? 'Richtig.' : 'Diese Antwort passt nicht.');
+  assert.match(title.closest('[role="status"]').textContent, /Erklärung eins/);
+  await toggleQuiz(h);
+  assert.equal(quiz.open, false);
+  await h.render();
+  assert.equal(quiz.open, false);
+  await h.click('Zurück zur Erklärung');
+  assert.ok(h.quiz() === quiz && quiz.open);
+  assert.ok(feedbackTitle(h) === title && document.activeElement === title);
+  assert.equal(title.closest('details:not([open]), [hidden], [inert]'), null);
+  assert.equal(quiz.textContent, before);
+  assert.ok([...quiz.querySelectorAll('.choices button')].every(node => node.disabled));
+  assert.equal(document.querySelectorAll('details[open]').length, 1);
+  assert.ok(watch.jumps.every(node => node === title));
+  assert.equal(h.heading().textContent, 'Lektion passend');
+  watch.local();
+  await h.click('Nächste Frage');
+  assert.equal(backToFeedback(), null);
+  assert.ok(quiz.textContent.includes('Frage 2 von 2 · ' + Number(correct) + ' richtig'));
+});
+
+test('A manual lesson selection cancels the return immediately and revisiting the same lesson does not recreate it', async t => {
+  const h = await fixture(t), old = await readFromQuiz(h);
+  await toggleQuiz(h);
+  const watch = watchReturn(h), choose = h.props(h.select()).onChange;
+  await h.act(() => { choose({ target: { value: '2' } }); old(); });
+  assert.equal(backToFeedback(), null);
+  assert.equal(h.heading().textContent, 'Lektion andere');
+  watch.inactive();
+  await h.chooseLesson(1);
+  await h.act(old);
+  assert.equal(backToFeedback(), null);
+  assert.equal(h.heading().textContent, 'Lektion passend');
+  watch.inactive();
+});
+
+test('A captured return cannot reach a new question, and the final explanation can be revisited before repeating', async t => {
+  const h = await fixture(t), old = await readFromQuiz(h);
+  const next = h.props([...h.quiz().querySelectorAll('button')].find(node => node.textContent === 'Nächste Frage')).onClick;
+  await toggleQuiz(h);
+  const watch = watchReturn(h);
+  await h.act(() => { next(); old(); });
+  assert.equal(backToFeedback(), null);
+  watch.inactive();
+  await toggleQuiz(h);
+  await h.answer('zwei');
+  await h.click('Passende Lektion lesen');
+  assert.equal(h.heading().textContent, 'Lektion andere');
+  const last = h.props(backToFeedback()).onClick;
+  await toggleQuiz(h);
+  const final = watchReturn(h);
+  await h.act(old);
+  final.inactive();
+  await h.click('Zurück zur Erklärung');
+  assert.ok(document.activeElement === feedbackTitle(h));
+  assert.match(h.quiz().textContent, /Erklärung zwei/);
+  assert.match(h.quiz().textContent, /1 von 2 richtig/);
+  await h.click('Noch einmal üben');
+  assert.equal(backToFeedback(), null);
+  await toggleQuiz(h);
+  const repeated = watchReturn(h);
+  await h.act(last);
+  repeated.inactive();
+});
+
+test('Country changes invalidate the return even when both countries share a question', async t => {
+  const data = clone(model);
+  data.category = 'Jagdrecht';
+  const h = await fixture(t, data), old = await readFromQuiz(h);
+  const country = [...document.querySelectorAll('label')].find(label => label.textContent.startsWith('Land')).querySelector('select');
+  const change = h.props(country).onChange;
+  await toggleQuiz(h);
+  const watch = watchReturn(h);
+  await h.act(() => { change({ target: { value: 'DE' } }); old(); });
+  assert.equal(country.value, 'DE');
+  assert.equal(backToFeedback(), null);
+  watch.inactive();
+  await toggleQuiz(h);
+  await h.answer('eins');
+  await toggleQuiz(h);
+  await h.act(old);
+  watch.inactive();
+});
+
+test('An expired return never opens the quiz or moves focus', async t => {
+  const h = await fixture(t), old = await readFromQuiz(h);
+  await toggleQuiz(h);
+  const watch = watchReturn(h);
+  h.clock.now += 60001;
+  await h.act(old);
+  watch.inactive();
+  assert.deepEqual(h.expirations, ['expired']);
+});
+
+test('Replacing only the question object rejects its former return before passive cleanup', async t => {
+  const data = clone(model), h = await fixture(t, data), old = await readFromQuiz(h);
+  await toggleQuiz(h);
+  const watch = watchReturn(h);
+  data.questions[0] = { ...data.questions[0], q: 'Neue Frage mit gleicher Kennung' };
+  await h.render({ beforePassive: old });
+  await h.act(old);
+  assert.equal(backToFeedback(), null);
+  watch.inactive();
+});
