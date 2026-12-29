@@ -1,5 +1,9 @@
 .modelViewer { display: block; width: 100%; height: clamp(300px, 48vw, 480px); background: #f4eee0; border: 1px solid #d6c49a; border-radius: 16px; }
 .video { width: 100%; display: block; border: 1px solid #d6c49a; border-radius: 14px; background: #29271e; max-height: 560px; }
+.video:focus-visible { outline: 3px solid #355746; outline-offset: 3px; }
+.momentBar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+.momentBar span { flex: 1 1 12rem; line-height: 1.5; }
+.momentBar button { min-height: 44px; }
 .caseList { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
 .caseList button { text-align: left; }
 .transcript { line-height: 1.7; margin-top: 12px; }

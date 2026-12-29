@@ -249,3 +249,139 @@ test('Unmount prevents stale navigation, media, answer and transcript callbacks 
   assert.equal(answered(h), 0); assert.equal(requests.length, 1); assert.equal(alerts(h).length, 0);
   assert.equal(h.menu.opened, 0); assert.equal(focus.heading, 0);
 });
+
+const momentLabel = 'Beobachtungsmoment anhalten';
+function unloaded(h) {
+  const player = bindPlayer(h, NaN);
+  Object.assign(player, {
+    readyState: 0, networkState: 0, loads: 0, plays: 0, jumps: [], preload: 'none',
+    load() { this.loads++; }, play() { this.plays++; },
+  });
+  Object.defineProperty(player, 'currentTime', { configurable: true, set(value) { this.jumps.push(value); } });
+  return player;
+}
+function delayedMetadata(h, player) {
+  const handler = video(h).props.onLoadedMetadata;
+  assert.equal(typeof handler, 'function');
+  return (duration = 120) => {
+    player.duration = duration; player.readyState = 1;
+    handler({ currentTarget: player }); h.render();
+  };
+}
+
+test('Only a requested moment loads metadata and seeks once without playback or revealing the answer', t => {
+  const h = fixture(t), player = unloaded(h);
+  const early = button(h, momentLabel);
+  assert.equal(early.props.disabled, true);
+  early.props.onClick(); h.render();
+  assert.equal(player.loads, 0);
+  observed(h);
+  assert.equal(player.loads, 0);
+  const seek = button(h, momentLabel).props.onClick;
+  seek(); seek(); h.render();
+  assert.equal(player.preload, 'metadata');
+  assert.equal(player.loads, 1);
+  assert.deepEqual(player.jumps, []);
+  const done = delayedMetadata(h, player);
+  video(h).props.onLoadedMetadata({ currentTarget: { duration: 1 } });
+  assert.deepEqual(player.jumps, []);
+  done(3); done(100);
+  assert.deepEqual(player.jumps, [2.9]);
+  assert.equal(player.plays, 0);
+  assert.equal(answered(h), 0);
+  assert.ok(!text(h.tree).includes(cases[0].questions[0].explanation));
+  assert.equal(h.calls.length, 0);
+});
+
+for (const action of ['answer', 'next', 'return', 'play', 'retry', 'reset', 'history', 'unmount']) {
+  test('Pending observation cannot seek after ' + action, t => {
+    const h = fixture(t), player = unloaded(h);
+    observed(h);
+    if (action === 'next' || action === 'reset') answer(h, cases[0]);
+    fire(h, momentLabel);
+    const late = delayedMetadata(h, player);
+    if (action === 'answer') answer(h, cases[0]);
+    if (action === 'next') fire(h, 'Nächste Frage');
+    if (action === 'return') fire(h, 'Zurück zur Frage');
+    if (action === 'play') video(h).props.onPlay({ currentTarget: player });
+    if (action === 'retry') { source(h).props.onError(); h.render(); fire(h, 'Video neu laden'); }
+    if (action === 'reset') fire(h, 'Alle Videofälle neu beginnen');
+    if (action === 'history') { history(h, { eintrag: 'rotwild' }); history(h, { eintrag: 'fuchs' }); }
+    if (action === 'unmount') h.dispose();
+    const pauses = player.pauses;
+    late();
+    assert.deepEqual(player.jumps, []);
+    assert.equal(player.pauses, pauses);
+    assert.equal(player.plays, 0);
+    assert.equal(h.calls.length, 0);
+  });
+}
+
+test('An existing load is not restarted and a cancelled request cannot consume a later one', t => {
+  const h = fixture(t), player = unloaded(h);
+  player.networkState = 2;
+  observed(h); fire(h, momentLabel);
+  const old = delayedMetadata(h, player);
+  fire(h, 'Zurück zur Frage'); fire(h, momentLabel);
+  const latest = delayedMetadata(h, player);
+  assert.equal(player.loads, 0);
+  old();
+  assert.deepEqual(player.jumps, []);
+  latest();
+  assert.deepEqual(player.jumps, [cases[0].questions[0].at]);
+});
+
+test('An abort during a restarted fetch is ignored, an actual cancellation lets the reader try again', t => {
+  const h = fixture(t), player = unloaded(h);
+  observed(h); fire(h, momentLabel);
+  const first = delayedMetadata(h, player);
+  player.networkState = 2;
+  video(h).props.onAbort({ currentTarget: player }); h.render();
+  assert.equal(alerts(h).length, 0);
+  assert.match(text(h.tree), /Ausschnitt wird geladen/);
+  player.networkState = 0;
+  video(h).props.onAbort({ currentTarget: player }); h.render();
+  assert.equal(alerts(h).length, 1);
+  first();
+  assert.deepEqual(player.jumps, []);
+  fire(h, momentLabel);
+  assert.equal(alerts(h).length, 0);
+  assert.deepEqual(player.jumps, [cases[0].questions[0].at]);
+  assert.equal(player.plays, 0);
+});
+
+test('A stalled moment expires once and cannot take over after an explicit retry', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const h = fixture(t), player = unloaded(h);
+  observed(h); fire(h, momentLabel);
+  const first = delayedMetadata(h, player);
+  t.mock.timers.tick(14999); h.render();
+  assert.equal(alerts(h).length, 0);
+  t.mock.timers.tick(1); h.render();
+  assert.equal(alerts(h).length, 1);
+  fire(h, momentLabel);
+  assert.equal(alerts(h).length, 0);
+  const second = delayedMetadata(h, player);
+  first();
+  assert.deepEqual(player.jumps, []);
+  second();
+  t.mock.timers.tick(20000); h.render();
+  assert.deepEqual(player.jumps, [cases[0].questions[0].at]);
+  assert.equal(alerts(h).length, 0);
+  assert.equal(answered(h), 0);
+  assert.equal(player.plays, 0);
+});
+
+for (const cause of ['load', 'seek', 'metadata']) test('Failed moment during ' + cause + ' leaves transcript and question usable', t => {
+  const h = fixture(t), player = unloaded(h);
+  if (cause === 'load') player.load = () => { throw new Error('no source'); };
+  if (cause === 'seek') { player.duration = 60; Object.defineProperty(player, 'currentTime', { set() { throw new Error('unavailable'); } }); }
+  observed(h); fire(h, momentLabel);
+  if (cause === 'metadata') delayedMetadata(h, player)(NaN);
+  assert.equal(alerts(h).length, 1);
+  assert.ok(text(transcript(h)).includes(cases[0].transcript));
+  assert.equal(answered(h), 0);
+  answer(h, cases[0]);
+  assert.equal(answered(h), 1);
+  assert.equal(player.plays, 0);
+});
