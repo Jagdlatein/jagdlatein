@@ -23,6 +23,7 @@ export function useRevierJournal(territory, scope, disabled, isCurrent) {
   const activeScope = territory ? scope : null;
   const value = filter?.scope === activeScope && activeScope ? filter : initial;
   const [today, setToday] = useState(null);
+  const searchInput = useRef(null);
   const latest = useRef(null);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -54,7 +55,21 @@ export function useRevierJournal(territory, scope, disabled, isCurrent) {
   function change(next) {
     if (!current()) return;
     if (next.days) setToday(journalDay(Date.now()));
-    setFilter({ ...value, ...next, scope: activeScope });
+    // Search and tab changes can arrive in the same render. Keep both, but
+    // don't let a control from the previous tab filter the new list.
+    setFilter(previous => {
+      const base = previous?.scope === activeScope ? previous : initial;
+      const merged = { ...base, ...next, scope: activeScope };
+      if (merged.kind !== 'observation') merged.days = 0;
+      if (merged.kind !== 'facility') merged.type = '';
+      return merged;
+    });
+  }
+  function clearSearch() {
+    const input = searchInput.current;
+    if (!current() || !input?.isConnected || input.disabled || input.value !== value.query) return;
+    change({ query: '' });
+    input.focus({ preventScroll: true });
   }
 
   const total = territory.facilities.length + territory.observations.length;
@@ -62,7 +77,7 @@ export function useRevierJournal(territory, scope, disabled, isCurrent) {
   const filtered = value.query.trim() !== '' || value.kind !== 'all';
   const controls = total > 0 && <div className={styles.filters} data-journal-filters="">
     <Options label="Einträge filtern" choices={kinds} disabled={disabled} value={value.kind}
-      onSelect={kind => change({ kind, days: 0, type: '' })} />
+      onSelect={kind => { if (kind !== value.kind) change({ kind }); }} />
     {value.kind === 'observation' && <Options label="Zeitraum bis heute" choices={periods}
       disabled={disabled} value={value.days} onSelect={days => change({ days })} />}
     {value.kind === 'facility' && <select value={value.type} aria-label="Art der Einrichtung"
@@ -70,12 +85,16 @@ export function useRevierJournal(territory, scope, disabled, isCurrent) {
       <option value="">Alle Einrichtungen</option>
       {REVIER_FACILITY_TYPES.map(type => <option key={type.id} value={type.id}>{type.id === 'sonstiges' ? 'Sonstige' : type.label}</option>)}
     </select>}
-    <label className={styles.search}>
-      <AppIcon name="search" size={19} />
-      <input type="search" maxLength={100} autoComplete="off" spellCheck={false} value={value.query}
-        aria-label="Einträge durchsuchen" placeholder="Name, Wildart oder Notiz" disabled={disabled}
-        onChange={event => { if (current()) change({ query: event.target.value }); }} />
-    </label>
+    <div className={styles.search}>
+      <label>
+        <AppIcon name="search" size={19} />
+        <input ref={searchInput} type="search" maxLength={100} autoComplete="off" spellCheck={false} value={value.query}
+          aria-label="Einträge durchsuchen" placeholder="Name, Wildart oder Notiz" disabled={disabled}
+          onChange={event => { if (current()) change({ query: event.target.value }); }} />
+      </label>
+      {value.query !== '' && <button type="button" className={styles.clearSearch} aria-label="Suchtext löschen"
+        disabled={disabled} onClick={clearSearch}>×</button>}
+    </div>
     <div className={styles.status}>
       <span role="status">{rows.length === 0 ? 'Keine Treffer' : filtered && total > 1
         ? `${rows.length} von ${total} Einträgen` : total === 1 ? '1 Eintrag' : `${total} Einträge`}</span>

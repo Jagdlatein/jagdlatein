@@ -19,9 +19,28 @@
 }
 .options button[aria-pressed=true] { color: #fff; background: #194e40; }
 .filters select, .search { min-width: 0; width: 100%; display: flex; align-items: center; gap: 9px; padding: 0 12px; box-sizing: border-box; background: white; color: #244c3d; min-height: 48px; border: 1px solid #b6caba; border-radius: 11px; font: inherit; font-size: 16px; }
+.search label { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; }
 .search svg { flex: none; }
 .search input { margin: 0; border: none; min-width: 0; flex: 1; color: #173c33; background: transparent; font: inherit; padding: 10px 0; outline: none; }
 .search input::placeholder { color: #57695d; opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.clearSearch {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  margin-inline-end: -9px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  color: #194e40;
+  background: transparent;
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.clearSearch:is(:focus-visible, :active) { background: #e9eee6; }
 .status { display: flex; min-height: 44px; gap: 4px 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; color: #526758; font-size: 15px; }
 .status button { border: none; color: #194e40; cursor: pointer; font: inherit; font-weight: 700; background: none; padding: 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .filters button:disabled { opacity: .65; cursor: default; }
