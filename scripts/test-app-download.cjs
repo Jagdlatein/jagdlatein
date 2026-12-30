@@ -143,7 +143,7 @@ test('Shared URL and both store destinations are available without JavaScript', 
   assert.equal(doc.querySelector('form,script,iframe'), null);
   let xml = '';
   await load('pages/sitemap.xml.js').getServerSideProps({ res: { setHeader() {}, write: value => { xml += value; }, end() {} } });
-  assert.equal(xml.split('<loc>' + (process.env.NEXT_PUBLIC_SITE_URL || 'https://jagdlatein.de') + '/app</loc>').length, 2);
+  assert.equal(xml.split('<loc>' + url + '</loc>').length, 2);
 });
 
 test('Download, full learning access, country prices and renewal are distinguished before purchase', () => {

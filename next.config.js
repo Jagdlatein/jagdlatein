@@ -110,6 +110,12 @@ const nextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
       ],
     }, {
+      // Keep the self-contained store privacy document available at its original URL.
+      source: "/datenschutzerklaerung.html",
+      headers: [
+        { key: "Link", value: '<https://jagdlatein.de/datenschutz>; rel="canonical"' },
+      ],
+    }, {
       source: "/werbung/jagdlatein-15s-2026-11-01.mp4",
       has: [{ type: "query", key: "download", value: "1" }],
       headers: [

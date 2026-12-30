@@ -39,7 +39,8 @@ function harness() {
     fetch() { calls.network++; throw new Error('An isolated access test attempted a network request'); } });
   function load(relative) {
     const filename = path.join(root, relative);
-    if (filename.endsWith('.json')) return JSON.parse(fs.readFileSync(filename, 'utf8'));
+    // The application's plain-record checks compare prototypes in the module's own realm.
+    if (filename.endsWith('.json')) return vm.runInContext(`JSON.parse(${JSON.stringify(fs.readFileSync(filename, 'utf8'))})`, context);
     if (cache.has(filename)) return cache.get(filename).exports;
     const { code } = swc.transformSync(fs.readFileSync(filename, 'utf8'), { filename, disableNextSsg: true,
       jsc: { parser: { syntax: 'ecmascript', jsx: true }, target: 'es2022' }, module: { type: 'commonjs' } });

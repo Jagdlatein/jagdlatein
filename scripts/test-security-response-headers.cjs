@@ -17,7 +17,12 @@ test('Exactly four response safeguards apply globally without restricting script
   const global = entries.filter(entry => entry.source === '/:path*');
   assert.equal(global.length, 1);
   assert.deepEqual(toHeaders(global[0].headers), expected);
-  const downloads = entries.filter(entry => entry.source !== '/:path*');
+  const privacy = '/datenschutzerklaerung.html';
+  assert.deepEqual(entries.filter(entry => entry.source === privacy), [{
+    source: privacy,
+    headers: [{ key: 'Link', value: '<https://jagdlatein.de/datenschutz>; rel="canonical"' }],
+  }]);
+  const downloads = entries.filter(entry => entry.source !== '/:path*' && entry.source !== privacy);
   assert.deepEqual(downloads.map(entry => entry.source), ['/werbung/jagdlatein-15s-2026-11-01.mp4', '/werbung/jagdlatein-15s-2026-11-01.zip', '/werbung/jagdlatein-reel-30s-2026-11-01.mp4', '/werbung/jagdlatein-reel-30s-2026-11-01.zip', '/werbung/jagdlatein-story-2026-11-07-30s.mp4', '/werbung/jagdlatein-story-2026-11-07-15s.mp4', '/werbung/jagdlatein-story-2026-11-07.zip', '/werbung/jagdlatein-wildkunde-quiz-2026-11-12.mp4', '/werbung/jagdlatein-wildkunde-4antworten-2026-11-12.mp4', '/werbung/jagdlatein-dein-moment-2026-11-15.mp4', '/werbung/jagdlatein-dein-moment-2026-11-15.zip']);
   assert.ok(downloads.every(entry => entry.headers.length === 1 && entry.headers[0].key === 'Content-Disposition'));
   assert.doesNotMatch(expected['content-security-policy'], /(?:script-src|default-src|frame-src|child-src|media-src|connect-src|sandbox)/);
@@ -49,7 +54,7 @@ async function resolver() {
   const files = new Map([
     ['/', 'pageFile'], ['/kurse/testkurs', 'pageFile'], ['/api/fotohelfer/recognize', 'appFile'],
     ['/_next/static/chunks/test.js', 'nextStaticFolder'], ['/lernen/videos/test.mp4', 'publicFolder'],
-    ['/firebase-messaging-sw.js', 'publicFolder'], ['/404', 'pageFile'], ['/500', 'pageFile'],
+    ['/datenschutzerklaerung.html', 'publicFolder'], ['/firebase-messaging-sw.js', 'publicFolder'], ['/404', 'pageFile'], ['/500', 'pageFile'],
   ]);
   const fsChecker = {
     buildId: 'isolated-security-header-build',
@@ -76,6 +81,18 @@ test('The installed Next router resolves real global header rules for HTML, API,
     const headers = Object.fromEntries(Object.entries(result.resHeaders).map(([key, value]) => [key.toLowerCase(), value]));
     assert.deepEqual(headers, expected, pathname);
     assert.equal(result.parsedUrl.pathname, pathname.split('?')[0]);
+    assert.equal(result.statusCode, undefined);
+  }
+});
+
+test('Next adds exactly one canonical header only to the standalone privacy document and keeps all four safeguards', async () => {
+  const resolve = await resolver();
+  for (const path of ['/datenschutzerklaerung.html', '/datenschutzerklaerung.html?ref=app', '/datenschutzerklaerung.html.bak', '/datenschutz']) {
+    const result = await resolve(path);
+    const headers = Object.fromEntries(Object.entries(result.resHeaders).map(([key, value]) => [key.toLowerCase(), value]));
+    assert.deepEqual(headers, path.split('?')[0] === '/datenschutzerklaerung.html'
+      ? { ...expected, link: '<https://jagdlatein.de/datenschutz>; rel="canonical"' }
+      : expected, path);
     assert.equal(result.statusCode, undefined);
   }
 });

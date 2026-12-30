@@ -1,9 +1,9 @@
+import { siteBranding } from '../lib/brand-config';
+import { publicSearchPaths } from '../lib/public-search-pages';
+
 export default function SiteMap() {}
 export async function getServerSideProps({ res }) {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://jagdlatein.de';
-  const urls = [
-    '', 'app', 'preise', 'login', 'quiz', 'quiz/run', 'glossar', 'impressum', 'datenschutz'
-  ].map(p => `${base}/${p}`.replace(/\/+$/,'/'));
+  const urls = publicSearchPaths.map(path => siteBranding.site + path);
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
