@@ -10,7 +10,7 @@ const React = local('react');
 const load = createLoader();
 const {
   KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT,
-  AARGAU_2027, DIEPHOLZ, OSTERHOLZ, regionalIndex, regionalSource,
+  AARGAU_2027, DIEPHOLZ, OSTERHOLZ, NIENBURG, regionalIndex, regionalSource,
 } = load('lib/revier-regional-sources.js');
 const { getRevierBoundarySource } = load('lib/revier-boundary-sources.js');
 const wesel = getRevierBoundarySource('DE', 'NW');
@@ -138,7 +138,7 @@ test('NRW · one source selector, seven distinct choices, linked district or Wes
   }
   await h.render({ territory: territory() });
   assert.equal(source(h).value, wesel.id);
-  for (const invalid of ['unknown', AARGAU_2027, '', DIEPHOLZ, OSTERHOLZ]) {
+  for (const invalid of ['unknown', AARGAU_2027, '', DIEPHOLZ, OSTERHOLZ, NIENBURG]) {
     await h.act(() => propsOf(source(h)).onChange(rawChange(invalid)));
     assert.equal(source(h).value, wesel.id);
   }
@@ -167,15 +167,15 @@ test('Aargau keeps its direct switch between 2019 and 2027, without a source dro
   assert.equal(h.jobs.length + h.previews.length, 0);
 });
 
-test('Niedersachsen · one district picker for Ammerland, Diepholz and Osterholz, respecting saved sources', async t => {
+test('Niedersachsen · one district picker for Ammerland, Diepholz, Osterholz and Nienburg, respecting saved sources', async t => {
   const h = await picker(t);
   const selectNRW = propsOf(source(h)).onChange;
   await h.render({ territory: territory({ region: 'NI' }) });
   const expected = new Map([[ammerland.id, 'Landkreis Ammerland'], [DIEPHOLZ, 'Landkreis Diepholz'],
-    [OSTERHOLZ, 'Landkreis Osterholz']]);
+    [OSTERHOLZ, 'Landkreis Osterholz'], [NIENBURG, 'Landkreis Nienburg/Weser']]);
   assert.equal(h.container.querySelectorAll(sourceSelector).length, 1);
   assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
-  assert.equal(source(h).options.length, 3);
+  assert.equal(source(h).options.length, 4);
   assert.deepEqual(new Map([...source(h).options].map(o => [o.value, o.textContent])), expected);
   assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis/);
   assert.equal(source(h).value, ammerland.id);
@@ -185,7 +185,7 @@ test('Niedersachsen · one district picker for Ammerland, Diepholz and Osterholz
     propsOf(source(h)).onChange(rawChange(wesel.id));
   });
   assert.equal(source(h).value, ammerland.id);
-  for (const id of [DIEPHOLZ, OSTERHOLZ]) {
+  for (const id of [DIEPHOLZ, OSTERHOLZ, NIENBURG]) {
     await switchTo(h, id);
     assert.equal(source(h).value, id);
     assert.ok(h.button('Reviere laden'));
@@ -268,6 +268,7 @@ for (const [label, id, count, blocked] of [
     '1210', '1229', '1233', '1237', '1243', '1245', '1260', '1261',
     '1262', '1264', '1265', '1271', '1294', '1296', '1299',
   ]],
+  ['Nienburg/Weser', NIENBURG, 247, ['10', '11', '24', '64', '76', '99', '129', '167', '177']],
   ['Märkischer Kreis', MAERKISCHER_KREIS, 325, [
     '10035', '11000', '11005', '11013', '12007', '12014', '12046', '14030', '14031', '14034',
     '14039', '2013', '3008', '5017', '5018', '5033', '8008', '8014', '9023',

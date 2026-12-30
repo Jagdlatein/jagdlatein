@@ -62,6 +62,55 @@ async function map(t, google = false, source = id) {
   return { h, panel, type, hits, button, show, chosen, find, selector };
 }
 
+test('Nienburg previews only the requested type or number and retires previous shortcuts without saving', async t => {
+  const source = 'de-ni-nienburg-jagdbezirke-20261230';
+  const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
+  const layer = h.sdk.layers.at(-1);
+  const highlighted = () => [...layer.features.values()].filter(f => layer.style(f).strokeColor === '#ffd45d');
+  const options = () => [...panel.querySelectorAll('[data-revier-district-types] button')];
+  const count = () => find('[data-revier-hit-count]')?.textContent;
+  const all = readPages(source).flatMap(buffer => JSON.parse(buffer));
+  assert.equal(layer.features.size, 247);
+  assert.equal(count(), undefined);
+  await type('');
+  assert.equal(find('[aria-label="Revier suchen"]').placeholder, 'Laufende Nummer oder Art');
+  assert.match(panel.textContent, /laufende Nummer gilt für diesen Abruf/);
+  assert.deepEqual(options().map(b => b.getAttribute('aria-label')), [
+    'Gemeinschaftsjagd · 165 Umrisse auf Karte zeigen', 'Eigenjagd · 82 Umrisse auf Karte zeigen'
+  ]);
+  const stale = propsOf(options()[0]).onClick;
+  await type('1');
+  for (const [i, name, n] of [[1, 'Eigenjagd', 82], [0, 'Gemeinschaftsjagd', 165]]) {
+    await type('');
+    await h.act(stale);
+    assert.ok(panel.open);
+    await h.act(() => options()[i].click());
+    assert.equal(panel.open, false);
+    assert.equal(find('[aria-label="Revier suchen"]').value, name);
+    assert.equal(count(), n + ' Treffer');
+    const matching = all.filter(row => row.geometry && row.name.includes(i ? 'Eigenjagdbezirk' : 'Gemeinschaftlicher Jagdbezirk'));
+    assert.deepEqual(highlighted().map(f => f.data.geometry), matching.map(row => row.geometry));
+    await h.click('Region anzeigen');
+    assert.equal(count(), undefined);
+    assert.equal(highlighted().length, 0);
+    assert.equal(layer.features.size, 247);
+  }
+  await type('10');
+  assert.equal(options().length, 0);
+  assert.equal(button(), null);
+  assert.ok(panel.querySelector('li button').disabled);
+  await type('12');
+  assert.match(panel.textContent, /Keine passende Nummer oder Bezirksart gefunden/);
+  assert.equal(panel.querySelector('li'), null);
+  assert.equal(button(), null);
+  await type('Eigenjagd 1');
+  assert.equal(button(), null);
+  await show('Nr. 1');
+  assert.equal(count(), '1 Treffer');
+  assert.deepEqual(highlighted().map(f => f.data.geometry), [all[0].geometry]);
+  assert.equal(chosen.length + h.location.length + h.requests.length, 0);
+});
+
 test('Burgenland opens a district or town in place, keeps aliases off the map and never turns a reference into a territory', async t => {
   const source = 'at-b-jagdgebiete-2021';
   const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
@@ -241,6 +290,7 @@ test('Google adapter highlights just the matching polygons, switches views and c
   const selected = () => [...layer.features.values()].filter(item => layer.style(item).strokeColor === '#ffd45d');
   await show('Florstadt');
   assert.equal(selected().length, florstadt.length);
+  assert.equal(h.container.querySelector('[data-revier-hit-count]').textContent, florstadt.length + ' Treffer');
   assert.ok(camera.getZoom() > overview);
   await show('04 17');
   assert.equal(selected().length, 1);

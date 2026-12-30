@@ -19,6 +19,7 @@ const sources = [
   { id: 'de-nw-kleve-jagdbezirke-20260212', country: 'DE', region: 'NW', label: 'Kreis Kleve', count: 295, selectable: 293, references: 1, protected: 0 },
   { id: 'de-nw-viersen-jagdbezirke-20260728', country: 'DE', region: 'NW', label: 'Kreis Viersen', count: 138, selectable: 133, references: 5, protected: 0 },
   { id: 'de-ni-osterholz-jagdbezirke-20250716', country: 'DE', region: 'NI', label: 'Landkreis Osterholz', count: 129, selectable: 114, references: 8, missingReferences: 2, protected: 0 },
+  { id: 'de-ni-nienburg-jagdbezirke-20261230', country: 'DE', region: 'NI', label: 'Landkreis Nienburg/Weser', count: 256, selectable: 247, references: 0, protected: 0 },
   { id: 'de-nw-maerkischer-kreis-jagdbezirke-20261115', country: 'DE', region: 'NW', label: 'Märkischer Kreis', count: 344, selectable: 325, references: 0, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
@@ -173,6 +174,13 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
       assert.match(footer.textContent, /Land NRW – Märkischer Kreis \(2026\) · bearbeitet, dl-de\/by-2-0/);
       assert.ok(footer.querySelector('a[href$="Jagdbezirke_MK_EPSG25832_SHAPE.zip"]'));
     }
+  }
+  if (source.label === 'Landkreis Nienburg/Weser') {
+    const credit = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+    assert.ok(credit.textContent.includes('Untere Jagdbehörde Landkreis Nienburg/Weser, GIS-Büro'));
+    assert.match(h.container.querySelector('[aria-label="Grenzstand auf der Karte"]').textContent, /Nienburg · Grenzstand unbekannt/);
+    assert.equal(credit.querySelector('a[href="https://www.govdata.de/dl-de/zero-2-0"]').textContent, 'DL-DE Zero 2.0');
+    assert.ok(credit.querySelector('a[href="https://geoportal.lk-ni.de/server/rest/services/opengov/Jagd/MapServer/0"]'));
   }
   if (source.label === 'Kreis Steinfurt') {
     const credit = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');

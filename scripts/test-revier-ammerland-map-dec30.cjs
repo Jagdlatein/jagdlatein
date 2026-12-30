@@ -210,7 +210,10 @@ test('The separate import selector groups the single existing Ammerland source w
     return Response.json({ ...base, entry, boundarySource: { sourceId:id, featureId:key, fetchedAt:stamp, datasetDate:source.datasetDate, changed:false } });
   };
   const sources = h.container.querySelector('select[aria-label="Grenzdatensatz wählen"]');
-  assert.equal(sources.options.length, 3);
+  assert.equal(sources.options.length, 4);
+  assert.deepEqual([...sources.options].map(option => option.textContent).sort(), [
+    'Landkreis Ammerland', 'Landkreis Diepholz', 'Landkreis Nienburg/Weser', 'Landkreis Osterholz',
+  ]);
   assert.equal(sources.value, id);
   await h.click('Verfügbare Reviere abrufen');
   const district = h.container.querySelector('select:not([aria-label="Grenzdatensatz wählen"])');

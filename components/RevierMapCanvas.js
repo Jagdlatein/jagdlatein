@@ -23,7 +23,7 @@ import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
 import { AMMERLAND_BOUNDARY_SOURCE_ID } from '../lib/revier-ammerland';
-import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, STEINFURT, isRegionalReference } from '../lib/revier-regional-sources';
+import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, STEINFURT, NIENBURG, isRegionalReference } from '../lib/revier-regional-sources';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
@@ -850,7 +850,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const historicalDistricts = officialDatasets.find(data => data.source.id === MOENCHENGLADBACH_ARCHIVE)?.completeness.referenceAreas || 0;
   const zugDistricts = officialDatasets.find(data => data.source.id === ZUG)?.completeness.referenceAreas || 0;
   const hasNeighbour = officialDatasets.some(data => [KLEVE, VIERSEN].includes(data.source.id));
-  const hasOnlyDistricts = (selectionPreview && territory.id === `:region:${STEINFURT}`) || officialDatasets.some(data => [STEINFURT, KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, AMMERLAND_BOUNDARY_SOURCE_ID].includes(data.source.id));
+  const hasOnlyDistricts = (selectionPreview && (territory.id === `:region:${STEINFURT}` || territory.id === `:region:${NIENBURG}`)) || officialDatasets.some(data => [NIENBURG, STEINFURT, KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, AMMERLAND_BOUNDARY_SOURCE_ID].includes(data.source.id));
   const forestCount = officialDatasets.find(data => data.source.id === OSTERHOLZ)?.completeness.referenceAreas || 0;
   const hasApetlon = officialDatasets.some(data => data.source.id === BURGENLAND);
   const hasChemnitz = officialDatasets.some(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID);
@@ -1853,7 +1853,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {(requiredCredits.length > 0 || (weatherEntry && !dock)) && <span className={styles.boundaryCredits} aria-label="Pflichtangaben der sichtbaren Kartenebenen">
           {requiredCredits.map(credit => {
             if (hasDistrictCredit(credit.sourceId)) return <span key={credit.sourceId}><RevierDistrictCredit sourceId={credit.sourceId} />{' '}</span>;
-            const license = credit.license === 'CC BY 4.0' ? 'CC BY 4.0'
+            const license = credit.sourceId === NIENBURG ? 'DL-DE Zero 2.0' : credit.license === 'CC BY 4.0' ? 'CC BY 4.0'
               : credit.license === 'Datenlizenz Deutschland – Namensnennung – Version 2.0' ? 'dl-de/by-2-0' : null;
             // Link an existing licence suffix in place, preserving the prescribed credit.
             const hasSuffix = license && credit.text.endsWith(`, ${license}`);
@@ -1864,6 +1864,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           })}
           {weatherEntry && !dock && <><a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">Wetter: MET Norway</a>{' '}</>}
         </span>}
+        {resultKeys && !panelOpen && <strong className={styles.hitCount} aria-hidden="true" data-revier-hit-count="">{resultKeys.size} Treffer</strong>}
         <span className={styles.compactCoverage} role="note" aria-label="Grenzstand auf der Karte">
           {requiredCredits.some(credit => credit.sourceId === 'ch-sg-jagdreviere-20240819') && <span>{dock ? 'SG · Archiv 19.08.2024 · unbestätigt. ' : 'SG · Archiv 2024-08-19 · heute nicht bestätigt. '}</span>}
           {requiredCredits.some(credit => credit.sourceId === KAERNTEN_SOURCE.id) && <span>K · STAND 2026 / RECHTSSTAN 2021 · heutige Grenzen nicht bestätigt. </span>}
@@ -1878,6 +1879,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {requiredCredits.some(credit => credit.sourceId === HOCHSAUERLAND) && <span>HSK · Stand 01.11.2026. </span>}
           {territory.boundary && territory.boundarySource?.sourceId === ODENWALDKREIS && territory.boundarySource.featureId === '140' &&
             <span>Nr. 140 · Quellstand 16.02.2014. </span>}
+          {requiredCredits.some(credit => credit.sourceId === NIENBURG) && <span>Nienburg · Grenzstand unbekannt. </span>}
           {requiredCredits.some(credit => credit.sourceId === STEINFURT) && <span>Grenzstand unbekannt · keine Rechtsbestätigung. </span>}
           {requiredCredits.some(credit => credit.sourceId === WETTERAUKREIS) &&
             <span>{territory.boundary && territory.boundarySource?.sourceId === WETTERAUKREIS && territory.boundarySource.featureId === '10_09'
