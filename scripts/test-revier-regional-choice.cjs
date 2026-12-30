@@ -13,6 +13,7 @@ const sources = [
   { id: 'at-b-jagdgebiete-2021', country: 'AT', region: 'B', label: 'Burgenland', count: 484, selectable: 424, references: 1, protected: 0 },
   { id: 'de-ni-diepholz-jagdreviere-20250423', country: 'DE', region: 'NI', label: 'Niedersachsen', count: 318, selectable: 312, references: 0, protected: 0 },
   { id: 'ch-ag-jagdreviere-20270101', country: 'CH', region: 'AG', label: 'Aargau', count: 176, selectable: 174, references: 0, protected: 2 },
+  { id: 'de-nw-hochsauerlandkreis-jagdreviere-20261101', country: 'DE', region: 'NW', label: 'Hochsauerlandkreis', count: 575, selectable: 568, references: 0, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
 const outlines = h => [...h.container.querySelectorAll('svg path[role="button"]')];
@@ -141,6 +142,16 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   const h = await chooser(t);
   await chooseRegion(h, source);
   const rows = await loadPages(h, source);
+  if (source.region === 'NW') {
+    const select = region(h);
+    assert.match(select.selectedOptions[0].textContent, /Hochsauerlandkreis/);
+    assert.ok([...select.options].some(option => option.value === 'de-nw-wesel-jagdbezirke-20261124' && option.textContent.includes('Wesel')));
+    const credits = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+    assert.ok(credits?.textContent.includes('Land NRW - Hochsauerlandkreis (2026)'));
+    assert.ok(credits.textContent.includes('Abruf 30.12.2026'));
+    assert.ok(credits.querySelector('a[href="https://registry.gdi-de.org/id/de.nw/HSK_Jagdreviere"]'));
+    assert.ok(credits.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]'));
+  }
   const dismiss = h.container.querySelector('button[aria-label="Nur Grenzen anzeigen"]');
   if (dismiss) await click(h, dismiss);
   const targets = rows.filter(row => row.geometry && row.kind === 'territory' && row.name.length <= 80);

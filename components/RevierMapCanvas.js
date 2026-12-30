@@ -21,7 +21,7 @@ import { getRevierWindDisplay, formatRevierWeatherNumber, revierWeatherTime } fr
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
-import { AARGAU_2027, BURGENLAND, DIEPHOLZ } from '../lib/revier-regional-sources';
+import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND } from '../lib/revier-regional-sources';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { getKaerntenCameraEnvelope } from '../lib/revier-kaernten-camera';
@@ -1643,6 +1643,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {requiredCredits.some(credit => credit.sourceId === AARGAU_2027) && <span>AG · ab 1. Januar 2027. </span>}
           {requiredCredits.some(credit => credit.sourceId === BURGENLAND) && <span>Burgenland · Stand 2021. </span>}
           {requiredCredits.some(credit => credit.sourceId === DIEPHOLZ) && <span>Diepholz · Teilabdeckung. </span>}
+          {requiredCredits.some(credit => credit.sourceId === HOCHSAUERLAND) && <span>HSK · Stand 01.11.2026. </span>}
           {(territory.boundary || drawnLines.length > 0) && <span>Ohne Rechtswirkung. </span>}
           {visible.official && official.phase === 'ready' && officialCounts.unsupported > 0 && <span role="status" aria-label="Grenzabdeckung">{officialCounts.unsupported} {officialCounts.unsupported === 1 ? 'Grenzobjekt' : 'Grenzobjekte'} nicht darstellbar · Teilabdeckung</span>}
         </span>
