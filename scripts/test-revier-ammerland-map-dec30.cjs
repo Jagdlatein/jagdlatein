@@ -133,7 +133,9 @@ test('Six single taps frame the six sets of ready SVG outlines and keep the list
     assert.deepEqual(hits, rows.filter(row => row.town === town && row.entry.status === 'ready').map(row => row.entry.name).sort());
     await open();
     assert.equal(panel.querySelectorAll('li').length, counts[i]);
-    assert.equal(panel.querySelectorAll('li button:enabled').length, ready[i]);
+    assert.equal(panel.querySelectorAll('li button[aria-label^="Revier "]:enabled').length, ready[i]);
+    assert.equal(panel.querySelectorAll('li button[data-revier-preview-one]:enabled').length, ready[i]);
+    assert.equal(panel.querySelectorAll('li button:enabled').length, 2 * ready[i]);
     assert.equal(options().length, 0);
     await h.act(action);
     assert.ok(panel.open);

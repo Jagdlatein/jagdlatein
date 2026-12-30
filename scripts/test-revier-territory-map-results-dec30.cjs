@@ -89,6 +89,23 @@ test('Map preview frames all matching Florstadt districts and retains neighbours
   assert.deepEqual(chosen[0].entry.boundary, district.geometry);
 });
 
+test('Individual preview isolates one Wetterau outline and does not offer the withheld geometry', async t => {
+  const { h, hits, panel, type, chosen } = await map(t);
+  const preview = () => panel.querySelectorAll('[data-revier-preview-one]');
+  await type('Florstadt');
+  assert.equal(preview().length, florstadt.length);
+  const button = preview()[1], title = button.parentElement.querySelector('strong').textContent;
+  const held = propsOf(button).onClick;
+  await h.act(() => button.click());
+  assert.deepEqual(hits().map(node => node.querySelector('title').textContent), [title]);
+  await type('10_08');
+  assert.equal(preview().length, 0);
+  await h.act(held);
+  assert.ok(panel.open);
+  assert.equal(chosen.length, 0);
+  assert.equal(h.location.length + h.requests.length, 0);
+});
+
 test('Map preview handles empty, unavailable and obsolete results without switching or leaving the list', async t => {
   const { h, panel, type, button, hits, chosen, show } = await map(t);
   await show('0417');

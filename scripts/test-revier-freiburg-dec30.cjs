@@ -162,8 +162,13 @@ for (const [mode, google, main] of [['SVG', false, false], ['Google', true, fals
     assert.doesNotMatch(panel(h).textContent, /Dieses Revier öffnen|Zur Importvorschau übernehmen/);
     await h.click('Wildsektor schliessen');
     assert.equal(panel(h), null);
+    const picker = await openLegend(h);
+    const legend = h.container.querySelector('[data-revier-boundary-legend]');
+    assert.match(legend.textContent, /Nur zur Orientierung · Blaugrau: Wildsektoren · keine Pachtreviere/);
+    assert.doesNotMatch(legend.textContent, /Türkis:|Rot:|Goldgelb:/);
+    if (main) assert.match(legend.textContent, /Gelb: ausgewähltes Revier · Weiss: weitere eigene/);
+    else assert.doesNotMatch(legend.textContent, /Gelb:|Weiss:/);
     if (!google) {
-      const picker = await openLegend(h);
       const options = [...picker.options].filter(option => option.value);
       assert.equal(options.length, 100);
       assert.ok(options.every(option => /^Wildsektor \d{4}$/.test(option.textContent)));

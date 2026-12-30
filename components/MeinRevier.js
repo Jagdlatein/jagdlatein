@@ -472,11 +472,11 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (!checked?.available || !selected || selected.kind !== 'territory' || selected.status !== 'ready' || !selected.boundary || !selected.boundarySource) throw new Error('Diese Reviergrenze konnte nicht vollständig geprüft werden. Bitte erneut abrufen.');
     const matches = settingsRef.current.territories.filter(item => item.country === country && item.region === region &&
       item.boundarySource?.sourceId === selected.boundarySource.sourceId && item.boundarySource?.featureId === selected.id);
-    if (matches.length > 1) throw new Error('Du hast mehrere eigene Kopien dieses Reviers. Wähle die gewünschte Kopie oben bei «Revier».');
+    if (matches.length > 1) throw new Error('Du hast mehrere eigene Kopien dieses Reviers. Schliesse die Auswahl und wähle die Kopie bei «Revier».');
     let target = matches[0]?.id, created = false;
     if (target === territory?.id && selection.view === 'karte') return true;
     if (!target) {
-      if (settingsRef.current.territories.length >= 10) throw new Error('Es sind bereits zehn eigene Reviere vorhanden. Wähle eines davon oben bei «Revier» oder verwalte deine Reviere in den Einstellungen.');
+      if (settingsRef.current.territories.length >= 10) throw new Error('Es sind bereits zehn eigene Reviere vorhanden. Schliesse die Auswahl und tippe oben auf «Revier» oder verwalte deine Reviere in den Einstellungen.');
       const label = name === undefined ? selected.name : name;
       if (typeof label !== 'string' || !label.trim() || label.trim().length > 80 || /[\u0000-\u001f\u007f]/.test(label)) throw new Error('Bitte gib für deine Revierkopie einen Namen mit höchstens 80 Zeichen ein.');
       target = id();

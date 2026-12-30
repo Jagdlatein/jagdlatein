@@ -207,6 +207,11 @@ for (const google of [false, true]) test((google ? 'Google' : 'SVG') + ' inspect
     assert.equal(h.chosen.length, 0);
     await h.click('Reviergrenze schliessen');
   }
+  const picker = await require('./helpers/revier-legend.cjs').openLegend(h);
+  assert.equal([...picker.options].filter(option => option.value).length, 6);
+  const legend = h.container.querySelector('[data-revier-boundary-legend]');
+  assert.match(legend.textContent, /^Nur zur Orientierung · Blaugrau: Jagdbezirke · keine Pachtreviere/);
+  assert.doesNotMatch(legend.textContent, /Gelb:|Goldgelb:|Weiss:|Türkis:|Rot:/);
   assert.equal(h.jobs.length, 1);
   assert.equal(h.requests.length, 0);
   assert.equal(h.location.length, 0);

@@ -84,3 +84,11 @@
 .towns button small{font-size:13px;font-variant-numeric:tabular-nums;color:#406758}
 .towns button:enabled:active{background:#d5e8dc}
 .towns button:disabled{opacity:.65;cursor:default}
+.list .previewRow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+.list .previewOne{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+  padding:8px 3px;background:#fffefa;border-color:#84a692;color:#194e40;font-weight:700;font-size:13px
+}
+.list .previewOne:enabled:active{background:#d5e8dc}
+.list .previewOne:focus-visible{outline:3px solid #97640a;outline-offset:1px}
+@media(max-width:330px){.list .previewRow{grid-template-columns:minmax(0,1fr) 54px}.list .previewRow>button:first-child{padding:9px}}

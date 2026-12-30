@@ -8,6 +8,7 @@ import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../
 import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ODENWALDKREIS, WETTERAUKREIS } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
+import { SG_ARCHIVE } from '../lib/revier-stgallen-municipalities';
 import { AMMERLAND_BOUNDARY_SOURCE_ID, AMMERLAND_TOWNS } from '../lib/revier-ammerland';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
@@ -92,6 +93,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const dataset = catalogue.data?.source?.id === source?.id ? catalogue.data : null;
   const rows = useMemo(() => territorySearchRows(dataset, territories), [dataset, territories]);
   const matches = useMemo(() => matchRevierTerritories(rows, query), [rows, query]);
+  const sgArchive = source?.id === SG_ARCHIVE;
   const ammerland = source?.id === AMMERLAND_BOUNDARY_SOURCE_ID;
   const townChoices = useMemo(() => !ammerland || !searchOpen || query.trim() ? [] : AMMERLAND_TOWNS.map(town => ({
     town, entries: rows.filter(row => row.town === town && row.entry.status === 'ready').map(row => row.entry),
@@ -181,12 +183,19 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     retireSearchActions();
     updateUI(previous => ({ ...previous, searchOpen: !searchOpen }));
   }
-  function showMatches(townChoice = null) {
+  function searchKey(event) {
+    if (event.key !== 'Enter' || event.repeat || event.isComposing || event.nativeEvent?.isComposing ||
+        event.keyCode === 229 || event.currentTarget !== searchInput.current || !mapEntries.length) return;
+    event.preventDefault();
+    showMatches();
+  }
+  function showMatches(townChoice = null, single = null) {
     if (!currentDataset(dataset) || operation.current || longRef.current?.owner === scope ||
         !searchOpen || !searchPanel.current?.open || queryOwner.current !== currentQueryOwner ||
         latest.current.territories !== territories || queryValue.current !== query) return;
     if (townChoice && !townChoices.includes(townChoice)) return;
-    const targets = townChoice ? townChoice.entries : mapEntries;
+    if (single && (single.status !== 'ready' || !entries.some(row => row.entry === single))) return;
+    const targets = single ? [single] : townChoice ? townChoice.entries : mapEntries;
     if (!targets.length) return;
     // This is a camera request only. Neither private aliases nor the typed
     // query belong in a URL, a Google geocoding request or a saved copy.
@@ -273,10 +282,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {source && !referenceOnly && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title="" onClick={pressSearch}><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
-        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder={ammerland ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
+        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={ammerland || sgArchive ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
         {query && <button type="button" aria-label="Suche leeren" disabled={locked} onClick={clearSearch}>×</button>}
       </div>
-      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{source.id === WETTERAUKREIS && ' ' + source.notice}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
+      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{source.id === WETTERAUKREIS && ' ' + source.notice}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
       {dataset && <div className={styles.resultTools}>
         <p className={styles.matches} role="status">{!entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : 'Kein Revier mit diesem Namen gefunden.' :
           entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
@@ -293,28 +302,36 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
         </button>)}
       </div>}
       {createButton}
-      {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(({ entry, copies, duplicate, town }) => {
+      {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(({ entry, copies, duplicate, town, municipalities }) => {
         const unavailable = entry.status !== 'ready' || copies.length > 1 || !copies.length && territories.length >= 10;
         // Original numbers may contain a space. Keep one ARIA idref per row.
         const descriptionId = 'revier-result-' + encodeURIComponent(entry.id);
-        return <li key={entry.id}>
+        const canPreview = searchOpen && entry.status === 'ready';
+        return <li key={entry.id} className={canPreview ? styles.previewRow : undefined}>
           <button type="button" disabled={locked || unavailable} aria-label={`Revier ${entry.name} öffnen`} aria-describedby={descriptionId} onClick={() => choose(dataset, entry)}>
             <strong>{entry.name}</strong>
             <span id={descriptionId}>
+              {municipalities && <span className={styles.identifier}>Nr. {entry.id} · {municipalities.join(', ')}</span>}
               {town && <span className={styles.identifier}>{town} · Objekt {entry.id}</span>}
               {town && entry.id === '105' && <small>NSG im Namen · örtliche Schutzregeln prüfen</small>}
               {source.id === WETTERAUKREIS && entry.id === '10_08' && <small>Flächenangabe widersprüchlich</small>}
               {source.id === WETTERAUKREIS && entry.id === '10_09' && <small>Einzelstand 22.06.2026</small>}
               {source.id === ODENWALDKREIS && entry.id === '140' && <small>Einzelstand 16.02.2014</small>}
               {entry.districtNumber && <span className={styles.identifier}>Bezirk Nr. {entry.districtNumber}</span>}
-              {!town && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
-              <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? 'Mehrere eigene Kopien · bitte oben wählen' : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Auf der Karte öffnen'}</small>
+              {!town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
+              <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? 'Mehrere eigene Kopien · Auswahl schliessen und bei «Revier» wählen' : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Als Revier öffnen'}</small>
             </span>
           </button>
+          {canPreview && <button type="button" disabled={locked} className={styles.previewOne}
+            aria-label={`Nur ${entry.name} auf der Karte ansehen${municipalities ? ` · Nr. ${entry.id} · ${municipalities.join(', ')}` : duplicate ? ` · Kennung ${entry.id}` : ''}`}
+            data-revier-preview-one="" onClick={() => showMatches(null, entry)}>
+            <AppIcon name="foldedMap" size={20} />Karte
+          </button>}
         </li>;
       })}</ul>}
-      <p className={styles.note}>Deine bisherigen Reviere stehen oben in der Auswahl. Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert. Schutzgebiete werden nicht als Revier angeboten.</p>
+      <p className={styles.note}>«Karte» zeigt nur den Umriss. Für deine bisherigen Reviere schliesse die Auswahl und tippe oben auf «Revier». Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert. Schutzgebiete werden nicht als Revier angeboten.</p>
       <details className={styles.sources}><summary>Quellen und Grenzen</summary><p>{source.description}</p>
+        {sgArchive && <p>Gemeinden aus dem Feld GEMEINDE nach Reviernummer gruppiert. Mehrere Gemeinden bleiben einzeln suchbar. © Kanton St.Gallen · ANJF / AREG</p>}
         {hasDistrictCredit(source.id) && <p><RevierDistrictCredit sourceId={source.id} /></p>}
         {source.portalUrl && <a href={source.portalUrl} target="_blank" rel="noopener noreferrer">{source.title}</a>}
         <a href={source.url} target="_blank" rel="noopener noreferrer">{source.portalUrl ? 'Datensatz im Geodatenregister' : source.title}</a>

@@ -47,7 +47,8 @@ async function ready(t, svg = false) {
 async function openLegend(h) {
   const info = h.container.querySelector('footer .creditLine>details'); assert.ok(info);
   await h.act(() => { info.open = true; propsOf(info).onToggle({ target: info, currentTarget: info }); });
-  return [...info.querySelectorAll('.infoBody>span')].find(node => node.textContent.startsWith('Gelb:'));
+  assert.ok(info.open);
+  return info.querySelector('.infoBody>span[data-revier-boundary-legend]');
 }
 
 for (const svg of [false, true]) test(`${svg ? 'SVG' : 'Google'} shows all16 original Bern Wildräume as neutral non-adoptable references with one unsupported original retained`, async t => {
@@ -85,6 +86,8 @@ for (const svg of [false, true]) test(`${svg ? 'SVG' : 'Google'} shows all16 ori
   assert.ok(labels.includes('Wildräume · keine Pachtreviere'));
   assert.ok(labels.every(text => !/Banngebiete|Schongebiete|gesonderte Schutzflächen/.test(text)));
   await h.click('Kartenwerkzeuge schliessen'); const legend = await openLegend(h); assert.ok(legend);
+  assert.match(legend.textContent, /^Nur zur Orientierung · Blaugrau:/);
+  assert.doesNotMatch(legend.textContent, /Gelb:|Goldgelb:|Weiss:|Türkis:/);
   assert.match(legend.textContent, /Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung/);
   assert.doesNotMatch(legend.textContent, /Rot:|Bann- und Schongebiete/);
   assert.match(h.container.querySelector('[aria-label="Grenzabdeckung"]').textContent, /1 Grenzobjekt nicht darstellbar/);
