@@ -69,3 +69,18 @@
 }
 .resultTools .showMatches:disabled{opacity:.65;cursor:default}
 .sources{overflow-wrap:anywhere}
+.towns {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+  gap:6px;margin:4px 0 12px;
+}
+.towns strong{display:flex;gap:6px;align-items:center;grid-column:1/-1;font-size:14px}
+.towns button {
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  min-height:44px;min-width:0;padding:7px 9px;background:#eef6f0;color:#164839;
+  border:1px solid #c4d9cc;border-radius:10px;font:inherit;font-weight:700;
+  line-height:1.25;font-size:14px;text-align:left;cursor:pointer;
+}
+.towns button span{overflow-wrap:anywhere}
+.towns button small{font-size:13px;font-variant-numeric:tabular-nums;color:#406758}
+.towns button:enabled:active{background:#d5e8dc}
+.towns button:disabled{opacity:.65;cursor:default}

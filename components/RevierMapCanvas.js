@@ -22,6 +22,7 @@ import { getRevierWindDisplay, formatRevierWeatherNumber, revierWeatherTime, rev
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
+import { AMMERLAND_BOUNDARY_SOURCE_ID } from '../lib/revier-ammerland';
 import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, isRegionalReference } from '../lib/revier-regional-sources';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
@@ -844,7 +845,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const frSectors = officialDatasets.find(data => data.source.id === FREIBURG)?.completeness;
   const zugDistricts = officialDatasets.find(data => data.source.id === ZUG)?.completeness.referenceAreas || 0;
   const hasNeighbour = officialDatasets.some(data => [KLEVE, VIERSEN].includes(data.source.id));
-  const hasOnlyDistricts = officialDatasets.some(data => [KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS].includes(data.source.id));
+  const hasOnlyDistricts = officialDatasets.some(data => [KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, AMMERLAND_BOUNDARY_SOURCE_ID].includes(data.source.id));
   const forestCount = officialDatasets.find(data => data.source.id === OSTERHOLZ)?.completeness.referenceAreas || 0;
   const hasApetlon = officialDatasets.some(data => data.source.id === BURGENLAND);
   const hasChemnitz = officialDatasets.some(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID);
