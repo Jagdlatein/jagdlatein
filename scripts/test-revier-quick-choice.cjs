@@ -166,6 +166,69 @@ test('The direct chooser is a genuine browser-history step and Back restores the
   await new Promise(resolve => { h.dom.window.addEventListener('popstate', resolve, { once: true }); h.dom.window.history.back(); }); assert.equal(h.dom.window.location.pathname + h.dom.window.location.search, original); await h.route(Object.fromEntries(new URLSearchParams(h.dom.window.location.search))); assert.ok(h.container.querySelector('[data-revier-map]')); assert.equal(topSelector(h).value, 'wald'); assert.equal(puts(h).length, 0);
 });
 
+const regionPicker = h => h.container.querySelector('select[aria-label="Region wählen"]');
+const selectOwn = (h, value) => h.act(() => {
+  const select = regionPicker(h);
+  select.value = 'own:' + value;
+  select.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }));
+});
+
+test('Own choices share one region picker, distinguish duplicates and reject stale options while loading or disabled', async t => {
+  const a = own(), b = own({ id: 'zweites' }), c = own({ id: 'drittes', region: 'SG' });
+  const picked = [];
+  const h = await fixture(t, { territories: [a,b,c], onSelectOwn(item) { picked.push(item); return true; } });
+  const picker = regionPicker(h), group = picker.querySelector('optgroup');
+  assert.equal(group.label, 'Meine Reviere');
+  assert.equal(h.container.querySelectorAll('header select').length, 1);
+  assert.deepEqual([...group.children].map(option => option.textContent), [
+    'Saved synthetic forest · CH–ZH · 1', 'Saved synthetic forest · CH–ZH · 2', 'Saved synthetic forest · CH–SG',
+  ]);
+  const before = h.requests.length;
+  const change = nativeProps(picker).onChange;
+  const retained = () => change({ target: { value: 'own:zweites' } });
+  await h.act(() => change({ target: { value: 'own:unknown' } }));
+  await h.render({ disabled: true });
+  await h.act(retained);
+  await h.render({ disabled: false, territories: [c, b] });
+  await h.act(retained);
+  assert.deepEqual(picked, []);
+  await selectOwn(h, b.id);
+  assert.equal(picked[0], b);
+  assert.equal(h.chosen.length + h.created.length + h.cancelled.length, 0);
+  assert.ok(h.requests.slice(before).every(request => !/own:|zweites|Saved/.test(request.url)));
+  const after = nativeProps(regionPicker(h)).onChange;
+  await h.unmount();
+  await h.act(() => after({ target: { value: 'own:drittes' } }));
+  assert.equal(picked.length, 1);
+});
+
+test('Choosing an existing territory in preview can retry after refusal, waits for URL commit and never saves a copy', async t => {
+  const h = await quickMain(t);
+  const change = () => nativeProps(regionPicker(h)).onChange({ target: { value: 'own:zweites' } });
+  await h.act(() => { change(); change(); });
+  assert.equal(h.navigations.length, 2);
+  assert.equal(topSelector(h).value, 'wald');
+  await h.act(() => h.navigations[1].resolve(false));
+  assert.equal(regionPicker(h).disabled, false);
+  assert.match(h.container.textContent, /konnte nicht geöffnet/);
+  await selectOwn(h, 'zweites');
+  const job = h.navigations.at(-1);
+  assert.equal(job.href.query.revier, 'zweites');
+  assert.equal(job.href.query.q, 'retain');
+  assert.equal(job.href.query.filter, 'kept');
+  assert.equal(job.href.query.ansicht, undefined);
+  await h.act(() => job.resolve(true));
+  assert.equal(topSelector(h).value, 'wald');
+  assert.equal(regionPicker(h).disabled, true);
+  await h.act(change);
+  assert.equal(h.navigations.length, 3);
+  await h.route(job.href.query);
+  assert.equal(regionPicker(h), null);
+  assert.equal(topSelector(h).value, 'zweites');
+  assert.equal(topSelector(h).querySelectorAll('option[value="zweites"]').length, 1);
+  assert.equal(puts(h).length, 0);
+});
+
 test('An empty account can use the direct-choice page without a second setup form and only commits its first selected map after push', async t => {
   const h = await mainFixture(t, { query: { ansicht: 'auswahl' } }), value = { version: 1, territories: [], activeId: null, channels: { email: false, push: false } }; await h.ready(value); assert.ok(heading(h.container)); assert.equal(h.container.textContent.includes('Revier zum Entwurf hinzufügen'), false); assert.equal(h.container.querySelectorAll('form').length, 0); const region = h.container.querySelector('select[aria-label="Region wählen"]'); assert.ok(region); await h.act(() => nativeProps(region).onChange({ target: { value: sources.getRevierBoundarySource('CH','ZH').id } })); const request = h.calls.filter(row => row.url.startsWith('/api/revier/boundaries?')).at(-1); assert.ok(request); await h.respond(request, catalogue()); await h.act(() => nativeProps(exactButton(h.container, openLabel('Synthetisches Waldrevier'))).onClick()); assert.equal(h.navigations.length, 1); assert.equal(puts(h).length, 0); const navigation = h.navigations[0], id = navigation.href.query.revier; assert.match(id, /^[a-f0-9-]{36}$/); assert.ok(heading(h.container)); await commit(h, navigation); assert.equal(topSelector(h).value, id); assert.ok(h.container.querySelector('[data-revier-map]')); assert.equal(puts(h).length, 0);
 });

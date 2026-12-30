@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
-const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG, FREIBURG } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE } = load('lib/revier-regional-sources.js');
 const { createRevierGoogleFeatures } = load('lib/revier-google-maps.js');
 const { getRevierMapRequiredCredits } = load('lib/revier-map-credits.js');
 const { normalizeRevierSettings, exportRevierKml, importRevierKml } = load('lib/revier-core.js');
@@ -32,19 +32,23 @@ for (const source of REGIONAL_MAP_SOURCES) {
     const credits = getRevierMapRequiredCredits(ready.map(provenance));
     assert.deepEqual(credits.map(c => [c.sourceId, c.text, c.url, c.licenseUrl]),
       [[source.id, source.attribution, source.url, source.licenseUrl]]);
-    if (source.id === BURGENLAND) {
+    if (source.id === BURGENLAND || source.id === MOENCHENGLADBACH_ARCHIVE) {
       const reference = features.find(f => f.role === 'reference');
       assert.throws(() => createRevierGoogleFeatures([{ ...reference, role: 'official' }]));
     }
   });
   test(source.area + ' · save every available territory individually, reject other roles and preserve origin via KML', () => {
     const sample = rows.find(entry => entry.geometry && entry.kind === 'territory');
-    if (source.id === ZUG || source.id === FREIBURG) {
+    const reference = new Map([
+      [ZUG, ['CH', 'ZG', 6, 6]], [FREIBURG, ['CH', 'FR', 103, 100]],
+      [MOENCHENGLADBACH_ARCHIVE, ['DE', 'NW', 30, 30]],
+    ]).get(source.id);
+    if (reference) {
       assert.equal(sample, undefined);
-      assert.equal(rows.length, source.id === ZUG ? 6 : 103);
-      assert.equal(rows.filter(entry => entry.geometry).length, source.id === ZUG ? 6 : 100);
-      assert.equal(source.region, source.id === ZUG ? 'ZG' : 'FR');
-      const own = { id: 'own-area', country: 'CH', region: source.region, name: 'Eigene Fläche', boundary: null };
+      assert.equal(source.referenceOnly, true);
+      assert.deepEqual([source.country, source.region, rows.length,
+        rows.filter(entry => entry.geometry).length], reference);
+      const own = { id: 'own-area', country: source.country, region: source.region, name: 'Eigene Fläche', boundary: null };
       assert.ok(normalizeRevierSettings(settings(own)));
       const validOutline = rows.find(entry => entry.geometry).geometry;
       for (const entry of rows) {

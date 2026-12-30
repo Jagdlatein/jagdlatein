@@ -149,7 +149,14 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   const rows = await loadPages(h, source);
   if (source.region === 'NW') {
     assert.ok(region(h).selectedOptions[0].textContent.includes(source.label));
-    assert.equal([...region(h).options].filter(option => option.value.startsWith('de-nw-')).length, 6);
+    const options = [...region(h).options].filter(option => option.value.startsWith('de-nw-'));
+    const historical = options.filter(option => option.value === 'de-nw-moenchengladbach-jagdbezirke-200403');
+    assert.equal(historical.length, 1);
+    assert.match(historical[0].textContent, /Mönchengladbach · Archiv 2004/);
+    const ordinary = options.filter(option => option !== historical[0]);
+    assert.equal(ordinary.length, 6);
+    assert.deepEqual(ordinary.map(option => option.value).sort(),
+      ['de-nw-wesel-jagdbezirke-20261124', ...sources.filter(item => item.region === 'NW').map(item => item.id)].sort());
   }
   if (['NW', 'NI'].includes(source.region)) {
     assert.match(region(h).selectedOptions[0].textContent, /^.+ · (Niedersachsen|Nordrhein-Westfalen)$/);

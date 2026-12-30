@@ -5,6 +5,10 @@
 .choice label{display:block;font-size:14px;font-weight:750;margin:12px 0}
 .choice input,.choice select{box-sizing:border-box;display:block;width:100%;min-height:44px;border:1px solid #afc4b1;border-radius:10px;background:#fff;color:inherit;padding:10px 12px;margin-top:5px;font:inherit;font-size:16px}
 .choice>header>label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:12px;margin:0}.choice>header select{flex:1;width:0;min-width:0;font-size:18px;font-weight:750;margin:0;padding:4px 24px 4px 0;border:0;background:transparent;text-overflow:ellipsis}
+@media(max-width:420px){
+  .choice>header>label[data-own-choices]{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .choice>header select[aria-labelledby]{width:100%;min-height:44px}
+}
 .mapArea{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background:#e6eddc}.mapArea>[data-revier-map]{height:100%;min-height:0}
 .choice:not(.searchOpen) .mapArea{min-height:176px}
 .empty{padding:24px;margin:0;max-width:42ch;font-size:16px}
