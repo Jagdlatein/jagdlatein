@@ -83,7 +83,9 @@
 .townScroll button{flex:none;box-sizing:border-box;max-width:100%;scroll-snap-align:start;white-space:normal}
 .townScroll button span{min-width:0;overflow-wrap:anywhere}
 .townScroll button small{flex:none}
+.townStrip[data-revier-kaernten-types] .townScroll,
 .townStrip[data-revier-district-types] .townScroll{flex-wrap:wrap}
+.townStrip[data-revier-kaernten-types] .townScroll button,
 .townStrip[data-revier-district-types] .townScroll button{flex:1 1 auto}
 .townStrip strong,.towns strong{display:flex;gap:6px;align-items:center;grid-column:1/-1;font-size:14px}
 .townScroll button,.towns button {
