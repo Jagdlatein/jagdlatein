@@ -108,9 +108,15 @@
 @media(max-width:330px){.list .previewRow{grid-template-columns:minmax(0,1fr) 54px}.list .previewRow>button:first-child{padding:9px}}
 
 .lineLinks{display:flex;flex:0 0 auto;gap:8px;padding:5px 12px;overflow-x:auto;overscroll-behavior-x:contain}
-.lineLinks button,.outlines button{border:1px solid #afd2bd;border-radius:12px;background:#edf7ef;color:#164c3b;font:inherit;font-size:14px;font-weight:700;padding:6px 12px;min-height:44px;white-space:nowrap}
+.lineLinks a{display:inline-flex;align-items:center;flex:none;text-underline-offset:3px}
+.lineLinks a,.lineLinks button,.outlines button{border:1px solid #afd2bd;border-radius:12px;background:#edf7ef;color:#164c3b;font:inherit;font-size:14px;font-weight:700;padding:6px 12px;min-height:44px;white-space:nowrap}
 .outlines{display:grid;flex:0 0 auto;gap:4px;background:#fffefa;border-top:1px solid #c6d9cd;padding:6px 12px;color:#1e443a}
 .outlines p{margin:0;font-size:14px}
+.tapHint{font-size:13px;font-weight:650;line-height:1.25;overflow-wrap:anywhere;max-height:2.5em;overflow:auto}
+.tapChoices{display:flex;min-width:0;gap:6px}
+.tapChoices>div{display:flex;max-width:100%;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.tapChoices>div button{flex:none;max-width:100%;white-space:normal;overflow-wrap:anywhere;scroll-snap-align:start}
+.tapChoices>button{background:#17483d;color:white}
 .linePicker{display:flex;gap:6px;min-width:0}
 .linePicker input{flex:0 0 36%;width:36%;min-width:0;font-size:16px}
 .linePicker select{flex:1;min-width:0;width:0;text-overflow:ellipsis;font-size:16px}

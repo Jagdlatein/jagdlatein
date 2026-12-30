@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { readOutlines } from '../lib/revier-outlines';
+import { nearbyOutlineLines, readOutlines } from '../lib/revier-outlines';
 
 export default function useRevierOutlines({ source, scope, enabled, active, accountKey, onSessionInvalid }) {
   const [state, setState] = useState(null);
@@ -43,7 +43,18 @@ export default function useRevierOutlines({ source, scope, enabled, active, acco
   const select = index => {
     if (!active() || !state.current()) return;
     const view = state.data?.select(index);
-    if (view) setState(old => old === state ? { ...state, view, index } : old);
+    if (view) setState(old => old === state ? { ...state, view, index, near: null } : old);
   };
-  return { view: state.view, labels: state.data?.labels, index: state.index, select, progress: state.progress };
+  function inspect(point, zoom) {
+    if (!active() || !state.current() || state.index !== -1) return;
+    const near = nearbyOutlineLines(state.view, point, zoom);
+    if (!near) return;
+    if (near.indices.length === 1) select(near.indices[0]);
+    else setState(old => old === state ? { ...state, near } : old);
+  }
+  function dismiss() {
+    if (active() && state.current()) setState(old => old === state ? { ...state, near: null } : old);
+  }
+  return { view: state.view, labels: state.data?.labels, index: state.index, select, progress: state.progress,
+    inspect: state.index === -1 ? inspect : undefined, near: state.near, dismiss };
 }

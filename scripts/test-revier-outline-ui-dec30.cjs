@@ -202,3 +202,191 @@ test('A missing 2D surface returns a blank Google tile, then reports a failure t
   });
   assert.deepEqual(map.list, [h.foreign]);
 });
+
+// Source vertices from lines-ch-so/0.json. No location or real maps request.
+const sharedEdge = [7.559814, 47.217275], singleEdge = [7.340417, 47.217574];
+const outlineStatus = h => h.container.querySelector('[data-revier-lines] [role="status"]')?.textContent;
+const outlineChoices = h => [...h.container.querySelectorAll('[data-revier-lines] button')];
+const googleClick = map => map.listeners.find(e => !e.removed && e.name === 'click').handler;
+const googleEvent = ([lng, lat]) => ({ latLng: { lat: () => lat, lng: () => lng } });
+function linePointer(h, target, type, id, x, y) {
+  const event = new h.window.Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { clientX: x, clientY: y, pointerType: 'touch', pointerId: id, isPrimary: id === 1, button: 0 });
+  target.dispatchEvent(event);
+}
+async function solothurnMap(t) {
+  const h = await setup(t);
+  await h.region('lines-ch-so');
+  await h.finish();
+  await h.settle(() => h.menu() && h.map()?.list.length === 2);
+  const map = h.map(), node = h.container.querySelector('[data-revier-google-map]');
+  const press = (point, click = googleClick(map)) => h.act(() => {
+    linePointer(h, node, 'pointerdown', 1, 135, 310);
+    linePointer(h, node, 'pointerup', 1, 135, 310);
+    click(googleEvent(point));
+  });
+  return { h, map, node, press };
+}
+
+test('Actual shared edge offers both roles, unique tap uses pre-idle zoom, retired handlers stay inert', async t => {
+  const { h, map, press } = await solothurnMap(t);
+  const old = googleClick(map);
+  map.zoom = 18;
+  await press(sharedEdge);
+  assert.deepEqual(outlineChoices(h).map(b => b.textContent), [
+    'Alle', '18 · Zuchwil', '113 · Schongebiet Aare Solothurn / Aare Flumenthal · Referenz', '8 · Feldbrunnen',
+  ]);
+  const staleChoice = propsOf(outlineChoices(h)[1]).onClick;
+  await h.act(() => outlineChoices(h)[0].click());
+  await h.act(() => staleChoice());
+  assert.equal(h.menu().value, '-1');
+  await press(singleEdge);
+  assert.equal(outlineStatus(h), '1 · Grenchen-Nord');
+  await h.act(() => h.button('Region anzeigen').click());
+  assert.equal(h.menu().value, '-1');
+  await press(singleEdge, old);
+  assert.equal(h.menu().value, '-1');
+  await h.region('lines-ch-vs-5');
+  await h.settle(() => h.menu() && h.menu().options.length === 28);
+  await h.act(() => { staleChoice(); old(googleEvent(singleEdge)); });
+  assert.equal(h.menu().value, '-1');
+  await h.unmount();
+  await h.act(() => { staleChoice(); old(googleEvent(singleEdge)); });
+});
+
+test('Local SVG rejects end drift without move events and pinch, then picks a rendered stroke', async t => {
+  const h = await setup(t, { enabled: 'false' });
+  await h.region('lines-ch-vs-5');
+  await h.settle(() => h.menu());
+  const svg = h.container.querySelector('svg[aria-label^="Grenze und"]');
+  const d = svg.querySelector('[data-revier-strokes] path').getAttribute('d');
+  const [x, y] = d.match(/M\s*([.\d-]+)[, ]+([.\d-]+)/).slice(1).map(Number);
+  const dispatch = (event, id, dx = 0) => linePointer(h, svg, event, id, x + dx, y);
+  const start = outlineStatus(h);
+  await h.act(() => { dispatch('pointerdown', 1); dispatch('pointerup', 1, 8); });
+  assert.equal(outlineStatus(h), start);
+  await h.act(() => {
+    dispatch('pointerdown', 1); dispatch('pointerdown', 2, 13);
+    dispatch('pointerup', 2, 13); dispatch('pointerup', 1);
+  });
+  assert.equal(outlineStatus(h), start);
+  await h.act(() => { dispatch('pointerdown', 1); dispatch('pointerup', 1); });
+  assert.match(outlineStatus(h), /Mehrere Linien/);
+});
+
+test('Alle restores the full menu even after filtering before a shared-edge tap', async t => {
+  const { h, map, press } = await solothurnMap(t);
+  const input = h.container.querySelector('[aria-label="Grenzlinien filtern"]');
+  await h.act(() => {
+    Object.getOwnPropertyDescriptor(h.window.HTMLInputElement.prototype, 'value').set.call(input, 'Grenchen');
+    input.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  });
+  assert.ok(h.menu().options.length < 73);
+  map.zoom = 18;
+  await press(sharedEdge);
+  const all = outlineChoices(h)[0];
+  assert.equal(all.textContent, 'Alle');
+  await h.act(() => all.click());
+  assert.equal(h.menu().options.length, 73);
+  assert.equal(h.container.querySelector('[aria-label="Grenzlinien filtern"]').value, '');
+});
+
+async function googleContacts(t) {
+  const { h, map, node } = await solothurnMap(t);
+  node.getBoundingClientRect = () => ({ left: 0, right: 390, top: 0, bottom: 640, width: 390, height: 640 });
+  const target = node.firstChild;
+  const contact = (x, id = 1) => ({ target, clientX: x, clientY: 310, identifier: id });
+  function send(type, list, changed = list) {
+    const e = new h.window.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(e, {
+      touches: { value: list }, changedTouches: { value: changed }, targetTouches: { value: list },
+    });
+    target.dispatchEvent(e);
+  }
+  const fire = () => googleClick(map)(googleEvent(singleEdge));
+  return { h, map, node, contact, send, fire };
+}
+
+test('Google contact with end drift but no touchmove does not select a line on the trailing SDK click', async t => {
+  const { h, map, node, contact, send, fire } = await googleContacts(t);
+  map.zoom = 18;
+  await h.act(() => {
+    linePointer(h, node, 'pointerdown', 1, 125, 310);
+    send('touchstart', [contact(125)]);
+    assert.equal(map.options.gestureHandling, 'none');
+    linePointer(h, node, 'pointerup', 1, 134, 310);
+    send('touchend', [], [contact(134)]);
+    fire();
+  });
+  assert.equal(h.menu().value, '-1');
+});
+
+test('Panning, pinching and cancelling do not pick lines, then the next Google touch can pick', async t => {
+  const { h, map, contact, send, fire } = await googleContacts(t);
+  const first = contact(125), second = contact(190, 2), moved = contact(152);
+  const start = outlineStatus(h);
+  await h.act(() => {
+    send('touchstart', [first]); send('touchmove', [moved]);
+    send('touchend', [], [moved]); fire();
+  });
+  assert.equal(outlineStatus(h), start);
+  await h.act(() => {
+    send('touchstart', [first]); send('touchstart', [first, second]); send('touchmove', [moved, second]);
+    send('touchend', [moved], [second]); send('touchend', [], [moved]); fire();
+  });
+  assert.equal(outlineStatus(h), start);
+  await h.act(() => { send('touchstart', [first]); send('touchcancel', [], [first]); fire(); });
+  assert.equal(outlineStatus(h), start);
+  map.zoom = 18;
+  await h.act(() => { send('touchstart', [first]); send('touchend', [], [first]); fire(); });
+  assert.equal(outlineStatus(h), '1 · Grenchen-Nord');
+});
+
+test('Planning outlines stay separate, carry original credits and do not offer territory adoption', async t => {
+  const h = await setup(t, { enabled: 'false' });
+  for (const [id, n] of [['ch-ju', 267], ['at-ooe', 5], ['at-v-wildregion', 22], ['at-v-wildraum', 5], ['at-v-gamswildzone', 13]]) {
+    if (id === 'ch-ju' || id === 'at-ooe') {
+      const parent = id === 'ch-ju' ? 'region:CH:JU' : 'region:AT:OOE';
+      await h.region(parent);
+      const menu = h.container.querySelector('[aria-label="Region wählen"]');
+      assert.match(menu.selectedOptions[0].text, /Themenkarten unten/);
+      const shortcut = h.container.querySelector('button[value="lines-' + id + '"]');
+      assert.ok(shortcut);
+      await h.act(() => shortcut.click());
+    } else await h.region('lines-' + id);
+    await h.settle(() => h.menu() && h.menu().options.length === n + 1);
+    const box = h.container.querySelector('[data-revier-lines]');
+    assert.match(box.textContent, /Keine Rechtswirkung oder Übernahme/);
+    assert.equal(box.querySelectorAll('a:not([rel="noopener noreferrer"])').length, 0);
+    if (id === 'ch-ju') {
+      assert.match(box.textContent, /© Géodonnées de la République et Canton du Jura/);
+      for (const pdf of ['ju-terms.pdf', 'ju-terms-pack.pdf']) {
+        assert.ok(box.querySelector('a[href="/geodaten/' + pdf + '"]'));
+        assert.equal(fs.readFileSync(path.join(root, 'public/geodaten', pdf)).subarray(0, 5).toString(), '%PDF-');
+      }
+    }
+    if (id === 'at-ooe') assert.match(box.textContent, /Datenquelle: Land Oberösterreich - data\.ooe\.gv\.at.*Nutzungsbedingungen.*BEV GIS-Grid2021/);
+    if (id === 'at-v-wildraum') {
+      assert.equal([...h.menu().options].filter(o => /^Rotwildraum [1-4]$/.test(o.text)).length, 4);
+      assert.match(h.menu().textContent, /Rheintal · gesonderte Fläche/);
+    }
+    await h.select('Grenzlinie anzeigen', n - 1);
+    assert.equal(h.menu().value, String(n - 1));
+    assert.doesNotMatch(h.container.textContent, /Als Revier übernehmen|Revier erstellen/);
+  }
+  assert.equal(h.calls.length, 11);
+  // NRW uses named districts in the selector. Even if local district
+  // data is unavailable, the external portals must stay reachable.
+  const herne = 'de-nw-herne-jagdbezirke-20261230';
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (url, config) => String(url).includes('source=' + herne)
+    ? Promise.resolve(new Response('', { status: 503 })) : previousFetch(url, config);
+  await h.region(herne);
+  for (const county of ['Warendorf', 'Recklinghausen']) {
+    const link = h.container.querySelector('a[aria-label="Jagdbezirke ' + county + ' · externe Karte"]');
+    assert.match(link.href, /^https:\/\//);
+    assert.equal(link.rel, 'noopener noreferrer');
+  }
+  await h.region('region:AT:T');
+  assert.equal(h.container.querySelector('a[aria-label*="externe Karte"]'), null);
+});

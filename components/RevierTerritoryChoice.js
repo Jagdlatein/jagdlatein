@@ -42,7 +42,8 @@ const regions = mapCountries.flatMap(country => country.regions.flatMap(region =
   return (choices.length ? choices : [null]).map(source => {
     // On narrow screens the native selector often shows only the first words.
     const district = country.code === 'DE' && choices.length > 1 && source?.area;
-    const suffix = country.code === 'CZ' ? '' : !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
+    const hasLines = !source && lineChoices.some(item => item.country === country.code && item.region === region.code);
+    const suffix = country.code === 'CZ' ? '' : hasLines ? ' · Themenkarten unten' : !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
       : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
       : source.id === BURGENLAND ? ' · 2021' : source.referenceOnly ? ' · ' + source.areaType : '';
     return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
@@ -54,7 +55,11 @@ const regions = mapCountries.flatMap(country => country.regions.flatMap(region =
 function OutlineControl({ source, lines, locked }) {
   const link = (url, label) => <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>;
   const kagis = source.id === 'lines-at-k';
-  const [filter, setFilter] = useState('');
+  const ooe = source.id === 'lines-at-ooe';
+  const [typing, setTyping] = useState(null);
+  const filter = typing?.view === lines.view && typing ? typing.text : '';
+  const labelFor = i => lines.labels[i] + (source.secondary < source.count && i >= source.count - source.secondary ? ' · Referenz' : '');
+  const candidates = lines.near?.indices || [];
   const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const options = useMemo(() => {
     const terms = normalize(filter).split(/\s+/);
@@ -65,13 +70,23 @@ function OutlineControl({ source, lines, locked }) {
   }, [lines.labels, filter]);
   function focusLine(index) {
     lines.select(index);
-    setFilter('');
+    setTyping(null);
   }
   return <div className={styles.outlines} data-revier-lines="">
-    {lines.labels ? <div className={styles.linePicker}>
+    {lines.labels && <div className={styles.tapHint} role="status">
+      {lines.index >= 0 ? labelFor(lines.index)
+        : lines.near?.crowded ? 'Viele Linien am Tipp. Bitte näher zoomen.'
+        : candidates.length ? 'Mehrere Linien am Tipp · bitte wählen'
+        : lines.near ? 'Keine Linie am Tipp. Tippe direkt auf den Rand.'
+        : 'Auf eine Grenzlinie tippen oder unten wählen.'}
+    </div>}
+    {candidates.length > 0 ? <div className={styles.tapChoices}>
+      <button type="button" aria-label="Zur ganzen Liste" disabled={locked} onClick={() => { setTyping(old => old?.view === lines.view ? null : old); lines.dismiss(); }}>Alle</button>
+      <div>{candidates.map(i => <button key={i} type="button" disabled={locked} onClick={() => focusLine(i)}>{labelFor(i)}</button>)}</div>
+    </div> : lines.labels ? <div className={styles.linePicker}>
       {source.count > 20 && <input type="search" aria-label="Grenzlinien filtern" placeholder="Nr. / Name" value={filter}
         disabled={locked} maxLength={90} autoComplete="off" enterKeyHint="search"
-        onChange={event => setFilter(event.currentTarget.value)} onKeyDown={event => {
+        onChange={event => { setTyping({ view: lines.view, text: event.currentTarget.value }); if (lines.near) lines.dismiss(); }} onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent?.isComposing) {
             event.preventDefault();
             if (options.length === 1) focusLine(options[0]);
@@ -84,15 +99,18 @@ function OutlineControl({ source, lines, locked }) {
     }}>
       {filter && <option disabled value="">{options.length ? options.length + ' Treffer' : 'Kein Treffer'}</option>}
       <option value="-1">Alle anzeigen · {source.count}</option>
-      {options.map(i => <option key={i} value={i}>{lines.labels[i]}{source.secondary < source.count && i >= source.count - source.secondary ? ' · Referenz' : ''}</option>)}
+      {options.map(i => <option key={i} value={i}>{labelFor(i)}</option>)}
     </select></div> : lines.error ? <p role="alert">Linien nicht vollständig geladen. <button type="button" disabled={locked} onClick={lines.retry}>Erneut laden</button></p>
       : <p role="status">{lines.progress || 'Linienansicht öffnen …'}</p>}
     <div className={styles.lineNotice}>
+      {link(kagis ? source.service : source.url, source.credit)} · {link(source.licenseUrl, source.license)}<br />
       <strong>{source.date}</strong> · {source.notice} Keine Rechtswirkung oder Übernahme.{' '}
       {source.secondary > 0 && source.secondary < source.count && <>Orange · {source.secondary} Sonderobjekte. </>}
-      {link(kagis ? source.service : source.url, source.credit)}{' '}{link(source.licenseUrl, source.license)} · Daten geändert · Linienansicht Jagdlatein
-      {source.service && <> · {link(kagis ? source.url : source.service, kagis ? 'Datensatz' : 'Kartendienst')}</>}
-      {kagis && <> · WGS84 mit {link('https://github.com/OSGeo/PROJ-data/tree/master/at_bev', 'BEV GIS-Grid2021 / OSGeo PROJ-data · CC BY 4.0')}</>}
+      Daten geändert · Linienansicht Jagdlatein
+      {source.service && <> · {link(kagis ? source.url : source.service, kagis ? 'Datensatz' : ooe ? 'Nutzungsbedingungen' : 'Kartendienst')}</>}
+      {source.id === 'lines-ch-ju' && <> · LV95 in WGS84 umgerechnet · {link('/geodaten/ju-terms.pdf', 'Bedingungen 2021 (PDF)')} · {link('/geodaten/ju-terms-pack.pdf', 'Datenbeilage 2019 (PDF)')}</>}
+      {ooe && <> · Auf acht Nachkommastellen gerundet</>}
+      {(kagis || ooe) && <> · WGS84 mit {link('https://github.com/OSGeo/PROJ-data/tree/master/at_bev', 'BEV GIS-Grid2021 / OSGeo PROJ-data · CC BY 4.0')}</>}
     </div>
   </div>;
 }
@@ -408,7 +426,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       <div className={styles.mapArea}>
       {previewTerritory && readyToLoad ? <div className={styles.mapPreview} inert={searchOpen ? true : undefined} aria-hidden={searchOpen ? true : undefined}><RevierMapCanvas territory={previewTerritory} accountKey={accountKey} scopeKey={scope} routePath={expectedPath}
         disabled={locked} externalPanelOpen={searchOpen === true} isCurrent={active} autoOpenConfiguredMap selectionPreview boundaryCatalogue={previewCatalogue} boundaryCatalogueOrigin={scope}
-        outlineView={lines.view} onResetOutline={lines.index >= 0 ? () => lines.select(-1) : undefined}
+        outlineView={lines.view} onInspectOutline={lines.inspect} onResetOutline={lines.index >= 0 || lines.near ? () => lines.select(-1) : undefined}
         previewSearch={lines.view || (dataset && visibleUI.mapRequest?.dataset === dataset ? visibleUI.mapRequest : null)}
         onChooseTerritory={outline || czech ? undefined : chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /></div> : <p className={styles.empty}>Wähle deinen Kanton, dein Bundesland oder eine Region in Tschechien. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
       {source && (!referenceOnly || muenster) && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
@@ -498,6 +516,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {(referenceOnly || !source) && !muenster && source?.id !== HERNE && source?.id !== MOENCHENGLADBACH_ARCHIVE && createButton}
       </div>
       {nearby?.length > 0 && !searchOpen && <div className={styles.lineLinks} aria-label="Weitere Grenzlinien">
+        {chosenRegion.country === 'DE' && chosenRegion.region === 'NW' && <>
+          <a href="https://geoportal.kreis-warendorf.de/jagdbezirke" target="_blank" rel="noopener noreferrer" aria-label="Jagdbezirke Warendorf · externe Karte">Warendorf ↗</a>
+          <a href="https://www.geoportal.gkd-re.de/kreis-re/geoatlas/?lang=de&basemap=kreisa4c2d&blop=1&x=372800&y=5725500&zl=7&hl=0&layers=kreisgrenze654b88c2bbf8ccfajb%7Cjagdbezirkepublic65438eb00474dcgqx3" target="_blank" rel="noopener noreferrer" aria-label="Jagdbezirke Recklinghausen · externe Karte">Recklinghausen ↗</a>
+        </>}
         {nearby.map(item => <button type="button" key={item.value} value={item.value} disabled={locked} onClick={changeSource}>
           {item.title} · {item.outline.count}
         </button>)}

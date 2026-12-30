@@ -214,7 +214,7 @@ function GpsDirections({ sight, compass, wind, heading, stamp, estimated, style 
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewSearch = null, outlineView = null, onResetOutline, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onDayView, onInspectFacility, onCreateAt, onMoveEntry, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewSearch = null, outlineView = null, onResetOutline, onInspectOutline, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onDayView, onInspectFacility, onCreateAt, onMoveEntry, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -338,12 +338,12 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const view = clampRevierMapView(visible.view || fit, cameraDimensions);
   const heading = visible.heading;
   const rotationAvailable = !googleActive || visible.rotationSupported;
-  const cameraIdentity = useRef(null), cameraSignature = [origin, ...view.center, view.zoom, heading, visible.cameraIntent, measure?.ticket, cameraDimensions.width, cameraDimensions.height];
+  const cameraIdentity = useRef(null), cameraSignature = [origin, outlines, ...view.center, view.zoom, heading, visible.cameraIntent, measure?.ticket, cameraDimensions.width, cameraDimensions.height];
   if (!cameraIdentity.current || cameraSignature.some((value, index) => !Object.is(value, cameraIdentity.current.signature[index]))) cameraIdentity.current = { signature: cameraSignature };
   const cameraToken = cameraIdentity.current;
   const northProject = useMemo(() => createRevierMapProjector(view, viewport), [view.center[0], view.center[1], view.zoom, viewport.width, viewport.height]);
   const project = useMemo(() => heading ? point => rotateRevierMapPixel(northProject(point), viewport, heading) : northProject, [northProject, viewport, heading]);
-  const gestureIdentity = useRef(null), gestureSignature = [origin, visible.backgroundTicket, visible.background, visible.map, visible.cameraIntent, measure?.ticket, viewport, disabled, externalPanelOpen];
+  const gestureIdentity = useRef(null), gestureSignature = [origin, outlines, visible.backgroundTicket, visible.background, visible.map, visible.cameraIntent, measure?.ticket, viewport, disabled, externalPanelOpen];
   if (!gestureIdentity.current || gestureSignature.some((value, index) => !Object.is(value, gestureIdentity.current.signature[index]))) gestureIdentity.current = { signature: gestureSignature };
   const gestureScope = gestureIdentity.current;
   const parentActive = () => {
@@ -1478,6 +1478,12 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         dragged.current = true;
         addMeasurementPoint(point);
       }
+      else if (outlines && onInspectOutline && point) {
+        dragged.current = true;
+        const end = pixel(event);
+        if (end && cameraIdentity.current === cameraToken && Math.hypot(end[0] - current.start[0], end[1] - current.start[1]) < 6)
+          onInspectOutline(point, view.zoom);
+      }
       else if (czech.layer && point) {
         dragged.current = true;
         const end = pixel(event);
@@ -1597,7 +1603,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     }}
     onClick={selected.length ? event => { if (event.target === event.currentTarget) closeEntrySelection(); } : undefined} style={{ ...panelViewportStyle, '--revier-selection-header-height': `${selectionReserve}px`, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-selection-preview={selectionPreview ? 'true' : 'false'} data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-north-up={heading === 0 ? 'true' : 'false'} data-map-windrose={roseVisible ? 'true' : 'false'} data-map-sketch-open={sketch ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing || !!measure ? 'true' : 'false'}>
     <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={panelOpen ? -1 : 0} inert={panelOpen ? true : undefined} aria-hidden={panelOpen ? true : undefined} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
-      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} mapTypeId={background.mapTypeId} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} resultKeys={resultKeys} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} czechLayer={czech.layer} outlines={outlines} placing={(!!czech.layer || visible.placing || !!sketch || !!measure) && !externalPanelOpen}
+      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} mapTypeId={background.mapTypeId} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} resultKeys={resultKeys} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} czechLayer={czech.layer} outlines={outlines} placing={(!!czech.layer || !!(outlines && onInspectOutline) || visible.placing || !!sketch || !!measure) && !externalPanelOpen}
         measureTicket={measure?.ticket}
         onOrientationChange={next => {
           if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading || !next ||
@@ -1615,7 +1621,14 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         onViewChange={next => { if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading) return; const currentView = clampRevierMapView(stateRef.current.view || fit, cameraDimensions); if (currentView.zoom !== view.zoom || currentView.center.some((value,index) => value !== view.center[index])) return; const checked = clampRevierMapView(next, cameraDimensions); if (!checked || (Math.abs(checked.center[0] - view.center[0]) < 1e-8 && Math.abs(checked.center[1] - view.center[1]) < 1e-8 && Math.abs(checked.zoom - view.zoom) < 1e-6)) return; update(previous => ({ ...previous, view: checked, selected: null, selectedBoundary: null })); }}
         onBoundary={(key, point) => { if (googleInputCurrent() && !stateRef.current.pending && !stateRef.current.placing && !stateRef.current.measure) { const item = drawnLines.find(line => line.key === key); if (item) chooseBoundary(item, true, point); } }}
         onMarker={key => { if (googleInputCurrent() && googleMarkerCache.current.markers === googleMarkers) openPin(markers[googleMarkers.findIndex(marker => marker.key === key)]); }}
-        onPlace={point => { if (!googleInputCurrent() || stateRef.current.pending) return; if (drawingNow()) addSketchPoint(point); else if (measuringNow()) addMeasurementPoint(point); else if (czech.layer) void czech.inspect(point); else if (stateRef.current.placing) void place(point); }}
+        onPlace={(point, zoom) => {
+          if (!googleInputCurrent() || stateRef.current.pending) return;
+          if (drawingNow()) addSketchPoint(point);
+          else if (measuringNow()) addMeasurementPoint(point);
+          else if (czech.layer) void czech.inspect(point);
+          else if (outlines && cameraIdentity.current === cameraToken) onInspectOutline?.(point, zoom);
+          else if (stateRef.current.placing) void place(point);
+        }}
       /></div> : <><svg className={styles.surface} viewBox={`0 0 ${viewport.width} ${viewport.height}`} role="img" aria-label={`Grenze und eigene Einträge von ${territory.name}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}
         onClick={event => { if (event.target === event.currentTarget) svgBoundaryTap(event); }}>
         <defs><pattern id="revier-map-grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#789b8430" strokeWidth="1" /></pattern></defs>

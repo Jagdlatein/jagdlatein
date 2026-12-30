@@ -784,5 +784,157 @@
         "sha256": "af183b69740d5fcc70e96907f42c2fecd043a920c2e0cabb1ac59aea4a0dfb64"
       }
     ]
+  },
+  "lines-ch-ju": {
+    "country": "CH",
+    "region": "JU",
+    "id": "lines-ch-ju",
+    "title": "Jura · Jagdplanung",
+    "notice": "Massstab 1:25’000. Neufassung angekündigt. Keine Pachtreviere.",
+    "url": "https://geo.jura.ch/geodonnees/fiches/Fiche_ENV_4_31_Unites_de_gestion_de_chasse.pdf",
+    "credit": "© Géodonnées de la République et Canton du Jura",
+    "date": "Letzte Objektbearbeitung 05.09.2025",
+    "license": "Nutzungsbedingungen Kanton Jura",
+    "licenseUrl": "https://geo.jura.ch/geodonnees/Conditions_utilisation_geodonnees.pdf",
+    "count": 267,
+    "secondary": 267,
+    "positions": 157234,
+    "pages": [
+      {
+        "count": 66,
+        "positions": 45007,
+        "bytes": 1721493,
+        "sha256": "e0120c0765793dc242541d33e2394b09efb30086bb44687a9856de4b38a78f53"
+      },
+      {
+        "count": 67,
+        "positions": 39530,
+        "bytes": 1511972,
+        "sha256": "afc7e237c661845b4c6bda621d6c62060671746d3b43b0d08495473352ac1b81"
+      },
+      {
+        "count": 67,
+        "positions": 43889,
+        "bytes": 1678763,
+        "sha256": "b080fb07e546b96dc217de657e6b241c1b4c2f3833b98326a4e61f32169156f0"
+      },
+      {
+        "count": 67,
+        "positions": 28808,
+        "bytes": 1102626,
+        "sha256": "76f42c619666918cea1300d6113aef05f94d7cc8d39d16c01511457385bbde8d"
+      }
+    ]
+  },
+  "lines-at-ooe": {
+    "country": "AT",
+    "region": "OOE",
+    "id": "lines-at-ooe",
+    "title": "Oberösterreich · Rotwildzonierung",
+    "notice": "Fünf Kategorien der Rotwildplanung. Keine Reviergrenzen.",
+    "url": "https://www.data.gv.at/katalog/datasets/0f2120e9-dde1-40e1-a143-3f09a4a41a44",
+    "credit": "Datenquelle: Land Oberösterreich - data.ooe.gv.at",
+    "date": "Beginn der Datenabdeckung 01.05.2025",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "service": "https://www.land-oberoesterreich.gv.at/119786.htm",
+    "count": 5,
+    "secondary": 5,
+    "positions": 148683,
+    "pages": [
+      {
+        "count": 2,
+        "positions": 30104,
+        "bytes": 776049,
+        "sha256": "7136a0e852ad9b557141b85d3174c3ecaa7c4e404a81e81704c5a14cdc7ca7ca"
+      },
+      {
+        "count": 1,
+        "positions": 21921,
+        "bytes": 565085,
+        "sha256": "065a4fd741d1b085f8e241e196b2cc1f1d91679afa4aa3eeac27fdb4ac87776e"
+      },
+      {
+        "count": 1,
+        "positions": 24022,
+        "bytes": 619253,
+        "sha256": "43b8bc9bf92ea67acdc24621ad5d4676714f73b518d0f142c21c451918bca3dd"
+      },
+      {
+        "count": 1,
+        "positions": 72636,
+        "bytes": 1872343,
+        "sha256": "e7128e10f730f248890ac15efebaebf609f43624e451a9e2ed5c0ccd2d808c52"
+      }
+    ]
+  },
+  "lines-at-v-wildregion": {
+    "country": "AT",
+    "region": "V",
+    "id": "lines-at-v-wildregion",
+    "title": "Vorarlberg · Rotwildregionen",
+    "notice": "Wildökologische Raumplanung. Keine Reviergrenzen.",
+    "url": "https://www.data.gv.at/katalog/datasets/53c2b7cf-9196-4020-a675-2a2a406a7d4f",
+    "credit": "(c) Land Vorarlberg",
+    "date": "Datensatzrevision 01.12.2026",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "count": 22,
+    "secondary": 22,
+    "positions": 67020,
+    "pages": [
+      {
+        "count": 22,
+        "positions": 67020,
+        "bytes": 1677593,
+        "sha256": "9e0c14c333a7a087d7258a2557ee86ef91142bdbd8a9f88c35a66954590cad92"
+      }
+    ]
+  },
+  "lines-at-v-wildraum": {
+    "country": "AT",
+    "region": "V",
+    "id": "lines-at-v-wildraum",
+    "title": "Vorarlberg · Rotwildräume und Rheintal",
+    "notice": "Wildökologische Raumplanung. Keine Reviergrenzen.",
+    "url": "https://www.data.gv.at/katalog/datasets/c5c4cd28-b653-4473-beb6-d0a997f6a15a",
+    "credit": "(c) Land Vorarlberg",
+    "date": "Datensatzrevision 17.02.2025",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "count": 5,
+    "secondary": 5,
+    "positions": 50243,
+    "pages": [
+      {
+        "count": 5,
+        "positions": 50243,
+        "bytes": 1257978,
+        "sha256": "90ec2d3adc1309e2306cc8f90e7c7f36d4b4bc931c325903164cc4b2dd1df42d"
+      }
+    ]
+  },
+  "lines-at-v-gamswildzone": {
+    "country": "AT",
+    "region": "V",
+    "id": "lines-at-v-gamswildzone",
+    "title": "Vorarlberg · Gamswildzonen",
+    "notice": "Wildökologische Raumplanung. Keine Reviergrenzen.",
+    "url": "https://www.data.gv.at/katalog/datasets/bdbb2929-0167-4487-a10f-fe11c5b8e8da",
+    "credit": "(c) Land Vorarlberg",
+    "date": "Datensatzrevision 21.02.2025",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "count": 13,
+    "secondary": 13,
+    "positions": 5997,
+    "pages": [
+      {
+        "count": 13,
+        "positions": 5997,
+        "bytes": 151023,
+        "sha256": "3c95a3345994d476ec61293bbbcb66843a03b581ba54ee12bdaa381d0a2b302e"
+      }
+    ]
   }
 }

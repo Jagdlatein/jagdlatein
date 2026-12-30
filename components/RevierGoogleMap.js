@@ -38,8 +38,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
   // not request a camera move: a native pan can still be waiting for idle.
   if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent ||
       cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background ||
-      cameraIdentity.current.measureTicket !== measureTicket || cameraIdentity.current.czechLayer !== czechLayer) {
-    cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket, czechLayer };
+      cameraIdentity.current.measureTicket !== measureTicket || cameraIdentity.current.czechLayer !== czechLayer || cameraIdentity.current.outlines !== outlines) {
+    cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket, czechLayer, outlines };
   }
   const camera = cameraIdentity.current;
   latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, resultKeys, czechLayer, outlines, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
@@ -220,8 +220,20 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
       reportOrientation(ticket, state.camera);
       if (cameraCurrent(ticket, state.camera) && !touching(ticket) && value) latest.current.onViewChange?.(value);
     }
-    function finishAfterDispatch(state) {
+    function finishAfterDispatch(state, event) {
       if (state.finishing || ticket.touch !== state) return;
+      // A fast swipe can reach touchend without an intervening touchmove.
+      // Use the same six CSS pixels as pan and pointerup, including SDK clicks
+      // dispatched before the queued cleanup. This check is specific to line
+      // picking. Leave regular feature and placement dispatch to the SDK.
+      if (state.camera?.outlines && event.changedTouches?.length && state.mode === 'pan' &&
+          state.baseline && !state.changed && !state.multi) {
+        const ended = contacts({ touches: event.changedTouches });
+        const point = ended?.length === 1 && ended[0];
+        const [x, y] = state.baseline.points[0];
+        if (!point?.inside || point.id !== state.ids[0] ||
+            Math.hypot(point.x - state.rect.left - x, point.y - state.rect.top - y) >= 6) cancelTouch(ticket);
+      }
       const token = {}; state.finishing = token;
       state.endingTap = !state.changed && !state.cancelled && !state.multi;
       // The SDK saw the real touchstart. Let it receive the matching end or
@@ -293,7 +305,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
         if (!values) { cancelTouch(ticket); return; }
         state.count = values.length;
         if (event.type === 'touchcancel') cancelTouch(ticket);
-        if (!values.length && ending) { finishAfterDispatch(state); return; }
+        if (!values.length && ending) { finishAfterDispatch(state, event); return; }
         if (values.some(point => !point.inside)) { cancelTouch(ticket); return; }
         if (state.mode === 'pan' && event.type === 'touchstart' && values.length === 2 && state.ids.length === 1 && values.some(point => point.id === state.ids[0]) && active(state) && state.baseline) {
           const measured = orientation(ticket), points = values.map(point => [point.x - state.rect.left, point.y - state.rect.top]);
@@ -345,7 +357,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
       if (!active(state) || event.type === 'touchcancel') cancelTouch(ticket);
       if (!values) { cancelTouch(ticket); return; }
       state.count = values.length;
-      if (!state.count) finishAfterDispatch(state);
+      if (!state.count) finishAfterDispatch(state, event);
     };
     const endListener = event => {
       try { outsideEnd(event); }
@@ -411,7 +423,13 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     listen(ticket.map, 'click', event => {
       if (!clickActive() || !latest.current.placing || ticket.dragging || ticket.touchSuppressed || suppressPlace.current || !event.latLng) return;
       const point = [event.latLng.lng(), event.latLng.lat()];
-      if (clickActive() && point.every(Number.isFinite)) latest.current.onPlace?.(point);
+      // A native zoom can precede the next idle event. Pick strokes at the
+      // scale that was actually tapped, not the previous React zoom.
+      const zoom = captured.outlines ? ticket.map.getZoom() : undefined;
+      if (clickActive() && point.every(Number.isFinite)) {
+        if (captured.outlines) latest.current.onPlace?.(point, zoom);
+        else latest.current.onPlace?.(point);
+      }
     });
     listen(ticket.layer, 'click', event => {
       if (!clickActive() || ticket.dragging || ticket.touchSuppressed || !event.feature || ticket.boundaries !== latest.current.boundaries || ticket.markers !== latest.current.markers || ticket.weather !== latest.current.weather || ticket.measurement !== latest.current.measurement || ticket.measureTicket !== latest.current.measureTicket) return;
