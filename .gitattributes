@@ -19,3 +19,4 @@ data/geodata/be-wildraeume-20260101.json text eol=lf
 public/stores/*.svg text eol=lf
 # Verify the exact bytes of the regional map pages on all platforms.
 data/geodata/regional-v1/**/*.json text eol=lf
+data/geodata/outlines-v1/**/*.json text eol=lf

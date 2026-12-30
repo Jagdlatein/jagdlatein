@@ -43,7 +43,7 @@ export default function RevierRegionNotice({ country, region, name, className })
   const swiss = country === 'CH' && getSwissBoundaryRegion(region);
   const [label, url] = (swiss ? [swiss.mapLabel, swiss.mapUrl] : portals.get(country + ':' + region)) || [];
   return <p className={className} role="status">
-    Für {name} sind noch keine amtlichen Reviergrenzen eingebunden.{' '}
+    Für {name} sind noch keine amtlichen Reviergrenzen {country === 'DE' && region === 'BB' ? 'flächendeckend ' : ''}eingebunden.{' '}
     {url && <strong><Link href={url}>{label}</Link></strong>}
     <br /><ViewCredit country={country} /> · Auf Kartenausschnitt reduziert und gerundet.
   </p>;

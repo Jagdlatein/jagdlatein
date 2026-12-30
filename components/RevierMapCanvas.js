@@ -8,6 +8,7 @@ import dayStyles from '../styles/RevierDay.module.css';
 import RevierObservationSpeciesLabel from './RevierObservationSpeciesLabel';
 import RevierCoordinateCopy from './RevierCoordinateCopy';
 import RevierMapPin from './RevierMapPin';
+import { validOutline, outlinePaths, lineColours, paintOutlineFrame } from '../lib/revier-outlines';
 import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapPreview from './RevierMapPreview';
 import RevierMapWeather from './RevierMapWeather';
@@ -213,7 +214,7 @@ function GpsDirections({ sight, compass, wind, heading, stamp, estimated, style 
 // is limited to a permission the device already reports as granted.
 // No localStorage, proxy, prefetch,
 // offline download, arbitrary provider URL or background tile scan.
-export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewSearch = null, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onDayView, onInspectFacility, onCreateAt, onMoveEntry, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
+export default function RevierMapCanvas({ territory, territories = NO_TERRITORIES, accountKey, scopeKey = '', routePath, autoOpenConfiguredMap = false, showAllAvailableBoundaries = false, autoLocateGranted = false, selectionHeaderHeight = 0, boundaryCatalogue = null, boundaryCatalogueOrigin = null, selectionPreview = false, previewSearch = null, outlineView = null, onResetOutline, previewGoogleOnly = false, disabled = false, externalPanelOpen = false, isCurrent = alwaysCurrent, observationSpeciesMatcher, isObservationSpeciesCurrent = alwaysCurrent, isCoordinateCopyCurrent = alwaysCurrent, onDayView, onInspectFacility, onCreateAt, onMoveEntry, onEditFacility, onRemoveFacility, onEditObservation, onRemoveObservation, onSketchBoundary, onInfo, onBoundary, onSelectTerritory, onChooseTerritory, onSessionInvalid }) {
   const panelViewportStyle = useRevierPanelViewport();
   const selectionReserve = typeof selectionHeaderHeight === 'number' && Number.isFinite(selectionHeaderHeight) && selectionHeaderHeight >= 0 && selectionHeaderHeight <= 4096 ? Math.ceil(selectionHeaderHeight) : 0;
   const initialPath = useRef(browserPath());
@@ -277,6 +278,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     return { data, datasets: data ? [data] : [], failures: [], phase: invalid ? 'error' : data ? 'ready' : ['idle', 'loading', 'unavailable', 'error', 'blocked'].includes(boundaryCatalogue?.phase) ? boundaryCatalogue.phase : 'unavailable',
       error: invalid ? 'Die Reviergrenzen konnten nicht vollständig geprüft werden.' : boundaryCatalogue?.error || '' };
   }, [selectionPreview, territory.id, externalKaerntenData, externalCatalogue, boundaryCatalogueOrigin, boundaryCatalogue?.origin, boundaryCatalogue?.data, boundaryCatalogue?.phase, boundaryCatalogue?.error, territory.country, territory.region, accountKey]);
+  const outlines = selectionPreview && !territories.length && !externalBoundaries?.data &&
+    validOutline(outlineView, territory, accountKey) ? outlineView : null;
   const czechView = selectionPreview && territory.country === 'CZ' && territory.id === ':region:region:CZ:' + territory.region &&
     !territory.boundary && !territory.facilities.length && !territory.observations.length && !territories.length &&
     CZECH_VIEWS.find(item => item.code === territory.region);
@@ -286,6 +289,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     territory.id === ':region:region:' + territory.country + ':' + territory.region &&
     getRevierRegionView(territory.country, territory.region);
   const previewBounds = useMemo(() => {
+    if (outlines) return [outlines.bounds];
     if (regionView) return [regionView];
     if (czechView) return [czechView.bounds];
     if (!selectionPreview || !externalBoundaries?.data) return [];
@@ -298,7 +302,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     const box = externalBoundaries.data.entries.filter(item => item.status === 'ready')
       .map(item => getRevierBounds(item.boundary)).filter(Boolean).reduce(extendBounds, null);
     return box ? [box] : [];
-  }, [regionView, czechView, selectionPreview, externalBoundaries?.data, territory.country, territory.region, accountKey]);
+  }, [regionView, czechView, outlines, selectionPreview, externalBoundaries?.data, territory.country, territory.region, accountKey]);
   const previewFrame = useRef(null);
   if (previewFrame.current?.origin !== origin) previewFrame.current = { origin, bounds: null };
   // Frame a newly loaded region once, before a manual camera action. Reloads
@@ -311,6 +315,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   // A search frames the union once. Keep the full catalogue and every
   // overlapping boundary available to the normal map hit test.
   const searchFrame = useMemo(() => {
+    if (outlines && previewSearch === outlines) return { keys: null, bounds: outlines.bounds };
     const data = externalBoundaries?.data;
     if (!selectionPreview || !data || !previewSearch || previewSearch.dataset !== boundaryCatalogue?.data ||
         !Array.isArray(previewSearch.ids) || !previewSearch.ids.length || previewSearch.ids.length > data.entries.length) return null;
@@ -325,7 +330,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       bounds = extendBounds(bounds, box);
     }
     return bounds && keys.size === previewSearch.ids.length ? { keys, bounds } : null;
-  }, [selectionPreview, previewSearch, externalBoundaries?.data, boundaryCatalogue?.data]);
+  }, [selectionPreview, previewSearch, outlines, externalBoundaries?.data, boundaryCatalogue?.data]);
   const resultFrame = searchFrame && visible.results === previewSearch ? searchFrame : null;
   const resultKeys = resultFrame && visible.official ? resultFrame.keys : null;
   const resultsFit = resultFrame && fitRevierMapBounds([resultFrame.bounds], cameraDimensions, 72);
@@ -957,6 +962,16 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       return `${index ? 'L' : 'M'}${point[0].toFixed(2)},${point[1].toFixed(2)}`;
     }).join(' ') + 'Z')).join(' ');
   }
+  // Dense district layers can otherwise produce multi-megabyte SVG strings on each drag.
+  const [noCanvas, setNoCanvas] = useState(false);
+  const raster = outlines && !googleActive && !noCanvas && outlines.source.positions > 100000;
+  const paintFrame = useMemo(() => element => {
+    if (!element) return;
+    try { if (paintOutlineFrame(element, outlines, northProject, view.zoom, viewport, heading)) return; } catch {}
+    setNoCanvas(true);
+  }, [outlines, northProject, view.zoom, viewport.width, viewport.height, heading]);
+  const outlineStrokes = useMemo(() => outlines && !googleActive && !raster ? outlinePaths(outlines, northProject, view.zoom, viewport) : [],
+    [outlines, googleActive, northProject, view.zoom, viewport.width, viewport.height, raster]);
   const boundaryPath = useMemo(() => !selectionPreview && territory.boundary ? pathFor(territory.boundary) : '', [selectionPreview, territory.boundary, northProject]);
   const shownPaths = useMemo(() => googleActive ? [] : drawnLines.map(item => ({ ...item, line: item, path: pathFor(item.boundary) })), [drawnLines, northProject, googleActive]);
   const selectedBoundary = !externalPanelOpen && shownLines.find(item => item.key === visible.selectedBoundary);
@@ -1582,7 +1597,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
     }}
     onClick={selected.length ? event => { if (event.target === event.currentTarget) closeEntrySelection(); } : undefined} style={{ ...panelViewportStyle, '--revier-selection-header-height': `${selectionReserve}px`, '--map-attribution-height': `${footerHeight}px`, '--map-canvas-height': `${viewport.height}px`, '--official-boundary-width': `${officialStyle.strokeWeight}px`, '--official-boundary-opacity': officialStyle.strokeOpacity, '--official-boundary-fill-opacity': officialStyle.fillOpacity, '--protected-boundary-width': `${protectedStyle.strokeWeight}px`, '--protected-boundary-opacity': protectedStyle.strokeOpacity, '--protected-boundary-fill-opacity': protectedStyle.fillOpacity, '--boundary-line-shadow': boundaryTier === 'overview' ? 'none' : 'drop-shadow(0 1px 1px #000)', ...(workspaceHeight !== null ? { '--revier-map-height': `${workspaceHeight}px` } : {}) }} aria-label="Interaktive Revierkarte" data-revier-map="" data-map-selection-preview={selectionPreview ? 'true' : 'false'} data-map-boundary-detail={boundaryTier} data-map-compact={viewport.height < 600 ? 'true' : 'false'} data-map-short={viewport.height < 350 ? 'true' : 'false'} data-map-north-up={heading === 0 ? 'true' : 'false'} data-map-windrose={roseVisible ? 'true' : 'false'} data-map-sketch-open={sketch ? 'true' : 'false'} data-map-tiny={viewport.height < 200 ? 'true' : 'false'} data-map-google={googleActive ? 'true' : 'false'} data-map-weather-open={!externalPanelOpen && visible.weatherOpen ? 'true' : 'false'} data-map-panel-open={panelOpen ? 'true' : 'false'} data-map-permission-open={permissionOpen ? 'true' : 'false'} data-map-tools-open={panelOpen || visible.placing || !!measure ? 'true' : 'false'}>
     <div ref={frame} className={`${styles.canvas}${visible.placing ? ` ${styles.placing}` : ''}`} tabIndex={panelOpen ? -1 : 0} inert={panelOpen ? true : undefined} aria-hidden={panelOpen ? true : undefined} aria-label="Revierkarte verschieben. Pfeiltasten bewegen, Plus und Minus zoomen." onKeyDown={moveByKey}>
-      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} mapTypeId={background.mapTypeId} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} resultKeys={resultKeys} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} czechLayer={czech.layer} placing={(!!czech.layer || visible.placing || !!sketch || !!measure) && !externalPanelOpen}
+      {googleActive ? <div className={styles.googleCanvas}><RevierGoogleMap key={visible.backgroundEpoch} mapTypeId={background.mapTypeId} apiKey={googleConfiguration.apiKey} session={visible.backgroundTicket} isCurrent={googleAlive} disabled={disabled || externalPanelOpen || visible.pending || visible.placeOpen || !!boundaryName} view={view} cameraIntent={visible.cameraIntent} heading={heading} boundaries={googleBoundaries} resultKeys={resultKeys} markers={googleMarkers} renderPinHandles={canMovePins && visible.orientationKnown ? renderPins : undefined} weather={weatherMarker} measurement={measurement} czechLayer={czech.layer} outlines={outlines} placing={(!!czech.layer || visible.placing || !!sketch || !!measure) && !externalPanelOpen}
         measureTicket={measure?.ticket}
         onOrientationChange={next => {
           if (!googleCurrent() || cameraIdentity.current !== cameraToken || stateRef.current.heading !== heading || !next ||
@@ -1607,6 +1622,10 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         <rect width={viewport.width} height={viewport.height} fill="url(#revier-map-grid)" />
         <g data-revier-north-plane="" transform={`rotate(${-heading} ${viewport.width / 2} ${viewport.height / 2})`}>
         {visible.map && tileImages.map(tile => <image key={`${visible.backgroundEpoch}/${background.id}/${tile.z}/${tile.x}/${tile.y}`} href={tile.href} crossOrigin="anonymous" x={tile.left} y={tile.top} width={tile.size} height={tile.size} onError={() => { if (paint.current.origin === origin && paint.current.key === paintKey && stateRef.current.backgroundTicket === visible.backgroundTicket) update(previous => previous.map && (previous.background || backgrounds[0].id) === background.id ? { ...previous, tileError: true } : previous); }} />)}
+        {outlineStrokes.map((path, i) => path && <g key={i} data-revier-strokes={i} fill="none" pointerEvents="none" strokeLinejoin="round" strokeLinecap="round">
+          <path d={path} stroke="#0a342d" strokeWidth={view.zoom < 10 ? 1.8 : 3.4} />
+          <path d={path} stroke={lineColours[i]} strokeWidth={view.zoom < 10 ? 1 : 2} />
+        </g>)}
         {czech.layer && (getVisibleRevierTiles(view, viewport, heading) || []).map(tile => {
           const url = czechTileUrl(tile);
           return url && <image key={'nli/' + tile.key} href={url} x={tile.left} y={tile.top} width={tile.size} height={tile.size}
@@ -1625,6 +1644,8 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {weatherPositionVisible && <g data-revier-wind-point="" className={styles.weatherPoint} transform={`translate(${weatherPosition[0]} ${weatherPosition[1]})`} role="img" aria-label={`Windprognose am gerundeten Modellpunkt für ${weatherStamp}${estimate ? ', geschätzt' : ''}: ${formatRevierWeatherNumber(wind.speedKmh)} km/h${wind.from ? ` aus ${wind.from}` : ''}`}><title>Ein einzelner Modellpunkt · kein flächiges Windfeld</title><circle r="9" fill="#f4dc90" stroke="#173e35" strokeWidth="2" /><circle r="3" fill="#173e35" /><g transform={`rotate(${heading})`}><text y="24" textAnchor="middle">{estimate}{formatRevierWeatherNumber(weatherEntry.temperature)} °C</text></g></g>}
         </g>
       </svg>
+      {raster && <canvas ref={paintFrame} aria-hidden="true" data-revier-line-frame=""
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />}
       {renderPins()}
       </>}
       {sketch && !externalPanelOpen && <svg className={styles.sketchOverlay} viewBox={`0 0 ${viewport.width} ${viewport.height}`} role="img" aria-label={`Eigene Grenzskizze mit ${sketch.points.length} Punkten`}>
@@ -1692,7 +1713,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       <button ref={layersButton} type="button" className={styles.toolLabel} title="Filter, Messen und Zeichnen" aria-label="Kartenwerkzeuge" aria-expanded={visible.layerPanel === 'tools'} disabled={disabled || visible.pending || !!sketch} onClick={() => toggleLayers('tools')}><Glyph name="extras" size={20} /><small aria-hidden="true">Extras</small></button>
       <button type="button" title="Vergrössern" aria-label="Karte vergrössern" disabled={disabled || view.zoom >= 18} onClick={() => { if (active()) { clearGesture(); update(previous => ({ ...previous, view: zoomRevierMapView(view, cameraDimensions, 1), tileError: false, selected: null, selectedBoundary: null })); } }}><Glyph name="zoomIn" /></button>
       <button type="button" title="Verkleinern" aria-label="Karte verkleinern" disabled={disabled || view.zoom <= 3} onClick={() => { if (active()) { clearGesture(); update(previous => ({ ...previous, view: zoomRevierMapView(view, cameraDimensions, -1), tileError: false, selected: null, selectedBoundary: null })); } }}><Glyph name="zoomOut" /></button>
-      <button type="button" className={styles.fitTarget} title={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} aria-label={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} disabled={disabled} onClick={() => { if (active()) { clearGesture(); update(previous => ({ ...previous, view: selectionPreview ? previewFit || fit : fit, results: null, cameraIntent: {}, heading: 0, tileError: false, selected: null, selectedBoundary: null })); } }}><Glyph name={selectionPreview ? "region" : "fit"} size={20} /><small aria-hidden="true">{selectionPreview ? 'Region' : 'Revier'}</small></button>
+      <button type="button" className={styles.fitTarget} title={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} aria-label={selectionPreview ? "Region anzeigen" : "Ganzes Revier anzeigen"} disabled={disabled} onClick={() => { if (active()) { if (outlines && onResetOutline) { onResetOutline(); return; } clearGesture(); update(previous => ({ ...previous, view: selectionPreview ? previewFit || fit : fit, results: null, cameraIntent: {}, heading: 0, tileError: false, selected: null, selectedBoundary: null })); } }}><Glyph name={selectionPreview ? "region" : "fit"} size={20} /><small aria-hidden="true">{selectionPreview ? 'Region' : 'Revier'}</small></button>
       {!selectionPreview && <button type="button" className={styles.fitTarget} title={`Region ${getExamProfileDetails(territory)?.region.name || territory.region} anzeigen`} aria-label="Region anzeigen" disabled={disabled || externalPanelOpen || visible.pending || !!sketch || !!measure || visible.placing || !visible.official || official.phase !== 'ready' || !regionalFit} onClick={showRegion}><Glyph name="region" size={20} /><small aria-hidden="true">Region</small></button>}
     </div>
     {roseVisible && <button type="button" className={windRoseStyles.control} title={roseKnown ? 'Windrose · nach Norden ausrichten' : 'Kartenausrichtung nicht verfügbar'} aria-label={!roseKnown ? 'Kartenausrichtung nicht verfügbar' : rotationAvailable ? 'Karte nach Norden ausrichten' : heading ? `Karte um ${Math.round(heading)} Grad gedreht` : 'Norden ist oben'} disabled={disabled || visible.pending || !rotationAvailable || !roseKnown} onClick={() => { if (!active() || choice.current !== choiceVersion || stateRef.current.pending || drawingNow() || googleActive && (!stateRef.current.orientationKnown || !stateRef.current.rotationSupported)) return; rotateMap(0); }}><RevierWindRose wind={wind} heading={heading} known={roseKnown} /><small>{weatherEntry && wind ? `${estimate}${wind.from || (wind.calm ? 'Still' : 'Wind')} · ${Math.round(wind.speedKmh)} km/h` : roseKnown ? 'Norden' : 'Unbekannt'}</small>{pickedHour
@@ -1705,7 +1726,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </form>
       {placeSearch.status === 'searching' && <p role="status">Ort wird gesucht …</p>}{placeSearch.status === 'empty' && <p role="status">Kein passender Ort gefunden. Ergänze die Postleitzahl oder das Land.</p>}{placeSearch.error && <p role="alert">{placeSearch.error}</p>}
       {placeSearch.results.length > 0 && <><ul className={styles.placeResults} aria-label="Gefundene Orte">{placeSearch.results.map(result => <li key={result.id}><button type="button" onClick={() => placeSearch.choose(result.id)}><Glyph name="pin" size={19} /><span>{result.label}</span></button></li>)}</ul><p className={styles.panelNote}>Suchergebnisse: <a href="https://maps.google.com/" target="_blank" rel="noopener noreferrer">Google Maps</a></p></>}
-      <p className={styles.panelNote}>{czechView ? 'Tschechien.' : 'Schweiz · Österreich · Deutschland.'} Wähle einen Treffer, um die Karte dort zu öffnen. Der Ortsname legt keine Reviergrenze fest.</p><details className={styles.sourceDetails}><summary>Suchquelle und Datenschutz</summary><p>Erst mit «Suchen» wird dein Suchtext an Google gesendet. Die Suche speichert keinen Heimatort und ändert dein Revier nicht.</p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google-Datenschutzhinweise</a></details>
+      <p className={styles.panelNote}>{territory.country === 'CZ' ? 'Tschechien.' : 'Schweiz · Österreich · Deutschland.'} Wähle einen Treffer, um die Karte dort zu öffnen. Der Ortsname legt keine Reviergrenze fest.</p><details className={styles.sourceDetails}><summary>Suchquelle und Datenschutz</summary><p>Erst mit «Suchen» wird dein Suchtext an Google gesendet. Die Suche speichert keinen Heimatort und ändert dein Revier nicht.</p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google-Datenschutzhinweise</a></details>
     </aside>}
     {!selectionPreview && <RevierMapWeather weather={weather} entry={weatherEntry} country={territory.country} open={visible.weatherOpen} hidden={externalPanelOpen || !visible.weatherOpen && panelOpen} disabled={disabled || visible.pending} triggerRef={weatherButton}
       target={visible.weatherTarget} points={weatherPoints} onTarget={selectWeatherPoint}
@@ -1769,7 +1790,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
             onClick={() => setSightMode('manual')}>Richtung selbst wählen</button>
           {sight && <button type="button" className={styles.textButton} onClick={() => setSightMode('off')}>Sichtfeld entfernen</button>}
         </>}
-        {czechView ? <p className={styles.layerStatus} role="status">NLI · {czech.layer ? 'Grenzen eingeblendet' : 'Grenzen über die Karte laden'}. Nur zur Orientierung.</p> :
+        {outlines ? <p className={styles.layerStatus} role="status">{outlines.source.title} · nur Grenzlinien</p> : czechView ? <p className={styles.layerStatus} role="status">NLI · {czech.layer ? 'Grenzen eingeblendet' : 'Grenzen über die Karte laden'}. Nur zur Orientierung.</p> :
         <p className={styles.layerStatus} role="status">
           {!visible.official ? 'Amtliche Ebene ausgeblendet. ' : official.phase === 'loading'
             ? official.progress?.pagesTotal ? `${territory.country === 'AT' && territory.region === 'K' ? 'Kärnten' : 'Karte'}: ${official.progress.pagesDone} von ${official.progress.pagesTotal} Kartenteilen … ` : 'Amtliche Grenzen werden geladen … '
@@ -1784,7 +1805,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
         {!selectionPreview && <LayerToggle layer="facilities" label="Einrichtungen" icon="home" count={territory.facilities.length} checked={visible.facilities} disabled={disabled || visible.pending} onChange={changeLayer} />}
         {!selectionPreview && <LayerToggle layer="observations" label="Sichtungen" icon="eye" count={territory.observations.length} checked={visible.observations} disabled={disabled || visible.pending} onChange={changeLayer} />}
         {!selectionPreview && <LayerToggle layer="others" label="Weitere eigene Reviere" icon="foldedMap" count={ownLines.length} checked={visible.others} disabled={disabled || visible.pending} onChange={changeLayer} />}
-        {!czechView && <LayerToggle layer="official" icon="region" checked={visible.official} disabled={disabled || visible.pending} onChange={changeLayer}
+        {!outlines && !czechView && <LayerToggle layer="official" icon="region" checked={visible.official} disabled={disabled || visible.pending} onChange={changeLayer}
           label={hernePreview || herneCount ? 'Herne · Jagdbezirke und befriedete Bezirke' : muensterPreview || muensterCount ? 'Münster · Umrisse zur Orientierung' : zhPreview || (zhCounts && officialDatasets.length === 1) ? 'Amtliche Grenzobjekte · Reviere und Flächen ohne Jagdbezirk' : archivePreview || historicalDistricts ? 'Historische Jagdbezirke · März 2004' : frSectors ? 'Wildsektoren · keine Pachtreviere' : zugDistricts ? 'Jagdbezirke · keine Pachtreviere' : hasNeighbour ? 'Jagdbezirke und Referenzflächen' : forestCount ? 'Jagdbezirke und Staatsforste' : hasOnlyDistricts ? 'Jagdbezirke' : hasBern ? officialDatasets.length === 1 ? 'Wildräume · keine Pachtreviere' : 'Amtliche Grenzobjekte, Wildräume und weitere Gebiete' : hasApetlon || hasChemnitz ? officialCounts.protectedAreas ? 'Amtliche Grenzobjekte, weitere Gebiete und Referenzfläche' : 'Amtliche Grenzobjekte und Referenzfläche' : hasStGallen ? 'Amtliche Grenzobjekte und weitere Gebiete' : 'Amtliche Grenzobjekte und Banngebiete / Schongebiete'} />}
       </div>
       {(official.phase === 'error' || official.failures?.length > 0) && <><p className={styles.panelNote}>Einzelne Grenzquellen konnten nicht geladen werden.</p><button type="button" className={styles.textButton} onClick={() => { if (layerAction()) void official.reload(); }}>Amtliche Grenzen erneut laden</button></>}
@@ -1963,7 +1984,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
       </div><details open={!externalPanelOpen && visible.infoPanel} onToggle={event => { if (!active() || choice.current !== choiceVersion || event.target !== event.currentTarget || event.currentTarget.open === stateRef.current.infoPanel) return; update(previous => ({ ...previous, infoPanel: event.currentTarget.open })); }}><summary ref={infoSummary} onClick={event => { event.preventDefault(); if (active() && !drawingNow() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: !previous.infoPanel })); }} title="Karteninfo" aria-label="Legende & Quellen"><Glyph name="info" size={22} /><span className={styles.screenReader}>Legende & Quellen</span></summary><div className={styles.infoBody} onKeyDown={event => { if (event.key === 'Escape' && active() && choice.current === choiceVersion && stateRef.current.infoPanel) { event.preventDefault(); event.stopPropagation(); update(previous => ({ ...previous, infoPanel: false })); } }}>
       <div className={styles.panelTitle}><h2 ref={infoHeading} tabIndex={-1}>Karteninfo</h2><button type="button" aria-label="Kartenlegende schliessen" onClick={() => { if (active() && choice.current === choiceVersion) update(previous => ({ ...previous, infoPanel: false })); }}><Glyph name="close" size={18} /></button></div>
       {weatherEntry && <span data-revier-weather-status="">Wetterprognose {revierWeatherTime(weatherEntry.time, true)}{estimate && " · geschätzt"} · {formatRevierWeatherNumber(weatherEntry.temperature)} °C · Wind {formatRevierWeatherNumber(wind.speedKmh)} km/h{wind.from ? ` aus ${wind.from}` : ''} · <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a> · <a href={REVIER_WEATHER_PROVIDER.licenseUrl} target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · gerundeter Modellpunkt, keine Live-Messung.</span>}
-      {czechView ? <span data-revier-boundary-legend="">Orange bis Rot · Umrisse von Revieren und weiteren Flächen, auch «nehonební» (keine Jagdfläche), aus der <a href="https://nli.gov.cz/portfolio/webove-mapove-sluzby/" target="_blank" rel="noopener noreferrer">NLI-Karte</a>. Änderungen werden freiwillig gemeldet. Für verbindliche Auskünfte ist die örtliche Jagdbehörde zuständig.</span> :
+      {outlines ? <span data-revier-boundary-legend="">{outlines.source.title} · {outlines.source.date} · {outlines.source.notice} Keine Übernahme als Revier.</span> : czechView ? <span data-revier-boundary-legend="">Orange bis Rot · Umrisse von Revieren und weiteren Flächen, auch «nehonební» (keine Jagdfläche), aus der <a href="https://nli.gov.cz/portfolio/webove-mapove-sluzby/" target="_blank" rel="noopener noreferrer">NLI-Karte</a>. Änderungen werden freiwillig gemeldet. Für verbindliche Auskünfte ist die örtliche Jagdbehörde zuständig.</span> :
       <span data-revier-boundary-legend="">{selectionPreview ? (resultKeys ? 'Goldgelb: Suchtreffer · ' : '') : 'Gelb: ausgewähltes Revier · Weiss: weitere eigene · '}{referenceLegend ? 'Nur zur Orientierung' : 'Türkis: amtliche Grenzobjekte'}{herneCount > 0 && <> · Blaugrau: zwei überlappende Jagdbezirke und 22 befriedete Bezirke in Herne.</>}{muensterCount > 0 && <> · Blaugrau: Umrisse in Münster. Jagdbögen sind Teilgebiete. Vier Flächen sind ausgenommen.</>}{historicalDistricts > 0 && <> · Blaugrau: historische Jagdbezirke · März 2004</>}{frSectors && <> · Blaugrau: Wildsektoren · keine Pachtreviere</>}{zugDistricts > 0 && <> · Blaugrau: Jagdbezirke · keine Pachtreviere</>}{forestCount > 0 && <> · Blaugrau: Staatsforste · nur zur Orientierung</>}{hasNeighbour && <> · Blaugrau: Referenzflächen mit Bezug zum Nachbarkreis</>}{showProtected && <> · Rot: {hasStGallen ? 'Bann-, Schon- und Nichtjagdgebiete / weitere Originalflächen' : 'Bann- und Schongebiete'}</>}{hasApetlon && <> · Blaugrau: Referenzfläche Apetlon · kein Jagdrevier</>}{!!zhCounts?.referenceAreas && <> · Blaugrau: Ohne Jagdbezirk · nur zur Orientierung</>}{hasChemnitz && <> · Blaugrau: Referenzfläche · Rolle nicht näher klassifiziert</>}{hasBern && <> · Blaugrau: Wildräume · keine Pachtreviere oder Schutzgebietsausweisung</>}{hasKaernten && <> · Blaugrau: Gehege · Referenzobjekte ohne Revierübernahme, keine Schutzgebietsausweisung</>}. {!visible.official ? 'Amtliche Ebene ausgeblendet.' : official.phase === 'loading' ? 'Amtliche Grenzen werden geladen …' : official.phase === 'error' ? 'Amtliche Grenzen nicht geladen.' : official.phase === 'ready' ? `${sourceCount}: ${officialCounts.ready}/${officialCounts.featureCount} Geometrien unterstützt, ${officialCounts.unsupported} nicht darstellbar.` : 'Amtliche Grenzen für diese Region noch nicht eingebunden.'} Keine vollständige DACH-Abdeckung.</span>}
       {frSectors && <span>0907, 1108 und 1603 ohne Umriss. Bei 0805, 0906 und 1301 sind Kurven als Linienzüge dargestellt.</span>}
       {legendGroups.length > 0 && <select className={styles.legendObject} aria-label="Kartenobjekt ansehen" value="" disabled={disabled || visible.pending} onChange={event => inspectLegendObject(event.target.value)}>
@@ -1972,7 +1993,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {group.entries.map(item => <option key={item.key} value={item.key}>{item.name}{officialMapLabel(item) ? ' · ' + officialMapLabel(item) : isHerne(item) || isMuensterOutline(item) || isWildSector(item) ? '' : item.own ? ' · eigen' : ` · Objekt ${item.id} · ${item.kind === 'territory' ? 'amtlich' : boundaryKindLabel(item.kind, item)}`}</option>)}
         </optgroup>)}
       </select>}
-      <span>{czechView ? 'NLI · nur zur Orientierung' : hernePreview ? 'Herne · nur Orientierung' : muensterPreview ? 'Münster · nur Orientierung' : archivePreview ? 'Archiv März 2004 · nur zur Orientierung' : territory.boundary ? territoryFit ? 'Grenze ohne Rechtsbestätigung' : 'Fläche passt nicht vollständig in die Kartenansicht' : 'Noch keine Reviergrenze'}{territory.boundarySource?.changed && ' · eigene Bearbeitung'}{visible.tileError && ' · Kartenbilder teilweise nicht verfügbar'}{visible.map && !googleActive && (!tiles || !tileImages.length) && ' · Für diesen Ausschnitt keine Bildkacheln verfügbar'}</span>
+      <span>{outlines ? 'Grenzlinien · nur zur Orientierung' : czechView ? 'NLI · nur zur Orientierung' : hernePreview ? 'Herne · nur Orientierung' : muensterPreview ? 'Münster · nur Orientierung' : archivePreview ? 'Archiv März 2004 · nur zur Orientierung' : territory.boundary ? territoryFit ? 'Grenze ohne Rechtsbestätigung' : 'Fläche passt nicht vollständig in die Kartenansicht' : 'Noch keine Reviergrenze'}{territory.boundarySource?.changed && ' · eigene Bearbeitung'}{visible.tileError && ' · Kartenbilder teilweise nicht verfügbar'}{visible.map && !googleActive && (!tiles || !tileImages.length) && ' · Für diesen Ausschnitt keine Bildkacheln verfügbar'}</span>
       {modifiedSources.length > 0 && <span data-revier-boundary-changes="">Sichtbare bearbeitete Grenzkopien: {modifiedSources.map(source => source.title).join(' · ')}. Eigene Skizzen, keine amtlichen Grenzänderungen.</span>}
       <span>Mit zwei Fingern zoomen · mit einem Finger verschieben.</span>
       {czechView && <p>In dieser Vorschau ist GPS ausgeschaltet. Erst mit «Grenzen laden» erhält NLI deine IP-Adresse und den Kartenausschnitt. Wenn du einen Namen abfragst, erhält NLI auch den gewählten Bildpunkt.</p>}

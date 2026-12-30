@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from './AppIcon';
 import { CZECH_VIEWS } from '../lib/revier-czech-map';
+import { outlineSources } from '../lib/revier-outlines';
+import useRevierOutlines from '../hooks/useRevierOutlines';
 import RevierRegionNotice from './RevierRegionNotice';
 import RevierMapCanvas from './RevierMapCanvas';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
@@ -31,6 +33,8 @@ const browserPath = () => typeof window === 'undefined' ? null : window.location
 const validAccount = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const sources = [...REVIER_SELECTABLE_BOUNDARY_SOURCES, ...REGIONAL_MAP_SOURCES];
 const mapCountries = [...examCountries, { code: 'CZ', name: 'Tschechien', regions: CZECH_VIEWS }];
+const lineChoices = outlineSources.map(outline => ({ value: outline.id, country: outline.country, region: outline.region,
+  title: outline.title, label: outline.title, outline })).sort((a, b) => a.label.localeCompare(b.label, 'de-CH'));
 const regions = mapCountries.flatMap(country => country.regions.flatMap(region => {
   const existing = getRevierBoundarySource(country.code, region.code);
   const choices = REGIONAL_MAP_SOURCES.filter(source => source.country === country.code && source.region === region.code);
@@ -45,7 +49,53 @@ const regions = mapCountries.flatMap(country => country.regions.flatMap(region =
       title: district ? district + ' · ' + region.name : region.name + suffix,
       value: source?.id || 'region:' + country.code + ':' + region.code };
   });
-}));
+})).concat(lineChoices);
+
+function OutlineControl({ source, lines, locked }) {
+  const link = (url, label) => <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>;
+  const kagis = source.id === 'lines-at-k';
+  const [filter, setFilter] = useState('');
+  const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const options = useMemo(() => {
+    const terms = normalize(filter).split(/\s+/);
+    return lines.labels?.flatMap((label, index) => {
+      const text = normalize(label);
+      return terms.every(term => text.includes(term)) ? [index] : [];
+    });
+  }, [lines.labels, filter]);
+  function focusLine(index) {
+    lines.select(index);
+    setFilter('');
+  }
+  return <div className={styles.outlines} data-revier-lines="">
+    {lines.labels ? <div className={styles.linePicker}>
+      {source.count > 20 && <input type="search" aria-label="Grenzlinien filtern" placeholder="Nr. / Name" value={filter}
+        disabled={locked} maxLength={90} autoComplete="off" enterKeyHint="search"
+        onChange={event => setFilter(event.currentTarget.value)} onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent?.isComposing) {
+            event.preventDefault();
+            if (options.length === 1) focusLine(options[0]);
+            event.currentTarget.blur();
+          }
+        }} />}
+      <select aria-label="Grenzlinie anzeigen" disabled={locked} value={filter ? '' : lines.index} onChange={event => {
+      const value = event.currentTarget.value;
+      if (value === '-1' || options.includes(Number(value)) && /^(0|[1-9]\d*)$/.test(value)) focusLine(Number(value));
+    }}>
+      {filter && <option disabled value="">{options.length ? options.length + ' Treffer' : 'Kein Treffer'}</option>}
+      <option value="-1">Alle anzeigen · {source.count}</option>
+      {options.map(i => <option key={i} value={i}>{lines.labels[i]}{source.secondary < source.count && i >= source.count - source.secondary ? ' · Referenz' : ''}</option>)}
+    </select></div> : lines.error ? <p role="alert">Linien nicht vollständig geladen. <button type="button" disabled={locked} onClick={lines.retry}>Erneut laden</button></p>
+      : <p role="status">{lines.progress || 'Linienansicht öffnen …'}</p>}
+    <div className={styles.lineNotice}>
+      <strong>{source.date}</strong> · {source.notice} Keine Rechtswirkung oder Übernahme.{' '}
+      {source.secondary > 0 && source.secondary < source.count && <>Orange · {source.secondary} Sonderobjekte. </>}
+      {link(kagis ? source.service : source.url, source.credit)}{' '}{link(source.licenseUrl, source.license)} · Daten geändert · Linienansicht Jagdlatein
+      {source.service && <> · {link(kagis ? source.url : source.service, kagis ? 'Datensatz' : 'Kartendienst')}</>}
+      {kagis && <> · WGS84 mit {link('https://github.com/OSGeo/PROJ-data/tree/master/at_bev', 'BEV GIS-Grid2021 / OSGeo PROJ-data · CC BY 4.0')}</>}
+    </div>
+  </div>;
+}
 
 export default function RevierTerritoryChoice({ territory, territories = [], accountKey, scopeKey, routePath, disabled = false, isCurrent = alwaysCurrent, onChoose, onSelectOwn, onCancel, onCreate, onSessionInvalid }) {
   const [sourceId, setSourceId] = useState(() => {
@@ -105,9 +155,12 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const referenceOnly = wildraumSource || source?.referenceOnly === true;
   const kaerntenSource = source?.id === KAERNTEN_SOURCE.id;
   const chosenRegion = regions.find(item => item.value === sourceId) || null;
-  const czech = chosenRegion?.country === 'CZ';
+  const outline = chosenRegion?.outline;
+  const czech = !outline && chosenRegion?.country === 'CZ';
+  const nearby = !outline && lineChoices.filter(item => item.country === chosenRegion?.country && item.region === chosenRegion?.region);
   const profile = useMemo(() => ({ country: chosenRegion?.country, region: chosenRegion?.region }), [chosenRegion?.country, chosenRegion?.region]);
   const readyToLoad = armedScope === scope && parentActive();
+  const lines = useRevierOutlines({ source: outline, scope, enabled: readyToLoad && !disabled, active, accountKey, onSessionInvalid });
   const catalogue = useRevierMapBoundaries({ territory: profile, selectedSourceId: sourceId, accountKey, origin: scope, routePath: expectedPath, enabled: !!source && !disabled && readyToLoad, isCurrent: active, onSessionInvalid });
   const dataset = catalogue.data?.source?.id === source?.id ? catalogue.data : null;
   const muenster = source?.id === MUENSTER;
@@ -323,7 +376,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     longRef.current = null; setLongForm(null); setError('');
   }
   if (!headerVisible) return null;
-  const createButton = !czech && typeof onCreate === 'function' && <button type="button"
+  const createButton = !outline && !czech && typeof onCreate === 'function' && <button type="button"
     className={source && !referenceOnly ? styles.secondary : chosenRegion ? styles.createFromRegion : styles.createFirst}
     disabled={locked || territories.length >= 10}
     onClick={() => { if (latest.current.territories.length < 10) void perform(() => chosenRegion ? onCreate(profile) : onCreate()); }}>
@@ -338,7 +391,11 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           {hasOwn && <optgroup label="Meine Reviere">{territories.map(item =>
             <option key={item.id} value={'own:' + item.id}>{revierChoiceLabel(item, territories)}</option>
           )}</optgroup>}
-          {mapCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}</optgroup>)}</select></label>}
+          {mapCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => !item.outline && item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}</optgroup>)}
+          {mapCountries.map(country => <optgroup key={'lines-' + country.code} label={country.name + ' · Grenzlinien'}>
+            {lineChoices.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}
+          </optgroup>)}
+        </select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
     {error && <p ref={errorNode} tabIndex={-1} role="alert" className={styles.error}>{error}</p>}
     {catalogue.error && <p role="alert" className={styles.error}>{catalogue.error}{source && catalogue.phase === 'error' && <button type="button" disabled={locked} onClick={() => { if (active() && !operation.current) void catalogue.reload(); }}>Erneut laden</button>}</p>}
@@ -351,8 +408,9 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       <div className={styles.mapArea}>
       {previewTerritory && readyToLoad ? <div className={styles.mapPreview} inert={searchOpen ? true : undefined} aria-hidden={searchOpen ? true : undefined}><RevierMapCanvas territory={previewTerritory} accountKey={accountKey} scopeKey={scope} routePath={expectedPath}
         disabled={locked} externalPanelOpen={searchOpen === true} isCurrent={active} autoOpenConfiguredMap selectionPreview boundaryCatalogue={previewCatalogue} boundaryCatalogueOrigin={scope}
-        previewSearch={dataset && visibleUI.mapRequest?.dataset === dataset ? visibleUI.mapRequest : null}
-        onChooseTerritory={czech ? undefined : chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /></div> : <p className={styles.empty}>Wähle deinen Kanton, dein Bundesland oder eine Region in Tschechien. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
+        outlineView={lines.view} onResetOutline={lines.index >= 0 ? () => lines.select(-1) : undefined}
+        previewSearch={lines.view || (dataset && visibleUI.mapRequest?.dataset === dataset ? visibleUI.mapRequest : null)}
+        onChooseTerritory={outline || czech ? undefined : chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /></div> : <p className={styles.empty}>Wähle deinen Kanton, dein Bundesland oder eine Region in Tschechien. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
       {source && (!referenceOnly || muenster) && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title="" onClick={pressSearch}><AppIcon name="search" size={22} /><span>{muenster ? 'Umriss suchen' : 'Revier suchen'}</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
@@ -439,7 +497,12 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       </details>}
       {(referenceOnly || !source) && !muenster && source?.id !== HERNE && source?.id !== MOENCHENGLADBACH_ARCHIVE && createButton}
       </div>
-      {czech ? <p className={styles.limit}>Nur zur Orientierung · Grenzen können fehlen oder veraltet sein. Keine Übernahme.{' '}
+      {nearby?.length > 0 && !searchOpen && <div className={styles.lineLinks} aria-label="Weitere Grenzlinien">
+        {nearby.map(item => <button type="button" key={item.value} value={item.value} disabled={locked} onClick={changeSource}>
+          {item.title} · {item.outline.count}
+        </button>)}
+      </div>}
+      {outline ? <OutlineControl key={outline.id + ':' + accountKey} source={outline} lines={lines} locked={locked} /> : czech ? <p className={styles.limit}>Nur zur Orientierung · Grenzen können fehlen oder veraltet sein. Keine Übernahme.{' '}
         <a href="https://ga.nli.gov.cz/DsNli/Mysl/" target="_blank" rel="noopener noreferrer">NLI · Honitby ČR</a>{' · '}
         <a href="https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer/17" target="_blank" rel="noopener noreferrer">Ausschnitt © ČÚZK · RÚIAN, gerundet</a>{' · '}
         <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>

@@ -1,0 +1,788 @@
+{
+  "lines-de-bb-beelitz": {
+    "country": "DE",
+    "region": "BB",
+    "id": "lines-de-bb-beelitz",
+    "title": "Brandenburg · Beelitzer Stadtwald",
+    "notice": "Ein Eigenjagdbezirk. Archiv, keine Landesabdeckung.",
+    "url": "https://geoportal.brandenburg.de/detailansichtdienst/render?url=https%3A%2F%2Fgeoportal.brandenburg.de%2Fgs-json%2Fxml%3Ffileid%3Dadc86944-cbd0-4561-bca5-f0640f6d3d6f",
+    "credit": "Quelle: © Stadt Beelitz, dl-de/by-2-0",
+    "date": "Archiv 30.04.2014",
+    "license": "Datenlizenz Deutschland - Namensnennung - Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "count": 1,
+    "secondary": 0,
+    "positions": 1667,
+    "pages": [
+      {
+        "count": 1,
+        "positions": 1667,
+        "bytes": 65178,
+        "sha256": "b36f878e62dc383148ffd155c38615c31bb07ff5e59112cdc1cb97bd22781799"
+      }
+    ]
+  },
+  "lines-de-nw-pb-jagdbezirke": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-pb-jagdbezirke",
+    "title": "Paderborn · Jagdbezirke",
+    "notice": "Kreis Paderborn. Detailabweichungen zur Grundkarte möglich.",
+    "url": "https://www.kreis-paderborn.de/kreis_paderborn/geoportal/jagdbezirke/",
+    "credit": "Land NRW - Kreis Paderborn (2026)",
+    "date": "Abruf 30.12.2026 · Stichtag offen",
+    "license": "Datenlizenz Deutschland - Namensnennung - Version 2.0 (www.govdata.de/dl-de/by-2-0)",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "service": "https://utility.arcgis.com/usrsvcs/servers/e941cb14dd534f2293684533f3f9e293/rest/services/secure/KPB_Jagdbezirke_Secure/MapServer",
+    "count": 279,
+    "secondary": 0,
+    "positions": 118296,
+    "pages": [
+      {
+        "count": 69,
+        "positions": 27308,
+        "bytes": 1040350,
+        "sha256": "dfb2d9e6452401ae4a4b45b993d7d155baea43a928656d78fdd31475d9fcd136"
+      },
+      {
+        "count": 70,
+        "positions": 30212,
+        "bytes": 1150643,
+        "sha256": "2811371cb28bb4363c8c457733dbda9a76075a32465640596d00c8fbacc27485"
+      },
+      {
+        "count": 70,
+        "positions": 27711,
+        "bytes": 1055862,
+        "sha256": "896b65fdb98ed26e837b05d72027e7f901c49b31071c9eea9dfa51b230eba623"
+      },
+      {
+        "count": 70,
+        "positions": 33065,
+        "bytes": 1259286,
+        "sha256": "96bc34acc2915a384cdb2cf54387ca7afee2b1b1f7ab1ec207048f821bb7eeb3"
+      }
+    ]
+  },
+  "lines-de-nw-pb-befriedete-bezirke": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-pb-befriedete-bezirke",
+    "title": "Paderborn · Befriedete Bezirke",
+    "notice": "Kreis Paderborn. Detailabweichungen zur Grundkarte möglich.",
+    "url": "https://www.kreis-paderborn.de/kreis_paderborn/geoportal/jagdbezirke/",
+    "credit": "Land NRW - Kreis Paderborn (2026)",
+    "date": "Abruf 30.12.2026 · Stichtag offen",
+    "license": "Datenlizenz Deutschland - Namensnennung - Version 2.0 (www.govdata.de/dl-de/by-2-0)",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "service": "https://utility.arcgis.com/usrsvcs/servers/e941cb14dd534f2293684533f3f9e293/rest/services/secure/KPB_Jagdbezirke_Secure/MapServer",
+    "count": 88,
+    "secondary": 88,
+    "positions": 36024,
+    "pages": [
+      {
+        "count": 88,
+        "positions": 36024,
+        "bytes": 1372225,
+        "sha256": "740d98575166daa494d5b3e26c9f6bcd85c87548edacde776a54b517c92ffaf0"
+      }
+    ]
+  },
+  "lines-cz-pardubice": {
+    "country": "CZ",
+    "region": "CZ053",
+    "id": "lines-cz-pardubice",
+    "title": "Pardubický kraj · Honitby",
+    "notice": "Nur HONEBNI = ano. Historischer Stand, separat von der NLI-Karte.",
+    "url": "https://www.arcgis.com/home/item.html?id=1c92d874ae364133b15bb209d6ce03df",
+    "credit": "Pardubický kraj · odbor životního prostředí a zemědělství",
+    "date": "Datenbearbeitung 27.03.2023",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "count": 393,
+    "secondary": 0,
+    "positions": 201349,
+    "pages": [
+      {
+        "count": 98,
+        "positions": 42840,
+        "bytes": 1536430,
+        "sha256": "f62c917fb6c0eac0ff4746d210dea7cebbbc59568eac9e5540d84bf5c25e698e"
+      },
+      {
+        "count": 98,
+        "positions": 46162,
+        "bytes": 1655427,
+        "sha256": "c90af45e57bdbb6b8c97b1f4a330daa66f4cafefa97693a25d16ca928f4ea10c"
+      },
+      {
+        "count": 98,
+        "positions": 54176,
+        "bytes": 1942251,
+        "sha256": "7de675f8c44da12bba35360b0e786821fa7fbb2e629ccfc5de4020c3ed1cd304"
+      },
+      {
+        "count": 49,
+        "positions": 27475,
+        "bytes": 985053,
+        "sha256": "63513d9635ed4cb4210b8ac6866f035ab7dfe870514e9330c46c20c5ad961356"
+      },
+      {
+        "count": 50,
+        "positions": 30696,
+        "bytes": 1100178,
+        "sha256": "737d1f9ca786512bd3bec40f0bee0a21c6296f23c399bb0d0c75dcfde5ca605e"
+      }
+    ]
+  },
+  "lines-ch-vs-5": {
+    "country": "CH",
+    "region": "VS",
+    "id": "lines-ch-vs-5",
+    "title": "Wallis · Wildschweinjagd · Sektoren S",
+    "notice": "Jagdzonen, keine Pachtreviere. Überlagerungen möglich.",
+    "url": "https://services1.arcgis.com/rMlsWo8szOzlrpCq/arcgis/rest/services/chasse_chasse/FeatureServer/5",
+    "credit": "Etat du Valais / Staat Wallis",
+    "date": "Datenbearbeitung 25.06.2026",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "count": 27,
+    "secondary": 27,
+    "positions": 15227,
+    "pages": [
+      {
+        "count": 27,
+        "positions": 15227,
+        "bytes": 545081,
+        "sha256": "103b523cc928839dcc607bb335722315a6e1420671281958cec801a948f2a1a2"
+      }
+    ]
+  },
+  "lines-ch-vs-0": {
+    "country": "CH",
+    "region": "VS",
+    "id": "lines-ch-vs-0",
+    "title": "Wallis · Gämsjagdzonen",
+    "notice": "Jagdzonen, keine Pachtreviere. Überlagerungen möglich.",
+    "url": "https://services1.arcgis.com/rMlsWo8szOzlrpCq/arcgis/rest/services/chasse_chasse/FeatureServer/0",
+    "credit": "Etat du Valais / Staat Wallis",
+    "date": "Datenbearbeitung 25.06.2026",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "count": 17,
+    "secondary": 17,
+    "positions": 10544,
+    "pages": [
+      {
+        "count": 17,
+        "positions": 10544,
+        "bytes": 377877,
+        "sha256": "5a62a03d67f37c9880cc6f75ea009ce6eac06bacb5cd6dd231420c50790e6230"
+      }
+    ]
+  },
+  "lines-ch-vs-9": {
+    "country": "CH",
+    "region": "VS",
+    "id": "lines-ch-vs-9",
+    "title": "Wallis · Rehjagdzonen",
+    "notice": "Jagdzonen, keine Pachtreviere. Überlagerungen möglich.",
+    "url": "https://services1.arcgis.com/rMlsWo8szOzlrpCq/arcgis/rest/services/chasse_chasse/FeatureServer/9",
+    "credit": "Etat du Valais / Staat Wallis",
+    "date": "Datenbearbeitung 25.06.2026",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "count": 6,
+    "secondary": 6,
+    "positions": 3255,
+    "pages": [
+      {
+        "count": 6,
+        "positions": 3255,
+        "bytes": 116688,
+        "sha256": "6a7ea19f8e7fe1300846764fe9a82ce242a20d8a786ff13ba17b14bcead3a615"
+      }
+    ]
+  },
+  "lines-ch-vs-2": {
+    "country": "CH",
+    "region": "VS",
+    "id": "lines-ch-vs-2",
+    "title": "Wallis · Hirsch · Teilgebiete 2026",
+    "notice": "Teilgebiete kantonaler Banngebiete. Keine Freigabe.",
+    "url": "https://services1.arcgis.com/rMlsWo8szOzlrpCq/arcgis/rest/services/chasse_chasse/FeatureServer/2",
+    "credit": "Etat du Valais / Staat Wallis",
+    "date": "Datenbearbeitung 25.06.2026",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "count": 12,
+    "secondary": 12,
+    "positions": 3206,
+    "pages": [
+      {
+        "count": 12,
+        "positions": 3206,
+        "bytes": 115284,
+        "sha256": "93eedb3c064940692ff54f69d06651800436354311746826496f28831ed0d5ea"
+      }
+    ]
+  },
+  "lines-ch-vs-3": {
+    "country": "CH",
+    "region": "VS",
+    "id": "lines-ch-vs-3",
+    "title": "Wallis · Hundetraining",
+    "notice": "Trainingsgebiete für Jagdhunde. Keine Reviere.",
+    "url": "https://services1.arcgis.com/rMlsWo8szOzlrpCq/arcgis/rest/services/chasse_chasse/FeatureServer/3",
+    "credit": "Etat du Valais / Staat Wallis",
+    "date": "Datenbearbeitung 25.06.2026",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "count": 16,
+    "secondary": 16,
+    "positions": 3331,
+    "pages": [
+      {
+        "count": 16,
+        "positions": 3331,
+        "bytes": 119830,
+        "sha256": "696b7994cd11f3692e6526ae6b3a5acf85c7e4ce14f2896761081a66de3558be"
+      }
+    ]
+  },
+  "lines-at-s-wildregionen": {
+    "country": "AT",
+    "region": "S",
+    "id": "lines-at-s-wildregionen",
+    "title": "Salzburg · Wildregionen",
+    "notice": "Wildökologische Raumplanung, keine Einzelreviere.",
+    "url": "https://service.salzburg.gv.at/ogdWebservice/get/309eacb4-5c25-4eca-a3e9-c3443706b639",
+    "credit": "Datenquelle: Land Salzburg · (c) SAGIS · Wildregionen",
+    "date": "Datenstand 11.08.2026",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "service": "https://www.salzburg.gv.at/geodaten",
+    "count": 48,
+    "secondary": 48,
+    "positions": 143464,
+    "pages": [
+      {
+        "count": 12,
+        "positions": 28863,
+        "bytes": 1126505,
+        "sha256": "fa14314cccb2d39ef7dfefc63f1a990d7d5873f67c44f08a4c9bca15c1766578"
+      },
+      {
+        "count": 12,
+        "positions": 29397,
+        "bytes": 1147479,
+        "sha256": "9bee2450f9ba1495037835caef3e763f6e41fbdaf56b4765b58f9bb3bfa4e366"
+      },
+      {
+        "count": 12,
+        "positions": 37179,
+        "bytes": 1450794,
+        "sha256": "6aedc389e5b7cfd27abceeb5c6ffca5050820add32bdcc82ed9b000afc9f4d51"
+      },
+      {
+        "count": 12,
+        "positions": 48025,
+        "bytes": 1874336,
+        "sha256": "8667c00b3fe2690279df43330d70a2f7ddeebf20b5b4a161891fb59b1e821905"
+      }
+    ]
+  },
+  "lines-de-nw-rkn": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-rkn",
+    "title": "Rhein-Kreis Neuss · Jagdbezirke",
+    "notice": "WMS-Ausgabe als Linien. Keine Katastergenauigkeit.",
+    "url": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?REQUEST=GetRecordById&SERVICE=CSW&VERSION=2.0.2&OUTPUTSCHEMA=http%3A%2F%2Fwww.isotc211.org%2F2005%2Fgmd&ELEMENTSETNAME=full&ID=a3d27118-c307-4f20-97df-05fd2d38087c",
+    "credit": "Rhein-Kreis Neuss",
+    "date": "Datensatzrevision 01.04.2024",
+    "license": "DL-DE Zero 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+    "service": "https://maps.rhein-kreis-neuss.de/services/RKN_Jagdbezirke/wms?SERVICE=WMS&REQUEST=GetCapabilities",
+    "count": 140,
+    "secondary": 0,
+    "positions": 37545,
+    "pages": [
+      {
+        "count": 140,
+        "positions": 37545,
+        "bytes": 1437942,
+        "sha256": "ec95e81d986bbde538ecedd003cdda8e4dc79208f94080df309d8960d4cc5ece"
+      }
+    ]
+  },
+  "lines-ch-sh": {
+    "country": "CH",
+    "region": "SH",
+    "id": "lines-ch-sh",
+    "title": "Schaffhausen · Reviere",
+    "notice": "Regionaler Auszug.",
+    "url": "https://opendata.swiss/de/dataset/jagdreviere-kanton-schaffhausen",
+    "credit": "Quelle: Geodaten Kanton Schaffhausen · Jagdreviere",
+    "date": "Metadatenstand 2026-11-25",
+    "license": "Freie Nutzung · opendata.swiss",
+    "licenseUrl": "https://opendata.swiss/terms-of-use#terms_open",
+    "count": 46,
+    "secondary": 0,
+    "positions": 81636,
+    "pages": [
+      {
+        "count": 46,
+        "positions": 81636,
+        "bytes": 1697657,
+        "sha256": "7f945fe08c5dfcd3dca5ab61be45951b8a32e0fa51110775e70832757a8905b8"
+      }
+    ]
+  },
+  "lines-ch-so": {
+    "country": "CH",
+    "region": "SO",
+    "id": "lines-ch-so",
+    "title": "Solothurn · Reviere und Schongebiete",
+    "notice": "Schongebiete separat markiert.",
+    "url": "https://data.geo.so.ch?filter=ch.so.awjf.jagdreviere",
+    "credit": "Quelle: Kanton Solothurn, Amt für Wald, Jagd und Fischerei · Jagdreviere und Jagdbanngebiete",
+    "date": "Metadatenstand 2023-03-01",
+    "license": "Freie Nutzung · opendata.swiss",
+    "licenseUrl": "https://opendata.swiss/terms-of-use#terms_open",
+    "count": 72,
+    "secondary": 6,
+    "positions": 41374,
+    "pages": [
+      {
+        "count": 72,
+        "positions": 41374,
+        "bytes": 861715,
+        "sha256": "93e35aa19ac659e8eb711b673a98bb0e2f5fd2f985e072312505a75b872d627e"
+      }
+    ]
+  },
+  "lines-ch-be": {
+    "country": "CH",
+    "region": "BE",
+    "id": "lines-ch-be",
+    "title": "Bern · Wildräume",
+    "notice": "Wildräume, keine Pachtreviere.",
+    "url": "https://www.agi.dij.be.ch/de/start/geoportal/geodaten/detail.html?code=WILDR&type=layer",
+    "credit": "Wildräume des Kantons Bern © Jagdinspektorat des Kantons Bern",
+    "date": "Datenbestand 2026-01-01",
+    "license": "Freie Nutzung mit Quellenangabe · Nutzungsbedingungen Kanton Bern",
+    "licenseUrl": "https://geofiles.be.ch/internet/geo/geodaten/agi-dv-nutzungsbedingungen-de.pdf",
+    "count": 17,
+    "secondary": 17,
+    "positions": 36370,
+    "pages": [
+      {
+        "count": 17,
+        "positions": 36370,
+        "bytes": 1390181,
+        "sha256": "24eadb03899ce02a5acb4f4da637dd9aedacfd52764874a184a8bad632b301a4"
+      }
+    ]
+  },
+  "lines-ch-fr": {
+    "country": "CH",
+    "region": "FR",
+    "id": "lines-ch-fr",
+    "title": "Freiburg · Wildsektoren",
+    "notice": "Wildsektoren, keine Pachtreviere.",
+    "url": "https://maps.fr.ch/portal/home/item.html?id=665eabf7c037426ab4ccf1caa454d242",
+    "credit": "© Staat Freiburg",
+    "date": "Metadatenstand 2026-12-14",
+    "license": "Open Government Data · Quellenangabe erforderlich",
+    "licenseUrl": "https://www.fr.ch/de/find/geoa/news/das-geoportal-des-staates-freiburg-fuer-frei-zugaengliche-oeffentliche-geodaten",
+    "count": 103,
+    "secondary": 103,
+    "positions": 81616,
+    "pages": [
+      {
+        "count": 51,
+        "positions": 45027,
+        "bytes": 1722129,
+        "sha256": "b48980dacdadada4b372c04cf165d6bd2dee4e51fd718026fcdec2a308849656"
+      },
+      {
+        "count": 52,
+        "positions": 36589,
+        "bytes": 1399562,
+        "sha256": "0d952bd6ca4734dc91a269e3fd0805a5de4211c4baa0836936bd4bbc19262efc"
+      }
+    ]
+  },
+  "lines-de-ni-ammerland": {
+    "country": "DE",
+    "region": "NI",
+    "id": "lines-de-ni-ammerland",
+    "title": "Ammerland · Jagdbezirke",
+    "notice": "Regionaler Auszug.",
+    "url": "https://numis.niedersachsen.de/trefferanzeige?docuuid=0c7a95e7-9e4a-4a53-b68b-57696fac94a6",
+    "credit": "Quelle: Landkreis Ammerland · Jagdbezirke, Datenlizenz Deutschland – Zero – Version 2.0",
+    "date": "Metadatenstand 2025-06-19",
+    "license": "Datenlizenz Deutschland – Zero – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+    "count": 128,
+    "secondary": 0,
+    "positions": 14174,
+    "pages": [
+      {
+        "count": 128,
+        "positions": 14174,
+        "bytes": 546228,
+        "sha256": "2d5cf4427f1b6c298cca4515c8f7a90bc4b3f00b9d2602987856005d24139546"
+      }
+    ]
+  },
+  "lines-de-rp-trier": {
+    "country": "DE",
+    "region": "RP",
+    "id": "lines-de-rp-trier",
+    "title": "Trier · Jagdbezirke",
+    "notice": "Regionaler Auszug.",
+    "url": "https://www.geoportal.rlp.de/mapbender/php/mod_showMetadata.php?id=81585&languageCode=de&layout=tabs&resource=layer",
+    "credit": "(c) Stadt Trier / dl-de/by2-0, www.trier.de",
+    "date": "Metadatenstand 2024-07-16",
+    "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "count": 28,
+    "secondary": 0,
+    "positions": 18120,
+    "pages": [
+      {
+        "count": 28,
+        "positions": 18120,
+        "bytes": 377426,
+        "sha256": "5ccd95d1c74e5b6ac28eb7053db006ca80cc6afcfa71031b3eddca5f03ebedbc"
+      }
+    ]
+  },
+  "lines-de-sn-chemnitz": {
+    "country": "DE",
+    "region": "SN",
+    "id": "lines-de-sn-chemnitz",
+    "title": "Chemnitz · Jagdbezirksflächen",
+    "notice": "Zentrum nur Referenz.",
+    "url": "https://www-11.stadt-chemnitz.de/wss/service/MetaDoku/guest/Internet/HTML/Jagdgenossenschaften.html",
+    "credit": "Quelle: Stadt Chemnitz · Jagdgenossenschaften / Jagdbezirksflächen, dl-de/by-2-0",
+    "date": "Metadatenstand 2026-09-17",
+    "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "count": 20,
+    "secondary": 1,
+    "positions": 9360,
+    "pages": [
+      {
+        "count": 20,
+        "positions": 9360,
+        "bytes": 335745,
+        "sha256": "63e955350d054174fed2d11a7dc1b90f6b3926bec2e90f732f8c4df1cccab75a"
+      }
+    ]
+  },
+  "lines-at-v": {
+    "country": "AT",
+    "region": "V",
+    "id": "lines-at-v",
+    "title": "Vorarlberg · Jagdreviere",
+    "notice": "Regionaler Auszug.",
+    "url": "https://vogis.cnv.at/geonetwork/srv/ger/catalog.search#/metadata/bd2fc8fd-18fc-4610-9ddd-be0c5b9e6253",
+    "credit": "(c) Land Vorarlberg",
+    "date": "Datensatzrevision 2026-04-20",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "count": 503,
+    "secondary": 0,
+    "positions": 310755,
+    "pages": [
+      {
+        "count": 31,
+        "positions": 76897,
+        "bytes": 1910036,
+        "sha256": "dd94bc31988b21cce223091ed03f67b222df0eceb7fbcbac1eae10a610a7ffb0"
+      },
+      {
+        "count": 31,
+        "positions": 27279,
+        "bytes": 678000,
+        "sha256": "c91591aa95060771063a6c498afd5da428b5a9eadcf3996550ae065321b21b47"
+      },
+      {
+        "count": 63,
+        "positions": 30036,
+        "bytes": 752419,
+        "sha256": "93df3c206d7e5bbf8e4e673f2ab3e98e79630ecc43ad72d2fca7c575a9adccc7"
+      },
+      {
+        "count": 126,
+        "positions": 53661,
+        "bytes": 1342629,
+        "sha256": "1f9ed722fd758b2d25629c9ce065a55e1fe04c725cf004e43c1a9d71e2e82f2c"
+      },
+      {
+        "count": 126,
+        "positions": 72480,
+        "bytes": 1810065,
+        "sha256": "e156dc363f3d7c7be16b23ae163b4dc4689cca9839977caf0b0f7a55481d3fad"
+      },
+      {
+        "count": 126,
+        "positions": 50402,
+        "bytes": 1269048,
+        "sha256": "a29bc71545067cab28bfad5f487fe4475d5862e8e137faa611a835cf5ae1e515"
+      }
+    ]
+  },
+  "lines-de-nw-krefeld": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-krefeld",
+    "title": "Krefeld · Jagdbezirke",
+    "notice": "Regionaler Auszug.",
+    "url": "https://geodatenkatalog-niederrhein.de/trefferanzeige?docuuid=d46d39f2-4e5c-4d82-b53b-809d596009bc",
+    "credit": "Stadt Krefeld · Jagdbezirke · dl-de/zero-2-0",
+    "date": "Metadatenstand 2026-11-20",
+    "license": "Datenlizenz Deutschland – Zero – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+    "count": 24,
+    "secondary": 0,
+    "positions": 17059,
+    "pages": [
+      {
+        "count": 24,
+        "positions": 17059,
+        "bytes": 652740,
+        "sha256": "ad2e2fbce278b1b7a7f74baad94555ad0f8b2ad4d8ef5cb6ab61dc32cc749eef"
+      }
+    ]
+  },
+  "lines-de-nw-kleve": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-kleve",
+    "title": "Kleve · Jagdbezirke",
+    "notice": "Nachbarfläche als Referenz. Keine Parzellengenauigkeit.",
+    "url": "https://geodatenkatalog-niederrhein.de/trefferanzeige?docuuid=99d51357-e9b4-4e41-bfee-8658297e5fa7",
+    "credit": "Kreis Kleve · Jagdbezirke · dl-de/zero-2-0",
+    "date": "Metadatenstand 2026-02-12",
+    "license": "Datenlizenz Deutschland – Zero – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+    "count": 295,
+    "secondary": 1,
+    "positions": 68403,
+    "pages": [
+      {
+        "count": 147,
+        "positions": 31398,
+        "bytes": 1204050,
+        "sha256": "92fa7fa60e5dda94388995146c8f075366c773a44539bff80ae71ce8a86e8463"
+      },
+      {
+        "count": 148,
+        "positions": 37005,
+        "bytes": 1418865,
+        "sha256": "05508e3507ab91dd3e8afb92e4d844a850cc8845f122b3f501ac8363e11b999c"
+      }
+    ]
+  },
+  "lines-de-nw-viersen": {
+    "country": "DE",
+    "region": "NW",
+    "id": "lines-de-nw-viersen",
+    "title": "Viersen · Jagdbezirke",
+    "notice": "Fünf Objekte nur zur Orientierung.",
+    "url": "https://geodatenkatalog-niederrhein.de/trefferanzeige?docuuid=db128521-8cfa-4638-b95d-3fdac43a6efa",
+    "credit": "Kreis Viersen · Jagdbezirke · dl-de/zero-2-0",
+    "date": "Metadatenstand 2026-07-28",
+    "license": "Datenlizenz Deutschland – Zero – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+    "count": 138,
+    "secondary": 5,
+    "positions": 62808,
+    "pages": [
+      {
+        "count": 69,
+        "positions": 27684,
+        "bytes": 1060342,
+        "sha256": "c58c08fde40229cf72fcb5bb4b8f6c21502760324f5efa509ab3fb0fa31edf04"
+      },
+      {
+        "count": 69,
+        "positions": 35124,
+        "bytes": 1344957,
+        "sha256": "ec9ac46f9b300d4384e5bfec2b70fb949e49c1f7e7b948e4971ed8db8080fd3b"
+      }
+    ]
+  },
+  "lines-at-k": {
+    "country": "AT",
+    "region": "K",
+    "id": "lines-at-k",
+    "title": "Kärnten · Jagdgebiete und Gehege",
+    "notice": "Stand 2026 · Rechtsstand im Datensatz 2021. Gehege nur als Referenz.",
+    "url": "https://www.data.gv.at/datasets/2cc07986-34a4-4d2b-b1de-ce3f5ba48a26",
+    "credit": "Quelle: Land Kärnten – KAGIS",
+    "date": "Datensatzrevision 17.02.2026",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "service": "https://kagis.ktn.gv.at/",
+    "count": 1815,
+    "secondary": 83,
+    "positions": 796318,
+    "pages": [
+      {
+        "count": 113,
+        "positions": 34271,
+        "bytes": 1341460,
+        "sha256": "29ecda2dbb3a1732e9055cc4cffe32baf16ea473b2a845297a830bafb2e351f9"
+      },
+      {
+        "count": 56,
+        "positions": 25252,
+        "bytes": 987486,
+        "sha256": "ef03d2c67ddc491361abd367ec5db63f2ade7ba637b78d7a741665c601faa805"
+      },
+      {
+        "count": 57,
+        "positions": 45065,
+        "bytes": 1760362,
+        "sha256": "1b808e2b915e046f412a219e33648f3b7c9b08a2c4eb92e22dc3deeb7924141b"
+      },
+      {
+        "count": 56,
+        "positions": 31846,
+        "bytes": 1245061,
+        "sha256": "cc7b77c0370bf9e2a2539259b4e913951dfdab2d4442fabd582cf05b7a53dc67"
+      },
+      {
+        "count": 57,
+        "positions": 30556,
+        "bytes": 1194220,
+        "sha256": "06f75758c7dbbf797e654f2e9e59082fa5b1982c64a65e031808f17136c81ac5"
+      },
+      {
+        "count": 57,
+        "positions": 31863,
+        "bytes": 1245573,
+        "sha256": "4383ecb1a503127c1419fd7b1026f3618dad766cd430b639e9dd791e29abfa71"
+      },
+      {
+        "count": 57,
+        "positions": 27562,
+        "bytes": 1077506,
+        "sha256": "8613af79dd6d6c6280e2d0fa9aac396c2524db6d4f0805a451d1c4d0ff184f6c"
+      },
+      {
+        "count": 56,
+        "positions": 27570,
+        "bytes": 1078086,
+        "sha256": "ae857d07de41448e32b7f5123d99d1e356be5ecb122dde7201e4f0a06209adba"
+      },
+      {
+        "count": 57,
+        "positions": 30114,
+        "bytes": 1177099,
+        "sha256": "bca8c7a48cfad5216a755c18b9d668bf14ed71000a773d67892255af7d7a2419"
+      },
+      {
+        "count": 114,
+        "positions": 38346,
+        "bytes": 1500838,
+        "sha256": "c6cafc1ad93433b0f6dcf00c2e4fea569b79f8c0fb0d8dc618cba3ba3c2a8928"
+      },
+      {
+        "count": 113,
+        "positions": 35914,
+        "bytes": 1405872,
+        "sha256": "4603acf18b7e27b8c6f6023955f5257dec31e4d6abecbd267bb156d51cd83c19"
+      },
+      {
+        "count": 114,
+        "positions": 32859,
+        "bytes": 1286206,
+        "sha256": "7c6bcdb4d336f521bce97e5e3d810527cabcc9777f77f2637bffc8ece231b8af"
+      },
+      {
+        "count": 113,
+        "positions": 36151,
+        "bytes": 1414741,
+        "sha256": "68fb5069f1f739576bbacfefdd610a55471ac32fd95f18e457cd663098f47ade"
+      },
+      {
+        "count": 114,
+        "positions": 37511,
+        "bytes": 1467711,
+        "sha256": "c954713c5a6a6d82244c09d802b1cb35e0f11517bf7079e9fdad14ebb0c51daa"
+      },
+      {
+        "count": 56,
+        "positions": 20954,
+        "bytes": 819882,
+        "sha256": "54fe2cb9ee16774e6aadc4d89c5505b306b895031d4bbd5c5b2537e2269919b6"
+      },
+      {
+        "count": 57,
+        "positions": 33008,
+        "bytes": 1290218,
+        "sha256": "73b192e47d75ce80ca3c1257707cbdf993bc46e65c90a3e8d1e7baaff13c9503"
+      },
+      {
+        "count": 57,
+        "positions": 32951,
+        "bytes": 1287903,
+        "sha256": "8b8ab49f7e086a7129ec7214d708f846a5517f87a2b5bab3615dd5e5f482f5fd"
+      },
+      {
+        "count": 57,
+        "positions": 26530,
+        "bytes": 1037583,
+        "sha256": "4c3e2a7dd1a1d07728aed4724784f8a93b481af9b1a903a2181a21047b4b4a28"
+      },
+      {
+        "count": 56,
+        "positions": 19995,
+        "bytes": 782245,
+        "sha256": "fdd02d96898a5d730ab0757aa50819a614b0879c23a1d93cfdbdff2916e09772"
+      },
+      {
+        "count": 57,
+        "positions": 43645,
+        "bytes": 1705301,
+        "sha256": "b910319f995a0b8549ec2a7c6d83066f43dc4097c026a250bfc193a55b4ea74d"
+      },
+      {
+        "count": 57,
+        "positions": 37958,
+        "bytes": 1483152,
+        "sha256": "4f9b5ebfd1126dcd06efa605cd8ed82bab648dc214eb3b22020c924a76a8df32"
+      },
+      {
+        "count": 57,
+        "positions": 37619,
+        "bytes": 1470354,
+        "sha256": "93f496d1e878e40e60c6a2b6cde38fb2548bba2e98c4c49a728da25d77b46458"
+      },
+      {
+        "count": 56,
+        "positions": 29664,
+        "bytes": 1159780,
+        "sha256": "437a72f6dee8ac850ea2821ea3b1a2e4a80f7bc6dd7ba2d3da49ff91b009b5d7"
+      },
+      {
+        "count": 57,
+        "positions": 28916,
+        "bytes": 1130218,
+        "sha256": "dc98a2501bd5a7ce2125c9cc737a744614d71109aa9ec4399e0f5ec8cd9fdd52"
+      },
+      {
+        "count": 114,
+        "positions": 20198,
+        "bytes": 792375,
+        "sha256": "af183b69740d5fcc70e96907f42c2fecd043a920c2e0cabb1ac59aea4a0dfb64"
+      }
+    ]
+  }
+}
