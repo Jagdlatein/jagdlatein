@@ -30,6 +30,7 @@ import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit'
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { getKaerntenCameraEnvelope } from '../lib/revier-kaernten-camera';
+import { vorarlbergObjectLabel } from '../lib/revier-vorarlberg-label';
 import { swissNumberLabel } from '../lib/revier-swiss-numbers';
 import { isKaerntenGehege, kaerntenNumberLabel } from '../lib/revier-kaernten-entry';
 import { BERN_BOUNDARY_SOURCE_ID, getBernBoundaryEntry } from '../lib/revier-bern-catalogue';
@@ -81,7 +82,7 @@ const isStateForest = entry => entry?.kind === 'reference-area' && entry.boundar
 const isZurichReference = entry => entry?.kind === 'reference-area' && entry.boundarySource?.sourceId === ZURICH && matchesZurichEntry(entry);
 function officialMapLabel(item) {
   if (item.own || item.kind !== 'territory') return '';
-  return kaerntenNumberLabel(item.boundarySource) || swissNumberLabel(item.boundarySource);
+  return kaerntenNumberLabel(item.boundarySource) || swissNumberLabel(item.boundarySource) || vorarlbergObjectLabel(item.boundarySource);
 }
 const isReferenceBoundary = entry => isMuensterOutline(entry) || isZurichReference(entry) || isHistoricalDistrict(entry) || isStateForest(entry) || isZugDistrict(entry) || isWildSector(entry) || isNeighbour(entry) || isApetlon(entry) || isChemnitzReference(entry) || isBernWildraum(entry) || isKaerntenGehege(entry);
 const boundaryKindLabel = (kind, entry) => isMuensterOutline(entry) ? 'Münster · nur Orientierung' : isZurichReference(entry) ? 'Ohne Jagdbezirk · nur zur Orientierung' : isHistoricalDistrict(entry) ? 'Jagdbezirk · Archiv März 2004' : isStateForest(entry) ? 'Staatsforst · Referenzfläche' : isWildSector(entry) ? 'Wildsektor · nur zur Orientierung' : isZugDistrict(entry) ? 'Jagdbezirk · nur zur Orientierung' : isNeighbour(entry) ? 'Nachbarkreis · Referenzfläche' : isApetlon(entry) ? 'Referenzfläche · kein Jagdrevier' : isKaerntenGehege(entry) ? 'Gehege · Referenzobjekt' : isBernWildraum(entry) ? 'Wildraum' : isChemnitzReference(entry) ? 'Referenzfläche' : entry?.boundarySource?.sourceId === 'ch-sg-jagdreviere-20240819'

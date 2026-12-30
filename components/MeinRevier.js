@@ -29,6 +29,7 @@ import { getRevierCoverage, getRevierSources } from '../lib/revier-sources';
 import { normalizeRevierMapBoundaries } from '../lib/revier-map-boundaries';
 import { facilityLabels, getRevierFacilityIcon, readRevierEntryIntent, revierObservationInputTime } from '../lib/revier-entry-types';
 import { requestRevierSettings, requestRevierUpdates, downloadRevierFile } from '../lib/revier-client';
+import { vorarlbergObjectLabel } from '../lib/revier-vorarlberg-label';
 import { aargauPeriod, swissNumberLabel } from '../lib/revier-swiss-numbers';
 import { kaerntenNumberLabel } from '../lib/revier-kaernten-entry';
 import { summarizeRevierImport, mergeRevierImport } from '../lib/revier-import';
@@ -534,7 +535,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (!canEdit() || !boundaryPanelActive(boundaryPanel)) return;
     const ticket = ++lifetime.current.importTicket;
     const preview = { ticket, panel: boundaryPanel, territoryId: territory.id, name: ['Amtlicher Quelldatensatz', name,
-        kaerntenNumberLabel(boundarySource) || swissNumberLabel(boundarySource), aargauPeriod(boundarySource?.sourceId)].filter(Boolean).join(' · '),
+        kaerntenNumberLabel(boundarySource) || swissNumberLabel(boundarySource) || vorarlbergObjectLabel(boundarySource), aargauPeriod(boundarySource?.sourceId)].filter(Boolean).join(' · '),
       imported: { boundary, boundarySource, facilities: [], observations: [] } };
     importPreviewRef.current = preview; setImportPreview(preview);
   }
