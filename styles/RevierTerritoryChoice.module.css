@@ -77,17 +77,21 @@
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
   gap:6px;margin:4px 0 12px;
 }
-.towns strong{display:flex;gap:6px;align-items:center;grid-column:1/-1;font-size:14px}
-.towns button {
+.townGrid{display:contents}
+.townStrip{margin:4px 0 8px;min-width:0}
+.townScroll{display:flex;gap:6px;padding:6px 2px 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin}
+.townScroll button{flex:none;scroll-snap-align:start;white-space:nowrap}
+.townStrip strong,.towns strong{display:flex;gap:6px;align-items:center;grid-column:1/-1;font-size:14px}
+.townScroll button,.towns button {
   display:flex;align-items:center;justify-content:space-between;gap:4px;
   min-height:44px;min-width:0;padding:7px 9px;background:#eef6f0;color:#164839;
   border:1px solid #c4d9cc;border-radius:10px;font:inherit;font-weight:700;
   line-height:1.25;font-size:14px;text-align:left;cursor:pointer;
 }
 .towns button span{overflow-wrap:anywhere}
-.towns button small{font-size:13px;font-variant-numeric:tabular-nums;color:#406758}
-.towns button:enabled:active{background:#d5e8dc}
-.towns button:disabled{opacity:.65;cursor:default}
+.townScroll button small,.towns button small{font-size:13px;font-variant-numeric:tabular-nums;color:#406758}
+.townScroll button:enabled:active,.towns button:enabled:active{background:#d5e8dc}
+.townScroll button:disabled,.towns button:disabled{opacity:.65;cursor:default}
 .list .previewRow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
 .list .previewOne{
   display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;

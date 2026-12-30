@@ -62,6 +62,45 @@ async function map(t, google = false, source = id) {
   return { h, panel, type, hits, button, show, chosen, find, selector };
 }
 
+test('Steinfurt groups 24 municipalities and highlights only drawable districts without sending a search or adopting a boundary', async t => {
+  const source = 'de-nw-steinfurt-jagdbezirke-20261230';
+  const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
+  const layer = h.sdk.layers.at(-1);
+  const highlighted = () => [...layer.features.values()].filter(f => layer.style(f).strokeColor === '#ffd45d');
+  assert.equal(layer.features.size, 412);
+  await type('');
+  const options = () => [...panel.querySelectorAll('[data-revier-town-strip] button')];
+  assert.equal(options().length, 24);
+  const earlier = propsOf(options()[0]).onClick;
+  await type('Ibbe');
+  assert.equal(options().length, 1);
+  assert.equal(options()[0].getAttribute('aria-label'), 'Ibbenbüren · 23 Umrisse auf Karte zeigen');
+  await h.act(earlier);
+  assert.ok(panel.open);
+  await h.act(() => options()[0].click());
+  assert.equal(panel.open, false);
+  assert.equal(highlighted().length, 23);
+  await type('01-010');
+  assert.equal(button(), null);
+  assert.equal(panel.querySelectorAll('li').length, 1);
+  assert.equal(panel.querySelector('li button').disabled, true);
+  assert.equal(panel.querySelector('li [data-revier-preview-one]'), null);
+  await type('01001');
+  const preview = find('li [data-revier-preview-one]');
+  assert.equal(preview.getAttribute('aria-label'), 'Nur 01-001 · Altenberge auf der Karte ansehen');
+  await show('Greven');
+  assert.equal(highlighted().length, 42);
+  await show('01-001');
+  assert.equal(highlighted().length, 1);
+  const first = JSON.parse(readPages(source)[0])[0];
+  assert.deepEqual(highlighted()[0].data.geometry, first.geometry);
+  for (const item of layer.features.values()) assert.doesNotMatch(JSON.stringify(item.data.properties), /Steinfurt|Ibbenbüren|Greven|Altenberge|01-001/);
+  assert.equal(chosen.length, 0);
+  await h.click('Region anzeigen');
+  assert.equal(highlighted().length, 0);
+  assert.equal(layer.features.size, 412);
+});
+
 test('Map preview frames all matching Florstadt districts and retains neighbours for direct taps', async t => {
   const { h, hits, show, chosen, find } = await map(t);
   assert.ok(florstadt.length > 1);

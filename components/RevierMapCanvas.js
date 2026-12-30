@@ -23,7 +23,7 @@ import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryAttribution, getRevierBoundaryDateLabel, getRevierBoundaryDateNotice, normalizeRevierBoundarySource } from '../lib/revier-provenance';
 import { getRevierBoundarySource, getRevierBoundarySourceById } from '../lib/revier-boundary-sources';
 import { AMMERLAND_BOUNDARY_SOURCE_ID } from '../lib/revier-ammerland';
-import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, isRegionalReference } from '../lib/revier-regional-sources';
+import { AARGAU_2027, BURGENLAND, DIEPHOLZ, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, STEINFURT, isRegionalReference } from '../lib/revier-regional-sources';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import { CHEMNITZ_BOUNDARY_SOURCE_ID, getChemnitzBoundaryKind } from '../lib/revier-chemnitz-catalogue';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
@@ -850,7 +850,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
   const historicalDistricts = officialDatasets.find(data => data.source.id === MOENCHENGLADBACH_ARCHIVE)?.completeness.referenceAreas || 0;
   const zugDistricts = officialDatasets.find(data => data.source.id === ZUG)?.completeness.referenceAreas || 0;
   const hasNeighbour = officialDatasets.some(data => [KLEVE, VIERSEN].includes(data.source.id));
-  const hasOnlyDistricts = officialDatasets.some(data => [KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, AMMERLAND_BOUNDARY_SOURCE_ID].includes(data.source.id));
+  const hasOnlyDistricts = (selectionPreview && territory.id === `:region:${STEINFURT}`) || officialDatasets.some(data => [STEINFURT, KREFELD, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, AMMERLAND_BOUNDARY_SOURCE_ID].includes(data.source.id));
   const forestCount = officialDatasets.find(data => data.source.id === OSTERHOLZ)?.completeness.referenceAreas || 0;
   const hasApetlon = officialDatasets.some(data => data.source.id === BURGENLAND);
   const hasChemnitz = officialDatasets.some(data => data.source.id === CHEMNITZ_BOUNDARY_SOURCE_ID);
@@ -1878,6 +1878,7 @@ export default function RevierMapCanvas({ territory, territories = NO_TERRITORIE
           {requiredCredits.some(credit => credit.sourceId === HOCHSAUERLAND) && <span>HSK · Stand 01.11.2026. </span>}
           {territory.boundary && territory.boundarySource?.sourceId === ODENWALDKREIS && territory.boundarySource.featureId === '140' &&
             <span>Nr. 140 · Quellstand 16.02.2014. </span>}
+          {requiredCredits.some(credit => credit.sourceId === STEINFURT) && <span>Grenzstand unbekannt · keine Rechtsbestätigung. </span>}
           {requiredCredits.some(credit => credit.sourceId === WETTERAUKREIS) &&
             <span>{territory.boundary && territory.boundarySource?.sourceId === WETTERAUKREIS && territory.boundarySource.featureId === '10_09'
               ? '10_09 · Quellstand 22.06.2026. ' : 'Einzelstand meist unbekannt. '}</span>}

@@ -6,14 +6,14 @@ import RevierMapCanvas from './RevierMapCanvas';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../lib/revier-boundary-sources';
 import { revierChoiceLabel } from '../lib/revier-choice-label';
-import { REGIONAL_MAP_SOURCES, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ODENWALDKREIS, WETTERAUKREIS } from '../lib/revier-regional-sources';
+import { REGIONAL_MAP_SOURCES, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ODENWALDKREIS, STEINFURT, WETTERAUKREIS } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
 import { SG_ARCHIVE } from '../lib/revier-stgallen-municipalities';
 import { AMMERLAND_BOUNDARY_SOURCE_ID, AMMERLAND_TOWNS } from '../lib/revier-ammerland';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
-import { findTerritoryCopies, territorySearchRows, matchRevierTerritories } from '../lib/revier-territory-search';
+import { findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, stGallenMapNumber } from '../lib/revier-territory-search';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
@@ -96,14 +96,25 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const matches = useMemo(() => matchRevierTerritories(rows, query), [rows, query]);
   const sgArchive = source?.id === SG_ARCHIVE;
   const ammerland = source?.id === AMMERLAND_BOUNDARY_SOURCE_ID;
-  const townChoices = useMemo(() => !ammerland || !searchOpen || query.trim() ? [] : AMMERLAND_TOWNS.map(town => ({
-    town, entries: rows.filter(row => row.town === town && row.entry.status === 'ready').map(row => row.entry),
-  })).filter(option => option.entries.length), [ammerland, searchOpen, query, rows]);
+  const townStrip = sgArchive || source?.id === STEINFURT;
+  const townChoices = useMemo(() => {
+    if (!searchOpen) return [];
+    if (townStrip) return municipalityMapChoices(rows, query);
+    if (!ammerland || query.trim()) return [];
+    return AMMERLAND_TOWNS.map(town => ({
+      town, entries: rows.filter(row => row.town === town && row.entry.status === 'ready').map(row => row.entry),
+    })).filter(option => option.entries.length);
+  }, [townStrip, ammerland, searchOpen, query, rows]);
   const hasGaps = useMemo(() => rows.some(row => row.entry.status !== 'ready') && rows.some(row => row.entry.status === 'ready'), [rows]);
   const mappedOnly = hasGaps && visibleUI.mappedOnly === true;
   const entries = useMemo(() => mappedOnly ? matches.filter(row => row.entry.status === 'ready') : matches, [matches, mappedOnly]);
-  const mapEntries = useMemo(() => searchOpen && query.trim() && matches.length < rows.length
-    ? matches.filter(row => row.entry.status === 'ready').map(row => row.entry) : [], [searchOpen, query, matches, rows]);
+  const mapEntries = useMemo(() => {
+    if (!searchOpen || !query.trim() || matches.length === rows.length) return [];
+    // Keep partial matches and personal copies in the list. An exact SG number
+    // still points to only the corresponding original district on the map.
+    const requested = sgArchive && stGallenMapNumber(query, matches);
+    return matches.filter(row => row.entry.status === 'ready' && (!requested || row.entry.id === requested)).map(row => row.entry);
+  }, [searchOpen, query, matches, rows, sgArchive]);
   const previewTerritory = useMemo(() => chosenRegion ? ({ id: `:region:${chosenRegion.value}`, name: getExamProfileDetails(profile)?.region.name || chosenRegion.label,
     country: profile.country, region: profile.region, boundary: null, facilities: [], observations: [] }) : null, [chosenRegion, profile]);
   const previewCatalogue = source ? catalogue : { ...catalogue, phase: 'unavailable', data: null, datasets: [], error: '' };
@@ -299,10 +310,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {source && !referenceOnly && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title="" onClick={pressSearch}><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
-        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={ammerland || sgArchive ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
+        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={ammerland || sgArchive ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS || source.id === STEINFURT ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
         {query && <button type="button" aria-label="Suche leeren" disabled={locked} onClick={clearSearch}>×</button>}
       </div>
-      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{source.id === WETTERAUKREIS && ' ' + source.notice}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
+      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{source.id === WETTERAUKREIS && ' ' + source.notice}{source.id === STEINFURT && ' Grenzstand unbekannt. Suche z. B. nach 01-001 oder Altenberge.'}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
       {dataset && <div className={styles.resultTools}>
         <p className={styles.matches} role="status">{!entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : 'Kein Revier mit diesem Namen gefunden.' :
           entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
@@ -311,12 +322,14 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           <AppIcon name="foldedMap" size={19} />{mapEntries.length} Treffer auf Karte zeigen
         </button>}
       </div>}
-      {townChoices.length > 0 && <div className={styles.towns} role="group" aria-label="Gemeinde auf Karte zeigen" data-revier-municipalities="">
-        <strong><AppIcon name="foldedMap" size={18} />Gemeinde auf Karte zeigen</strong>
+      {townChoices.length > 0 && <div className={townStrip ? styles.townStrip : styles.towns} role="group" aria-label="Reviere der Gemeinde auf Karte zeigen" data-revier-municipalities="">
+        <strong><AppIcon name="foldedMap" size={18} />Reviere der Gemeinde auf Karte zeigen</strong>
+        <div className={townStrip ? styles.townScroll : styles.townGrid} data-revier-town-strip={townStrip ? '' : undefined} key={townStrip ? query : ''}>
         {townChoices.map(option => <button type="button" key={option.town} disabled={locked} onClick={() => showMatches(option)}
-          aria-label={`${option.town} · ${option.entries.length} Umrisse auf Karte zeigen`}>
+          aria-label={`${option.town} · ${option.entries.length} ${option.entries.length === 1 ? 'Umriss' : 'Umrisse'} auf Karte zeigen`}>
           <span>{option.town}</span><small>{option.entries.length}</small>
         </button>)}
+        </div>
       </div>}
       {createButton}
       {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(({ entry, copies, duplicate, town, municipalities }) => {
@@ -328,7 +341,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           <button type="button" disabled={locked || unavailable} aria-label={`Revier ${entry.name} öffnen`} aria-describedby={descriptionId} onClick={() => choose(dataset, entry)}>
             <strong>{entry.name}</strong>
             <span id={descriptionId}>
-              {municipalities && <span className={styles.identifier}>Nr. {entry.id} · {municipalities.join(', ')}</span>}
+              {sgArchive && municipalities && <span className={styles.identifier}>Nr. {entry.id} · {municipalities.join(', ')}</span>}
               {town && <span className={styles.identifier}>{town} · Objekt {entry.id}</span>}
               {town && entry.id === '105' && <small>NSG im Namen · örtliche Schutzregeln prüfen</small>}
               {source.id === WETTERAUKREIS && entry.id === '10_08' && <small>Flächenangabe widersprüchlich</small>}
@@ -340,7 +353,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
             </span>
           </button>
           {canPreview && <button type="button" disabled={locked} className={styles.previewOne}
-            aria-label={`Nur ${entry.name} auf der Karte ansehen${municipalities ? ` · Nr. ${entry.id} · ${municipalities.join(', ')}` : duplicate ? ` · Kennung ${entry.id}` : ''}`}
+            aria-label={`Nur ${entry.name} auf der Karte ansehen${sgArchive && municipalities ? ` · Nr. ${entry.id} · ${municipalities.join(', ')}` : duplicate ? ` · Kennung ${entry.id}` : ''}`}
             data-revier-preview-one="" onClick={() => showMatches(null, entry)}>
             <AppIcon name="foldedMap" size={20} />Karte
           </button>}

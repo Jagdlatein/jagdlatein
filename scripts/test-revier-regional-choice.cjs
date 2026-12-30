@@ -14,6 +14,7 @@ const sources = [
   { id: 'de-ni-diepholz-jagdreviere-20250423', country: 'DE', region: 'NI', label: 'Niedersachsen', count: 318, selectable: 312, references: 0, protected: 0 },
   { id: 'ch-ag-jagdreviere-20270101', country: 'CH', region: 'AG', label: 'Aargau', count: 176, selectable: 174, references: 0, protected: 2 },
   { id: 'de-nw-hochsauerlandkreis-jagdreviere-20261101', country: 'DE', region: 'NW', label: 'Hochsauerlandkreis', count: 575, selectable: 568, references: 0, protected: 0 },
+  { id: 'de-nw-steinfurt-jagdbezirke-20261230', country: 'DE', region: 'NW', label: 'Kreis Steinfurt', count: 435, selectable: 412, references: 0, protected: 0 },
   { id: 'de-nw-krefeld-jagdbezirke-20261120', country: 'DE', region: 'NW', label: 'Stadt Krefeld', count: 24, selectable: 21, references: 0, protected: 0 },
   { id: 'de-nw-kleve-jagdbezirke-20260212', country: 'DE', region: 'NW', label: 'Kreis Kleve', count: 295, selectable: 293, references: 1, protected: 0 },
   { id: 'de-nw-viersen-jagdbezirke-20260728', country: 'DE', region: 'NW', label: 'Kreis Viersen', count: 138, selectable: 133, references: 5, protected: 0 },
@@ -154,7 +155,7 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     assert.equal(historical.length, 1);
     assert.match(historical[0].textContent, /Mönchengladbach · Archiv 2004/);
     const ordinary = options.filter(option => option !== historical[0]);
-    assert.equal(ordinary.length, 6);
+    assert.equal(ordinary.length, 7);
     assert.deepEqual(ordinary.map(option => option.value).sort(),
       ['de-nw-wesel-jagdbezirke-20261124', ...sources.filter(item => item.region === 'NW').map(item => item.id)].sort());
   }
@@ -172,6 +173,13 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
       assert.match(footer.textContent, /Land NRW – Märkischer Kreis \(2026\) · bearbeitet, dl-de\/by-2-0/);
       assert.ok(footer.querySelector('a[href$="Jagdbezirke_MK_EPSG25832_SHAPE.zip"]'));
     }
+  }
+  if (source.label === 'Kreis Steinfurt') {
+    const credit = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+    assert.match(credit.textContent, /Kreis Steinfurt · Jagdbezirke · Daten geändert durch Jagdlatein · dl-de\/by-2-0/);
+    assert.match(h.container.querySelector('[aria-label="Grenzstand auf der Karte"]').textContent, /Grenzstand unbekannt/);
+    assert.ok(credit.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]'));
+    assert.ok(credit.querySelector('a[href="https://gis.kreis-steinfurt.de/arcgis14/rest/services/OpenData/OpenData_Umwelt/MapServer/4"]'));
   }
   if (source.id === 'de-nw-hochsauerlandkreis-jagdreviere-20261101') {
     const select = region(h);

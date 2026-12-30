@@ -114,6 +114,58 @@ async function setup(t, google = false, territories = []) {
   return {h,input,panel,select,selector,type,open,pins,results,preview,chosen,reads};
 }
 
+test('SG shortcuts show all official municipalities including joint entries and filter without using aliases', async t => {
+  const { municipalityMapChoices } = load('lib/revier-territory-search.js');
+  const choices = municipalityMapChoices(rows, '');
+  assert.equal(choices.length, 74);
+  for (const { town, entries } of choices) {
+    assert.deepEqual(entries.map(e => e.id).sort(), find(town).filter(row => row.entry.status === 'ready').map(r => r.entry.id).sort(), town);
+  }
+  const copy = { country:'CH', region:'SG', name:'Zuzwil', boundarySource:{ sourceId:source.id, featureId:'138' } };
+  assert.deepEqual(ids(find('Wil, Zuzwil', territorySearchRows(original, [copy]))), [139]);
+  assert.deepEqual(ids(find('Zuzwil/Wil', territorySearchRows(original, [copy]))), [139]);
+  const { h, input, type, panel, open, pins, chosen, reads } = await setup(t, false, [copy]);
+  const buttons = () => [...panel.querySelectorAll('[data-revier-town-strip] button')];
+  assert.equal(buttons().length, 74);
+  const au = buttons().find(button => button.querySelector('span').textContent === 'Au');
+  assert.equal(au.getAttribute('aria-label'), 'Au · 1 Umriss auf Karte zeigen');
+  const old = propsOf(au).onClick;
+  await type('Pfae');
+  assert.deepEqual(buttons().map(b => b.querySelector('span').textContent), ['Pfäfers']);
+  await h.act(old);
+  assert.ok(panel.open);
+  await h.act(() => buttons()[0].click());
+  assert.equal(input.value, 'Pfäfers');
+  assert.deepEqual(pins(), find('Pfäfers').map(row => row.entry.name).sort());
+  await open();
+  assert.equal(buttons().length,0);
+  await type('');
+  await h.act(() => buttons().find(b => b.querySelector('span').textContent === 'Wil').click());
+  assert.deepEqual(pins(), find('Wil').map(r => r.entry.name).sort());
+  assert.equal(chosen.length + h.location.length + h.requests.length, 0);
+  assert.equal(reads.length, 1);
+});
+
+test('SG number lookup keeps a personal alias visible without highlighting a different district', async t => {
+  const copy = { country:'CH', region:'SG', name:'41', boundarySource:{ sourceId:source.id, featureId:'56' } };
+  const { h, type, panel, pins, results, chosen, open } = await setup(t, false, [copy]);
+  for (const text of ['Nr. 41', '«Nr. 41»', 'Nr. 41.']) {
+    await open();
+    await type(text);
+    assert.deepEqual(results().map(r => r.querySelector('strong').textContent), ['Alvier', 'Valens']);
+    const show = panel.querySelector('[data-revier-search-map]');
+    assert.match(show.textContent, /1 Treffer/);
+    await h.act(() => show.click());
+    assert.deepEqual(pins(), ['Alvier']);
+  }
+  await open();
+  await type('41');
+  assert.ok(results().length > 2, 'Partial hits and the private alias stay in the list');
+  await h.act(() => panel.querySelector('[data-revier-search-map]').click());
+  assert.deepEqual(pins(), ['Alvier']);
+  assert.equal(chosen.length, 0);
+});
+
 test('SG Enter shows the eleven outlines, an individual preview frames Valens without creating a copy', async t => {
   const {h,input,panel,type,open,pins,results,preview,chosen,reads} = await setup(t);
   assert.match(input.placeholder,/Gemeinde/);
