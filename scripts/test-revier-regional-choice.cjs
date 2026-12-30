@@ -14,6 +14,9 @@ const sources = [
   { id: 'de-ni-diepholz-jagdreviere-20250423', country: 'DE', region: 'NI', label: 'Niedersachsen', count: 318, selectable: 312, references: 0, protected: 0 },
   { id: 'ch-ag-jagdreviere-20270101', country: 'CH', region: 'AG', label: 'Aargau', count: 176, selectable: 174, references: 0, protected: 2 },
   { id: 'de-nw-hochsauerlandkreis-jagdreviere-20261101', country: 'DE', region: 'NW', label: 'Hochsauerlandkreis', count: 575, selectable: 568, references: 0, protected: 0 },
+  { id: 'de-nw-krefeld-jagdbezirke-20261120', country: 'DE', region: 'NW', label: 'Stadt Krefeld', count: 24, selectable: 21, references: 0, protected: 0 },
+  { id: 'de-nw-kleve-jagdbezirke-20260212', country: 'DE', region: 'NW', label: 'Kreis Kleve', count: 295, selectable: 293, references: 1, protected: 0 },
+  { id: 'de-nw-viersen-jagdbezirke-20260728', country: 'DE', region: 'NW', label: 'Kreis Viersen', count: 138, selectable: 133, references: 5, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
 const outlines = h => [...h.container.querySelectorAll('svg path[role="button"]')];
@@ -143,6 +146,10 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   await chooseRegion(h, source);
   const rows = await loadPages(h, source);
   if (source.region === 'NW') {
+    assert.ok(region(h).selectedOptions[0].textContent.includes(source.label));
+    assert.equal([...region(h).options].filter(option => option.value.startsWith('de-nw-')).length, 5);
+  }
+  if (source.id === 'de-nw-hochsauerlandkreis-jagdreviere-20261101') {
     const select = region(h);
     assert.match(select.selectedOptions[0].textContent, /Hochsauerlandkreis/);
     assert.ok([...select.options].some(option => option.value === 'de-nw-wesel-jagdbezirke-20261124' && option.textContent.includes('Wesel')));
@@ -175,6 +182,10 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     await click(h, area);
     assert.equal(h.chosen.length, 1);
     assert.ok(info(h)?.textContent.includes(row.name));
+    if (source.region === 'NW') {
+      assert.match(info(h).textContent, /Nachbarkreis/);
+      assert.doesNotMatch(info(h).textContent, /Banngebiet|Schongebiet/);
+    }
     assert.doesNotMatch(info(h).textContent, /Dieses Revier öffnen/);
     await h.click('Reviergrenze schliessen');
   }

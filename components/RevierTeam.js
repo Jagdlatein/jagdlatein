@@ -6,6 +6,7 @@ import { downloadRevierFile } from "../lib/revier-client";
 import RevierTeamInfo from "./RevierTeamInfo";
 import RevierGroupTasks from "./RevierGroupTasks";
 import RevierBoundaryNotice from "./RevierBoundaryNotice";
+import { revierChoiceLabel } from "../lib/revier-choice-label";
 import { mergeRevierBoundary } from "../lib/revier-import";
 import AppIcon from "./AppIcon";
 import { REVIER_FACILITY_TYPES, facilityLabels, getRevierFacilityIcon } from "../lib/revier-entry-types";
@@ -346,7 +347,7 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
             </div>;
           })}
           {["owner", "editor"].includes(team.role) && personalSettings && <div>
-            <label style={fieldStyle}>Privates Revier zum Teilen<select style={inputStyle} value={shareId} disabled={busy} onChange={event => { if (!current(origin) || busyRef.current) return; shareChoice.current = { id: event.target.value, confirmed: false, source: personalSettings }; change(setShareId, event.target.value); change(setShareConfirmed, false); }}><option value="">Revier auswählen</option>{personalSettings.territories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            <label style={fieldStyle}>Privates Revier zum Teilen<select style={inputStyle} value={shareId} disabled={busy} onChange={event => { if (!current(origin) || busyRef.current) return; shareChoice.current = { id: event.target.value, confirmed: false, source: personalSettings }; change(setShareId, event.target.value); change(setShareConfirmed, false); }}><option value="">Revier auswählen</option>{personalSettings.territories.map(item => <option key={item.id} value={item.id}>{revierChoiceLabel(item, personalSettings.territories)}</option>)}</select></label>
             {selectedShare && !previousShare && team.settings.territories.length < 10 && !team.settings.territories.some(item => sameRegionName(item, selectedShare)) && <>
               <button type="button" style={buttonStyle} disabled={busy || consent} onClick={() => {
                 if (!current(origin) || busyRef.current || personal.current !== personalSettings ||
@@ -358,7 +359,7 @@ export default function RevierTeam({ accountKey = "", personalSettings = null, r
                 if (settings) act("save_settings", { settings });
                 else setError("Das Gruppenrevier konnte nicht angelegt werden.");
               }}>Nur Name und Region teilen</button>
-              <p>{selectedShare.name} · {selectedShare.country} / {selectedShare.region} für «{team.name}». Die Gruppe kann Termine und Aufgaben anlegen. Karte und private Einträge bleiben bei dir.</p>
+              <p>{revierChoiceLabel(selectedShare, personalSettings.territories)} · {selectedShare.country} / {selectedShare.region} für «{team.name}». Die Gruppe kann Termine und Aufgaben anlegen. Karte und private Einträge bleiben bei dir.</p>
             </>}
             <label style={{ display: "flex", gap: 10, alignItems: "start", marginBlock: 14 }}><input type="checkbox" checked={consent} disabled={busy || !selectedShare} onChange={event => { if (!current(origin) || busyRef.current || shareChoice.current.id !== shareId) return; shareChoice.current.source = personalSettings; shareChoice.current.confirmed = event.target.checked; change(setShareConfirmed, event.target.checked); }} />Das ausgewählte Revier einschliesslich Einrichtungen, Sichtungen, Notizen und gespeicherten Einsatzplänen mit allen Gruppenmitgliedern teilen. Private Kontrolldaten bleiben bei dir. Die Standliste mit den zugeteilten Punkten bleibt privat. Freitexte aus dem Termin werden mitgeteilt. Eine vorhandene Kopie samt Gruppenterminen und Aufgaben wird ersetzt. Andere Gruppenreviere bleiben erhalten.</label>
             {previousShare?.plans?.length > 0 && <p role="status">Beim vollständigen Teilen ersetzt du auch die Termine und Aufgaben von «{previousShare.name}» in dieser Gruppe.</p>}

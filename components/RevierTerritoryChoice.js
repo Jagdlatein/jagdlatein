@@ -27,7 +27,8 @@ const regions = examCountries.flatMap(country => country.regions.flatMap(region 
       : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
       : source.id === BURGENLAND ? ' · 2021' : source.id === DIEPHOLZ ? ' · Diepholz'
       : source.id === HOCHSAUERLAND ? ' · Hochsauerlandkreis' : source.id === 'de-nw-wesel-jagdbezirke-20261124' ? ' · Wesel'
-      : source.id === 'de-ni-ammerland-jagdbezirke-20250619' ? ' · Ammerland' : '';
+      : source.country === 'DE' && source.region === 'NW' ? ' · ' + source.area
+      : source.referenceOnly ? ' · Jagdbezirke' : source.id === 'de-ni-ammerland-jagdbezirke-20250619' ? ' · Ammerland' : '';
     return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
       title: region.name + suffix, value: source?.id || 'region:' + country.code + ':' + region.code };
   });
@@ -72,6 +73,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   }, [scope]);
   const source = sources.find(item => item.id === sourceId) || null;
   const wildraumSource = source?.id === BERN_BOUNDARY_SOURCE_ID;
+  const referenceOnly = wildraumSource || source?.referenceOnly === true;
   const kaerntenSource = source?.id === KAERNTEN_SOURCE.id;
   const chosenRegion = regions.find(item => item.value === sourceId) || null;
   const profile = useMemo(() => ({ country: chosenRegion?.country, region: chosenRegion?.region }), [chosenRegion?.country, chosenRegion?.region]);
@@ -193,13 +195,13 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   }
   if (!headerVisible) return null;
   const createButton = typeof onCreate === 'function' && <button type="button"
-    className={source && !wildraumSource ? styles.secondary : chosenRegion ? styles.createFromRegion : styles.createFirst}
+    className={source && !referenceOnly ? styles.secondary : chosenRegion ? styles.createFromRegion : styles.createFirst}
     disabled={locked || territories.length >= 10}
     onClick={() => { if (latest.current.territories.length < 10) void perform(onCreate); }}>
     {territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Eigenes Revier einrichten'}
   </button>;
   return <section ref={root} style={measuredHeader?.owner === scope ? { '--revier-preview-header-height': `${measuredHeader.height}px` } : undefined} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-editor={visibleLongForm ? "" : undefined} data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
-    <header ref={choiceHeader} data-revier-editor-title=""><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : 'Revier wählen'}</h2>
+    <header ref={choiceHeader} data-revier-editor-title=""><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : referenceOnly ? 'Jagdbezirke Zug' : 'Revier wählen'}</h2>
       {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}</optgroup>)}</select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
     {error && <p ref={errorNode} tabIndex={-1} role="alert" className={styles.error}>{error}</p>}
@@ -215,7 +217,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
         disabled={locked} externalPanelOpen={searchOpen === true} isCurrent={active} autoOpenConfiguredMap selectionPreview boundaryCatalogue={previewCatalogue} boundaryCatalogueOrigin={scope}
         onChooseTerritory={chooseOnMap} onSessionInvalid={message => { if (active()) onSessionInvalid?.(message); }} /></div> : <p className={styles.empty}>Wähle deinen Kanton oder dein Bundesland. Die verfügbaren amtlichen Reviergrenzen erscheinen direkt auf der Karte.</p>}
       {!source && chosenRegion && <p className={styles.loading} role="status">Für {getExamProfileDetails(profile)?.region.name || chosenRegion.region} sind noch keine amtlichen Reviergrenzen eingebunden.</p>}
-      {source && !wildraumSource && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
+      {source && !referenceOnly && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title=""><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
         <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder={source.id === HOCHSAUERLAND ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
@@ -247,7 +249,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
         <p>Datierte Geodaten bestätigen keine heutige Reviergrenze oder Jagdberechtigung. Die Auswahl ändert keine bestehenden Einrichtungen, Sichtungen oder Planungen.</p>
       </details>
       </details>}
-      {(wildraumSource || !source) && createButton}
+      {(referenceOnly || !source) && createButton}
       </div>
       {source ? <p className={styles.limit}>{source.area && <>{source.area} · </>}{getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate}{source.partial ? ' · Teilabdeckung' : ''}. {getRevierBoundaryDateNotice(source.id) || 'Heutige Grenzen und Jagdberechtigung sind nicht bestätigt.'}</p> : <p className={styles.limit}>Eine vollständige DACH-Abdeckung ist noch nicht verfügbar. Eigene Reviere können in allen Regionen eingerichtet werden.</p>}
     </>}

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
-const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG } = load('lib/revier-regional-sources.js');
 const { createRevierGoogleFeatures } = load('lib/revier-google-maps.js');
 const { getRevierMapRequiredCredits } = load('lib/revier-map-credits.js');
 const { normalizeRevierSettings, exportRevierKml, importRevierKml } = load('lib/revier-core.js');
@@ -39,6 +39,20 @@ for (const source of REGIONAL_MAP_SOURCES) {
   });
   test(source.area + ' · save every available territory individually, reject other roles and preserve origin via KML', () => {
     const sample = rows.find(entry => entry.geometry && entry.kind === 'territory');
+    if (source.id === ZUG) {
+      assert.equal(sample, undefined);
+      assert.equal(rows.length, 6);
+      const own = { id: 'own-area', country: 'CH', region: 'ZG', name: 'Eigene Fläche', boundary: null };
+      assert.ok(normalizeRevierSettings(settings(own)));
+      for (const entry of rows) {
+        assert.equal(entry.kind, 'reference-area');
+        const item = territory(entry);
+        assert.equal(normalizeRevierSettings(settings(item)), null);
+        assert.throws(() => mergeRevierBoundary(own, item));
+        assert.throws(() => exportRevierKml(item));
+      }
+      return;
+    }
     for (const entry of rows) {
       const item = territory(entry);
       if (entry.geometry && entry.kind === 'territory') {

@@ -1,5 +1,5 @@
 import RevierKaerntenBoundaryPicker from './RevierKaerntenBoundaryPicker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { REGIONAL_MAP_SOURCES } from '../lib/revier-regional-sources';
 import { recognizeRegionalMap } from '../lib/revier-regional-pages';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
@@ -168,15 +168,15 @@ function RegionalImport({ territory, accountKey, onSelect, disabled, isCurrent =
   const latest = useRef(null);
   latest.current = { data, selected, disabled };
   function valid() {
-    return !disabled && !latest.current.disabled && latest.current.data === data && latest.current.selected === selected && data &&
+    return isCurrent() && !disabled && !latest.current.disabled && latest.current.data === data && latest.current.selected === selected && data &&
       recognizeRegionalMap(data, { country: territory.country, region: territory.region, accountKey }) === data;
   }
   return <section className={styles.card} aria-label="Amtliches Revier auswählen">
     <h3>{source.area}</h3><p>{source.notice}</p>
-    {!enabled && <button type="button" disabled={disabled} className={styles.button} onClick={() => setEnabled(true)}>Reviere laden</button>}
+    {!enabled && <button type="button" disabled={disabled} className={styles.button} onClick={() => { if (isCurrent() && !disabled) setEnabled(true); }}>Reviere laden</button>}
     {catalogue.phase === 'loading' && <p role="status">Karte wird geladen … {catalogue.progress && (catalogue.progress.pagesDone + ' / ' + catalogue.progress.pagesTotal)}</p>}
     {!!catalogue.error && <p role="alert">{catalogue.error}</p>}
-    {catalogue.phase === 'error' && <button type="button" disabled={disabled} onClick={() => void catalogue.reload()}>Erneut laden</button>}
+    {catalogue.phase === 'error' && <button type="button" disabled={disabled} onClick={() => { if (isCurrent() && !disabled) void catalogue.reload(); }}>Erneut laden</button>}
     {data && <>
       <label>Revier<select disabled={disabled} value={chosen?.id || ''} onChange={event => {
         if (!valid()) return;
@@ -197,21 +197,60 @@ function RegionalImport({ territory, accountKey, onSelect, disabled, isCurrent =
 }
 
 function BoundaryEdition(props) {
-  const { territory, source, disabled } = props;
+  const { territory, editions, disabled, isCurrent = alwaysCurrent } = props;
   const previous = getRevierBoundarySource(territory.country, territory.region);
-  const [local, setLocal] = useState(!previous || territory.boundarySource?.sourceId === source.id);
+  const choices = previous ? [previous, ...editions] : editions;
+  const [current, setCurrent] = useState(() => ({
+    id: choices.find(item => item.id === territory.boundarySource?.sourceId)?.id || choices[0].id,
+  }));
+  const owner = useRef(current), live = useRef(true), ended = useRef(false);
+  const latest = useRef(null);
+  latest.current = { isCurrent, disabled };
+  useLayoutEffect(() => {
+    live.current = true;
+    const stop = () => { ended.current = true; };
+    window.addEventListener('jagdlatein-logout', stop);
+    window.addEventListener('jagdlatein-account-deleted', stop);
+    return () => {
+      live.current = false;
+      window.removeEventListener('jagdlatein-logout', stop);
+      window.removeEventListener('jagdlatein-account-deleted', stop);
+    };
+  }, []);
+  const currentScope = () => {
+    try {
+      return live.current && !ended.current && owner.current === current &&
+        isCurrent() === true && latest.current.isCurrent() === true;
+    } catch { return false; }
+  };
+  const active = () => !disabled && !latest.current.disabled && currentScope();
+  function change(id) {
+    if (!active() || current.id === id || !choices.some(item => item.id === id)) return;
+    // Retire a pending child before the next render, even during A → B → A.
+    owner.current = { id };
+    setCurrent(owner.current);
+  }
+  const source = choices.find(item => item.id === current.id);
+  const alternative = choices.find(item => item.id !== current.id);
+  const label = item => item.area || item.title;
   return <>
-    {previous && <button type="button" className={styles.button} disabled={disabled} onClick={() => setLocal(!local)}>
-      {local ? (previous.area || 'Aargau · 2019–2026') : source.area} anzeigen
+    {choices.length > 2 ? <label className={styles.field}>Kreis oder Stadt
+      <select aria-label="Grenzdatensatz wählen" value={source.id} disabled={disabled}
+        onChange={event => { if (active()) change(event.currentTarget?.value ?? event.target?.value); }}>
+        {choices.map(item => <option key={item.id} value={item.id}>{label(item)}</option>)}
+      </select>
+    </label> : alternative && <button type="button" className={styles.button} disabled={disabled} onClick={() => change(alternative.id)}>
+      {alternative.area || 'Aargau · 2019–2026'} anzeigen
     </button>}
-    {local ? <RegionalImport {...props} /> : <LegacyRevierBoundaryPicker {...props} />}
+    {source === previous ? <LegacyRevierBoundaryPicker {...props} isCurrent={currentScope} />
+      : <RegionalImport {...props} key={source.id} source={source} isCurrent={active} />}
   </>;
 }
 
 // Separate children keep hook ordering stable across regional changes.
 export default function RevierBoundaryPicker(props) {
-  const edition = REGIONAL_MAP_SOURCES.find(item => item.country === props.territory.country && item.region === props.territory.region);
-  if (edition) return <BoundaryEdition {...props} source={edition} key={JSON.stringify([props.accountKey, props.territory.id, edition.id, props.territory.boundarySource?.sourceId])} />;
+  const editions = REGIONAL_MAP_SOURCES.filter(item => !item.referenceOnly && item.country === props.territory.country && item.region === props.territory.region);
+  if (editions.length) return <BoundaryEdition {...props} editions={editions} key={JSON.stringify([props.accountKey, props.territory.id, props.territory.country, props.territory.region, props.territory.boundarySource?.sourceId])} />;
   return props.territory.country === 'AT' && props.territory.region === 'K'
     ? <RevierKaerntenBoundaryPicker {...props} /> : <LegacyRevierBoundaryPicker {...props} />;
 }
