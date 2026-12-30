@@ -67,6 +67,7 @@ test('Thurgau preview explains metadata date and unknown boundary currency befor
   const h = await fixture(t, { territory: { id: 'synthetic-tg', country: 'CH', region: 'TG' } });
   const source = createLoader()('lib/revier-boundary-sources.js').getRevierBoundarySource('CH', 'TG');
   h.catalog.source = source; h.detail.source = source;
+  h.detail.entry.status = 'ready';
   h.detail.boundarySource = { sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: h.catalog.fetchedAt, changed: false };
   await h.preview();
   const text = h.dom.window.document.body.textContent;

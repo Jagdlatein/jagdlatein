@@ -8,6 +8,7 @@ import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../
 import { revierChoiceLabel } from '../lib/revier-choice-label';
 import { matchMuensterAreas, muensterMapChoices, muensterRows } from '../lib/revier-muenster';
 import { REGIONAL_MAP_SOURCES, MUENSTER, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ESSEN, NIENBURG, ODENWALDKREIS, STEINFURT, WETTERAUKREIS } from '../lib/revier-regional-sources';
+import { AARGAU_2019, hasSwissNumber, aargauPeriod } from '../lib/revier-swiss-numbers';
 import { kaerntenNumberLabel } from '../lib/revier-kaernten-entry';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
@@ -17,7 +18,7 @@ import { SOLOTHURN } from '../lib/revier-municipality-register';
 import { AMMERLAND_BOUNDARY_SOURCE_ID, AMMERLAND_TOWNS } from '../lib/revier-ammerland';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
-import { findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, kaerntenMapChoices, zurichMapChoices, essenMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
+import { swissEmptySearchMessage, earlierAargauNumber, findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, kaerntenMapChoices, zurichMapChoices, essenMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
@@ -83,6 +84,14 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   useLayoutEffect(() => {
     mounted.current = scope;
     setArmedScope(scope);
+    const resume = currentRevision.earlier;
+    if (resume) {
+      delete currentRevision.earlier;
+      if (sourceId === AARGAU_2019 && active() && resume.accountKey === accountKey &&
+          resume.scopeKey === scopeKey && resume.expectedPath === expectedPath) {
+        setUi({ owner: scope, searchOpen: true, query: resume.number, pending: false, error: '' });
+      }
+    }
     const logout = () => { if (mounted.current === scope && identity.current === scope) { signedOut.current = true; operation.current = null; longRef.current = null; setLongForm(null); setError('Deine Anmeldung hat sich geändert. Bitte melde dich erneut an.'); } };
     window.addEventListener('jagdlatein-logout', logout); window.addEventListener('jagdlatein-account-deleted', logout);
     return () => { if (mounted.current === scope) mounted.current = null; if (operation.current?.scope === scope) operation.current = null; window.removeEventListener('jagdlatein-logout', logout); window.removeEventListener('jagdlatein-account-deleted', logout); };
@@ -99,6 +108,9 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const muenster = source?.id === MUENSTER;
   const rows = useMemo(() => muenster ? muensterRows(dataset) : territorySearchRows(dataset, territories), [muenster, dataset, territories]);
   const matches = useMemo(() => muenster ? matchMuensterAreas(rows, query) : matchRevierTerritories(rows, query), [muenster, rows, query]);
+  const numbered = hasSwissNumber(sourceId);
+  const period = aargauPeriod(sourceId);
+  const earlierNumber = dataset && searchOpen && !matches.length && earlierAargauNumber(sourceId, query);
   const sgArchive = source?.id === SG_ARCHIVE;
   const solothurn = source?.id === SOLOTHURN;
   const burgenland = source?.id === BURGENLAND;
@@ -184,6 +196,16 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     if (!regions.some(item => item.value === value)) return;
     if (searchPanel.current) searchPanel.current.open = false;
     revision.current = {}; longRef.current = null; setLongForm(null); setQuery(''); setError(''); setPending(false); setSourceId(value);
+  }
+  function searchEarlierEdition() {
+    if (!earlierNumber || !currentDataset(dataset) || operation.current || longRef.current?.owner === scope ||
+        queryOwner.current !== currentQueryOwner || queryValue.current !== query || !searchPanel.current?.open) return;
+    retireSearchActions();
+    searchPanel.current.scrollTop = 0;
+    // Carry the number only through this explicit action, never a search
+    // result, private alias or shape from the other lease period.
+    revision.current = { earlier: { number: earlierNumber, accountKey, scopeKey, expectedPath } };
+    setSourceId(AARGAU_2019);
   }
   function changeQuery(event) {
     if (!active() || operation.current || longRef.current?.owner === scope || typingOwner.current !== currentQueryOwner) return;
@@ -328,14 +350,18 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {source && (!referenceOnly || muenster) && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title="" onClick={pressSearch}><AppIcon name="search" size={22} /><span>{muenster ? 'Umriss suchen' : 'Revier suchen'}</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
-        <label><span className={styles.screenReader}>{muenster ? 'Umriss suchen' : 'Revier suchen'}</span><input ref={searchInput} type="search" aria-label={muenster ? 'Umriss suchen' : 'Revier suchen'} value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={kaerntenSource ? 'Name, Reviernummer oder Art' : muenster ? 'Kürzel, z. B. W_2' : essen ? 'Kennung, z. B. I/1 oder 44 II' : zurich ? 'Jagdbezirk oder Revier' : nienburg ? 'Laufende Nummer oder Art' : burgenland ? 'Gemeinde, Bezirk oder ID' : ammerland || sgArchive || solothurn ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS || source.id === STEINFURT ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
+        <label><span className={styles.screenReader}>{muenster ? 'Umriss suchen' : 'Revier suchen'}</span><input ref={searchInput} type="search" aria-label={muenster ? 'Umriss suchen' : 'Revier suchen'} value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={numbered ? 'Name oder genaue Reviernummer' : kaerntenSource ? 'Name, Reviernummer oder Art' : muenster ? 'Kürzel, z. B. W_2' : essen ? 'Kennung, z. B. I/1 oder 44 II' : zurich ? 'Jagdbezirk oder Revier' : nienburg ? 'Laufende Nummer oder Art' : burgenland ? 'Gemeinde, Bezirk oder ID' : ammerland || sgArchive || solothurn ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS || source.id === STEINFURT ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
         {query && <button type="button" aria-label="Suche leeren" disabled={locked} onClick={clearSearch}>×</button>}
       </div>
-      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{kaerntenSource && ' Nummern können mehrere Flächen haben. Suche einzeln mit «Objekt 344».'}{muenster && ' Jagd-Bogen = Teilgebiet. O_7, O_30 und W_25 sind ausgeblendet. Nur zur Orientierung.'}{essen && ' I/3, I/23 und 35 + 36 ohne Umriss.'}{zurich && ' Nr. 181 ohne Umriss. Elf Flächen ohne Jagdbezirk dienen nur zur Orientierung.'}{nienburg && ' Die laufende Nummer gilt für diesen Abruf.'}{source.id === WETTERAUKREIS && ' ' + source.notice}{source.id === STEINFURT && ' Grenzstand unbekannt. Suche z. B. nach 01-001 oder Altenberge.'}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{burgenland && ' Jagdgebiete 2021 · Land Burgenland · bearbeitet, CC BY 4.0. Ort eingeben oder «Bezirk Oberwart» suchen.'}{solothurn && ' Gemeinden laut kantonaler Revierliste.'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
+      <p className={styles.searchLimit}>{period ? 'Aargau · ' + period : source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{kaerntenSource && ' Nummern können mehrere Flächen haben. Suche einzeln mit «Objekt 344».'}{muenster && ' Jagd-Bogen = Teilgebiet. O_7, O_30 und W_25 sind ausgeblendet. Nur zur Orientierung.'}{essen && ' I/3, I/23 und 35 + 36 ohne Umriss.'}{zurich && ' Nr. 181 ohne Umriss. Elf Flächen ohne Jagdbezirk dienen nur zur Orientierung.'}{nienburg && ' Die laufende Nummer gilt für diesen Abruf.'}{source.id === WETTERAUKREIS && ' ' + source.notice}{source.id === STEINFURT && ' Grenzstand unbekannt. Suche z. B. nach 01-001 oder Altenberge.'}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{burgenland && ' Jagdgebiete 2021 · Land Burgenland · bearbeitet, CC BY 4.0. Ort eingeben oder «Bezirk Oberwart» suchen.'}{solothurn && ' Gemeinden laut kantonaler Revierliste.'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
       {dataset && <div className={styles.resultTools}>
-        <p className={styles.matches} role="status">{muenster ? entries.length ? entries.length + ' von ' + rows.length + ' Umrissen' : 'Kein passender Umriss.' : !entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : kaerntenSource ? 'Kein Treffer. Name oder sechsstellige Nummer eingeben.' : essen ? 'Keine passende Kennung gefunden.' : zurich ? 'Kein passender Jagdbezirk oder Reviereintrag.' : nienburg ? 'Keine passende Nummer oder Bezirksart gefunden.' : 'Kein Revier mit diesem Namen gefunden.' :
+        <p className={styles.matches} role="status">{muenster ? entries.length ? entries.length + ' von ' + rows.length + ' Umrissen' : 'Kein passender Umriss.' : !entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : numbered ? swissEmptySearchMessage(sourceId, query) : kaerntenSource ? 'Kein Treffer. Name oder sechsstellige Nummer eingeben.' : essen ? 'Keine passende Kennung gefunden.' : zurich ? 'Kein passender Jagdbezirk oder Reviereintrag.' : nienburg ? 'Keine passende Nummer oder Bezirksart gefunden.' : 'Kein Revier mit diesem Namen gefunden.' :
           entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
         {hasGaps && <label><input type="checkbox" checked={mappedOnly} disabled={locked} onChange={filterMapped} />Nur mit Grenze</label>}
+        {earlierNumber && <button type="button" className={styles.showMatches} disabled={locked}
+          data-revier-earlier-edition="" onClick={searchEarlierEdition}>
+          <AppIcon name="search" size={19} />Nr. {earlierNumber} in 2019–2026 suchen
+        </button>}
         {mapEntries.length > 0 && <button type="button" className={styles.showMatches} disabled={locked} data-revier-search-map="" onClick={() => showMatches()}>
           <AppIcon name="foldedMap" size={19} />{mapEntries.length} Treffer auf Karte zeigen
         </button>}
@@ -360,10 +386,11 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
         const unavailable = entry.status !== 'ready' || copies.length > 1 || !copies.length && territories.length >= 10;
         // Original numbers may contain a space. Keep one ARIA idref per row.
         const descriptionId = 'revier-result-' + encodeURIComponent(entry.id);
-        const kLabel = kaerntenSource ? kaerntenNumberLabel({ sourceId, featureId: entry.id }) : '';
+        const numberLabel = kaerntenSource ? kaerntenNumberLabel({ sourceId, featureId: entry.id }) :
+          numbered ? 'Nr. ' + entry.id : '';
         const canPreview = searchOpen && entry.status === 'ready';
         return <li key={entry.id} className={canPreview ? styles.previewRow : undefined}>
-          <button type="button" disabled={locked || unavailable} aria-label={`Revier ${entry.name} öffnen${kLabel ? ' · ' + kLabel : ''}`} aria-describedby={descriptionId} onClick={() => choose(dataset, entry)}>
+          <button type="button" disabled={locked || unavailable} aria-label={`Revier ${entry.name} öffnen${numberLabel ? ' · ' + numberLabel : ''}`} aria-describedby={descriptionId} onClick={() => choose(dataset, entry)}>
             <strong>{entry.name}</strong>
             <span id={descriptionId}>
               {(sgArchive || solothurn) && municipalities && <span className={styles.identifier}>Nr. {entry.id} · {municipalities.join(', ')}</span>}
@@ -374,14 +401,15 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
               {source.id === WETTERAUKREIS && entry.id === '10_08' && <small>Flächenangabe widersprüchlich</small>}
               {source.id === WETTERAUKREIS && entry.id === '10_09' && <small>Einzelstand 22.06.2026</small>}
               {source.id === ODENWALDKREIS && entry.id === '140' && <small>Einzelstand 16.02.2014</small>}
-              {kLabel ? <span className={styles.identifier} data-revier-kaernten-number={entry.districtNumber}>{kLabel}</span> :
+              {numbered ? <span className={styles.identifier} data-revier-swiss-number={entry.id}>{numberLabel}</span> :
+                kaerntenSource ? <span className={styles.identifier} data-revier-kaernten-number={entry.districtNumber}>{numberLabel}</span> :
                 entry.districtNumber && <span className={styles.identifier}>Bezirk Nr. {entry.districtNumber}</span>}
-              {!kaerntenSource && !essen && !zurich && !nienburg && !town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
+              {!numbered && !kaerntenSource && !essen && !zurich && !nienburg && !town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
               <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? (hasOwn ? 'Mehrere eigene Kopien · Suche schliessen und oben bei «Meine Reviere» wählen' : 'Mehrere eigene Kopien · Auswahl schliessen und bei «Revier» wählen') : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Als Revier öffnen'}</small>
             </span>
           </button>
           {canPreview && <button type="button" disabled={locked} className={styles.previewOne}
-            aria-label={`Nur ${entry.name} auf der Karte ansehen${kLabel ? ' · ' + kLabel : (sgArchive || solothurn) && municipalities ? ` · Nr. ${entry.id} · ${municipalities.join(', ')}` : duplicate ? ` · Kennung ${entry.id}` : ''}`}
+            aria-label={`Nur ${entry.name} auf der Karte ansehen${numberLabel ? ' · ' + numberLabel : (sgArchive || solothurn) && municipalities ? ` · Nr. ${entry.id} · ${municipalities.join(', ')}` : duplicate ? ` · Kennung ${entry.id}` : ''}`}
             data-revier-preview-one="" onClick={() => showMatches(null, entry)}>
             <AppIcon name="foldedMap" size={20} />Karte
           </button>}
