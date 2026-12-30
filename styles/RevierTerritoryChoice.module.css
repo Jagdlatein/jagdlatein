@@ -80,7 +80,9 @@
 .townGrid{display:contents}
 .townStrip{margin:4px 0 8px;min-width:0}
 .townScroll{display:flex;gap:6px;padding:6px 2px 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin}
-.townScroll button{flex:none;scroll-snap-align:start;white-space:nowrap}
+.townScroll button{flex:none;box-sizing:border-box;max-width:100%;scroll-snap-align:start;white-space:normal}
+.townScroll button span{min-width:0;overflow-wrap:anywhere}
+.townScroll button small{flex:none}
 .townStrip strong,.towns strong{display:flex;gap:6px;align-items:center;grid-column:1/-1;font-size:14px}
 .townScroll button,.towns button {
   display:flex;align-items:center;justify-content:space-between;gap:4px;

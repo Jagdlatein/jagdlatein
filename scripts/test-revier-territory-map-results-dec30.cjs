@@ -62,6 +62,49 @@ async function map(t, google = false, source = id) {
   return { h, panel, type, hits, button, show, chosen, find, selector };
 }
 
+test('Burgenland opens a district or town in place, keeps aliases off the map and never turns a reference into a territory', async t => {
+  const source = 'at-b-jagdgebiete-2021';
+  const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
+  const layer = h.sdk.layers.at(-1);
+  const highlighted = () => [...layer.features.values()].filter(f => layer.style(f).strokeColor === '#ffd45d');
+  const options = () => [...panel.querySelectorAll('[data-revier-town-strip] button')];
+  const input = find('[aria-label="Revier suchen"]');
+  assert.equal(layer.features.size,425);
+  await type('');
+  assert.equal(input.placeholder,'Gemeinde, Bezirk oder ID');
+  assert.equal(options().length,9);
+  assert.match(panel.textContent,/Jagdgebiete 2021/);
+  const district=options().find(b=>b.querySelector('span').textContent==='Bezirk Oberwart');
+  assert.equal(district.getAttribute('aria-label'),'Bezirk Oberwart · 100 Umrisse auf Karte zeigen');
+  const earlier=propsOf(district).onClick;
+  await h.act(()=>district.click());
+  assert.equal(panel.open,false);
+  assert.equal(highlighted().length,100);
+  await h.act(()=>panel.querySelector('summary').click());
+  assert.equal(input.value,'Bezirk Oberwart');
+  await type('Oberw');
+  await h.act(earlier);
+  assert.ok(panel.open);
+  assert.equal(options().length,1);
+  assert.equal(options()[0].getAttribute('aria-label'),'Oberwart · 3 Umrisse auf Karte zeigen');
+  await h.act(()=>options()[0].click());
+  assert.equal(highlighted().length,3);
+  await type('Breitenbrunn');
+  assert.equal(button(),null);
+  assert.equal(panel.querySelectorAll('li button[disabled]').length,2);
+  await type('187');
+  assert.equal(panel.querySelectorAll('li').length,0);
+  assert.equal(button(),null);
+  await show('Apetlon');
+  assert.equal(highlighted().length,4);
+  await show('Bezirk 101');
+  assert.equal(highlighted().length,6);
+  await show('Quell-ID 101');
+  assert.equal(highlighted().length,1);
+  assert.equal(chosen.length,0);
+  for (const item of layer.features.values()) assert.doesNotMatch(JSON.stringify(item.data.properties), /Oberwart|Apetlon|Breitenbrunn|Tobaj|Gemeinde|Bezirk/);
+});
+
 test('Steinfurt groups 24 municipalities and highlights only drawable districts without sending a search or adopting a boundary', async t => {
   const source = 'de-nw-steinfurt-jagdbezirke-20261230';
   const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
