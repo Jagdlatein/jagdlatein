@@ -528,7 +528,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
             if (custom) return custom;
           }
           if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
-          const key = ticket.lookup.get(feature.getId())?.key;
+          const key = ticket.styleResults?.size && (role === 'official' || role === 'reference')
+            ? ticket.lookup.get(feature.getId())?.key : undefined;
           const canHighlight = role === 'official' || (role === 'reference' && key?.startsWith(`official:${MUENSTER}:`));
           if (canHighlight && ticket.styleResults?.has(key)) {
             return { clickable: true, fillColor: '#ffbd42', fillOpacity: .30, strokeColor: '#ffd45d', strokeOpacity: 1, strokeWeight: 3.5, zIndex: 3 };
