@@ -5,7 +5,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {createLoader,local}=require('./helpers/project-module.cjs'),React=local('react');
 const {JSDOM}=require(process.env.JAGDLATEIN_TEST_DOM||path.join(process.env.TEMP||'','jagdlatein-page-menu-dom/node_modules/jsdom'));
 const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222',STAMP='2026-12-06T08:00:00.000Z';
-const dataLoader=createLoader(),sources=dataLoader('lib/revier-boundary-sources.js');
+const defaultZhRecords=[['1','Synthetic target',1],['2','Synthetic second',1]];
+const dataLoader=createLoader({'./revier-zurich-catalogue.json':defaultZhRecords}),sources=dataLoader('lib/revier-boundary-sources.js');
 const propsOf=node=>node?.[Object.keys(node).find(key=>key.startsWith('__reactProps$'))],wrap=fn=>({__esModule:true,default:fn});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
 const polygon=(x=8)=>({type:'Polygon',coordinates:[[[x,47],[x+.01,47],[x+.01,47.01],[x,47.01],[x,47]]]});
@@ -14,7 +15,7 @@ const settings=(extra={})=>({version:1,activeId:'original',territories:[own()],c
 function catalogue({country='CH',region='ZH',accountKey=A,rows}={}){
  const source=sources.getRevierBoundarySource(country,region);assert.ok(source);
  const entries=(rows||[{id:'1',name:'Synthetic target',kind:'territory',status:'ready'},{id:'2',name:'Synthetic second',kind:'territory',status:'ready'}]).map((row,i)=>({...row,message:'Synthetic dated boundary.',boundary:row.status==='ready'?polygon(8+i*.03):null,boundarySource:row.status==='ready'?{sourceId:source.id,featureId:row.id,datasetDate:source.datasetDate,fetchedAt:STAMP,changed:false}:null}));
- return{available:true,mode:'map',accountKey,source,fetchedAt:STAMP,completeness:{numberMatched:entries.length,numberReturned:entries.length,featureCount:entries.length,complete:true,territories:entries.filter(x=>x.kind==='territory').length,protectedAreas:entries.filter(x=>x.kind!=='territory').length,ready:entries.filter(x=>x.status==='ready').length,unsupported:entries.filter(x=>x.status==='unsupported').length},entries,message:'Synthetic test source, no current legal-border confirmation.'};
+ return{available:true,mode:'map',accountKey,source,fetchedAt:STAMP,completeness:{numberMatched:entries.length,numberReturned:entries.length,featureCount:entries.length,complete:true,territories:entries.filter(x=>x.kind==='territory').length,protectedAreas:entries.filter(x=>x.kind!=='territory').length,...(region==='ZH'?{referenceAreas:0}:{}),ready:entries.filter(x=>x.status==='ready').length,unsupported:entries.filter(x=>x.status==='unsupported').length},entries,message:'Synthetic test source, no current legal-border confirmation.'};
 }
 const keyFor=(body,id='1')=>`official:${body.source.id}:${id}`;
 const exact=(container,label)=>{const found=[...container.querySelectorAll('button')].filter(n=>n.getAttribute('aria-label')===label||n.textContent.trim()===label);assert.equal(found.length,1,label);return found[0]};
@@ -55,7 +56,7 @@ async function fixture(t,{main=false,initial={},value=settings(),body=catalogue(
  const Empty=()=>null,Layout=({children,title})=>React.createElement('main',null,React.createElement('h1',{'data-learning-page-start':'',tabIndex:-1},title),children);
  const Link=({href,children,shallow,scroll,prefetch,...rest})=>React.createElement('a',{...rest,href:typeof href==='string'?href:href.pathname+'?'+new URLSearchParams(href.query||{})},children);
  const config=dataLoader('lib/revier-google-maps.js');
- const overrides={'next/router':{useRouter:()=>router},'next/link':wrap(Link),'./LearningToolLayout':wrap(Layout),'./AppIcon':wrap(Empty),'./RevierBoundaryPicker':wrap(Empty),'./RevierPlanning':wrap(Empty),'./RevierWeather':wrap(Empty),'./RevierTeam':wrap(Empty),'./PageMenu':wrap(({children})=>React.createElement('nav',null,children)),
+ const overrides={'./revier-zurich-catalogue.json':defaultZhRecords,'next/router':{useRouter:()=>router},'next/link':wrap(Link),'./LearningToolLayout':wrap(Layout),'./AppIcon':wrap(Empty),'./RevierBoundaryPicker':wrap(Empty),'./RevierPlanning':wrap(Empty),'./RevierWeather':wrap(Empty),'./RevierTeam':wrap(Empty),'./PageMenu':wrap(({children})=>React.createElement('nav',null,children)),
   '../lib/revier-google-maps':{...config,getRevierGoogleMapsConfig:()=>google?({apiKey:'AIzaSyntheticMapChoiceKeyNotUsedForNetwork1234'}):null},
   './RevierGoogleMap':wrap(p=>{googleViews.push(p);return React.createElement('div',{'data-google-double':''})})};
  if(main){const Canvas=createLoader(overrides)('components/RevierMapCanvas.js').default;overrides['./RevierMapCanvas']=wrap(p=>{canvases.push(p);return React.createElement(Canvas,p)})}const loader=createLoader(overrides);

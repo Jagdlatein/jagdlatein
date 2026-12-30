@@ -26,9 +26,9 @@ function mapDTO({country='CH',region='LU',accountKey=ACCOUNT,large=false}={}){
       features=Array.from({length:126},(_,i)=>({type:'Feature',properties:{OBJECTID:i+100,REV_NR:i+1,STATUS:'0',REV_NAME:'GROSSES-ORIGINAL-'+i},geometry:{type:'Polygon',coordinates:[ring]}}));
     }else features=[['0','MULTI-ORIGINAL',compound()],['1','EIDGENÖSSISCHES-BANNGEBIET',rectangle(8.005,47.006,.001)],['2','FERNES-KANTONALES-BANNGEBIET',rectangle(8.25,47.02,.01)],['0','UNTERSTÜTZT-NOCH-NICHT',{type:'Point',coordinates:[8,47]}]].map(([STATUS,REV_NAME,geometry],i)=>({type:'Feature',properties:{OBJECTID:i+100,REV_NR:i+1,STATUS,REV_NAME},geometry}));
     confirmation={count:features.length,objectIdFieldName:'OBJECTID',objectIds:features.map(x=>x.properties.OBJECTID)};
-  }else features=[{type:'Feature',properties:{revnr:1,reviername:'ZH-ORIGINAL'},geometry:compound()}];
+  }else features=[{type:'Feature',properties:{revnr:1,reviername:'Aesch',jagdbeznr:1,jagdbezirk:'Amt'},geometry:compound()}];
   const raw={type:'FeatureCollection',features,...(region==='LU'?{}:{numberMatched:features.length})};
-  const catalogue=server.parseOfficialBoundaries(raw,STAMP,source,confirmation);
+  const catalogue=server.parseOfficialBoundaries(raw,source.region==='ZH'?'2026-12-03T16:00:00.000Z':STAMP,source,confirmation);
   const data=load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(catalogue,{country,region});assert.ok(data,'real server builder accepts complete synthetic provider catalogue');
   return JSON.parse(JSON.stringify({...data,accountKey}));
 }

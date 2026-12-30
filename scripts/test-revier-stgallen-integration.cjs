@@ -41,7 +41,9 @@ async function readyCanvas(t){const a=synthetic(),overview={type:'Polygon',coord
 
 test('SG is the eleventh source while all ten previous complete source profiles remain exactly unchanged',()=>{
  const a=ready(),sources=a.load('lib/revier-boundary-sources.js').REVIER_BOUNDARY_SOURCES;assert.equal(sources.length,14);assert.equal(sources[10].id,SOURCE);
- assert.equal(sha(JSON.stringify(canonical(sources.slice(0,10)))),'b2c42f1549b4bbcddc895043a27205491f0bfd62ea29bf81a70ec093ba6840e5');
+ assert.equal(sources[0].id,'ch-zh-jagdreviere-20261203');
+ const priorZH=a.load('lib/revier-boundary-sources.js').getRevierBoundarySourceById('ch-zh-jagdreviere-20240909');
+ assert.equal(sha(JSON.stringify(canonical([priorZH,...sources.slice(1,10)]))),'b2c42f1549b4bbcddc895043a27205491f0bfd62ea29bf81a70ec093ba6840e5');
  assert.equal(a.source.datasetDate,'2024-08-19');assert.equal(a.source.dateLabel,'Archivstand');assert.equal(a.source.partial,true);assert.equal(a.source.license,'CC BY 4.0');
  assert.equal(a.source.licenseUrl,'https://creativecommons.org/licenses/by/4.0/');assert.match(a.source.attribution,/St\.Gallen.*ANJF.*AREG/);
  assert.match(a.source.description,/10–25 m/);assert.match(a.source.description,/2016–2024/);assert.match(a.source.description,/heutige Pachtgrenzen.*nicht bestätigt/);assert.match(a.source.description,/EPSG:1676/);
@@ -85,8 +87,8 @@ test('SG client rejects missing or forged categories, role/name substitution, fo
 });
 
 test('SG-only category cannot leak into a formerly valid ZH map response',()=>{
- const a=ready(),raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Synthetischer ZH-Test'},geometry:{type:'Polygon',coordinates:[[[8,47],[8.01,47],[8.01,47.01],[8,47]]]}}]};
- const parsed=a.server.parseOfficialBoundaries(raw,STAMP),body=a.map.createRevierMapBoundaryResponse(parsed,{country:'CH',region:'ZH'});assert.ok(body);assert.ok(a.map.normalizeRevierMapBoundaries({...body,accountKey:ACCOUNT},{country:'CH',region:'ZH',accountKey:ACCOUNT}));
+ const a=ready(),raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Aesch',jagdbeznr:1,jagdbezirk:'Amt'},geometry:{type:'Polygon',coordinates:[[[8,47],[8.01,47],[8.01,47.01],[8,47]]]}}]};
+ const parsed=a.server.parseOfficialBoundaries(raw,'2026-12-03T16:00:00.000Z'),body=a.map.createRevierMapBoundaryResponse(parsed,{country:'CH',region:'ZH'});assert.ok(body);assert.ok(a.map.normalizeRevierMapBoundaries({...body,accountKey:ACCOUNT},{country:'CH',region:'ZH',accountKey:ACCOUNT}));
  const forged={...clone(body),accountKey:ACCOUNT};forged.entries=forged.entries.map(e=>({...e,category:'Jagdgebiet'}));assert.equal(a.map.normalizeRevierMapBoundaries(forged,{country:'CH',region:'ZH',accountKey:ACCOUNT}),null);
 });
 

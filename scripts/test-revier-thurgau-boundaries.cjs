@@ -174,14 +174,14 @@ test('An unsupported TG object cannot be selected as a territory and unknown sou
 test('The three existing providers retain their exact public endpoints, JSON-only MIME gate and independent count rules', async () => {
   const profiles=[{country:'CH',region:'ZH',calls:1},{country:'CH',region:'LU',calls:3},{country:'DE',region:'NW',calls:1}];
   for(const profile of profiles)for(const mime of ['application/json','text/html; charset=UTF-8']){
-    const a=prepared(),calls=[];
+    const a=prepared(profile.region==='ZH'?{'./revier-zurich-catalogue.json':[['1','Aesch',1]]}:{}),calls=[];
     const fetcher=async(url,request)=>{calls.push({url,request});assert.doesNotMatch(url,/geo\.tg\.ch/);let value;
       if(profile.region==='LU')value=url.includes('returnCountOnly')?{count:1}:url.includes('returnIdsOnly')?{objectIdFieldName:'OBJECTID',objectIds:[100]}:{type:'FeatureCollection',features:[{type:'Feature',properties:{OBJECTID:100,REV_NR:1,STATUS:'0',REV_NAME:'Existing LU'},geometry:polygon()}]};
-      else if(profile.region==='ZH')value={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Existing ZH'},geometry:polygon()}]};
+      else if(profile.region==='ZH')value={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Aesch',jagdbeznr:1,jagdbezirk:'Amt'},geometry:polygon()}]};
       else value={type:'FeatureCollection',numberMatched:1,numberReturned:1,features:[{type:'Feature',id:1,properties:{name_jagdbezirk:'Existing Wesel',nr_jagdbezirk:'7'},geometry:polygon()}]};
       return response(value,mime);
     };
-    const result=a.server.fetchOfficialBoundaries({...profile,fetcher,useCache:false,now:()=>Date.parse(STAMP)});
+    const result=a.server.fetchOfficialBoundaries({...profile,fetcher,useCache:false,now:()=>Date.parse(profile.region==='ZH'?'2026-12-03T16:00:00.000Z':STAMP)});
     if(mime==='application/json')assert.equal((await result).entries.length,1);else await assert.rejects(result,{code:'REVIER_BOUNDARIES_UNAVAILABLE'});
     assert.equal(calls.length,profile.calls);for(const call of calls){assert.equal(call.request.headers.Accept,'application/json, application/geo+json');assert.equal(call.request.redirect,'error');}
     assert.ok(calls.every(call=>new URL(call.url).hostname===({ZH:'maps.zh.ch',LU:'public.geo.lu.ch',NW:'gdi-api.krzn.de'})[profile.region]));

@@ -14,7 +14,10 @@ const nativeFetch=global.fetch;test.before(()=>{global.fetch=()=>{throw Error('E
 
 test('Bern adds only one dated management source while all13 complete previous source objects and budgets remain identical',()=>{
  assert.equal(registry.REVIER_BOUNDARY_SOURCES.length,14);
- const previous=registry.REVIER_BOUNDARY_SOURCES.slice(0,13);
+ const priorZH=registry.getRevierBoundarySourceById('ch-zh-jagdreviere-20240909');
+ assert.equal(registry.REVIER_BOUNDARY_SOURCES[0].id,'ch-zh-jagdreviere-20261203');
+ assert.deepEqual(limits.getRevierMapBoundaryLimits(registry.REVIER_BOUNDARY_SOURCES[0].id),limits.getRevierMapBoundaryLimits(priorZH.id));
+ const previous=[priorZH,...registry.REVIER_BOUNDARY_SOURCES.slice(1,13)];
  assert.equal(hash(JSON.stringify({sources:previous,limits:previous.map(s=>limits.getRevierMapBoundaryLimits(s.id))})),'332a8d7034268e4bbbd6d3502da8cd89d33915a32268a3b889d932369e400b5a');
  assert.equal(source.id,SOURCE);assert.equal(source.datasetDate,'2026-01-01');assert.equal(source.dateLabel,'Datenbestand');assert.equal(source.partial,true);
  assert.equal(source.attribution,'Wildräume des Kantons Bern © Jagdinspektorat des Kantons Bern');assert.match(source.license,/Freie Nutzung mit Quellenangabe/);assert.doesNotMatch(source.license,/CC BY|Creative Commons/);

@@ -111,7 +111,7 @@ for (const transition of ['unmount', 'logout', 'disabled', 'route']) test(`A ret
 });
 
 test('A retained search toggle cannot cover the long-name form and returning preserves its filtered search', async t => {
-  const name = 'Langer synthetischer Originalname '.repeat(4).trim(), body = catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] });
+  const name = 'Langer synthetischer Originalname '.repeat(4).trim(), body = catalogue({ rows: [{ id: '6', name, kind: 'territory', status: 'ready' }] });
   const h = await ready(t, {}, body); await clickSummary(h); await type(h, 'Originalname');
   const oldPanel = panel(h), toggle = nativeProps(oldPanel).onToggle, requests = h.requests.length;
   await h.click(`Revier ${name} öffnen`); const field = h.container.querySelector('form input'); assert.ok(field); assert.equal(h.dom.window.document.activeElement, field);

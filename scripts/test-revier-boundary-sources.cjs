@@ -26,7 +26,9 @@ test('Versioned boundary registry keeps fixed original sources and explicit regi
     assert.strictEqual(registry.getRevierBoundarySourceById(source.id), source);
   }
   const baseline = require('./fixtures/revier-source-baseline-pre-bern-dec12.json');
-  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(0,13), baseline.sources);
+  assert.equal(registry.getRevierBoundarySource('CH','ZH').id, 'ch-zh-jagdreviere-20261203');
+  assert.deepEqual(registry.getRevierBoundarySourceById('ch-zh-jagdreviere-20240909'), baseline.sources[0]);
+  assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(1,13), baseline.sources.slice(1));
   assert.equal(registry.getRevierBoundarySource('CH','BE').id, 'ch-be-wildraeume-20260101');
   assert.equal(wesel.area, 'Kreis Wesel'); assert.equal(wesel.partial, true); assert.match(wesel.description, /Keine vollständige Abdeckung/);
   for (const [country, region] of [['CH','BL'], ['DE','BW'], ['AT','T'], ['DE',['NW']], ['https://evil.invalid','LU']]) assert.equal(registry.getRevierBoundarySource(country, region), null);
@@ -91,11 +93,12 @@ test('Luzern fetch uses exactly the confirmed polygon service, full WGS84 geomet
 });
 
 test('Different providers have independent cache and in-flight promises, with no synthetic cross-region fallback', async () => {
-  const a = api(), calls = [], features = [luFeature(1)]; let release;
+  const a = createLoader({ './revier-zurich-catalogue.json': [['9', 'ZH Original', 1]] })('lib/revier-boundaries-server.js');
+  const calls = [], features = [luFeature(1)]; let release;
   const gate = new Promise(resolve => { release = resolve; });
   const fetcher = async input => {
     const url = new URL(input); calls.push(url); await gate;
-    if (url.hostname === 'maps.zh.ch') return response(collection([{ type:'Feature', properties:{revnr:9,reviername:'ZH Original'}, geometry:polygon() }]));
+    if (url.hostname === 'maps.zh.ch') return response(collection([{ type:'Feature', properties:{revnr:9,reviername:'ZH Original',jagdbeznr:1,jagdbezirk:'Amt'}, geometry:polygon() }]));
     if (url.hostname === 'gdi-api.krzn.de') return response(collection([weselFeature()]));
     return response(url.searchParams.has('returnCountOnly') ? { count: 1 } : url.searchParams.has('returnIdsOnly') ? confirmation(features) : luCollection(features));
   };

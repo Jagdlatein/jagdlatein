@@ -17,7 +17,8 @@ function fixtureExports(name,names){const file=path.join(__dirname,name),code=fs
 
 test('Chemnitz adds one dated city source and its own narrow limits while every complete previous source object and envelope stays unchanged',()=>{
  const baseline=JSON.parse(fs.readFileSync(path.join(root,'scripts/fixtures/revier-source-baseline-pre-chemnitz-dec11.json'),'utf8'));
- assert.equal(registry.REVIER_BOUNDARY_SOURCES.length,14);assert.deepEqual(registry.REVIER_BOUNDARY_SOURCES.slice(0,12),baseline.sources);
+ assert.equal(registry.REVIER_BOUNDARY_SOURCES.length,14);assert.equal(registry.REVIER_BOUNDARY_SOURCES[0].id,'ch-zh-jagdreviere-20261203');
+ assert.deepEqual([registry.getRevierBoundarySourceById('ch-zh-jagdreviere-20240909'),...registry.REVIER_BOUNDARY_SOURCES.slice(1,12)],baseline.sources);
  for(const old of baseline.sources)assert.deepEqual(limits.getRevierMapBoundaryLimits(old.id),baseline.limitsBySource[old.id]);
  assert.equal(source.id,'de-sn-chemnitz-jagdbezirke-20260917');assert.equal(source.partial,true);assert.equal(source.area,'Stadt Chemnitz');assert.equal(source.datasetDate,'2026-09-17');assert.equal(source.dateLabel,'Metadatenstand');
  assert.equal(source.licenseUrl,'https://www.govdata.de/dl-de/by-2-0');assert.match(source.description,/Keine vollständige Sachsen-Abdeckung/);assert.match(source.description,/Referenzfläche/);assert.match(source.description,/Anbieterprojektion nach WGS84/);

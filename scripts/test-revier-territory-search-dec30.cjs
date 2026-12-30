@@ -163,7 +163,7 @@ test('Clear restores all rows and focus locally, stale clear and old result cann
   await h.act(() => { panel.open = true; nativeProps(panel).onToggle({ currentTarget: panel, target: panel }); });
   await type(h, 'talhuette 1');
   assert.equal(results(h).length, 1);
-  assert.match(results(h)[0].textContent, /Kennung 1/);
+  assert.match(results(h)[0].textContent, /Nr\. 1 · Jagdbezirk Amt/);
   assert.equal(panel.querySelector('[role="status"]').textContent, '1 von 3 Revieren');
   const held = nativeProps(clear(h)).onClick;
   await type(h, '2');

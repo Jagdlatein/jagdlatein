@@ -118,7 +118,7 @@ test('A copied map selection is rebound to the exact current chooser catalogue a
 
 test('A long original map name uses the supplied short own name without opening a second name form', async t => {
   const name = 'Synthetischer langer Originalname '.repeat(4).trim();
-  const h = await fixture(t); await h.reply(h.requests.at(-1), catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] }));
+  const h = await fixture(t); await h.reply(h.requests.at(-1), catalogue({ rows: [{ id: '5', name, kind: 'territory', status: 'ready' }] }));
   const frame = previewFrames.at(-1), copy = structuredClone(frame.boundaryCatalogue.data);
   await h.act(() => frame.onChooseTerritory({ dataset: copy, entry: copy.entries[0], country: 'CH', region: 'ZH', name: 'Kurzer eigener Name' }));
   assert.equal(h.chosen.length, 1); assert.equal(h.chosen[0].entry.name, name);
@@ -128,7 +128,7 @@ test('A long original map name uses the supplied short own name without opening 
 
 test('An invalid short own map name cannot create a copy or a second name form', async t => {
   const name = 'Synthetischer langer Originalname '.repeat(4).trim();
-  const h = await fixture(t); await h.reply(h.requests.at(-1), catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] }));
+  const h = await fixture(t); await h.reply(h.requests.at(-1), catalogue({ rows: [{ id: '5', name, kind: 'territory', status: 'ready' }] }));
   const frame = previewFrames.at(-1), copy = structuredClone(frame.boundaryCatalogue.data);
   for (const value of ['', '  ', 'x'.repeat(81), 'Name\nmit Steuerzeichen']) {
     await h.act(() => frame.onChooseTerritory({ dataset: copy, entry: copy.entries[0], country: 'CH', region: 'ZH', name: value }));

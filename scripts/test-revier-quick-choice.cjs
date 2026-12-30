@@ -4,7 +4,15 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { createLoader, local } = require('./helpers/project-module.cjs'), React = local('react');
 const { JSDOM } = require(process.env.JAGDLATEIN_TEST_DOM || path.join(process.env.TEMP || '', 'jagdlatein-page-menu-dom/node_modules/jsdom'));
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', STAMP = '2026-12-06T08:00:00.000Z';
-const loadData = createLoader(), sources = loadData('lib/revier-boundary-sources.js');
+// Pin synthetic ZH identities before any response is constructed. Distinct
+// IDs let the retained-form case switch back to the ordinary catalogue.
+const zhFixture = { './revier-zurich-catalogue.json': [
+  ['1', 'Synthetisches Waldrevier', 1], ['2', 'Synthetisches Talrevier', 1], ['3', 'Nicht unterstütztes Revier', 1],
+  ['4', 'Synthetischer Originalname '.repeat(4).trim(), 1],
+  ['5', 'Synthetischer langer Originalname '.repeat(4).trim(), 1],
+  ['6', 'Langer synthetischer Originalname '.repeat(4).trim(), 1],
+] };
+const loadData = createLoader(zhFixture), sources = loadData('lib/revier-boundary-sources.js');
 const nativeProps = node => node?.[Object.keys(node).find(key => key.startsWith('__reactProps$'))];
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const polygon = (x = 8) => ({ type: 'Polygon', coordinates: [[[x,47],[x+.01,47],[x+.01,47.01],[x,47.01],[x,47]]] });
@@ -18,6 +26,7 @@ function catalogue({ country = 'CH', region = 'ZH', accountKey = A, rows } = {})
   return { available: true, mode: 'map', accountKey, source, fetchedAt: STAMP,
     completeness: { numberMatched: entries.length, numberReturned: entries.length, featureCount: entries.length, complete: true,
       territories: entries.filter(row => row.kind === 'territory').length, protectedAreas: entries.filter(row => row.kind !== 'territory').length,
+      ...(region === 'ZH' ? { referenceAreas: 0 } : {}),
       ready: entries.filter(row => row.status === 'ready').length, unsupported: entries.filter(row => row.status === 'unsupported').length },
     entries, message: 'Synthetische datierte Revierebene. Keine Bestätigung heutiger Rechtsgrenzen.' };
 }
@@ -35,7 +44,7 @@ async function fixture(t, initial = {}) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
   const oldError = console.error; console.error = (...args) => { errors.push(args.map(String).join(' ')); oldError(...args); };
-  const Component = createLoader()('components/RevierTerritoryChoice.js').default, container = dom.window.document.getElementById('root'), root = local('react-dom/client').createRoot(container);
+  const Component = createLoader(zhFixture)('components/RevierTerritoryChoice.js').default, container = dom.window.document.getElementById('root'), root = local('react-dom/client').createRoot(container);
   let props = { territory: own(), territories: [own()], accountKey: A, scopeKey: {}, routePath: dom.window.location.pathname + dom.window.location.search, disabled: false, isCurrent: () => true,
     onChoose: value => { chosen.push(value); return true; }, onCancel: () => { cancelled.push(true); return true; }, onCreate: () => { created.push(true); return true; }, onSessionInvalid: message => invalid.push(message), ...initial }, disposed = false;
   async function act(callback) { await React.act(async () => { callback?.(); await new Promise(done => setImmediate(done)); }); }
@@ -92,8 +101,11 @@ test('A successor scope is not locked by an obsolete pending choice and a late o
 });
 
 test('A successor scope does not inherit a hidden long-name form or its retained field and submit actions', async t => {
-  const name = 'Synthetischer Originalname '.repeat(4).trim(), long = catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] }), h = await ready(t, {}, long); await h.click(openLabel(name)); const form = h.container.querySelector('form'); assert.ok(form); const oldChange = nativeProps(form.querySelector('input')).onChange, oldSubmit = nativeProps(form).onSubmit;
-  await h.render({ scopeKey: {} }); await h.reply(h.requests.at(-1), catalogue()); let reads = 0; await h.act(() => { oldChange({ get target() { reads++; throw Error('Retired form cannot read an event'); } }); oldSubmit({ preventDefault() { reads++; } }); }); assert.equal(reads, 0); const input = search(h.container); await h.act(() => nativeProps(input).onChange({ target: { value: 'Talrevier' } })); assert.equal(input.value, 'Talrevier'); await h.click(openLabel('Synthetisches Talrevier')); assert.equal(h.chosen.length, 1); assert.equal(h.chosen[0].entry.id, '2');
+  const name = 'Synthetischer Originalname '.repeat(4).trim(), long = catalogue({ rows: [{ id: '4', name, kind: 'territory', status: 'ready' }] }), h = await ready(t, {}, long); await h.click(openLabel(name)); const form = h.container.querySelector('form'); assert.ok(form); const oldChange = nativeProps(form.querySelector('input')).onChange, oldSubmit = nativeProps(form).onSubmit;
+  const successor = catalogue({ rows: [...catalogue().entries, ...long.entries] });
+  await h.render({ scopeKey: {} }); await h.reply(h.requests.at(-1), successor);
+  assert.ok(exactButton(h.container, openLabel(name))); // same ID in the new scope
+  let reads = 0; await h.act(() => { oldChange({ get target() { reads++; throw Error('Retired form cannot read an event'); } }); oldSubmit({ preventDefault() { reads++; } }); }); assert.equal(reads, 0); const input = search(h.container); await h.act(() => nativeProps(input).onChange({ target: { value: 'Talrevier' } })); assert.equal(input.value, 'Talrevier'); await h.click(openLabel('Synthetisches Talrevier')); assert.equal(h.chosen.length, 1); assert.equal(h.chosen[0].entry.id, '2');
 });
 
 test('Ten managed territories block only new copies and an already owned feature remains selectable', async t => {
@@ -114,7 +126,7 @@ for (const [name, mutate] of [['wrong-account', value => { value.accountKey = B;
 });
 
 test('A long original name requires a deliberate local account name and preserves the original source record', async t => {
-  const name = 'Synthetischer Originalname '.repeat(4).trim(), body = catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] }), h = await ready(t, {}, body); await h.click(openLabel(name)); assert.equal(h.chosen.length, 0); const field = h.container.querySelector('input[aria-label="Name im Revierkonto"]') || [...h.container.querySelectorAll('label')].find(node => node.textContent.includes('Name im Revierkonto'))?.querySelector('input'); assert.ok(field); assert.equal(field.maxLength, 80);
+  const name = 'Synthetischer Originalname '.repeat(4).trim(), body = catalogue({ rows: [{ id: '4', name, kind: 'territory', status: 'ready' }] }), h = await ready(t, {}, body); await h.click(openLabel(name)); assert.equal(h.chosen.length, 0); const field = h.container.querySelector('input[aria-label="Name im Revierkonto"]') || [...h.container.querySelectorAll('label')].find(node => node.textContent.includes('Name im Revierkonto'))?.querySelector('input'); assert.ok(field); assert.equal(field.maxLength, 80);
   await h.act(() => nativeProps(field).onChange({ target: { value: 'Meine kurze Bezeichnung' } })); await h.click('Revier öffnen'); assert.equal(h.chosen.length, 1); assert.equal(h.chosen[0].name, 'Meine kurze Bezeichnung'); assert.equal(h.chosen[0].entry.name, name); assert.deepEqual(h.chosen[0].entry.boundarySource, body.entries[0].boundarySource);
 });
 
@@ -123,7 +135,9 @@ function mainPrefix() {
   const old = 'assert.ok(url === \'/api/account/revier\' || url.startsWith(\'/api/revier/updates?\'), `No unexpected HTTP/provider request: ${url}`);';
   assert.equal(original.slice(0, end).split(old).length, 2, 'One exact shared-fixture allowlist extension');
   const extension = 'const quickBoundary = url.startsWith(\'/api/revier/boundaries?\'); if (quickBoundary) { const parsed = new URL(url, \'https://example.invalid\'); assert.deepEqual([...parsed.searchParams.keys()].sort(), [\'country\', \'mode\', \'region\']); assert.equal(parsed.searchParams.get(\'mode\'), \'map\'); } assert.ok(url === \'/api/account/revier\' || url.startsWith(\'/api/revier/updates?\') || quickBoundary, `No unexpected HTTP/provider request: ${url}`);';
-  const module = { exports: {} }; new Function('require','module','exports','__dirname', original.slice(0, end).replace(old, extension) + '\nmodule.exports={fixture,settings,dto,A};')(createRequire(file), module, module.exports, __dirname); return module.exports;
+  const setup = original.slice(0, end).replace(old, extension);
+  assert.equal(setup.split('const overrides = {').length, 2, 'Inject only fixture data into the shared main loader');
+  const module = { exports: {} }; new Function('require','module','exports','__dirname','zhFixture', setup.replace('const overrides = {', 'const overrides = { ...zhFixture,') + '\nmodule.exports={fixture,settings,dto,A};')(createRequire(file), module, module.exports, __dirname, zhFixture); return module.exports;
 }
 const { fixture: mainFixture, settings: mainSettings, dto } = mainPrefix();
 const topSelector = h => { const select = h.container.querySelector('select[aria-label="Revier auswählen"]'); assert.ok(select); return select; };

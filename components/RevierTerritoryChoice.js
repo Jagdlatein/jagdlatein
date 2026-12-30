@@ -9,12 +9,13 @@ import { revierChoiceLabel } from '../lib/revier-choice-label';
 import { REGIONAL_MAP_SOURCES, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, NIENBURG, ODENWALDKREIS, STEINFURT, WETTERAUKREIS } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
+import { ZURICH, zurichEntry } from '../lib/revier-zurich-catalogue';
 import { SG_ARCHIVE } from '../lib/revier-stgallen-municipalities';
 import { SOLOTHURN } from '../lib/revier-municipality-register';
 import { AMMERLAND_BOUNDARY_SOURCE_ID, AMMERLAND_TOWNS } from '../lib/revier-ammerland';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
-import { findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
+import { findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, zurichMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
@@ -100,11 +101,13 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const burgenland = source?.id === BURGENLAND;
   const ammerland = source?.id === AMMERLAND_BOUNDARY_SOURCE_ID;
   const nienburg = source?.id === NIENBURG;
-  const townStrip = sgArchive || solothurn || burgenland || source?.id === STEINFURT || nienburg;
+  const zurich = source?.id === ZURICH;
+  const townStrip = sgArchive || solothurn || burgenland || source?.id === STEINFURT || nienburg || zurich;
   const districts = burgenland && (!query.trim() || /^bezirk\b/i.test(query.trim()));
-  const groupLabel = nienburg ? 'Nach Bezirksart auf der Karte' : districts ? 'Reviere des Bezirks auf Karte zeigen' : 'Reviere der Gemeinde auf Karte zeigen';
+  const groupLabel = zurich ? 'Jagdbezirk auf Karte zeigen' : nienburg ? 'Nach Bezirksart auf der Karte' : districts ? 'Reviere des Bezirks auf Karte zeigen' : 'Reviere der Gemeinde auf Karte zeigen';
   const townChoices = useMemo(() => {
     if (!searchOpen) return [];
+    if (zurich) return zurichMapChoices(rows, query);
     if (nienburg) return nienburgMapChoices(rows, query);
     if (districts) return burgenlandDistrictChoices(rows, query);
     if (townStrip) return municipalityMapChoices(rows, query);
@@ -112,7 +115,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     return AMMERLAND_TOWNS.map(town => ({
       town, entries: rows.filter(row => row.town === town && row.entry.status === 'ready').map(row => row.entry),
     })).filter(option => option.entries.length);
-  }, [townStrip, ammerland, districts, nienburg, searchOpen, query, rows]);
+  }, [townStrip, ammerland, districts, nienburg, zurich, searchOpen, query, rows]);
   const hasGaps = useMemo(() => rows.some(row => row.entry.status !== 'ready') && rows.some(row => row.entry.status === 'ready'), [rows]);
   const mappedOnly = hasGaps && visibleUI.mappedOnly === true;
   const entries = useMemo(() => mappedOnly ? matches.filter(row => row.entry.status === 'ready') : matches, [matches, mappedOnly]);
@@ -318,24 +321,24 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {source && !referenceOnly && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title="" onClick={pressSearch}><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
-        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={nienburg ? 'Laufende Nummer oder Art' : burgenland ? 'Gemeinde, Bezirk oder ID' : ammerland || sgArchive || solothurn ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS || source.id === STEINFURT ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
+        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} onKeyDown={searchKey} maxLength={120} disabled={locked} placeholder={zurich ? 'Jagdbezirk oder Revier' : nienburg ? 'Laufende Nummer oder Art' : burgenland ? 'Gemeinde, Bezirk oder ID' : ammerland || sgArchive || solothurn ? 'Gemeinde, Name oder Nr.' : source.id === WETTERAUKREIS || source.id === STEINFURT ? 'Gemeinde oder Nummer' : source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
         {query && <button type="button" aria-label="Suche leeren" disabled={locked} onClick={clearSearch}>×</button>}
       </div>
-      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{nienburg && ' Die laufende Nummer gilt für diesen Abruf.'}{source.id === WETTERAUKREIS && ' ' + source.notice}{source.id === STEINFURT && ' Grenzstand unbekannt. Suche z. B. nach 01-001 oder Altenberge.'}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{burgenland && ' Jagdgebiete 2021 · Land Burgenland · bearbeitet, CC BY 4.0. Ort eingeben oder «Bezirk Oberwart» suchen.'}{solothurn && ' Gemeinden laut kantonaler Revierliste.'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
+      <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.{zurich && ' Nr. 181 ohne Umriss. Elf Flächen ohne Jagdbezirk dienen nur zur Orientierung.'}{nienburg && ' Die laufende Nummer gilt für diesen Abruf.'}{source.id === WETTERAUKREIS && ' ' + source.notice}{source.id === STEINFURT && ' Grenzstand unbekannt. Suche z. B. nach 01-001 oder Altenberge.'}{sgArchive && ' Ohne Rechtswirkung und Gewähr. Gemeinde laut Archiv · © Kanton St.Gallen · ANJF / AREG'}{burgenland && ' Jagdgebiete 2021 · Land Burgenland · bearbeitet, CC BY 4.0. Ort eingeben oder «Bezirk Oberwart» suchen.'}{solothurn && ' Gemeinden laut kantonaler Revierliste.'}{ammerland && ' Objekt = technische Kennung. „Nr.“ steht im Reviernamen.'}</p>
       {dataset && <div className={styles.resultTools}>
-        <p className={styles.matches} role="status">{!entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : nienburg ? 'Keine passende Nummer oder Bezirksart gefunden.' : 'Kein Revier mit diesem Namen gefunden.' :
+        <p className={styles.matches} role="status">{!entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : zurich ? 'Kein passender Jagdbezirk oder Reviereintrag.' : nienburg ? 'Keine passende Nummer oder Bezirksart gefunden.' : 'Kein Revier mit diesem Namen gefunden.' :
           entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
         {hasGaps && <label><input type="checkbox" checked={mappedOnly} disabled={locked} onChange={filterMapped} />Nur mit Grenze</label>}
         {mapEntries.length > 0 && <button type="button" className={styles.showMatches} disabled={locked} data-revier-search-map="" onClick={() => showMatches()}>
           <AppIcon name="foldedMap" size={19} />{mapEntries.length} Treffer auf Karte zeigen
         </button>}
       </div>}
-      {townChoices.length > 0 && <div className={townStrip ? styles.townStrip : styles.towns} role="group" aria-label={groupLabel} data-revier-municipalities={nienburg ? undefined : ''} data-revier-district-types={nienburg ? '' : undefined}>
+      {townChoices.length > 0 && <div className={townStrip ? styles.townStrip : styles.towns} role="group" aria-label={groupLabel} data-revier-municipalities={nienburg || zurich ? undefined : ''} data-revier-zh-districts={zurich ? '' : undefined} data-revier-district-types={nienburg ? '' : undefined}>
         <strong><AppIcon name="foldedMap" size={18} />{groupLabel}</strong>
         <div className={townStrip ? styles.townScroll : styles.townGrid} data-revier-town-strip={townStrip ? '' : undefined} key={townStrip ? query : ''}>
         {townChoices.map(option => <button type="button" key={option.town} disabled={locked} onClick={() => showMatches(option)}
           aria-label={`${option.town} · ${option.entries.length} ${option.entries.length === 1 ? 'Umriss' : 'Umrisse'} auf Karte zeigen`}>
-          <span>{option.town}</span><small>{option.entries.length}</small>
+          <span>{option.title || option.town}</span><small>{option.entries.length}</small>
         </button>)}
         </div>
       </div>}
@@ -350,6 +353,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
             <strong>{entry.name}</strong>
             <span id={descriptionId}>
               {(sgArchive || solothurn) && municipalities && <span className={styles.identifier}>Nr. {entry.id} · {municipalities.join(', ')}</span>}
+              {zurich && <span className={styles.identifier}>Nr. {entry.id} · Jagdbezirk {zurichEntry(entry.id, entry.name)?.district}</span>}
               {burgenland && county && <span className={styles.identifier}>Bezirk {county} · {countyCode}</span>}
               {town && <span className={styles.identifier}>{town} · Objekt {entry.id}</span>}
               {town && entry.id === '105' && <small>NSG im Namen · örtliche Schutzregeln prüfen</small>}
@@ -357,7 +361,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
               {source.id === WETTERAUKREIS && entry.id === '10_09' && <small>Einzelstand 22.06.2026</small>}
               {source.id === ODENWALDKREIS && entry.id === '140' && <small>Einzelstand 16.02.2014</small>}
               {entry.districtNumber && <span className={styles.identifier}>Bezirk Nr. {entry.districtNumber}</span>}
-              {!nienburg && !town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
+              {!zurich && !nienburg && !town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
               <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? (hasOwn ? 'Mehrere eigene Kopien · Suche schliessen und oben bei «Meine Reviere» wählen' : 'Mehrere eigene Kopien · Auswahl schliessen und bei «Revier» wählen') : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Als Revier öffnen'}</small>
             </span>
           </button>
@@ -368,7 +372,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           </button>}
         </li>;
       })}</ul>}
-      <p className={styles.note}>«Karte» zeigt nur den Umriss. {hasOwn ? 'Schliesse die Suche und wähle oben unter «Meine Reviere».' : 'Für deine bisherigen Reviere schliesse die Auswahl und tippe oben auf «Revier».'} Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert. Schutzgebiete werden nicht als Revier angeboten.</p>
+      <p className={styles.note}>«Karte» zeigt nur den Umriss. {hasOwn ? 'Schliesse die Suche und wähle oben unter «Meine Reviere».' : 'Für deine bisherigen Reviere schliesse die Auswahl und tippe oben auf «Revier».'} Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert.{!zurich && ' Schutzgebiete werden nicht als Revier angeboten.'}</p>
       <details className={styles.sources}><summary>Quellen und Grenzen</summary><p>{source.description}</p>
         {sgArchive && <p>Gemeinden aus dem Feld GEMEINDE nach Reviernummer gruppiert. Mehrere Gemeinden bleiben einzeln suchbar. © Kanton St.Gallen · ANJF / AREG</p>}
         {solothurn && <p>Kanton Solothurn, Amt für Wald, Jagd und Fischerei · Jagdreviere und Jagdbanngebiete. Gemeindeangaben am 30.12.2026 abgerufen, nach Reviernummer und Name zugeordnet und für die Suche aufgeteilt. Der Abruf bestätigt keinen aktuellen Grenzstand.</p>}

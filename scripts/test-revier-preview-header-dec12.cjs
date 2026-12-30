@@ -40,7 +40,7 @@ function helpers(file, mode) {
     const reply = "return Promise.resolve(Response.json(matched?{...matched,accountKey:account}:{message:'Synthetic catalogue not loaded'},{status:matched?200:503}));";
     assert(prefix.includes(reply)); prefix = prefix.replace(reply, "return Promise.resolve(Response.json(matched?{...matched,accountKey:account}:{message:'Synthetic catalogue not loaded'},{status:matched?200:503,headers:matched?{'X-Jagdlatein-Boundary-Transport':'json-stream-v1'}:{}}));");
   } else {
-    const component = "const Component = createLoader()('components/RevierTerritoryChoice.js').default";
+    const component = "const Component = createLoader(zhFixture)('components/RevierTerritoryChoice.js').default";
     assert(prefix.includes(component)); prefix = prefix.replace(component, 'measuredEnvironment(dom,saved); ' + component);
   }
   const mod = { exports: {} }, names = mode === 'main' ? 'fixture,settings,stGallenCatalogue,chooseRegion,puts,propsOf' : 'fixture,nativeProps,own';

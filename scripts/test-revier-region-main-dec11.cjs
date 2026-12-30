@@ -34,6 +34,7 @@ test('Browsing LU and ZH loads one matching region each while own SG records and
   assert.equal(boundaryCalls(h).length,count+1);assert.equal(requestedRegion(h,boundaryCalls(h).at(-1)),'CH:'+body.source.region);
   assert.equal(preview(h).territory.region,body.source.region);assert.equal(preview(h).selectionPreview,true);
   assert.equal(preview(h).boundaryCatalogue.data.source.id,body.source.id);
+  if(body===zh)assert.equal(preview(h).boundaryCatalogue.data.completeness.referenceAreas,0);
   assert.ok(h.google.boundaries.length>0);assert.ok(h.google.boundaries.every(line=>line.key.startsWith('official:'+body.source.id+':')));
   assert.equal(top(h).value,'original');assert.equal(weatherCalls(h).length,weather);assert.equal(puts(h).length,0);assert.deepEqual(value,before);
  }

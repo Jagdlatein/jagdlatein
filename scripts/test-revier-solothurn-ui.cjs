@@ -22,20 +22,21 @@ const shape = (x = 8, y = 47) => ({ type: 'MultiPolygon', coordinates: [[ring(x,
 const soFeature = (nummer, aname, id, geometry = shape()) => ({ type: 'Feature', id: `ch.so.awjf.jagdreviere.${id}`, bbox: [7,46,9,48], properties: { nummer, aname }, geometry });
 const rawSO = () => ({ type: 'FeatureCollection', bbox: [7,46,9,48], features: [soFeature(59, 'Seewen', 347), soFeature(90, soName, 287, shape(8.02))] });
 
-function prepared(region = 'SO', raw = rawSO()) {
-  const load = createLoader(), server = load('lib/revier-boundaries-server.js'), map = load('lib/revier-map-boundaries.js');
+function prepared(region = 'SO', raw = rawSO(), overrides = {}) {
+  const load = createLoader(overrides), server = load('lib/revier-boundaries-server.js'), map = load('lib/revier-map-boundaries.js');
   const source = load('lib/revier-boundary-sources.js').getRevierBoundarySource('CH', region), profile = { country: 'CH', region };
   const confirmation = region === 'LU' ? { count: raw.features.length, objectIdFieldName: 'OBJECTID', objectIds: raw.features.map(item => item.properties.OBJECTID) } : region === 'SO' ? { count: raw.features.length } : null;
-  const parsed = server.parseOfficialBoundaries(raw, STAMP, source, confirmation);
+  const fetchedAt = region === 'ZH' ? '2026-12-03T16:00:00.000Z' : STAMP;
+  const parsed = server.parseOfficialBoundaries(raw, fetchedAt, source, confirmation);
   const mapDTO = map.createRevierMapBoundaryResponse(parsed, profile);
   assert.ok(mapDTO);
   const authenticatedMap = { ...mapDTO, accountKey: ACCOUNT };
   assert.ok(map.normalizeRevierMapBoundaries(authenticatedMap, { ...profile, accountKey: ACCOUNT }));
-  const catalogue = { accountKey: ACCOUNT, available: true, source, fetchedAt: STAMP, completeness: parsed.completeness,
+  const catalogue = { accountKey: ACCOUNT, available: true, source, fetchedAt, completeness: parsed.completeness,
     entries: parsed.entries.map(({ boundary, ...entry }) => entry), message: mapDTO.message };
   const entry = parsed.entries.find(item => item.kind === 'territory');
-  const detail = entry && { accountKey: ACCOUNT, available: true, source, fetchedAt: STAMP, completeness: parsed.completeness,
-    entry, boundarySource: { sourceId: source.id, featureId: entry.id, datasetDate: source.datasetDate, fetchedAt: STAMP, changed: false } };
+  const detail = entry && { accountKey: ACCOUNT, available: true, source, fetchedAt, completeness: parsed.completeness,
+    entry, boundarySource: { sourceId: source.id, featureId: entry.id, datasetDate: source.datasetDate, fetchedAt, changed: false } };
   return { load, server, source, map, profile, parsed, raw, mapDTO, authenticatedMap, catalogue, detail };
 }
 
@@ -106,15 +107,49 @@ test('A forged protected detail cannot be previewed or applied after requesting 
   assert.equal(h.dom.window.document.querySelector('.status h4'), null); assert.equal(h.selected.length, 0);
 });
 
+function zurichPickerCatalogue() {
+  const load = createLoader(), source = load('lib/revier-boundary-sources.js').getRevierBoundarySource('CH', 'ZH');
+  const entries = load('lib/revier-zurich-catalogue.json').map(([id, name, code]) => ({
+    id, name, kind: code === 0 ? 'reference-area' : 'territory',
+    status: id === '181' ? 'unsupported' : 'ready', message: 'Synthetischer Listeneintrag.',
+  }));
+  return { accountKey: ACCOUNT, available: true, source, fetchedAt: '2026-12-03T16:00:00.000Z', entries,
+    message: 'Synthetische Prüfliste mit veröffentlichten Identitäten.',
+    completeness: { numberMatched: 172, numberReturned: 172, featureCount: 172, complete: true,
+      territories: 161, protectedAreas: 0, referenceAreas: 11, ready: 171, unsupported: 1 } };
+}
+
+test('The genuine ZH picker accepts the complete control catalogue before the role forgery', async t => {
+  const h = await picker.fixture(t, { territory: { id: 'synthetic-ZH', country: 'CH', region: 'ZH' } });
+  const catalogue = zurichPickerCatalogue();
+  Object.assign(h.catalog, catalogue);
+  await h.catalogue();
+  const doc = h.dom.window.document;
+  assert.equal(doc.querySelector('[role="alert"]'), null);
+  const options = [...doc.querySelectorAll('select optgroup option')];
+  assert.equal(options.length, 172);
+  assert.equal(options.filter(option => !option.disabled).length, 160);
+  assert.match(doc.querySelector('option[value="1"]').textContent, /Aesch/);
+  assert.equal(doc.querySelector('option[value="1"]').disabled, false);
+  assert.equal(doc.querySelector('option[value="181"]').disabled, true);
+  const references = catalogue.entries.filter(entry => entry.kind === 'reference-area');
+  assert.equal(references.length, 11);
+  for (const entry of references) assert.equal(doc.querySelector('option[value="' + entry.id + '"]').disabled, true);
+  assert.equal(h.requests.length, 1); assert.equal(h.selected.length, 0);
+});
+
 for (const region of ['ZH', 'LU']) test(`A special-area value is rejected by both ${region} map validation and genuine picker DOM`, async t => {
-  const geometry = shape(), feature = region === 'ZH' ? { type: 'Feature', properties: { revnr: 1, reviername: 'Schongebiet synthetisch' }, geometry } :
+  const geometry = shape(), feature = region === 'ZH' ? { type: 'Feature', properties: { revnr: 1, reviername: 'Schongebiet synthetisch', jagdbeznr: 1, jagdbezirk: 'Amt' }, geometry } :
     { type: 'Feature', properties: { OBJECTID: 100, REV_NR: 1, STATUS: '0', REV_NAME: 'Schongebiet synthetisch' }, geometry };
-  const raw = { type: 'FeatureCollection', features: [feature], ...(region === 'ZH' ? { numberMatched: 1 } : {}) }, a = prepared(region, raw);
+  const raw = { type: 'FeatureCollection', features: [feature], ...(region === 'ZH' ? { numberMatched: 1 } : {}) };
+  const a = prepared(region, raw, region === 'ZH' ? { './revier-zurich-catalogue.json': [['1', 'Schongebiet synthetisch', 1]] } : {});
   assert.equal(a.parsed.entries[0].kind, 'territory', 'The SO name-prefix classifier must not spill into another source');
   const forged = structuredClone(a.authenticatedMap); forged.entries[0].kind = 'special-area'; forged.completeness.territories = 0; forged.completeness.protectedAreas = 1;
   assert.equal(a.map.normalizeRevierMapBoundaries(forged, { ...a.profile, accountKey: ACCOUNT }), null);
   const h = await picker.fixture(t, { territory: { id: `synthetic-${region}`, country: 'CH', region } });
-  Object.assign(h.catalog, a.catalogue, { entries: a.catalogue.entries.map(entry => ({ ...entry, kind: 'special-area' })) });
+  // The genuine picker loads the published ZH catalogue. Forge only the role of a matching entry.
+  const catalogue = region === 'ZH' ? zurichPickerCatalogue() : a.catalogue;
+  Object.assign(h.catalog, catalogue, { entries: catalogue.entries.map(entry => entry.id === '1' ? { ...entry, kind: 'special-area' } : entry) });
   await h.catalogue(); assert.ok(h.dom.window.document.querySelector('[role="alert"]'));
   assert.equal(h.dom.window.document.querySelector('optgroup'), null); assert.equal(h.requests.length, 1); assert.equal(h.selected.length, 0);
 });

@@ -21,8 +21,14 @@ async function fixture(t, initial = {}) {
   const source = load('lib/revier-boundaries-server.js').REVIER_BOUNDARY_SOURCE;
   const { createRoot } = local('react-dom/client'), root = createRoot(dom.window.document.getElementById('root'));
   let props = { territory: { id: 'forest', country: 'CH', region: 'ZH' }, accountKey, onSelect: (...args) => selected.push(args), isCurrent: () => true, ...initial }, disposed = false;
-  const catalog = { accountKey, available: true, source, fetchedAt: '2026-11-28T12:00:00.000Z', message: 'Datierte Quelle.', entries: [{ id: '1', name: 'Synthetische Testfläche', status: 'ready', kind: 'territory' }] };
+  const catalog = { accountKey, available: true, source, fetchedAt: '2026-12-30T12:00:00.000Z', message: 'Datierte Quelle.', entries: [{ id: '1', name: 'Synthetische Testfläche', status: 'ready', kind: 'territory' }] };
   const detail = { ...catalog, boundarySource: { sourceId: source.id, featureId: '1', datasetDate: source.datasetDate, fetchedAt: catalog.fetchedAt, changed: false }, entry: { id: '1', kind: 'territory', name: 'Synthetische Testfläche', boundary: { type: 'Polygon', coordinates: [[[8,47],[8.1,47],[8.1,47.1],[8,47]]] } } };
+  if (props.territory.region === 'ZH') {
+    catalog.entries = require('../lib/revier-zurich-catalogue.json').map(([id, name, code]) => ({
+      id, name, status: id === '181' ? 'unsupported' : 'ready', kind: code ? 'territory' : 'reference-area'
+    }));
+    detail.entry.name = 'Aesch';
+  }
   async function render(next) { props = { ...props, ...next }; await React.act(async () => { root.render(React.createElement(React.StrictMode, null, React.createElement(Component, props))); }); }
   function button(text) { const found = [...dom.window.document.querySelectorAll('button')].filter(node => node.textContent.includes(text)); assert.equal(found.length, 1, text); return found[0]; }
   async function call(handler, event) { await React.act(async () => { handler(event); await new Promise(done => setImmediate(done)); }); }

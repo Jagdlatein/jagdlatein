@@ -5,15 +5,19 @@ const { createLoader } = require('./helpers/project-module.cjs');
 const { createServer } = require('node:http');
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
-const STAMP = '2026-11-29T16:00:00.000Z';
+const STAMP = '2026-12-30T16:00:00.000Z';
 const profile = { country: 'CH', region: 'ZH' };
 const polygon = () => ({ type: 'Polygon', coordinates: [[[8,47],[8.02,47],[8.02,47.02],[8,47.02],[8,47]]] });
 const hole = () => ({ type: 'Polygon', coordinates: [polygon().coordinates[0], [[8.004,47.004],[8.008,47.004],[8.008,47.008],[8.004,47.008],[8.004,47.004]]] });
 const multipart = () => ({ type: 'MultiPolygon', coordinates: [hole().coordinates, [[[8.04,47],[8.05,47],[8.05,47.01],[8.04,47.01],[8.04,47]]]] });
-const feature = (id, geometry = polygon()) => ({ type: 'Feature', properties: { revnr: id, reviername: `Synthetisches Revier ${id}` }, geometry });
+const feature = (id, geometry = polygon()) => ({ type: 'Feature', properties: { revnr: id, reviername: `Synthetisches Revier ${id}`, jagdbeznr: 1, jagdbezirk: 'Amt' }, geometry });
 const collection = features => ({ type: 'FeatureCollection', numberMatched: features.length, features });
 const response = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
-const ready = () => { const load = createLoader(); return { load, server: load('lib/revier-boundaries-server.js'), map: load('lib/revier-map-boundaries.js'), sources: load('lib/revier-boundary-sources.js') }; };
+const zhId = i => String(i < 180 ? i + 1 : i + 2); // 181 cannot be a ready object.
+const zhCatalogue = (count, name = i => 'Synthetisches Revier ' + zhId(i)) => ({
+  './revier-zurich-catalogue.json': Array.from({ length: count }, (_, i) => [zhId(i), name(i), 1]),
+});
+const ready = (count = 3, name) => { const load = createLoader(zhCatalogue(count, name)); return { load, server: load('lib/revier-boundaries-server.js'), map: load('lib/revier-map-boundaries.js'), sources: load('lib/revier-boundary-sources.js') }; };
 function prepared(extra = {}) {
   const a = ready(), raw = collection([feature(1), feature(2, multipart()), feature(3, { type: 'Point', coordinates: [8,47] })]);
   const catalog = a.server.parseOfficialBoundaries(raw, STAMP);
@@ -44,7 +48,7 @@ test('One complete catalog projects every exact ready shape and explicitly retai
   const unsupported=a.body.entries.find(entry=>entry.id==='3');
   assert.equal(unsupported.status,'unsupported'); assert.equal(unsupported.boundary,null); assert.equal(unsupported.boundarySource,null);
   assert.equal(a.body.completeness.featureCount,3); assert.equal(a.body.completeness.ready,2); assert.equal(a.body.completeness.unsupported,1);
-  assert.match(a.body.message,/Keine vollständige DACH-Abdeckung/); assert.match(a.body.message,/Banngebiete sind keine Jagdreviere/);
+  assert.match(a.body.message,/Keine vollständige DACH-Abdeckung/); assert.match(a.body.message,/Ohne Jagdbezirk/); assert.equal(a.body.completeness.referenceAreas,0);
   for(const entry of a.body.entries.filter(entry=>entry.status==='ready'))assert.deepEqual(entry.boundarySource,{sourceId:a.body.source.id,featureId:entry.id,datasetDate:a.body.source.datasetDate,fetchedAt:STAMP,changed:false});
 });
 
@@ -60,8 +64,8 @@ test('Forged map source metadata, attribution, account, completeness and entry p
   const a=prepared(), mutations=[
     b=>{b.accountKey=OTHER;},b=>{b.mode='list';},b=>{b.extra=true;},b=>{delete b.accountKey;},
     b=>{b.source.url='https://evil.invalid';},b=>{b.source.attribution='Invented';},b=>{b.source.datasetDate='2026-11-29';},b=>{b.source.extra=true;},
-    b=>{b.fetchedAt='2026-02-30T16:00:00.000Z';},b=>{b.completeness.complete=false;},b=>{b.completeness.featureCount=2;},b=>{b.completeness.ready=3;},b=>{b.completeness.protectedAreas=1;},
-    b=>{b.entries[1].id=b.entries[0].id;},b=>{b.entries[0].boundarySource.changed=true;},b=>{b.entries[0].boundarySource.featureId='2';},b=>{b.entries[0].boundarySource.fetchedAt='2026-11-28T16:00:00.000Z';},b=>{b.entries[0].boundarySource=null;},
+    b=>{b.fetchedAt='2026-02-30T16:00:00.000Z';},b=>{b.completeness.complete=false;},b=>{b.completeness.featureCount=2;},b=>{b.completeness.ready=3;},b=>{b.completeness.protectedAreas=1;},b=>{b.completeness.referenceAreas=1;},
+    b=>{b.entries[1].id=b.entries[0].id;},b=>{b.entries[0].boundarySource.changed=true;},b=>{b.entries[0].boundarySource.featureId='2';},b=>{b.entries[0].boundarySource.fetchedAt='2026-12-29T16:00:00.000Z';},b=>{b.entries[0].boundarySource=null;},
     b=>{b.entries[0].name='bad\u0000name';},b=>{b.entries[0].id=1;},b=>{b.entries[0].kind='federal-ban';},b=>{b.entries[0].districtNumber='unexpected';},
     b=>{b.entries[2].boundary=polygon();},b=>{b.entries[2].boundarySource=b.entries[0].boundarySource;},
   ];
@@ -83,6 +87,7 @@ test('LU map retains both ban categories and their attribution while preserving 
   const confirmation={count:3,objectIdFieldName:'OBJECTID',objectIds:[100,101,102]};
   const catalog=a.server.parseOfficialBoundaries({type:'FeatureCollection',features},STAMP,source,confirmation);
   const body=a.map.createRevierMapBoundaryResponse(catalog,{country:'CH',region:'LU'}),client=a.map.normalizeRevierMapBoundaries({...body,accountKey:ACCOUNT},{country:'CH',region:'LU',accountKey:ACCOUNT});
+  assert.match(client.message,/Banngebiete sind keine Jagdreviere/);
   assert.ok(client);assert.deepEqual(client.entries.map(x=>x.kind),['territory','federal-ban','cantonal-ban']);assert.ok(client.entries.every(x=>x.boundary));assert.equal(client.completeness.protectedAreas,2);assert.equal(client.source.attribution,'rawi Kanton Luzern');
   const fetcher=async url=>response(url.includes('returnCountOnly')?{count:3}:url.includes('returnIdsOnly')?{objectIdFieldName:'OBJECTID',objectIds:[100,101,102]}:{type:'FeatureCollection',features});
   await assert.rejects(a.server.getOfficialBoundaryResponse({country:'CH',region:'LU',id:'2'},{fetcher,useCache:false,now:()=>Date.parse(STAMP)}),{code:'REVIER_BOUNDARY_PROTECTED'});
@@ -97,7 +102,7 @@ test('Wesel keeps distinct original object IDs even when district numbers match,
 });
 
 test('One provider fetch serves the complete map plus unchanged geometry-free list and single-ID response without N+1', async () => {
-  const a=ready(),calls=[],raw=collection([feature(1),feature(2,multipart())]);
+  const a=ready(2),calls=[],raw=collection([feature(1),feature(2,multipart())]);
   const options={now:()=>Date.parse(STAMP),fetcher:async(url,opts)=>{calls.push([url,opts]);return response(raw);}};
   const map=await a.server.getOfficialBoundaryResponse({...profile,id:null,mode:'map'},options);
   assert.equal(map.entries.length,2);assert.ok(map.entries.every(x=>x.boundary));
@@ -116,15 +121,15 @@ test('Unsupported regions return an explicit empty unavailable map and never fet
 
 test('Partial provider responses remain unavailable in map mode instead of becoming an apparent complete layer', async () => {
   for(const patch of [{numberMatched:2},{next:'https://maps.zh.ch/next'},{links:[{rel:'next',href:'page2'}]},{numberReturned:0}]){
-    const a=ready();await assert.rejects(a.server.getOfficialBoundaryResponse({...profile,id:null,mode:'map'},{useCache:false,now:()=>Date.parse(STAMP),fetcher:async()=>response({...collection([feature(1)]),...patch})}),{code:'REVIER_BOUNDARIES_UNAVAILABLE'});
+    const a=ready(1);await assert.rejects(a.server.getOfficialBoundaryResponse({...profile,id:null,mode:'map'},{useCache:false,now:()=>Date.parse(STAMP),fetcher:async()=>response({...collection([feature(1)]),...patch})}),{code:'REVIER_BOUNDARIES_UNAVAILABLE'});
   }
 });
 
 test('Eight-MiB decoded response bound rejects a whole large catalogue rather than dropping ready geometries', () => {
-  const a=ready(),source=a.sources.getRevierBoundarySource('CH','ZH');
+  const a=ready(240,i=>'Large '+i),source=a.sources.getRevierBoundarySource('CH','ZH');
   const geometry={type:'Polygon',coordinates:[Array.from({length:999},(_,i)=>[8+Math.cos(i/999*Math.PI*2)*.02,47+Math.sin(i/999*Math.PI*2)*.02])]};geometry.coordinates[0].push(geometry.coordinates[0][0]);
-  const entries=Array.from({length:240},(_,i)=>({id:String(i+1),name:'Large '+i,kind:'territory',status:'ready',message:'Vollständig',boundary:geometry}));
-  const catalog={source,fetchedAt:STAMP,entries,completeness:{numberMatched:240,numberReturned:null,featureCount:240,complete:true,territories:240,protectedAreas:0,ready:240,unsupported:0}};
+  const entries=Array.from({length:240},(_,i)=>({id:zhId(i),name:'Large '+i,kind:'territory',status:'ready',message:'Vollständig',boundary:geometry}));
+  const catalog={source,fetchedAt:STAMP,entries,completeness:{numberMatched:240,numberReturned:null,featureCount:240,complete:true,territories:240,protectedAreas:0,referenceAreas:0,ready:240,unsupported:0}};
   assert.ok(Buffer.byteLength(JSON.stringify(catalog))>a.map.REVIER_MAP_BOUNDARY_LIMITS.bytes);assert.equal(a.map.createRevierMapBoundaryResponse(catalog,profile),null);
   assert.equal(catalog.entries.length,240);assert.deepEqual(catalog.entries[239].boundary,geometry);
 });
@@ -133,7 +138,7 @@ test('Aggregate projection limits are explicit and a budget failure rejects the 
   const a=prepared();assert.deepEqual(a.map.REVIER_MAP_BOUNDARY_LIMITS,{bytes:8388608,wireBytes:3145728,features:500,positions:250000,operations:12000000});assert.ok(Object.isFrozen(a.map.REVIER_MAP_BOUNDARY_LIMITS));
   let budget;
   const geometry=a.load('lib/revier-geometry.js');
-  const constrained=createLoader({'./revier-geometry':{...geometry,createRevierGeometryBudget(limit){budget=limit;return geometry.createRevierGeometryBudget(limit);},revierGeometryInfo(){return{positions:250001};}}})('lib/revier-map-boundaries.js');
+  const constrained=createLoader({...zhCatalogue(3),'./revier-geometry':{...geometry,createRevierGeometryBudget(limit){budget=limit;return geometry.createRevierGeometryBudget(limit);},revierGeometryInfo(){return{positions:250001};}}})('lib/revier-map-boundaries.js');
   assert.equal(constrained.normalizeRevierMapBoundaries(a.authenticated,{...profile,accountKey:ACCOUNT}),null);assert.equal(budget,12000000);
   const oversized=structuredClone(a.authenticated);oversized.entries=Array.from({length:501},(_,i)=>({...oversized.entries[0],id:String(i+1)}));
   assert.equal(a.map.normalizeRevierMapBoundaries(oversized,{...profile,accountKey:ACCOUNT}),null);
@@ -145,10 +150,10 @@ test('Real boundary API preserves current-account checks before and after the co
   const session={email:'synthetic@example.invalid',accountGeneration:ACCOUNT};
   const actor={requireAccountSession(){return session;},getAccountDatabase(){return{};},async requireCurrentAccount(){identityChecks++;}};
   try{
-    const route=createLoader({'../../../../lib/course-progress-server':actor})('app/api/revier/boundaries/route.js');
+    const route=createLoader({...zhCatalogue(2),'../../../../lib/course-progress-server':actor})('app/api/revier/boundaries/route.js');
     const result=await route.GET(new Request('https://jagdlatein.de/api/revier/boundaries?country=CH&region=ZH&mode=map')),body=await result.json();
     assert.equal(result.status,200);assert.equal(providerCalls,1);assert.equal(identityChecks,2);assert.equal(body.accountKey,ACCOUNT);assert.equal(body.entries.length,2);assert.ok(body.entries.every(x=>x.boundary));assert.match(result.headers.get('cache-control'),/private, no-store/);
-    const revoked=createLoader({'../../../../lib/course-progress-server':{...actor,async requireCurrentAccount(){identityChecks++;if(identityChecks===4)throw Object.assign(Error('Revoked'),{status:401});}}})('app/api/revier/boundaries/route.js');
+    const revoked=createLoader({...zhCatalogue(2),'../../../../lib/course-progress-server':{...actor,async requireCurrentAccount(){identityChecks++;if(identityChecks===4)throw Object.assign(Error('Revoked'),{status:401});}}})('app/api/revier/boundaries/route.js');
     const denied=await revoked.GET(new Request('https://jagdlatein.de/api/revier/boundaries?country=CH&region=ZH&mode=map'));
     assert.equal(denied.status,401);assert.equal(Object.hasOwn(await denied.json(),'entries'),false);
   }finally{global.fetch=previous;}
@@ -163,13 +168,13 @@ test('The real API gzip-codes a complete map over three MiB and native HTTP fetc
   const actor={requireAccountSession(){return{email:'synthetic@example.invalid',accountGeneration:ACCOUNT};},getAccountDatabase(){return{};},async requireCurrentAccount(){}};
   let http;
   try{
-    const route=createLoader({'../../../../lib/course-progress-server':actor})('app/api/revier/boundaries/route.js');
+    const route=createLoader({...zhCatalogue(126),'../../../../lib/course-progress-server':actor})('app/api/revier/boundaries/route.js');
     http=await loopback(url=>route.GET(new Request('https://jagdlatein.de'+url)));
     const result=await previous(http.url+'/api/revier/boundaries?country=CH&region=ZH&mode=map',{credentials:'omit'}),decoded=await result.text(),body=JSON.parse(decoded);
     assert.equal(result.status,200);assert.equal(result.headers.get('content-encoding'),'gzip');assert.ok(Number(result.headers.get('content-length'))<=3*1024*1024);assert.equal(Number(result.headers.get('content-length')),http.wire[0]);assert.ok(Buffer.byteLength(decoded)>3*1024*1024);assert.ok(Buffer.byteLength(decoded)<=8*1024*1024);
     assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('vary'),'Cookie');assert.equal(result.headers.get('x-content-type-options'),'nosniff');
     assert.equal(body.accountKey,ACCOUNT);assert.equal(body.entries.length,126);assert.ok(body.entries.every(x=>x.status==='ready'));assert.deepEqual(body.entries[125].boundary.coordinates[0],ring);assert.equal(providerCalls,1);
-    const normal=createLoader()('lib/revier-map-boundaries.js').normalizeRevierMapBoundaries(body,{...profile,accountKey:ACCOUNT});assert.ok(normal);assert.equal(normal.entries.length,126);
+    const normal=createLoader(zhCatalogue(126))('lib/revier-map-boundaries.js').normalizeRevierMapBoundaries(body,{...profile,accountKey:ACCOUNT});assert.ok(normal);assert.equal(normal.entries.length,126);
   }finally{global.fetch=previous;await http?.close();}
 });
 

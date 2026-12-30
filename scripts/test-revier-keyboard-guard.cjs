@@ -32,7 +32,7 @@ function moveCamera(map, callback) {
 async function editBoundaryName(t) {
   const name = 'Synthetic long original name '.repeat(4).trim();
   const body = catalogue({ rows: [{ id: '1', name, kind: 'territory', status: 'ready' }] });
-  const h = await fixture(t, { body });
+  const h = await fixture(t, { body, zhRecords: [['1', name, 1]] });
   await h.tap();
   const before = h.google;
   await h.click('Dieses Revier öffnen');

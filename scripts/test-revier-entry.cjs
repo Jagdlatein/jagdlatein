@@ -66,9 +66,12 @@ test('Invalid and mismatched selections never leak another region or synthesize 
 
 test('Verified boundary service preserves the dated source and unconfirmed legal currency', () => {
   const zh = catalog.getRevierCoverage('CH', 'ZH').boundary;
-  assert.equal(zh.status, 'available'); assert.equal(zh.datasetDate, '2024-09-09');
-  assert.equal(zh.license, 'CC0'); assert.equal(zh.serviceVerified, true);
-  assert.match(zh.description, /Schutzgebietsobjekte/); assert.match(zh.description, /nicht bestätigt/);
+  const historic = load('lib/revier-boundary-sources.js').getRevierBoundarySourceById('ch-zh-jagdreviere-20240909');
+  assert.equal(historic.datasetDate, '2024-09-09'); assert.equal(historic.license, 'CC0 1.0');
+  assert.match(historic.description, /Schutzgebietsobjekte/); assert.match(historic.description, /nicht bestätigt/);
+  assert.equal(zh.status, 'available'); assert.equal(zh.datasetDate, '2026-12-03');
+  assert.equal(zh.license, 'OGD – freie Nutzung und Weitergabe'); assert.equal(zh.serviceVerified, true);
+  assert.match(zh.description, /Elf Objekte ohne Jagdbezirk/); assert.match(zh.description, /nicht bestätigt/);
   assert.equal(zh.url, 'https://geolion.zh.ch/geodatensatz/321');
   const bern = catalog.getRevierCoverage('CH', 'BE').boundary;
   assert.equal(bern.status, 'available'); assert.equal(bern.datasetDate, '2026-01-01');

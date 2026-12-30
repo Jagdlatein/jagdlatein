@@ -3,10 +3,13 @@ const { createLoader, local } = require('./helpers/project-module.cjs');
 const React = local('react');
 const key = '11111111-1111-4111-8111-111111111111';
 const boundary = () => ({ type: 'Polygon', coordinates: [[[8.4,47.3],[8.5,47.3],[8.5,47.4],[8.4,47.4],[8.4,47.3]]] });
-const feature = (id = 1, geometry = boundary()) => ({ type: 'Feature', properties: { revnr: id, reviername: `Revier ${id}` }, geometry });
+const feature = (id = 1, geometry = boundary()) => ({ type: 'Feature', properties: { revnr: id, reviername: `Revier ${id}`, jagdbeznr: 1, jagdbezirk: 'Amt' }, geometry });
 const collection = features => ({ type: 'FeatureCollection', numberMatched: features.length, features });
 const response = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
-const api = () => createLoader()('lib/revier-boundaries-server.js');
+const zhCatalogue = (count = 1, first = 1) => ({
+  './revier-zurich-catalogue.json': Array.from({ length: count }, (_, i) => [String(first + i), 'Revier ' + (first + i), 1]),
+});
+const api = (count, first) => createLoader(zhCatalogue(count, first))('lib/revier-boundaries-server.js');
 test('selection accepts only one valid jurisdiction and numeric territory ID, never an external URL', () => {
   const a = api();
   assert.deepEqual(a.validateBoundarySelection(new URLSearchParams({ country: 'CH', region: 'ZH', id: '1' })), { country: 'CH', region: 'ZH', id: '1' });
@@ -14,7 +17,7 @@ test('selection accepts only one valid jurisdiction and numeric territory ID, ne
 });
 test('known complete counts are mandatory; missing optional numberReturned matches actual WFS contract', () => {
   const a = api(), valid = collection([feature()]);
-  const counts = a.parseOfficialBoundaries(valid, '2026-11-28T12:00:00Z').completeness;
+  const counts = a.parseOfficialBoundaries(valid, '2026-12-30T12:00:00Z').completeness;
   assert.equal(counts.complete, true); assert.equal(counts.numberReturned, null); assert.equal(counts.featureCount, 1);
   for (const value of [{ ...valid, numberMatched: undefined }, { ...valid, numberMatched: 'unknown' }, { ...valid, numberMatched: '1' }, { ...valid, numberMatched: 2 }, { ...valid, numberReturned: '1' }, { ...valid, numberReturned: 0 }, { ...valid, next: 'https://maps.zh.ch/page2' }, { ...valid, links: [{ rel: 'next', href: 'https://maps.zh.ch/page2' }] }, { ...valid, links: [{ rel: 'http://www.opengis.net/def/rel/ogc/1.0/next', href: 'page2' }] }]) assert.throws(() => a.parseOfficialBoundaries(value, ''), { code: 'REVIER_BOUNDARIES_UNAVAILABLE' });
 });
@@ -25,10 +28,10 @@ test('duplicate identifiers and malformed names reject the entire catalogue inst
   assert.throws(() => a.parseOfficialBoundaries(collection([bad]), ''), { code: 'REVIER_BOUNDARIES_UNAVAILABLE' });
 });
 test('valid holes and multipart geometries remain exact while outside holes are never partly returned', () => {
-  const a = api(), hole = boundary(); hole.coordinates.push([[8.41,47.31],[8.42,47.31],[8.42,47.32],[8.41,47.31]]);
+  const a = api(4), hole = boundary(); hole.coordinates.push([[8.41,47.31],[8.42,47.31],[8.42,47.32],[8.41,47.31]]);
   const multi = { type: 'MultiPolygon', coordinates: [boundary().coordinates] }, outside = boundary();
   outside.coordinates.push([[9,48],[9.1,48],[9.1,48.1],[9,48]]);
-  const result = a.parseOfficialBoundaries(collection([feature(1), feature(2, hole), feature(3, multi), feature(4, outside)]), '2026-11-28T12:00:00Z');
+  const result = a.parseOfficialBoundaries(collection([feature(1), feature(2, hole), feature(3, multi), feature(4, outside)]), '2026-12-30T12:00:00Z');
   assert.equal(result.completeness.featureCount, 4); assert.equal(result.completeness.ready, 3); assert.equal(result.completeness.unsupported, 1);
   assert.deepEqual(result.entries.find(x => x.id === '2').boundary, hole); assert.deepEqual(result.entries.find(x => x.id === '3').boundary, multi);
   assert.equal(result.entries.find(x => x.id === '4').boundary, null);
@@ -36,7 +39,7 @@ test('valid holes and multipart geometries remain exact while outside holes are 
 test('budgeted sweep accepts large simple catalogues without assuming every edge intersects every other edge', () => {
   const ring = Array.from({ length: 999 }, (_, i) => [8.5 + Math.cos(i / 999 * Math.PI * 2) * .1, 47.4 + Math.sin(i / 999 * Math.PI * 2) * .1]); ring.push(ring[0]);
   const features = Array.from({ length: 51 }, (_, i) => feature(i + 1, { type: 'Polygon', coordinates: [ring] }));
-  const result = api().parseOfficialBoundaries(collection(features), '');
+  const result = api(51).parseOfficialBoundaries(collection(features), '2026-12-30T12:00:00.000Z');
   assert.equal(result.completeness.ready, 51); assert.equal(result.completeness.unsupported, 0);
   assert.deepEqual(result.entries[0].boundary.coordinates[0], ring);
 });
@@ -61,16 +64,16 @@ test('actual streaming overflow cancels without waiting on an uncooperative canc
   assert.equal(cancelled, true);
 });
 test('true timeout rejects an abort-ignoring fetch, clears pending work and late completion cannot poison cache', async () => {
-  const a = api(), native = global.setTimeout; let resolve, signal;
+  const a = api(1, 2), native = global.setTimeout; let resolve, signal;
   try {
     global.setTimeout = (fn, ms, ...args) => native(fn, ms === a.OFFICIAL_BOUNDARY_TIMEOUT_MS ? 5 : ms, ...args);
     const first = a.fetchOfficialBoundaries({ fetcher: async (_url, options) => { signal = options.signal; return new Promise(done => { resolve = done; }); } });
     await assert.rejects(first, { code: 'REVIER_BOUNDARIES_UNAVAILABLE' }); assert.equal(signal.aborted, true);
   } finally { global.setTimeout = native; }
-  resolve(response(collection([feature(1)]))); await new Promise(done => setImmediate(done));
+  resolve(response(collection([feature(2, { type: 'MultiPolygon', coordinates: [boundary().coordinates] })]))); await new Promise(done => setImmediate(done));
   let calls = 0;
   const fresh = await a.fetchOfficialBoundaries({ fetcher: async () => { calls++; return response(collection([feature(2)])); } });
-  assert.equal(calls, 1); assert.equal(fresh.entries[0].id, '2');
+  assert.equal(calls, 1); assert.equal(fresh.entries[0].id, '2'); assert.deepEqual(fresh.entries[0].boundary, boundary());
 });
 test('shared catalogue fetch is deduplicated and list responses do not send every geometry', async () => {
   const a = api(); let calls = 0, release;
@@ -92,11 +95,11 @@ test('API requires authenticated current generation before and after source retr
   const session = { email: 'synthetic@example.invalid', accountGeneration: key };
   const actor = { requireAccountSession() { return session; }, getAccountDatabase() { return {}; }, async requireCurrentAccount() { current++; } };
   try {
-    const route = createLoader({ '../../../../lib/course-progress-server': actor })('app/api/revier/boundaries/route.js');
+    const route = createLoader({ ...zhCatalogue(), '../../../../lib/course-progress-server': actor })('app/api/revier/boundaries/route.js');
     const result = await route.GET(new Request('https://jagdlatein.de/api/revier/boundaries?country=CH&region=ZH'));
     const data = await result.json(); assert.equal(result.status, 200); assert.equal(current, 2); assert.equal(calls, 1); assert.equal(data.accountKey, key); assert.equal(data.entries[0].id, '1');
     assert.match(result.headers.get('cache-control'), /private, no-store/);
-    const revoked = createLoader({ '../../../../lib/course-progress-server': { ...actor, async requireCurrentAccount() { if (++current === 4) throw Object.assign(new Error('Bitte erneut anmelden.'), { status: 401 }); } } })('app/api/revier/boundaries/route.js');
+    const revoked = createLoader({ ...zhCatalogue(), '../../../../lib/course-progress-server': { ...actor, async requireCurrentAccount() { if (++current === 4) throw Object.assign(new Error('Bitte erneut anmelden.'), { status: 401 }); } } })('app/api/revier/boundaries/route.js');
     const denied = await revoked.GET(new Request('https://jagdlatein.de/api/revier/boundaries?country=CH&region=ZH'));
     assert.equal(denied.status, 401); assert.equal(Object.hasOwn(await denied.json(), 'entries'), false);
   } finally { global.fetch = previous; }
@@ -123,7 +126,7 @@ function pickerHarness() {
     useRef(initial) { const n = cursor++; slots[n] ||= { current: initial }; return slots[n]; },
     useEffect(fn, deps) { const n = cursor++, old = slots[n]; if (!old || deps.some((x, i) => !Object.is(x, old.deps[i]))) { slots[n] = { deps, cleanup: old?.cleanup }; queue.push(() => { slots[n].cleanup?.(); slots[n].cleanup = fn(); }); } },
   };
-  const load = createLoader({ react: hooks }), Component = load('components/RevierBoundaryPicker.js').default;
+  const load = createLoader({ react: hooks, './revier-zurich-catalogue.json': [['1', 'A', 1], ['2', 'B', 1]] }), Component = load('components/RevierBoundaryPicker.js').default;
   let props = { territory: { id: 'wald', country: 'CH', region: 'ZH' }, accountKey: key, onSelect: (...args) => chosen.push(args) };
   const source = load('lib/revier-boundaries-server.js').REVIER_BOUNDARY_SOURCE;
   const render = () => {
@@ -137,10 +140,12 @@ function pickerHarness() {
   const nodes = (type, pred = () => true) => walk(tree, n => n.type === type && pred(n));
   const button = text => { const b = nodes('button', n => words(n).includes(text)); assert.equal(b.length, 1, text); return b[0]; };
   async function reply(request, data, status = 200) { request.resolve({ ok: status === 200, status, json: async () => data }); await new Promise(resolve => setImmediate(resolve)); flush(); }
-  const catalog = { available: true, accountKey: key, source, fetchedAt: '2026-11-28T12:00:00.000Z', entries: [{ id: '1', name: 'A', status: 'ready', kind: 'territory' }, { id: '2', name: 'B', status: 'ready', kind: 'territory' }], message: 'Datierter amtlicher Datensatz.' };
+  const base = { available: true, accountKey: key, source, fetchedAt: '2026-12-30T12:00:00.000Z',
+    completeness: { numberMatched: 2, numberReturned: 2, featureCount: 2, complete: true, territories: 2, protectedAreas: 0, referenceAreas: 0, ready: 2, unsupported: 0 } };
+  const catalog = { ...base, entries: ['A', 'B'].map((name, i) => ({ id: String(i + 1), name, status: 'ready', kind: 'territory', message: 'Vollständige Geometrie.' })), message: 'Datierter amtlicher Datensatz.' };
   async function start() { flush(); const p = button('Verfügbare Reviere').props.onClick(); flush(); await reply(requests.at(-1), catalog); await p; flush(); }
   function select(id) { nodes('select')[0].props.onChange({ target: { value: id } }); flush(); }
-  async function preview(id = '1') { select(id); const p = button('Grenze zur Vorschau').props.onClick(); flush(); await reply(requests.at(-1), { ...catalog, boundarySource: { sourceId: source.id, featureId: id, datasetDate: source.datasetDate, fetchedAt: catalog.fetchedAt, changed: false }, entry: { id, kind: 'territory', name: id === '1' ? 'A' : 'B', boundary: boundary() } }); await p; flush(); }
+  async function preview(id = '1') { select(id); const p = button('Grenze zur Vorschau').props.onClick(); flush(); await reply(requests.at(-1), { ...base, boundarySource: { sourceId: source.id, featureId: id, datasetDate: source.datasetDate, fetchedAt: catalog.fetchedAt, changed: false }, entry: { ...catalog.entries.find(entry => entry.id === id), boundary: boundary() } }); await p; flush(); }
   function dispose() { for (const slot of slots) slot?.cleanup?.(); disposed = true; Object.assign(global, previous); }
   return { requests, chosen, events, nodes, button, flush, start, select, preview, reply, dispose,
     setProps(next) { props = { ...props, ...next }; render(); }, source, catalog, get tree() { return tree; } };

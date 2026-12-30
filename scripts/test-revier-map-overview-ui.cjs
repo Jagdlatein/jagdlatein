@@ -42,8 +42,8 @@ function catalogue(source, unsupported=false) {
     raw={type:'FeatureCollection',features:[{type:'Feature',id:'reviere.1',geometry_name:'the_geom',bbox,properties:{reviere_:1,reviere_id:1,art_neu:'EJ Synthetic V',gemeinde:'Synthetic municipality'},geometry}],totalFeatures:1,numberMatched:1,numberReturned:1,timeStamp:STAMP,crs:{type:'name',properties:{name:'urn:ogc:def:crs:EPSG::4326'}},bbox};confirmation={count:1};
   } else if(source.country==='DE'&&source.region==='NW') {
     raw={type:'FeatureCollection',numberMatched:1,numberReturned:1,features:[{type:'Feature',id:1,properties:{name_jagdbezirk:'Synthetic Wesel',nr_jagdbezirk:'S1'},geometry}]};
-  } else raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Synthetic ZH'},geometry}]};
-  const parsed=require('./helpers/german-boundary-fixture.cjs').germanFixtureCatalog(source,geometry,STAMP)||require('./helpers/german-boundary-fixture.cjs').stGallenFixtureCatalog(source,geometry,STAMP)||require('./helpers/german-boundary-fixture.cjs').bernFixtureCatalog(source,geometry,STAMP)||load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw,STAMP,source,confirmation);
+  } else raw={type:'FeatureCollection',numberMatched:1,features:[{type:'Feature',properties:{revnr:1,reviername:'Aesch',jagdbeznr:1,jagdbezirk:'Amt'},geometry}]};
+  const parsed=require('./helpers/german-boundary-fixture.cjs').germanFixtureCatalog(source,geometry,STAMP)||require('./helpers/german-boundary-fixture.cjs').stGallenFixtureCatalog(source,geometry,STAMP)||require('./helpers/german-boundary-fixture.cjs').bernFixtureCatalog(source,geometry,STAMP)||load('lib/revier-boundaries-server.js').parseOfficialBoundaries(raw,source.region==='ZH'?'2026-12-03T16:00:00.000Z':STAMP,source,confirmation);
   const result=load('lib/revier-map-boundaries.js').createRevierMapBoundaryResponse(parsed,{country:source.country,region:source.region});
   assert.ok(result);return {...result,accountKey:ACCOUNT};
 }
