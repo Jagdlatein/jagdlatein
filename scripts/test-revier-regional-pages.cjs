@@ -8,7 +8,7 @@ const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
 const { readRegionalMap, recognizeRegionalMap } = load('lib/revier-regional-pages.js');
 const { normalizeRevierMapBoundaries: normalize } = load('lib/revier-map-boundaries.js');
-const { NIENBURG, STEINFURT, MOENCHENGLADBACH_ARCHIVE, DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, ESSEN, NIENBURG, STEINFURT, MOENCHENGLADBACH_ARCHIVE, DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
 const accountKey = '11111111-1111-4111-8111-111111111111';
 const otherKey = '22222222-2222-4222-8222-222222222222';
 const header = 'x-jagdlatein-account-generation';
@@ -72,6 +72,7 @@ for (const [id, expected] of [
   [MAERKISCHER_KREIS, { count: 344, selectable: 325, protected: 0, reference: 0 }],
   [ODENWALDKREIS, { count: 163, selectable: 161, protected: 0, reference: 0 }],
   [WETTERAUKREIS, { count: 221, selectable: 218, protected: 0, reference: 0 }],
+  [ESSEN, { count: 41, selectable: 38, protected: 0, reference: 0 }],
 ]) test(id + ' verifies the full local sequence and issues an immutable account-bound map', async t => {
   const h = fixture(t, id);
   if (id === AARGAU_2027) {
@@ -84,6 +85,24 @@ for (const [id, expected] of [
   }
   const value = await h.read();
   const counts = value.completeness;
+  if (id === ESSEN) {
+    assert.equal(ESSEN, 'de-nw-essen-jagdbezirke-20260402');
+    assert.equal(REGIONAL_MAP_SOURCES.length, 17);
+    assert.equal(REGIONAL_MAP_SOURCES.at(-1).id, ESSEN);
+    assert.equal(h.pages.length, 1);
+    assert.equal(value.source.area, 'Stadt Essen');
+    assert.equal(value.source.title, 'Stadt Essen · Jagdbezirkskarte');
+    assert.equal(value.source.datasetDate, '2026-04-02');
+    assert.equal(value.source.dateLabel, 'Datensatzrevision');
+    assert.equal(new Set(value.entries.map(entry => entry.id)).size, 41);
+    assert.deepEqual(value.entries.filter(entry => !entry.boundary).map(entry => entry.id).sort(), ['103', '123', '3535']);
+    for (const entry of value.entries) {
+      assert.equal(typeof entry.id, 'string');
+      assert.match(entry.id, /^\d+$/);
+      assert.match(entry.name, /^Jagdbezirk \S/);
+      assert.equal(entry.kind, 'territory');
+    }
+  }
   assert.deepEqual(h.progress, h.meta.pages.map((_, page) => [page + 1, h.meta.pages.length]));
   assert.equal(h.pages.length, h.meta.pages.length);
   assert.equal(h.blocked, 0);

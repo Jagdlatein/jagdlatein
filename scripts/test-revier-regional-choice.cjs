@@ -21,6 +21,7 @@ const sources = [
   { id: 'de-ni-osterholz-jagdbezirke-20250716', country: 'DE', region: 'NI', label: 'Landkreis Osterholz', count: 129, selectable: 114, references: 8, missingReferences: 2, protected: 0 },
   { id: 'de-ni-nienburg-jagdbezirke-20261230', country: 'DE', region: 'NI', label: 'Landkreis Nienburg/Weser', count: 256, selectable: 247, references: 0, protected: 0 },
   { id: 'de-nw-maerkischer-kreis-jagdbezirke-20261115', country: 'DE', region: 'NW', label: 'Märkischer Kreis', count: 344, selectable: 325, references: 0, protected: 0 },
+  { id: 'de-nw-essen-jagdbezirke-20260402', country: 'DE', region: 'NW', label: 'Stadt Essen', count: 41, selectable: 38, references: 0, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
 const outlines = h => [...h.container.querySelectorAll('svg path[role="button"]')];
@@ -156,7 +157,7 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     assert.equal(historical.length, 1);
     assert.match(historical[0].textContent, /Mönchengladbach · Archiv 2004/);
     const ordinary = options.filter(option => option !== historical[0]);
-    assert.equal(ordinary.length, 7);
+    assert.equal(ordinary.length, 8);
     assert.deepEqual(ordinary.map(option => option.value).sort(),
       ['de-nw-wesel-jagdbezirke-20261124', ...sources.filter(item => item.region === 'NW').map(item => item.id)].sort());
   }
@@ -181,6 +182,13 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     assert.match(h.container.querySelector('[aria-label="Grenzstand auf der Karte"]').textContent, /Nienburg · Grenzstand unbekannt/);
     assert.equal(credit.querySelector('a[href="https://www.govdata.de/dl-de/zero-2-0"]').textContent, 'DL-DE Zero 2.0');
     assert.ok(credit.querySelector('a[href="https://geoportal.lk-ni.de/server/rest/services/opengov/Jagd/MapServer/0"]'));
+  }
+  if (source.label === 'Stadt Essen') {
+    const credit = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+    assert.match(credit.textContent, /Stadt Essen · Jagdbezirkskarte · Daten geändert durch Jagdlatein · dl-de\/by-2-0/);
+    assert.ok(credit.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]'));
+    const dataset = [...credit.querySelectorAll('a')].find(link => link.textContent === 'Stadt Essen · Jagdbezirkskarte');
+    assert.ok(dataset && dataset.href.startsWith('https://'));
   }
   if (source.label === 'Kreis Steinfurt') {
     const credit = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');

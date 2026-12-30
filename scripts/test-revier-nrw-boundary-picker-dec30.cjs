@@ -9,7 +9,7 @@ const { fixture, propsOf } = require('./helpers/kaernten-normal-map-fixture-dec1
 const React = local('react');
 const load = createLoader();
 const {
-  KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT,
+  KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT, ESSEN,
   AARGAU_2027, DIEPHOLZ, OSTERHOLZ, NIENBURG, regionalIndex, regionalSource,
 } = load('lib/revier-regional-sources.js');
 const { getRevierBoundarySource } = load('lib/revier-boundary-sources.js');
@@ -50,7 +50,7 @@ function linked(id) {
 function checkDistrictCredit(h, id) {
   const district = regionalSource(id);
   const links = [...h.container.querySelectorAll('section[aria-label="Amtliches Revier auswählen"] a')];
-  const caption = id === STEINFURT ? 'Kreis Steinfurt · Jagdbezirke' : 'bearbeitet';
+  const caption = id === STEINFURT ? 'Kreis Steinfurt · Jagdbezirke' : id === ESSEN ? 'Stadt Essen · Jagdbezirkskarte' : 'bearbeitet';
   const expected = new Map([[caption, district.url], ['dl-de/by-2-0', district.licenseUrl]]);
   if (id === OSTERHOLZ) expected.set('Landkreis Osterholz', district.providerUrl);
   assert.equal(links.length, expected.size);
@@ -121,17 +121,17 @@ async function loadRegion(h, id) {
   return rows;
 }
 
-test('NRW · one source selector, seven distinct choices, linked district or Wesel by default', async t => {
+test('NRW · one source selector, eight distinct choices, linked district or Wesel by default', async t => {
   const h = await picker(t);
   const expected = new Map([[wesel.id, 'Wesel'], [HOCHSAUERLAND, 'Hochsauerlandkreis'],
-    [KREFELD, 'Krefeld'], [KLEVE, 'Kleve'], [VIERSEN, 'Viersen'], [MAERKISCHER_KREIS, 'Märkischer Kreis'], [STEINFURT, 'Kreis Steinfurt']]);
+    [KREFELD, 'Krefeld'], [KLEVE, 'Kleve'], [VIERSEN, 'Viersen'], [MAERKISCHER_KREIS, 'Märkischer Kreis'], [STEINFURT, 'Kreis Steinfurt'], [ESSEN, 'Stadt Essen']]);
   assert.equal(h.container.querySelectorAll(sourceSelector).length, 1);
   assert.equal(source(h).value, wesel.id);
-  assert.equal(source(h).options.length, 7);
+  assert.equal(source(h).options.length, 8);
   assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
   assert.deepEqual(new Set([...source(h).options].map(o => o.value)), new Set(expected.keys()));
   for (const option of source(h).options) assert.ok(option.textContent.includes(expected.get(option.value)));
-  for (const id of [KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT]) {
+  for (const id of [KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT, ESSEN]) {
     await h.render({ territory: linked(id) });
     assert.equal(source(h).value, id);
     assert.ok(h.button('Reviere laden'));
@@ -145,7 +145,7 @@ test('NRW · one source selector, seven distinct choices, linked district or Wes
   assert.ok(h.button(loading));
   await h.render({ territory: territory({ country: 'CH', region: 'NW' }) });
   assert.equal(source(h), null, 'Nidwalden is not Nordrhein-Westfalen');
-  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis/);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen/);
   assert.equal(h.jobs.length + h.previews.length, 0);
 });
 
@@ -177,7 +177,7 @@ test('Niedersachsen · one district picker for Ammerland, Diepholz, Osterholz an
   assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
   assert.equal(source(h).options.length, 4);
   assert.deepEqual(new Map([...source(h).options].map(o => [o.value, o.textContent])), expected);
-  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis/);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen/);
   assert.equal(source(h).value, ammerland.id);
   assert.ok(h.button(loading));
   await h.act(() => {
@@ -274,6 +274,7 @@ for (const [label, id, count, blocked] of [
     '14039', '2013', '3008', '5017', '5018', '5033', '8008', '8014', '9023',
   ]],
   ['Kreis Steinfurt', STEINFURT, 412, ["01-010","02-021","03-005","03-007","04-007","05-011","05-020","06-021","07-024","07-026","11-023","11-024","13-020","13-024","14-020","14-023","16-005","17-032","18-022","19-031","19-038","23-024","24-024"]],
+  ['Stadt Essen', ESSEN, 38, ['103', '123', '3535']],
   ['Krefeld', KREFELD, 21, ['3538', '3856', '5870']],
   ['Kleve', KLEVE, 293, ['190', '214']],
   ['Viersen', VIERSEN, 133, ['1636', '1853', '1854', '2065', '4465']],
@@ -287,9 +288,9 @@ for (const [label, id, count, blocked] of [
     const h = await picker(t, { territory: original });
     await switchTo(h, id);
     assert.equal(h.jobs.length, 0, 'Choosing another source does not load or save a territory');
-    if ([OSTERHOLZ, MAERKISCHER_KREIS, STEINFURT].includes(id)) checkDistrictCredit(h, id);
+    if ([OSTERHOLZ, MAERKISCHER_KREIS, STEINFURT, ESSEN].includes(id)) checkDistrictCredit(h, id);
     const rows = await loadRegion(h, id);
-    if ([OSTERHOLZ, MAERKISCHER_KREIS, STEINFURT].includes(id)) checkDistrictCredit(h, id);
+    if ([OSTERHOLZ, MAERKISCHER_KREIS, STEINFURT, ESSEN].includes(id)) checkDistrictCredit(h, id);
     const eligible = rows.filter(row => row.kind === 'territory' && row.geometry);
     assert.equal(eligible.length, count);
     assert.deepEqual(rows.filter(row => !eligible.includes(row)).map(row => row.id).sort(), blocked.sort());

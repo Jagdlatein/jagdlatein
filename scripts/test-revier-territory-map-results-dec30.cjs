@@ -62,6 +62,104 @@ async function map(t, google = false, source = id) {
   return { h, panel, type, hits, button, show, chosen, find, selector };
 }
 
+test('Essen separates municipal numbers and suffixes from object IDs and private aliases', () => {
+  const { ESSEN, regionalSource } = load('lib/revier-regional-sources.js');
+  const { territorySearchRows, matchRevierTerritories, essenMapChoices } = load('lib/revier-territory-search.js');
+  const entries = JSON.parse(readPages(ESSEN)[0]).map(row => ({ ...row, status: row.geometry ? 'ready' : 'unsupported' }));
+  const alias = (featureId, name) => ({ name, country: 'DE', region: 'NW', boundarySource: { sourceId: ESSEN, featureId } });
+  const rows = territorySearchRows({ source: regionalSource(ESSEN), entries }, [
+    alias('101', '44 II'), alias('102', 'Waldwiese'), alias('110', 'I/3'), alias('108', 'I/23'),
+    alias('109', 'ID 103'), alias('116', 'Kennung 103'), alias('121', 'Objekt 103'), alias('1313', 'I-3'),
+    alias('1414', 'Quell-ID 103'), alias('1818', 'Waldplatz 123'),
+  ]);
+  const ids = query => matchRevierTerritories(rows, query).map(row => row.entry.id);
+  assert.equal(rows.length, 41);
+  for (const { id, name } of entries) {
+    for (const query of [name, name.slice('Jagdbezirk '.length), 'Nr. ' + name.slice('Jagdbezirk '.length).toLowerCase().replaceAll(' ', '')]) {
+      assert.deepEqual(ids(query), [id], query);
+    }
+    assert.deepEqual(ids(id), [], id);
+  }
+  assert.deepEqual(ids('Waldwie'), ['102']);
+  assert.deepEqual(ids('Waldplatz 123'), ['1818']);
+  for (const alias of ['ID 103', 'Objekt 103', 'Kennung 103', 'I-3', 'Quell-ID 103', 'Waldplatz 12']) {
+    assert.deepEqual(ids(alias), [], alias);
+  }
+  assert.deepEqual(ids('Revier I / 10'), ['110']);
+  assert.deepEqual(ids('44'), ['4401', '4402', '4403']);
+  assert.deepEqual(ids('35'), ['3535']);
+  assert.deepEqual(ids('36'), ['3535']);
+  for (const bad of ['1', 'i1', 'i 1', '1/1', 'I/-1', 'I/01', '1 3', '+13', '-13', '32.1', '32 b', '44 IIa', '44 i i', '35 36', '35 + 35', '44 IIII']) {
+    assert.deepEqual(ids(bad), [], bad);
+  }
+  const choices = essenMapChoices(rows, '');
+  assert.deepEqual(choices.map(item => item.entries.length), [8, 12, 9, 9]);
+  assert.deepEqual(choices.flatMap(item => item.entries), entries.filter(row => row.geometry));
+  for (const { town, entries: targets } of choices) {
+    assert.deepEqual(matchRevierTerritories(rows, town).map(row => row.entry).filter(row => row.geometry), targets);
+  }
+});
+
+test('Essen previews four label groups and accepts only a deliberate tap on a supported district', async t => {
+  const source = 'de-nw-essen-jagdbezirke-20260402';
+  const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
+  const layer = h.sdk.layers.at(-1);
+  const records = JSON.parse(readPages(source)[0]);
+  const features = () => [...layer.features.values()].filter(f => layer.style(f).strokeColor === '#ffd45d');
+  const options = () => [...panel.querySelectorAll('[data-revier-essen-numbers] button')];
+  const count = () => find('[data-revier-hit-count]')?.textContent;
+  assert.equal(layer.features.size, 38);
+  assert.equal(count(), undefined);
+  await type('');
+  assert.equal(find('[aria-label="Revier suchen"]').placeholder, 'Kennung, z. B. I/1 oder 44 II');
+  assert.equal(find('[data-revier-municipalities]'), null);
+  assert.match(panel.textContent, /I\/3, I\/23 und 35 \+ 36 ohne Umriss/);
+  assert.deepEqual(options().map(b => b.getAttribute('aria-label')), [
+    'I/… · 8 Umrisse auf Karte zeigen', '13–29 · 12 Umrisse auf Karte zeigen',
+    '30–39 · 9 Umrisse auf Karte zeigen', '40–46 · 9 Umrisse auf Karte zeigen'
+  ]);
+  const stale = propsOf(options()[0]).onClick;
+  await type('32');
+  await h.act(stale);
+  assert.ok(panel.open);
+  assert.equal(panel.querySelectorAll('li').length, 1);
+  assert.doesNotMatch(panel.querySelector('li').textContent, /3232|32 a/);
+  for (const [i, label, from, to] of [[0, 'I/…', 0, 10], [1, '13–29', 10, 22], [2, '30–39', 22, 32], [3, '40–46', 32, 41]]) {
+    await type('');
+    await h.act(() => options()[i].click());
+    assert.equal(panel.open, false);
+    assert.equal(find('[aria-label="Revier suchen"]').value, label);
+    const expected = records.slice(from, to).filter(row => row.geometry);
+    assert.equal(count(), expected.length + ' Treffer');
+    assert.deepEqual(features().map(f => f.data.geometry), expected.map(row => row.geometry));
+    await h.click('Region anzeigen');
+    assert.equal(count(), undefined);
+    assert.equal(features().length, 0);
+    assert.equal(layer.features.size, 38);
+  }
+  for (const term of ['I/3', 'I/23', '35+36']) {
+    await type(term);
+    assert.equal(button(), null);
+    assert.ok(panel.querySelector('li button').disabled);
+    assert.equal(find('[data-revier-preview-one]'), null);
+  }
+  await type('4402');
+  assert.equal(panel.querySelector('li'), null);
+  await show('44 ii');
+  assert.equal(count(), '1 Treffer');
+  const selected = features();
+  assert.equal(selected.length, 1);
+  assert.deepEqual(selected[0].data.geometry, records.find(row => row.id === '4402').geometry);
+  assert.equal(layer.style(selected[0]).clickable, true);
+  assert.equal(chosen.length + h.location.length + h.requests.length + h.sdk.geocodes.length, 0);
+  const tap = layer.listeners.find(item => item.name === 'click' && !item.removed);
+  await h.act(() => tap.handler({ feature: selected[0] }));
+  assert.equal(chosen.length, 1);
+  assert.equal(chosen[0].entry.name, 'Jagdbezirk 44 II');
+  assert.equal(chosen[0].entry.id, '4402');
+  assert.deepEqual(chosen[0].entry.boundary, selected[0].data.geometry);
+});
+
 test('Nienburg previews only the requested type or number and retires previous shortcuts without saving', async t => {
   const source = 'de-ni-nienburg-jagdbezirke-20261230';
   const { h, panel, type, button, chosen, show, find } = await map(t, true, source);
