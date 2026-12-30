@@ -1,0 +1,19 @@
+import { MAERKISCHER_KREIS, OSTERHOLZ, regionalSource } from '../lib/revier-regional-sources';
+
+// These notices use the year of the stored snapshot, even when viewed later.
+// All link destinations come from the reviewed catalogue, never from a KML.
+export function hasDistrictCredit(sourceId) {
+  return sourceId === OSTERHOLZ || sourceId === MAERKISCHER_KREIS;
+}
+
+export default function RevierDistrictCredit({ sourceId }) {
+  if (!hasDistrictCredit(sourceId)) return null;
+  const source = regionalSource(sourceId);
+  const licence = <a href={source.licenseUrl} target="_blank" rel="noopener noreferrer">dl-de/by-2-0</a>;
+  const dataset = <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title}
+    aria-label={source.title + ' · bearbeiteter Datensatz'}>bearbeitet</a>;
+  if (sourceId === OSTERHOLZ) {
+    return <>© <a href={source.providerUrl} target="_blank" rel="noopener noreferrer">Landkreis Osterholz</a> 2026 ({licence}) · {dataset}</>;
+  }
+  return <>Land NRW – Märkischer Kreis (2026) · {dataset}, {licence}</>;
+}

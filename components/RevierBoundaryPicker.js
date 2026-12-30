@@ -4,6 +4,7 @@ import { REGIONAL_MAP_SOURCES } from '../lib/revier-regional-sources';
 import { recognizeRegionalMap } from '../lib/revier-regional-pages';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import RevierSwissBoundaryGuide from './RevierSwissBoundaryGuide';
+import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import { importRevierBoundary } from '../lib/revier-core';
 import { getRevierBoundarySource } from '../lib/revier-boundary-sources';
 import { getRevierMapBoundaryLimits } from '../lib/revier-boundary-limits';
@@ -192,7 +193,7 @@ function RegionalImport({ territory, accountKey, onSelect, disabled, isCurrent =
         onSelect?.(chosen.boundary, chosen.name, chosen.boundarySource);
       }}>Zur Importvorschau übernehmen</button>
     </>}
-    <p><a href={source.url} target="_blank" rel="noopener noreferrer">{source.attribution}</a> · <a href={source.licenseUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p>
+    <p>{hasDistrictCredit(source.id) ? <RevierDistrictCredit sourceId={source.id} /> : <><a href={source.url} target="_blank" rel="noopener noreferrer">{source.attribution}</a> · <a href={source.licenseUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></>}</p>
   </section>;
 }
 

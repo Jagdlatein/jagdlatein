@@ -5,12 +5,13 @@ import AppIcon from './AppIcon';
 import RevierMapCanvas from './RevierMapCanvas';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../lib/revier-boundary-sources';
-import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, DIEPHOLZ, HOCHSAUERLAND } from '../lib/revier-regional-sources';
+import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, HOCHSAUERLAND } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
 import { findTerritoryCopies, territorySearchRows, matchRevierTerritories } from '../lib/revier-territory-search';
+import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
 const alwaysCurrent = () => true;
@@ -23,14 +24,14 @@ const regions = examCountries.flatMap(country => country.regions.flatMap(region 
   const choices = REGIONAL_MAP_SOURCES.filter(source => source.country === country.code && source.region === region.code);
   if (existing) choices.unshift(existing);
   return (choices.length ? choices : [null]).map(source => {
+    // On narrow screens the native selector often shows only the first words.
+    const district = country.code === 'DE' && choices.length > 1 && source?.area;
     const suffix = !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
       : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
-      : source.id === BURGENLAND ? ' · 2021' : source.id === DIEPHOLZ ? ' · Diepholz'
-      : source.id === HOCHSAUERLAND ? ' · Hochsauerlandkreis' : source.id === 'de-nw-wesel-jagdbezirke-20261124' ? ' · Wesel'
-      : source.country === 'DE' && source.region === 'NW' ? ' · ' + source.area
-      : source.referenceOnly ? ' · Jagdbezirke' : source.id === 'de-ni-ammerland-jagdbezirke-20250619' ? ' · Ammerland' : '';
+      : source.id === BURGENLAND ? ' · 2021' : source.referenceOnly ? ' · Jagdbezirke' : '';
     return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
-      title: region.name + suffix, value: source?.id || 'region:' + country.code + ':' + region.code };
+      title: district ? district + ' · ' + region.name : region.name + suffix,
+      value: source?.id || 'region:' + country.code + ':' + region.code };
   });
 }));
 
@@ -51,6 +52,14 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const { query, pending, error, searchOpen } = visibleUI;
   const queryValue = useRef(query), queryOwner = useRef({}); queryValue.current = query;
   const currentQueryOwner = queryOwner.current;
+  // Allow a burst of keystrokes from the same input before React renders.
+  // Clearing, filtering or closing the panel ends that input session at once.
+  const typingOwner = useRef(currentQueryOwner);
+  typingOwner.current = currentQueryOwner;
+  function retireSearchActions() {
+    queryOwner.current = {};
+    typingOwner.current = queryOwner.current;
+  }
   function updateUI(transform) { setUi(previous => ({ ...transform(previous?.owner === scope ? previous : { query: '', pending: false, error: '', searchOpen: false }), owner: scope })); }
   function setQuery(value) { updateUI(previous => ({ ...previous, query: value })); }
   function setPending(value) { updateUI(previous => ({ ...previous, pending: value })); }
@@ -81,7 +90,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const catalogue = useRevierMapBoundaries({ territory: profile, selectedSourceId: sourceId, accountKey, origin: scope, routePath: expectedPath, enabled: !!source && !disabled && readyToLoad, isCurrent: active, onSessionInvalid });
   const dataset = catalogue.data?.source?.id === source?.id ? catalogue.data : null;
   const rows = useMemo(() => territorySearchRows(dataset, territories), [dataset, territories]);
-  const entries = useMemo(() => matchRevierTerritories(rows, query), [rows, query]);
+  const matches = useMemo(() => matchRevierTerritories(rows, query), [rows, query]);
+  const hasGaps = useMemo(() => rows.some(row => row.entry.status !== 'ready') && rows.some(row => row.entry.status === 'ready'), [rows]);
+  const mappedOnly = hasGaps && visibleUI.mappedOnly === true;
+  const entries = useMemo(() => mappedOnly ? matches.filter(row => row.entry.status === 'ready') : matches, [matches, mappedOnly]);
   const previewTerritory = useMemo(() => chosenRegion ? ({ id: `:region:${chosenRegion.value}`, name: getExamProfileDetails(profile)?.region.name || chosenRegion.label,
     country: profile.country, region: profile.region, boundary: null, facilities: [], observations: [] }) : null, [chosenRegion, profile]);
   const previewCatalogue = source ? catalogue : { ...catalogue, phase: 'unavailable', data: null, datasets: [], error: '' };
@@ -126,21 +138,30 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
     revision.current = {}; longRef.current = null; setLongForm(null); setQuery(''); setError(''); setPending(false); setSourceId(value);
   }
   function changeQuery(event) {
-    if (!active() || operation.current || longRef.current?.owner === scope) return;
+    if (!active() || operation.current || longRef.current?.owner === scope || typingOwner.current !== currentQueryOwner) return;
     const value = event.currentTarget?.value ?? event.target?.value;
     if (typeof value === 'string' && value.length <= 120 && value !== queryValue.current) { queryOwner.current = {}; queryValue.current = value; setQuery(value); }
   }
   function clearSearch() {
     if (!active() || operation.current || longRef.current?.owner === scope || queryOwner.current !== currentQueryOwner || !searchPanel.current?.open) return;
-    queryOwner.current = {}; queryValue.current = ''; setQuery('');
+    retireSearchActions(); queryValue.current = ''; setQuery('');
     searchPanel.current.scrollTop = 0;
     searchInput.current?.focus({ preventScroll: true });
+  }
+  function filterMapped(event) {
+    if (!hasGaps || !currentDataset(dataset) || operation.current || longRef.current?.owner === scope ||
+        !searchPanel.current?.open || queryOwner.current !== currentQueryOwner) return;
+    const checked = event.currentTarget.checked;
+    if (checked === mappedOnly) return;
+    retireSearchActions();
+    updateUI(previous => ({ ...previous, mappedOnly: checked }));
+    searchPanel.current.scrollTop = 0;
   }
   function toggleSearch(event) {
     if (!active() || event.currentTarget !== searchPanel.current || event.target !== event.currentTarget) return;
     const open = event.currentTarget.open === true;
     if (open !== searchOpen) {
-      queryOwner.current = {};
+      retireSearchActions();
       updateUI(previous => ({ ...previous, searchOpen: open }));
     }
   }
@@ -220,12 +241,15 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {source && !referenceOnly && <details ref={searchPanel} data-revier-editor="" className={styles.searchPanel} open={searchOpen === true} onToggle={toggleSearch}>
       <summary data-revier-editor-title=""><AppIcon name="search" size={22} /><span>Revier suchen</span></summary>
       <div className={styles.searchLine} data-revier-territory-search="">
-        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder={source.id === HOCHSAUERLAND ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
+        <label><span className={styles.screenReader}>Revier suchen</span><input ref={searchInput} type="search" aria-label="Revier suchen" value={query} onChange={changeQuery} maxLength={120} disabled={locked} placeholder={source.id === HOCHSAUERLAND || source.districtNumberAsName ? 'Reviernummer' : 'Name oder Nummer'} autoComplete="off" enterKeyHint="search" /></label>
         {query && <button type="button" aria-label="Suche leeren" disabled={locked} onClick={clearSearch}>×</button>}
       </div>
       <p className={styles.searchLimit}>{source.area || getExamProfileDetails(profile)?.region.name} · {getRevierBoundaryDateLabel(source.id, 'Quellstand')}: {source.datasetDate} · {source.partial ? 'Teilabdeckung · ' : ''}Heutige Grenzen nicht bestätigt.</p>
-      {dataset && <p className={styles.matches} role="status">{!entries.length ? 'Kein Revier mit diesem Namen gefunden.' :
-        entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>}
+      {dataset && <div className={styles.resultTools}>
+        <p className={styles.matches} role="status">{!entries.length ? matches.length ? 'Treffer ohne Grenze. Filter ausschalten, um sie zu sehen.' : 'Kein Revier mit diesem Namen gefunden.' :
+          entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
+        {hasGaps && <label><input type="checkbox" checked={mappedOnly} disabled={locked} onChange={filterMapped} />Nur mit Grenze</label>}
+      </div>}
       {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(({ entry, copies, duplicate }) => {
         const unavailable = entry.status !== 'ready' || copies.length > 1 || !copies.length && territories.length >= 10;
         return <li key={entry.id}>
@@ -242,6 +266,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       <p className={styles.note}>Deine bisherigen Reviere stehen oben in der Auswahl. Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert. Schutzgebiete werden nicht als Revier angeboten.</p>
       {createButton}
       <details className={styles.sources}><summary>Quellen und Grenzen</summary><p>{source.description}</p>
+        {hasDistrictCredit(source.id) && <p><RevierDistrictCredit sourceId={source.id} /></p>}
         {source.portalUrl && <a href={source.portalUrl} target="_blank" rel="noopener noreferrer">{source.title}</a>}
         <a href={source.url} target="_blank" rel="noopener noreferrer">{source.portalUrl ? 'Datensatz im Geodatenregister' : source.title}</a>
         <a href={source.licenseUrl} target="_blank" rel="noopener noreferrer">{source.license}</a>

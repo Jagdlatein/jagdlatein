@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RevierGoogleMap from './RevierGoogleMap';
 import RevierMapPin from './RevierMapPin';
+import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import { getRevierBounds } from '../lib/revier-core';
 import { getRevierGoogleMapsConfig } from '../lib/revier-google-maps';
 import { getRevierBoundaryNotices, getRevierBoundaryDateLabel } from '../lib/revier-provenance';
@@ -286,8 +287,10 @@ function StandMap({ territory, stands, activeId, rosterScope, placing, previewPo
     {children}
     {googleConfig && <p className={styles.info}>Beim Laden von «Satellit» erhält Google Maps IP-Adresse, Kartenausschnitt und angezeigte Koordinaten.</p>}
     {credit && <p className={styles.info}>
-      <a href={credit.url} target="_blank" rel="noreferrer">{credit.attribution}</a>
-      {credit.licenseUrl && <> · <a href={credit.licenseUrl} target="_blank" rel="noreferrer">{credit.license}</a></>}
+      {hasDistrictCredit(credit.sourceId) ? <RevierDistrictCredit sourceId={credit.sourceId} /> : <>
+        <a href={credit.url} target="_blank" rel="noreferrer">{credit.attribution}</a>
+        {credit.licenseUrl && <> · <a href={credit.licenseUrl} target="_blank" rel="noreferrer">{credit.license}</a></>}
+      </>}
       {' · '}{getRevierBoundaryDateLabel(credit.sourceId)} {credit.datasetDate}{credit.changed ? ' · bearbeitet' : ''} · Heutige Grenze nicht bestätigt.
     </p>}
   </section>;

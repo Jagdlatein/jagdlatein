@@ -17,6 +17,8 @@ const sources = [
   { id: 'de-nw-krefeld-jagdbezirke-20261120', country: 'DE', region: 'NW', label: 'Stadt Krefeld', count: 24, selectable: 21, references: 0, protected: 0 },
   { id: 'de-nw-kleve-jagdbezirke-20260212', country: 'DE', region: 'NW', label: 'Kreis Kleve', count: 295, selectable: 293, references: 1, protected: 0 },
   { id: 'de-nw-viersen-jagdbezirke-20260728', country: 'DE', region: 'NW', label: 'Kreis Viersen', count: 138, selectable: 133, references: 5, protected: 0 },
+  { id: 'de-ni-osterholz-jagdbezirke-20250716', country: 'DE', region: 'NI', label: 'Landkreis Osterholz', count: 129, selectable: 114, references: 8, missingReferences: 2, protected: 0 },
+  { id: 'de-nw-maerkischer-kreis-jagdbezirke-20261115', country: 'DE', region: 'NW', label: 'Märkischer Kreis', count: 344, selectable: 325, references: 0, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
 const outlines = h => [...h.container.querySelectorAll('svg path[role="button"]')];
@@ -147,7 +149,22 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   const rows = await loadPages(h, source);
   if (source.region === 'NW') {
     assert.ok(region(h).selectedOptions[0].textContent.includes(source.label));
-    assert.equal([...region(h).options].filter(option => option.value.startsWith('de-nw-')).length, 5);
+    assert.equal([...region(h).options].filter(option => option.value.startsWith('de-nw-')).length, 6);
+  }
+  if (['NW', 'NI'].includes(source.region)) {
+    assert.match(region(h).selectedOptions[0].textContent, /^.+ · (Niedersachsen|Nordrhein-Westfalen)$/);
+  }
+  if (source.label === 'Landkreis Osterholz' || source.label === 'Märkischer Kreis') {
+    const footer = h.container.querySelector('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+    assert.equal(footer.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]').textContent, 'dl-de/by-2-0');
+    if (source.region === 'NI') {
+      assert.match(footer.textContent, /© Landkreis Osterholz 2026 \(dl-de\/by-2-0\) · bearbeitet/);
+      assert.equal(footer.querySelector('a[href="https://www.landkreis-osterholz.de"]').textContent, 'Landkreis Osterholz');
+      assert.ok(footer.querySelector('a[href*="98d2b2e7-83e5-49bc-a7bb-ba370cf68e30"]'));
+    } else {
+      assert.match(footer.textContent, /Land NRW – Märkischer Kreis \(2026\) · bearbeitet, dl-de\/by-2-0/);
+      assert.ok(footer.querySelector('a[href$="Jagdbezirke_MK_EPSG25832_SHAPE.zip"]'));
+    }
   }
   if (source.id === 'de-nw-hochsauerlandkreis-jagdreviere-20261101') {
     const select = region(h);
@@ -164,7 +181,7 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   const targets = rows.filter(row => row.geometry && row.kind === 'territory' && row.name.length <= 80);
   const mapTarget = targets[0], searchTarget = targets.at(-1);
   const byName = row => outlines(h).find(node => node.querySelector('title')?.textContent === row.name);
-  assert.equal(outlines(h).length, source.selectable + source.references + source.protected);
+  assert.equal(outlines(h).length, source.selectable + source.references - (source.missingReferences || 0) + source.protected);
   const target = byName(mapTarget);
   assert.ok(target && target.getAttribute('d').length > 10, mapTarget.name);
   await click(h, target);
@@ -178,10 +195,20 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
   for (const row of rows.filter(row => row.kind !== 'territory')) {
     assert.ok(!list.some(node => node.querySelector('strong')?.textContent === row.name));
     const area = byName(row);
+    if (source.label === 'Landkreis Osterholz' && ['1237', '1262'].includes(row.id)) {
+      assert.equal(row.geometry, null);
+      assert.equal(area, undefined);
+      continue;
+    }
     assert.ok(area, row.name);
     await click(h, area);
     assert.equal(h.chosen.length, 1);
     assert.ok(info(h)?.textContent.includes(row.name));
+    if (source.label === 'Landkreis Osterholz') {
+      assert.match(info(h).textContent, /Staatsforst/);
+      assert.doesNotMatch(info(h).textContent, /Banngebiet|Schongebiet|Nachbarkreis/);
+      assert.match(area.getAttribute('aria-label'), /Staatsforst/);
+    }
     if (source.region === 'NW') {
       assert.match(info(h).textContent, /Nachbarkreis/);
       assert.doesNotMatch(info(h).textContent, /Banngebiet|Schongebiet/);

@@ -83,6 +83,38 @@ const type = (h, value) => h.act(() => nativeProps(field(h)).onChange({ target: 
 const clear = h => h.container.querySelector('button[aria-label="Suche leeren"]');
 const results = h => [...h.container.querySelectorAll('ul[aria-label="Verfügbare Reviere"] li')];
 
+test('Nur mit Grenze keeps the query, rejects retired options and restores unsupported rows without a fetch', async t => {
+  const h = await fixture(t);
+  await h.reply(h.requests.at(-1), catalogue());
+  const panel = field(h).closest('details');
+  await h.act(() => { panel.open = true; nativeProps(panel).onToggle({ currentTarget: panel, target: panel }); });
+  const input = panel.querySelector('input[type=checkbox]');
+  assert.equal(input.closest('label').textContent.trim(), 'Nur mit Grenze');
+  assert.equal(input.checked, false);
+  const count = h.requests.length;
+  const toggle = nativeProps(input).onChange;
+  const oldQuery = nativeProps(field(h)).onChange;
+  const held = nativeProps(results(h)[0].querySelector('button')).onClick;
+  panel.scrollTop = 100;
+  await h.act(() => { toggle({ currentTarget: { checked: true } }); held(); oldQuery({ target: { value: 'Tal' } }); });
+  assert.equal(field(h).value, '');
+  assert.equal(panel.scrollTop, 0);
+  assert.equal(input.checked, true);
+  assert.equal(results(h).length, 2);
+  assert.equal(h.chosen.length, 0);
+  await type(h, 'Nicht unterstuetztes');
+  assert.equal(results(h).length, 0);
+  assert.match(panel.querySelector('[role=status]').textContent, /Filter ausschalten/);
+  await h.act(() => toggle({ currentTarget: { checked: false } }));
+  assert.equal(input.checked, true);
+  await h.act(() => input.click());
+  assert.equal(results(h).length, 1);
+  assert.equal(results(h)[0].querySelector('button').disabled, true);
+  assert.equal(field(h).value, 'Nicht unterstuetztes');
+  assert.equal(h.requests.length, count);
+  assert.equal(h.created.length, 0);
+});
+
 test('No empty search trap before region choice or with unavailable boundaries, own setup stays direct', async t => {
   const h = await fixture(t, { territory: null, territories: [] });
   assert.equal(field(h), null);
@@ -113,10 +145,11 @@ test('Closing and reopening a search retires old clear and select callbacks even
   await type(h, 'Tal');
   const select = nativeProps(results(h)[0].querySelector('button')).onClick;
   const reset = nativeProps(clear(h)).onClick;
+  const previousInput = nativeProps(field(h)).onChange;
   await toggle(false);
   await h.act(select);
   await toggle(true);
-  await h.act(() => { reset(); select(); });
+  await h.act(() => { reset(); select(); previousInput({ target: { value: 'Wald' } }); });
   assert.equal(field(h).value, 'Tal');
   assert.equal(h.chosen.length, 0);
 });

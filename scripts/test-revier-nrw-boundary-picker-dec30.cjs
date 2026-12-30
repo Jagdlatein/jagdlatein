@@ -8,9 +8,13 @@ const { createLoader, root, local } = require('./helpers/project-module.cjs');
 const { fixture, propsOf } = require('./helpers/kaernten-normal-map-fixture-dec12.cjs');
 const React = local('react');
 const load = createLoader();
-const { KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, AARGAU_2027, regionalIndex, regionalSource } =
-  load('lib/revier-regional-sources.js');
-const wesel = load('lib/revier-boundary-sources.js').getRevierBoundarySource('DE', 'NW');
+const {
+  KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS,
+  AARGAU_2027, DIEPHOLZ, OSTERHOLZ, regionalIndex, regionalSource,
+} = load('lib/revier-regional-sources.js');
+const { getRevierBoundarySource } = load('lib/revier-boundary-sources.js');
+const wesel = getRevierBoundarySource('DE', 'NW');
+const ammerland = getRevierBoundarySource('DE', 'NI');
 const header = 'x-jagdlatein-account-generation';
 const accounts = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
 const sourceSelector = 'select[aria-label="Grenzdatensatz wählen"]';
@@ -41,7 +45,22 @@ function origin(id, row) {
 }
 function linked(id) {
   const row = JSON.parse(page(id, 0)).find(row => row.geometry && row.kind === 'territory');
-  return territory({ boundary: row.geometry, boundarySource: origin(id, row) });
+  return territory({ region: regionalSource(id).region, boundary: row.geometry, boundarySource: origin(id, row) });
+}
+function checkDistrictCredit(h, id) {
+  const district = regionalSource(id);
+  const links = [...h.container.querySelectorAll('section[aria-label="Amtliches Revier auswählen"] a')];
+  const expected = new Map([['bearbeitet', district.url], ['dl-de/by-2-0', district.licenseUrl]]);
+  if (id === OSTERHOLZ) expected.set('Landkreis Osterholz', district.providerUrl);
+  assert.equal(links.length, expected.size);
+  assert.deepEqual(new Map(links.map(link => [link.textContent, link.getAttribute('href')])), expected);
+  assert.equal(links[0].closest('p').textContent, district.attribution);
+  for (const link of links) {
+    assert.equal(link.target, '_blank');
+    assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+  }
+  const dataset = links.find(link => link.textContent === 'bearbeitet');
+  assert.equal(dataset.getAttribute('aria-label'), district.title + ' · bearbeiteter Datensatz');
 }
 async function picker(t, initial = {}) {
   const previews = [], jobs = [];
@@ -101,73 +120,180 @@ async function loadRegion(h, id) {
   return rows;
 }
 
-test('NRW · one source selector, five distinct choices, linked district or Wesel by default', async t => {
+test('NRW · one source selector, six distinct choices, linked district or Wesel by default', async t => {
   const h = await picker(t);
   const expected = new Map([[wesel.id, 'Wesel'], [HOCHSAUERLAND, 'Hochsauerlandkreis'],
-    [KREFELD, 'Krefeld'], [KLEVE, 'Kleve'], [VIERSEN, 'Viersen']]);
+    [KREFELD, 'Krefeld'], [KLEVE, 'Kleve'], [VIERSEN, 'Viersen'], [MAERKISCHER_KREIS, 'Märkischer Kreis']]);
   assert.equal(h.container.querySelectorAll(sourceSelector).length, 1);
   assert.equal(source(h).value, wesel.id);
-  assert.equal(source(h).options.length, 5);
+  assert.equal(source(h).options.length, 6);
+  assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
   assert.deepEqual(new Set([...source(h).options].map(o => o.value)), new Set(expected.keys()));
   for (const option of source(h).options) assert.ok(option.textContent.includes(expected.get(option.value)));
-  for (const id of [KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND]) {
+  for (const id of [KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS]) {
     await h.render({ territory: linked(id) });
     assert.equal(source(h).value, id);
     assert.ok(h.button('Reviere laden'));
   }
   await h.render({ territory: territory() });
   assert.equal(source(h).value, wesel.id);
-  for (const invalid of ['unknown', AARGAU_2027, '', 'de-ni-diepholz-jagdreviere-20250423']) {
+  for (const invalid of ['unknown', AARGAU_2027, '', DIEPHOLZ, OSTERHOLZ]) {
     await h.act(() => propsOf(source(h)).onChange(rawChange(invalid)));
     assert.equal(source(h).value, wesel.id);
   }
   assert.ok(h.button(loading));
   await h.render({ territory: territory({ country: 'CH', region: 'NW' }) });
   assert.equal(source(h), null, 'Nidwalden is not Nordrhein-Westfalen');
-  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis/);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis/);
   assert.equal(h.jobs.length + h.previews.length, 0);
 });
 
-test('Two-source regions retain one direct switch and no extra source selector', async t => {
+test('Aargau keeps its direct switch between 2019 and 2027, without a source dropdown', async t => {
   const h = await picker(t);
-  for (const [country, region, next, previous] of [
-    ['DE', 'NI', /Diepholz/, /Ammerland/], ['CH', 'AG', /2027/, /2019/],
-  ]) {
-    await h.render({ territory: territory({ country, region }) });
+  await h.render({ territory: territory({ country: 'CH', region: 'AG' }) });
+  const switchButton = label => {
     assert.equal(source(h), null);
-    const switchButton = label => {
-      const choices = [...h.container.querySelectorAll('button')].filter(node => label.test(node.textContent));
-      assert.equal(choices.length, 1);
-      return choices[0];
-    };
-    assert.ok(h.button(loading));
-    await h.act(() => switchButton(next).click());
-    assert.ok(h.button('Reviere laden'));
-    await h.act(() => switchButton(previous).click());
-    assert.ok(h.button(loading));
-  }
+    const choices = [...h.container.querySelectorAll('button')].filter(node => label.test(node.textContent));
+    assert.equal(choices.length, 1);
+    return choices[0];
+  };
+  assert.ok(h.button(loading));
+  await h.act(() => switchButton(/2027/).click());
+  assert.ok(h.button('Reviere laden'));
+  await h.act(() => switchButton(/2019/).click());
+  assert.ok(h.button(loading));
+  assert.equal(source(h), null);
   assert.equal(h.jobs.length + h.previews.length, 0);
+});
+
+test('Niedersachsen · one district picker for Ammerland, Diepholz and Osterholz, respecting saved sources', async t => {
+  const h = await picker(t);
+  const selectNRW = propsOf(source(h)).onChange;
+  await h.render({ territory: territory({ region: 'NI' }) });
+  const expected = new Map([[ammerland.id, 'Landkreis Ammerland'], [DIEPHOLZ, 'Landkreis Diepholz'],
+    [OSTERHOLZ, 'Landkreis Osterholz']]);
+  assert.equal(h.container.querySelectorAll(sourceSelector).length, 1);
+  assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
+  assert.equal(source(h).options.length, 3);
+  assert.deepEqual(new Map([...source(h).options].map(o => [o.value, o.textContent])), expected);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis/);
+  assert.equal(source(h).value, ammerland.id);
+  assert.ok(h.button(loading));
+  await h.act(() => {
+    selectNRW(rawChange(KREFELD));
+    propsOf(source(h)).onChange(rawChange(wesel.id));
+  });
+  assert.equal(source(h).value, ammerland.id);
+  for (const id of [DIEPHOLZ, OSTERHOLZ]) {
+    await switchTo(h, id);
+    assert.equal(source(h).value, id);
+    assert.ok(h.button('Reviere laden'));
+    await switchTo(h, ammerland.id);
+    assert.ok(h.button(loading));
+    await h.render({ territory: linked(id) });
+    assert.equal(source(h).value, id);
+    assert.ok(h.button('Reviere laden'));
+  }
+  await h.render({ territory: territory({ region: 'NI' }) });
+  assert.equal(source(h).value, ammerland.id);
+  assert.ok(h.button(loading));
+  assert.equal(h.jobs.length + h.previews.length, 0);
+});
+
+test('NI · Ammerland preview stays private on district change, stale Diepholz replies cannot replace Osterholz', async t => {
+  const original = territory({ region: 'NI' }), before = structuredClone(original);
+  const h = await picker(t, { territory: original });
+  const stamp = '2026-12-30T08:00:00.000Z';
+  const meta = { source: ammerland, accountKey: accounts[0], available: true, fetchedAt: stamp };
+  const row = { id: '1', name: 'Testgebiet', kind: 'territory', status: 'ready' };
+  const polygon = { type: 'Polygon', coordinates: [[[8.0, 53.2], [8.01, 53.2], [8.01, 53.21], [8.0, 53.2]]] };
+  const boundarySource = { sourceId: ammerland.id, datasetDate: ammerland.datasetDate,
+    featureId: row.id, changed: false, fetchedAt: stamp };
+  async function previewAmmerland() {
+    await h.click(loading);
+    const catalogue = h.jobs.at(-1);
+    assert.equal(catalogue.url, '/api/revier/boundaries?country=DE&region=NI');
+    await h.act(() => catalogue.resolve(Response.json({ ...meta, entries: [row] })));
+    await change(h, h.container.querySelector('section select'), row.id);
+    await h.click('Grenze zur Vorschau laden');
+    const detail = h.jobs.at(-1);
+    assert.equal(detail.url, catalogue.url + '&id=1');
+    await h.act(() => detail.resolve(Response.json({ ...meta, entry: { ...row, boundary: polygon }, boundarySource })));
+    return propsOf(apply(h)).onClick;
+  }
+  const staleSubmit = await previewAmmerland();
+  await switchTo(h, DIEPHOLZ);
+  await h.click('Reviere laden');
+  const stale = h.jobs.at(-1);
+  assert.equal(stale.url, '/api/revier/boundaries/regional?source=' + DIEPHOLZ + '&page=0');
+  await switchTo(h, OSTERHOLZ);
+  assert.ok(stale.options.signal.aborted);
+  assert.equal(h.jobs.length, 3);
+  const rows = await loadRegion(h, OSTERHOLZ);
+  const references = rows.filter(item => item.kind === 'reference-area');
+  assert.deepEqual(references.map(item => item.id).sort(),
+    ['1233', '1237', '1260', '1261', '1262', '1264', '1294', '1296']);
+  assert.deepEqual(references.filter(item => !item.geometry).map(item => item.id).sort(), ['1237', '1262']);
+  assert.deepEqual(rows.filter(item => !item.geometry).map(item => item.id).sort(),
+    ['1210', '1229', '1237', '1243', '1245', '1262', '1265', '1271', '1299']);
+  const target = rows.find(item => item.id === '1179');
+  assert.ok(target?.geometry);
+  assert.equal(target.name, '1105', 'District number and source feature ID are distinct');
+  await change(h, entry(h), target.id);
+  const bytes = page(DIEPHOLZ, 0);
+  await h.act(() => {
+    staleSubmit();
+    stale.resolve(new Response(bytes, { headers: {
+      [header]: accounts[0], 'Content-Type': 'application/json', 'Content-Length': String(bytes.length),
+    } }));
+  });
+  assert.equal(h.container.querySelector('[role="alert"]'), null);
+  assert.equal(entry(h).value, target.id);
+  assert.equal(h.previews.length, 0);
+  const oldOsterholz = propsOf(apply(h)).onClick;
+  await switchTo(h, ammerland.id);
+  const currentSubmit = await previewAmmerland();
+  await h.act(() => { oldOsterholz(); staleSubmit(); });
+  assert.equal(h.previews.length, 0);
+  await h.act(() => { apply(h).click(); currentSubmit(); });
+  assert.deepEqual(h.previews, [[polygon, row.name, boundarySource]]);
+  assert.equal(h.jobs.length, 5 + regionalIndex(OSTERHOLZ).pages.length);
+  assert.deepEqual(original, before);
 });
 
 for (const [label, id, count, blocked] of [
+  ['Diepholz', DIEPHOLZ, 312, ['gj-202', 'gj-206', 'gj-374', 'gj-4397', 'gj-4398', 'gj-9603']],
+  ['Osterholz', OSTERHOLZ, 114, [
+    '1210', '1229', '1233', '1237', '1243', '1245', '1260', '1261',
+    '1262', '1264', '1265', '1271', '1294', '1296', '1299',
+  ]],
+  ['Märkischer Kreis', MAERKISCHER_KREIS, 325, [
+    '10035', '11000', '11005', '11013', '12007', '12014', '12046', '14030', '14031', '14034',
+    '14039', '2013', '3008', '5017', '5018', '5033', '8008', '8014', '9023',
+  ]],
   ['Krefeld', KREFELD, 21, ['3538', '3856', '5870']],
   ['Kleve', KLEVE, 293, ['190', '214']],
   ['Viersen', VIERSEN, 133, ['1636', '1853', '1854', '2065', '4465']],
   ['Hochsauerlandkreis', HOCHSAUERLAND, 568, ['M1-12', 'M4-18', 'M5-13', 'M5-26', 'M5-27', 'M6-40', 'M6-49']],
 ]) {
   test(label + ' · only supported local territories can reach an explicit, single preview', async t => {
-    const original = linked(id === KREFELD ? KLEVE : KREFELD), before = structuredClone(original);
+    const other = regionalSource(id).region === 'NI'
+      ? (id === DIEPHOLZ ? OSTERHOLZ : DIEPHOLZ)
+      : (id === KREFELD ? KLEVE : KREFELD);
+    const original = linked(other), before = structuredClone(original);
     const h = await picker(t, { territory: original });
     await switchTo(h, id);
     assert.equal(h.jobs.length, 0, 'Choosing another source does not load or save a territory');
+    if (id === OSTERHOLZ || id === MAERKISCHER_KREIS) checkDistrictCredit(h, id);
     const rows = await loadRegion(h, id);
+    if (id === OSTERHOLZ || id === MAERKISCHER_KREIS) checkDistrictCredit(h, id);
     const eligible = rows.filter(row => row.kind === 'territory' && row.geometry);
     assert.equal(eligible.length, count);
     assert.deepEqual(rows.filter(row => !eligible.includes(row)).map(row => row.id).sort(), blocked.sort());
     assert.deepEqual([...entry(h).options].filter(o => o.value).map(o => [o.value, o.textContent]),
       eligible.map(row => [row.id, row.name]));
     assert.equal(apply(h).disabled, true);
-    for (const value of blocked) {
+    for (const value of [...blocked, '__unknown__']) {
       await h.act(() => propsOf(entry(h)).onChange(rawChange(value)));
       assert.equal(entry(h).value, '');
       assert.equal(apply(h).disabled, true);
@@ -185,6 +311,32 @@ for (const [label, id, count, blocked] of [
     assert.equal(h.jobs.length, regionalIndex(id).pages.length);
   });
 }
+
+test('Märkischer Kreis · the two districts numbered 12020 keep distinct names, boundaries and import identities', async t => {
+  const h = await picker(t);
+  await switchTo(h, MAERKISCHER_KREIS);
+  const rows = await loadRegion(h, MAERKISCHER_KREIS);
+  const pair = rows.filter(item => item.id.startsWith('12020'));
+  assert.deepEqual(pair.map(item => [item.id, item.name]), [
+    ['12020-EJB', '12020 · EJB'], ['12020-GJB', '12020 · GJB'],
+  ]);
+  const [first, second] = pair;
+  assert.notDeepEqual(first.geometry, second.geometry);
+  await change(h, entry(h), first.id);
+  const submitFirst = propsOf(apply(h)).onClick;
+  await change(h, entry(h), second.id);
+  await h.act(submitFirst);
+  assert.equal(h.previews.length, 0);
+  assert.equal(entry(h).selectedOptions[0].textContent, second.name);
+  await h.click('Zur Importvorschau übernehmen');
+  await change(h, entry(h), first.id);
+  await h.act(submitFirst);
+  assert.equal(h.previews.length, 1);
+  await h.click('Zur Importvorschau übernehmen');
+  assert.deepEqual(h.previews, [second, first].map(item =>
+    [item.geometry, item.name, origin(MAERKISCHER_KREIS, item)]));
+  assert.equal(h.jobs.length, regionalIndex(MAERKISCHER_KREIS).pages.length);
+});
 
 test('A district change retires the old selection and preview immediately, including A → B → A', async t => {
   const h = await picker(t, { territory: linked(KREFELD) });
