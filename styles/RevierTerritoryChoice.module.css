@@ -60,3 +60,12 @@
   position:static; padding-block:4px;
 }
 .choice [data-revier-editor] input,.choice.longForm input { font-size:16px; scroll-margin-block:0; }
+
+.resultTools .showMatches {
+  display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;
+  flex:1 0 100%;max-width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:10px;
+  margin-bottom:6px;background:#205443;color:#fff;font:inherit;font-size:14px;font-weight:750;
+  line-height:1.35;cursor:pointer;
+}
+.resultTools .showMatches:disabled{opacity:.65;cursor:default}
+.sources{overflow-wrap:anywhere}

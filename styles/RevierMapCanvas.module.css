@@ -548,3 +548,8 @@
   font:600 12px/16px system-ui,sans-serif; box-shadow:0 1px 4px #143d4b47;
 }
 @media print { .gpsDirections {display:none} }
+
+.workspace .officialBoundary[data-revier-search-hit=true]:not(:focus-visible) {
+  fill:#ffbd42;fill-opacity:.3;stroke:#ffd45d;stroke-opacity:1;stroke-width:3.5;
+  filter:drop-shadow(0 1px 1px #291903);
+}

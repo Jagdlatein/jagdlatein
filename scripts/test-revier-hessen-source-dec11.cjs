@@ -93,11 +93,21 @@ function fixtureExports(name,exports){const file=path.join(__dirname,name),code=
 test('Legacy HE list rejects a valid local ID combined with a false name and omitted category/number',async t=>{
  const {fixture,propsOf}=fixtureExports('test-revier-boundary-lifecycle.cjs','fixture,propsOf'),h=await fixture(t,{territory:{id:'county',...PROFILE}}),body=await server.getOfficialBoundaryResponse({...PROFILE,id:null},{fetcher:provider().fetcher,now:()=>Date.parse(STAMP),useCache:false});
  body.accountKey=A;body.entries[0].name='FALSE NAME';delete body.entries[0].category;delete body.entries[0].districtNumber;
- await h.call(propsOf(h.button('Verfügbare Reviere')).onClick);await h.reply(h.requests[0],body);assert.match(h.dom.window.document.querySelector('[role="alert"]').textContent,/Auswahl oder Anmeldung/);assert.equal(h.dom.window.document.querySelector('select'),null);assert.equal(h.selected.length,0);
+ await h.call(propsOf(h.button('Verfügbare Reviere')).onClick);await h.reply(h.requests[0],body);assert.match(h.dom.window.document.querySelector('[role="alert"]').textContent,/Auswahl oder Anmeldung/);const selectors=h.dom.window.document.querySelectorAll('select');
+ assert.equal(selectors.length,1);
+ assert.equal(selectors[0].getAttribute('aria-label'),'Grenzdatensatz wählen');
+ assert.equal(selectors[0].value,SOURCE);
+ assert.equal(selectors[0].options.length,3);
+ assert.equal(h.dom.window.document.querySelector('select:not([aria-label="Grenzdatensatz wählen"])'),null);assert.equal(h.selected.length,0);
 });
 test('Legacy HE detail rejects false-name/missing-fields spoof after a valid original county list',async t=>{
  const {fixture,propsOf}=fixtureExports('test-revier-boundary-lifecycle.cjs','fixture,propsOf'),h=await fixture(t,{territory:{id:'county',...PROFILE}}),options={fetcher:provider().fetcher,now:()=>Date.parse(STAMP),useCache:false},catalog=await server.getOfficialBoundaryResponse({...PROFILE,id:null},options),detail=clone(await server.getOfficialBoundaryResponse({...PROFILE,id:'KGG_KuB_JB_0001'},options));
- await h.call(propsOf(h.button('Verfügbare Reviere')).onClick);await h.reply(h.requests[0],{...catalog,accountKey:A});await h.call(propsOf(h.dom.window.document.querySelector('select')).onChange,{target:{value:'KGG_KuB_JB_0001'}});await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);detail.accountKey=A;detail.entry.name='FALSE NAME';delete detail.entry.category;delete detail.entry.districtNumber;await h.reply(h.requests[1],detail);assert.match(h.dom.window.document.querySelector('[role="alert"]').textContent,/Auswahl oder Anmeldung/);assert.equal(h.selected.length,0);assert.equal([...h.dom.window.document.querySelectorAll('button')].some(b=>b.textContent.includes('Zur Importvorschau')),false);
+ await h.call(propsOf(h.button('Verfügbare Reviere')).onClick);await h.reply(h.requests[0],{...catalog,accountKey:A});const doc=h.dom.window.document;
+ assert.equal(doc.querySelector('select[aria-label="Grenzdatensatz wählen"]').value,SOURCE);
+ const districts=doc.querySelectorAll('select:not([aria-label="Grenzdatensatz wählen"])');
+ assert.equal(districts.length,1);
+ assert.ok([...districts[0].options].some(option=>option.value==='KGG_KuB_JB_0001'));
+ await h.call(propsOf(districts[0]).onChange,{target:{value:'KGG_KuB_JB_0001'}});await h.call(propsOf(h.button('Grenze zur Vorschau')).onClick);detail.accountKey=A;detail.entry.name='FALSE NAME';delete detail.entry.category;delete detail.entry.districtNumber;await h.reply(h.requests[1],detail);assert.match(h.dom.window.document.querySelector('[role="alert"]').textContent,/Auswahl oder Anmeldung/);assert.equal(h.selected.length,0);assert.equal([...h.dom.window.document.querySelectorAll('button')].some(b=>b.textContent.includes('Zur Importvorschau')),false);
 });
 test('All mode admits exactly14 reviewed sources including the complete87-object HE catalogue within its own narrow envelope',async t=>{
  const {fixture}=fixtureExports('test-revier-map-all-boundaries.cjs','fixture'),h=await fixture(t),jobs=h.active(),limits=load('hooks/useRevierMapBoundaries.js').REVIER_ALL_MAP_BOUNDARY_LIMITS;

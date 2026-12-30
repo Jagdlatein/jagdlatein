@@ -1,0 +1,171 @@
+// Real chooser and map surfaces. Only local fixtures, no credentials or external services.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { fixture, propsOf } = require('./helpers/kaernten-normal-map-fixture-dec12.cjs');
+const { createLoader } = require('./helpers/project-module.cjs');
+const load = createLoader();
+const { getRevierBounds } = load('lib/revier-core.js');
+const id = 'de-he-wetteraukreis-jagdbezirke-20260824';
+const readPages = source => load('lib/revier-regional-sources.js').regionalIndex(source).pages.map((_, n) =>
+  fs.readFileSync(path.join(__dirname, '../data/geodata/regional-v1', source, n + '.json')));
+const all = readPages(id).flatMap(buffer => JSON.parse(buffer));
+const district = all.find(entry => entry.id === '04 17');
+const florstadt = all.filter(entry => entry.geometry && entry.name.includes('Florstadt'));
+const generation = 'x-jagdlatein-account-generation';
+
+async function map(t, google = false, source = id) {
+  const pages = readPages(source);
+  const chosen = [], reads = [];
+  const h = await fixture(t, {
+    componentName: 'components/RevierTerritoryChoice.js',
+    ...(google ? {} : { configuration: { enabled: 'false' } }),
+    initial: { territory: null, territories: [], onChoose(value) { chosen.push(value); return true; } }
+  });
+  const find = selector => h.container.querySelector(selector);
+  const hits = () => [...h.container.querySelectorAll('[data-revier-search-hit=true]')];
+  const button = () => find('[data-revier-search-map]');
+  globalThis.fetch = async (raw, options) => {
+    const url = new URL(raw, 'https://example.invalid');
+    assert.equal(url.origin + url.pathname, 'https://example.invalid/api/revier/boundaries/regional');
+    assert.equal(options.method || 'GET', 'GET');
+    assert.equal(new Headers(options.headers).get(generation), h.props.accountKey);
+    assert.equal(url.searchParams.get('source'), source);
+    const page = Number(url.searchParams.get('page'));
+    reads.push(page);
+    return new Response(pages[page], { headers: { 'Content-Type': 'application/json', [generation]: h.props.accountKey } });
+  };
+  const selector = find('[aria-label="Region wählen"]');
+  await h.act(() => { selector.value = source; selector.dispatchEvent(new h.window.Event('change', { bubbles: true })); });
+  const end = performance.now() + 20000;
+  while (!find('ul[aria-label="Verfügbare Reviere"] li')) {
+    assert.ok(performance.now() < end, 'Local archive failed to load');
+    await h.act();
+  }
+  if (google) await h.finish();
+  const input = find('input[aria-label="Revier suchen"]'), panel = input.closest('details');
+  const type = async value => {
+    if (!panel.open) await h.act(() => panel.querySelector('summary').click());
+    assert.ok(panel.open);
+    await h.act(() => propsOf(input).onChange({ target: { value } }));
+  };
+  const show = async value => {
+    await type(value);
+    assert.ok(button(), value);
+    await h.act(() => button().click());
+    assert.equal(panel.open, false);
+    assert.equal(chosen.length, 0);
+    assert.deepEqual(reads, pages.map((_, n) => n));
+    assert.equal(h.location.length + h.requests.length, 0);
+  };
+  return { h, panel, type, hits, button, show, chosen, find, selector };
+}
+
+test('Map preview frames all matching Florstadt districts and retains neighbours for direct taps', async t => {
+  const { h, hits, show, chosen, find } = await map(t);
+  assert.ok(florstadt.length > 1);
+  const target = () => find('path[aria-label="Amtliches Grenzobjekt: ' + district.name + '"]');
+  const before = target().getAttribute('d');
+  const outlines = () => h.container.querySelectorAll('path[aria-label^="Amtliches Grenzobjekt:"]').length;
+  assert.equal(outlines(), 218);
+  await show('Florstadt');
+  assert.deepEqual(hits().map(node => node.querySelector('title').textContent).sort(), florstadt.map(r => r.name).sort());
+  assert.notEqual(target().getAttribute('d'), before);
+  // The adapter culls off-screen polygons, but visible neighbours still participate.
+  assert.ok(outlines() > florstadt.length);
+  await show('0417');
+  assert.equal(hits().length, 1);
+  assert.ok(hits()[0] === target());
+  assert.doesNotMatch(h.container.textContent, /Bann- und Schongebiete/);
+  await h.click('Region anzeigen');
+  assert.equal(outlines(), 218);
+  assert.equal(hits().length, 0);
+  assert.equal(target().getAttribute('d'), before);
+  await show('04 17');
+  await h.act(() => propsOf(target()).onKeyDown({ key: 'Enter', preventDefault() {} }));
+  assert.equal(chosen.length, 1);
+  assert.equal(chosen[0].entry.id, district.id);
+  assert.deepEqual(chosen[0].entry.boundary, district.geometry);
+});
+
+test('Map preview handles empty, unavailable and obsolete results without switching or leaving the list', async t => {
+  const { h, panel, type, button, hits, chosen, show } = await map(t);
+  await show('0417');
+  await type('0417');
+  await h.click('Suche leeren');
+  assert.equal(hits().length, 0);
+  for (const value of ['  ', 'NichtVorhanden', '10_08', '05_04', '07_04']) {
+    await type(value);
+    assert.ok(!button(), value);
+  }
+  await type('Florstadt');
+  const stale = propsOf(button()).onClick;
+  await type('Kefenrod');
+  await h.act(stale);
+  assert.equal(panel.open, true);
+  assert.equal(hits().length, 0);
+  const oldFilter = propsOf(button()).onClick;
+  await h.act(() => panel.querySelector('input[type=checkbox]').click());
+  await h.act(oldFilter);
+  assert.ok(panel.open);
+  const closed = propsOf(button()).onClick;
+  await h.act(() => panel.querySelector('summary').click());
+  await h.act(closed);
+  assert.equal(hits().length + chosen.length, 0);
+  await h.unmount();
+  await h.act(closed);
+  assert.equal(chosen.length, 0);
+});
+
+test('A changed region or logout retires the old map request and the list action', async t => {
+  const { h, type, button, hits, show, selector, chosen } = await map(t);
+  await show('0417');
+  assert.equal(hits().length, 1);
+  await type('Florstadt');
+  const previous = propsOf(button()).onClick;
+  const unavailable = [...selector.options].find(item => item.value && item.textContent.includes('Hamburg'));
+  assert.ok(unavailable);
+  await h.act(() => { selector.value = unavailable.value; selector.dispatchEvent(new h.window.Event('change', { bubbles: true })); });
+  await h.act(previous);
+  assert.equal(hits().length, 0);
+  assert.ok(!button());
+  await h.act(() => h.window.dispatchEvent(new h.window.Event('jagdlatein-logout')));
+  await h.act(previous);
+  assert.equal(hits().length + chosen.length, 0);
+});
+
+test('Google adapter highlights just the matching polygons, switches views and clears on Region without sending the query', async t => {
+  const { h, show } = await map(t, true);
+  const layer = h.sdk.layers.at(-1), camera = h.sdk.maps.at(-1);
+  const overview = camera.getZoom();
+  const selected = () => [...layer.features.values()].filter(item => layer.style(item).strokeColor === '#ffd45d');
+  await show('Florstadt');
+  assert.equal(selected().length, florstadt.length);
+  assert.ok(camera.getZoom() > overview);
+  await show('04 17');
+  assert.equal(selected().length, 1);
+  assert.deepEqual(selected()[0].data.geometry, district.geometry);
+  assert.equal(layer.style(selected()[0]).clickable, true);
+  const box = getRevierBounds(district.geometry);
+  assert.ok(camera.center.lat >= box.south && camera.center.lat <= box.north);
+  assert.ok(camera.center.lng >= box.west && camera.center.lng <= box.east);
+  assert.ok(layer.features.size > 1);
+  for (const item of layer.features.values()) assert.doesNotMatch(JSON.stringify(item.data.properties), /Florstadt|04 17|Wetterau/i);
+  await h.click('Region anzeigen');
+  assert.equal(selected().length, 0);
+  assert.equal(camera.getZoom(), overview);
+  assert.equal(layer.features.size, 218);
+});
+
+test('Region restores every outline in a catalogue above the 510-box camera limit', async t => {
+  const { h, show } = await map(t, true, 'de-nw-hochsauerlandkreis-jagdreviere-20261101');
+  const layer = h.sdk.layers.at(-1), camera = h.sdk.maps.at(-1);
+  const overview = { zoom: camera.getZoom(), center: camera.center };
+  assert.equal(layer.features.size, 568);
+  await show('A0-11');
+  assert.ok(camera.getZoom() > overview.zoom);
+  await h.click('Region anzeigen');
+  assert.deepEqual({ zoom: camera.getZoom(), center: camera.center }, overview);
+  assert.equal(layer.features.size, 568);
+});

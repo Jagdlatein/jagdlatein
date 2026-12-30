@@ -21,7 +21,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, markers, markerStyle, weather = null, measurement = null, measureTicket = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, resultKeys = null, markers, markerStyle, weather = null, measurement = null, measureTicket = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -39,7 +39,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket };
   }
   const camera = cameraIdentity.current;
-  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, resultKeys, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   useEffect(() => {
     // A disposed SDK map cannot switch styles in place. Clear the last known
@@ -120,7 +120,8 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     if (!current(ticket) || !ticket.map || !ticket.layer || ticket.appliedCamera !== latest.current.cameraKey) return;
     const tier = getRevierBoundaryDisplayTier(zoom), measured = orientation(ticket), styleHeading = measured.heading, styleKnown = measured.known;
     ticket.styleZoom = zoom;
-    if (ticket.styleTier === tier && ticket.styleHeading === styleHeading && ticket.styleKnown === styleKnown) return;
+    if (ticket.styleTier === tier && ticket.styleHeading === styleHeading && ticket.styleKnown === styleKnown && ticket.styleResults === latest.current.resultKeys) return;
+    ticket.styleResults = latest.current.resultKeys;
     ticket.styleTier = tier; ticket.styleHeading = styleHeading; ticket.styleKnown = styleKnown;
     // Re-evaluate styles only; keep the existing features, rings and lookup.
     // A fresh function identity also invalidates SDK style caching; a changed
@@ -526,6 +527,9 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
             if (custom) return custom;
           }
           if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
+          if (role === 'official' && ticket.styleResults?.has(ticket.lookup.get(feature.getId())?.key)) {
+            return { clickable: true, fillColor: '#ffbd42', fillOpacity: .30, strokeColor: '#ffd45d', strokeOpacity: 1, strokeWeight: 3.5, zIndex: 3 };
+          }
           const boundaryStyle = getRevierBoundaryDisplayStyle(role, ticket.styleZoom);
           return boundaryStyle ? { clickable: role !== 'active', fillColor: colours[role], strokeColor: colours[role], ...boundaryStyle, zIndex: role === 'active' ? 5 : role === 'own' ? 4 : 2 } : { visible: false, clickable: false };
         };
@@ -567,6 +571,12 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     try { applyCamera(ticket, camera); }
     catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
   }, [origin, camera, disabled]);
+  useEffect(() => {
+    const ticket = job.current;
+    if (!ticket || !current(ticket) || !ticket.map || ticket.styleResults === resultKeys) return;
+    try { restyle(ticket, ticket.map.getZoom()); }
+    catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
+  }, [origin, resultKeys, disabled]);
   // Only accept a drag when the provider and the local projection agree.
   // During pan, zoom, tilt or provider recovery the SDK still owns the map.
   function alignedCamera() {

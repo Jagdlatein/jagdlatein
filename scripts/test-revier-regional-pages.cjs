@@ -8,7 +8,7 @@ const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
 const { readRegionalMap, recognizeRegionalMap } = load('lib/revier-regional-pages.js');
 const { normalizeRevierMapBoundaries: normalize } = load('lib/revier-map-boundaries.js');
-const { DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
+const { DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
 const accountKey = '11111111-1111-4111-8111-111111111111';
 const otherKey = '22222222-2222-4222-8222-222222222222';
 const header = 'x-jagdlatein-account-generation';
@@ -68,6 +68,7 @@ for (const [id, expected] of [
   [OSTERHOLZ, { count: 129, selectable: 114, protected: 0, reference: 8, missingReference: 2 }],
   [MAERKISCHER_KREIS, { count: 344, selectable: 325, protected: 0, reference: 0 }],
   [ODENWALDKREIS, { count: 163, selectable: 161, protected: 0, reference: 0 }],
+  [WETTERAUKREIS, { count: 221, selectable: 218, protected: 0, reference: 0 }],
 ]) test(id + ' verifies the full local sequence and issues an immutable account-bound map', async t => {
   const h = fixture(t, id);
   if (id === AARGAU_2027) {

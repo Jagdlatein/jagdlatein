@@ -1,9 +1,9 @@
-import { MAERKISCHER_KREIS, ODENWALDKREIS, OSTERHOLZ, regionalSource } from '../lib/revier-regional-sources';
+import { MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, OSTERHOLZ, regionalSource } from '../lib/revier-regional-sources';
 
 // These notices use the year of the stored snapshot, even when viewed later.
 // All link destinations come from the reviewed catalogue, never from a KML.
 export function hasDistrictCredit(sourceId) {
-  return sourceId === OSTERHOLZ || sourceId === MAERKISCHER_KREIS || sourceId === ODENWALDKREIS;
+  return sourceId === OSTERHOLZ || sourceId === MAERKISCHER_KREIS || sourceId === ODENWALDKREIS || sourceId === WETTERAUKREIS;
 }
 
 export default function RevierDistrictCredit({ sourceId }) {
@@ -15,8 +15,8 @@ export default function RevierDistrictCredit({ sourceId }) {
   if (sourceId === OSTERHOLZ) {
     return <>© <a href={source.providerUrl} target="_blank" rel="noopener noreferrer">Landkreis Osterholz</a> 2026 ({licence}) · {dataset}</>;
   }
-  if (sourceId === ODENWALDKREIS) {
-    return <>Quelle: www.gdi-inspireumsetzer.de - Ein Service der GDI-Südhessen. Datenhaltende Stelle <a href={source.url} target="_blank" rel="noopener noreferrer">Odenwaldkreis</a> · bearbeitet durch Jagdlatein, {licence}</>;
+  if (sourceId === ODENWALDKREIS || sourceId === WETTERAUKREIS) {
+    return <>Quelle: www.gdi-inspireumsetzer.de - Ein Service der GDI-Südhessen. Datenhaltende Stelle <a href={source.url} target="_blank" rel="noopener noreferrer">{source.area}</a> · bearbeitet durch Jagdlatein, {licence}</>;
   }
   return <>Land NRW – Märkischer Kreis (2026) · {dataset}, {licence}</>;
 }
