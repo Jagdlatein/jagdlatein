@@ -33,7 +33,7 @@ test('The compact catalogue is deeply frozen and carries only reviewed public re
     assert.ok(Object.isFrozen(region) && Object.isFrozen(region.evidenceUrls));
     assert.throws(() => { region.mapUrl = 'https://example.invalid/'; }, TypeError);
     assert.throws(() => { region.evidenceUrls.push('https://example.invalid/'); }, TypeError);
-    assert.equal(region.gatewayCheckedOn, '2026-12-01');
+    assert.equal(region.gatewayCheckedOn, region.code === 'FR' ? '2026-12-30' : '2026-12-01');
     assert.ok(statuses.has(region.linkStatus));
     for (const key of ['name', 'mapLabel', 'areaLabel', 'note']) assert.ok(region[key].trim().length > 0);
     assert.ok(region.evidenceUrls.includes(bafu));
@@ -78,6 +78,7 @@ test('Dates and unfinished source meaning remain visible instead of becoming fre
   assert.match(get('JU').note, /laufende Neudefinition/);
   assert.match(get('AG').note, /2027–2034/);
   assert.match(get('AG').note, /2019–2026/);
+  assert.match(get('AG').note, /2027–2034 gibt es eine eigene Ebene.*Gespeicherte Kopien bleiben erhalten/);
   assert.match(get('AG').note, /Die ältere Ebene wird dadurch nicht zu einer neuen Pachtgrenze/);
   assert.equal(get('SO').areaLabel, 'Jagdreviere und Schongebiete');
   assert.match(get('SO').note, /örtliche Regelung ist gesondert zu prüfen/);
@@ -85,11 +86,11 @@ test('Dates and unfinished source meaning remain visible instead of becoming fre
 });
 
 test('Documented links and general portals are labelled honestly without inventing a verified map', () => {
-  assert.equal(get('FR').linkStatus, 'documented-link');
-  assert.equal(get('FR').mapUrl, 'https://map.geo.fr.ch/?dataTheme=Faune%20-%20Chasse%20-%20P%C3%AAche&lang=fr');
-  assert.ok(get('FR').evidenceUrls.includes('https://map.geo.fr.ch/help/fr/parametres_url.htm'));
-  assert.match(get('FR').note, /aus amtlich dokumentierten Parametern zusammengesetzt/);
-  assert.match(get('FR').note, /Kartenansicht wurde nicht geprüft/);
+  assert.equal(get('FR').linkStatus, 'official-specific');
+  assert.equal(get('FR').mapUrl, 'https://maps.fr.ch/?portalitems=ef0cb4e17b9b4b24a5d0eb43da3ba7d0&theme=noTheme');
+  assert.ok(get('FR').evidenceUrls.includes('https://maps.fr.ch/ags/rest/services/OpenData/Secteurs_de_faune/FeatureServer/0'));
+  assert.match(get('FR').note, /vierstelligen Nummern.*Wildsektoren.*keine privaten Pachtreviere/);
+  assert.match(get('FR').note, /keine Schutzgebietsregeln/);
   assert.equal(get('SG').mapUrl, 'https://www.geoportal.ch/ktsg/map/537?y=2741051.60&x=1255906.40&scale=10000&rotation=0');
   assert.equal(get('SG').linkStatus, 'official-specific');
   assert.equal(get('SG').mapLabel, 'Amtliche Jagdkarte öffnen');

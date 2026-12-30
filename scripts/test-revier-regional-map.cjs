@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
-const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG, FREIBURG } = load('lib/revier-regional-sources.js');
 const { createRevierGoogleFeatures } = load('lib/revier-google-maps.js');
 const { getRevierMapRequiredCredits } = load('lib/revier-map-credits.js');
 const { normalizeRevierSettings, exportRevierKml, importRevierKml } = load('lib/revier-core.js');
@@ -39,17 +39,31 @@ for (const source of REGIONAL_MAP_SOURCES) {
   });
   test(source.area + ' · save every available territory individually, reject other roles and preserve origin via KML', () => {
     const sample = rows.find(entry => entry.geometry && entry.kind === 'territory');
-    if (source.id === ZUG) {
+    if (source.id === ZUG || source.id === FREIBURG) {
       assert.equal(sample, undefined);
-      assert.equal(rows.length, 6);
-      const own = { id: 'own-area', country: 'CH', region: 'ZG', name: 'Eigene Fläche', boundary: null };
+      assert.equal(rows.length, source.id === ZUG ? 6 : 103);
+      assert.equal(rows.filter(entry => entry.geometry).length, source.id === ZUG ? 6 : 100);
+      assert.equal(source.region, source.id === ZUG ? 'ZG' : 'FR');
+      const own = { id: 'own-area', country: 'CH', region: source.region, name: 'Eigene Fläche', boundary: null };
       assert.ok(normalizeRevierSettings(settings(own)));
+      const validOutline = rows.find(entry => entry.geometry).geometry;
       for (const entry of rows) {
         assert.equal(entry.kind, 'reference-area');
         const item = territory(entry);
         assert.equal(normalizeRevierSettings(settings(item)), null);
-        assert.throws(() => mergeRevierBoundary(own, item));
         assert.throws(() => exportRevierKml(item));
+        if (entry.geometry) {
+          assert.throws(() => mergeRevierBoundary(own, item));
+        } else {
+          // An import without an outline must leave the existing boundary alone.
+          assert.equal(source.id, FREIBURG);
+          assert.deepEqual(mergeRevierBoundary(own, item), { boundary: null });
+          assert.deepEqual(mergeRevierBoundary({ ...own, boundary: validOutline }, item), { boundary: validOutline });
+          const forged = { ...item, boundary: validOutline };
+          assert.equal(normalizeRevierSettings(settings(forged)), null);
+          assert.throws(() => mergeRevierBoundary(own, forged));
+          assert.throws(() => exportRevierKml(forged));
+        }
       }
       return;
     }

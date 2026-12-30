@@ -28,7 +28,7 @@ const regions = examCountries.flatMap(country => country.regions.flatMap(region 
     const district = country.code === 'DE' && choices.length > 1 && source?.area;
     const suffix = !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
       : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
-      : source.id === BURGENLAND ? ' · 2021' : source.referenceOnly ? ' · Jagdbezirke' : '';
+      : source.id === BURGENLAND ? ' · 2021' : source.referenceOnly ? ' · ' + source.areaType : '';
     return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
       title: district ? district + ' · ' + region.name : region.name + suffix,
       value: source?.id || 'region:' + country.code + ':' + region.code };
@@ -218,16 +218,16 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
   const createButton = typeof onCreate === 'function' && <button type="button"
     className={source && !referenceOnly ? styles.secondary : chosenRegion ? styles.createFromRegion : styles.createFirst}
     disabled={locked || territories.length >= 10}
-    onClick={() => { if (latest.current.territories.length < 10) void perform(onCreate); }}>
+    onClick={() => { if (latest.current.territories.length < 10) void perform(() => chosenRegion ? onCreate(profile) : onCreate()); }}>
     {territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Eigenes Revier einrichten'}
   </button>;
   return <section ref={root} style={measuredHeader?.owner === scope ? { '--revier-preview-header-height': `${measuredHeader.height}px` } : undefined} className={`${styles.choice}${visibleLongForm ? ` ${styles.longForm}` : searchOpen ? ` ${styles.searchOpen}` : ''}`} aria-label="Direkte Revierauswahl" data-revier-region-choice-map="" data-revier-editor={visibleLongForm ? "" : undefined} data-revier-search-open={searchOpen && !visibleLongForm ? 'true' : 'false'}>
-    <header ref={choiceHeader} data-revier-editor-title=""><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : referenceOnly ? 'Jagdbezirke Zug' : 'Revier wählen'}</h2>
+    <header ref={choiceHeader} data-revier-editor-title=""><h2 ref={heading} tabIndex={-1} className={styles.screenReader}>{wildraumSource ? 'Wildräume Bern' : referenceOnly ? source.area : 'Revier wählen'}</h2>
       {!visibleLongForm && <label>Region<select aria-label="Region wählen" value={sourceId} disabled={locked} onChange={changeSource}><option value="" disabled>Region wählen</option>{examCountries.map(country => <optgroup key={country.code} label={country.name}>{regions.filter(item => item.country === country.code).map(item => <option key={item.value} value={item.value}>{item.title}</option>)}</optgroup>)}</select></label>}
       <button type="button" aria-label="Revierauswahl schliessen" disabled={locked} onClick={() => void perform(onCancel)}>×</button></header>
     {error && <p ref={errorNode} tabIndex={-1} role="alert" className={styles.error}>{error}</p>}
     {catalogue.error && <p role="alert" className={styles.error}>{catalogue.error}{source && catalogue.phase === 'error' && <button type="button" disabled={locked} onClick={() => { if (active() && !operation.current) void catalogue.reload(); }}>Erneut laden</button>}</p>}
-    {source && ['idle', 'loading'].includes(catalogue.phase) && <p className={styles.loadStatus} role="status">{catalogue.progress ? `${source.id === KAERNTEN_SOURCE.id ? 'Kärnten' : source.area}: ${catalogue.progress.pagesDone} von ${catalogue.progress.pagesTotal} Kartenteilen …` : 'Verfügbare Reviere werden geladen …'}</p>}
+    {source && ['idle', 'loading'].includes(catalogue.phase) && <p className={styles.loadStatus} role="status">{catalogue.progress ? `${source.id === KAERNTEN_SOURCE.id ? 'Kärnten' : source.area}: ${catalogue.progress.pagesDone} von ${catalogue.progress.pagesTotal} Kartenteilen …` : referenceOnly ? 'Gebiete werden geladen …' : 'Verfügbare Reviere werden geladen …'}</p>}
     {visibleLongForm ? <form onSubmit={submitName}>
       <h3>{visibleLongForm.entry.name}</h3><p>Der Originalname ist länger als 80 Zeichen. Wähle einen kurzen Namen für deine eigene Revierkopie. Die Herkunft bleibt erhalten.</p>
       <label>Name im Revierkonto<input ref={nameInput} required maxLength={80} value={visibleLongForm.name} disabled={locked} onChange={changeName} /></label>
@@ -250,6 +250,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           entries.length === rows.length ? (rows.length === 1 ? '1 Revier' : rows.length + ' Reviere') : entries.length + ' von ' + rows.length + ' Revieren'}</p>
         {hasGaps && <label><input type="checkbox" checked={mappedOnly} disabled={locked} onChange={filterMapped} />Nur mit Grenze</label>}
       </div>}
+      {createButton}
       {dataset && <ul className={styles.list} aria-label="Verfügbare Reviere">{entries.map(({ entry, copies, duplicate }) => {
         const unavailable = entry.status !== 'ready' || copies.length > 1 || !copies.length && territories.length >= 10;
         return <li key={entry.id}>
@@ -264,7 +265,6 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
         </li>;
       })}</ul>}
       <p className={styles.note}>Deine bisherigen Reviere stehen oben in der Auswahl. Neue Reviere werden als eigene Kopie ergänzt und erst mit dem Speichersymbol dauerhaft gesichert. Schutzgebiete werden nicht als Revier angeboten.</p>
-      {createButton}
       <details className={styles.sources}><summary>Quellen und Grenzen</summary><p>{source.description}</p>
         {hasDistrictCredit(source.id) && <p><RevierDistrictCredit sourceId={source.id} /></p>}
         {source.portalUrl && <a href={source.portalUrl} target="_blank" rel="noopener noreferrer">{source.title}</a>}

@@ -1,4 +1,4 @@
-import { regionalSource, BURGENLAND, ZUG } from '../lib/revier-regional-sources';
+import { regionalSource, BURGENLAND, swissOrientationSource } from '../lib/revier-regional-sources';
 import { readRegionalMap } from '../lib/revier-regional-pages';
 import useRevierKaerntenMapBoundaries from './useRevierKaerntenMapBoundaries';
 import { useEffect, useRef, useState } from 'react';
@@ -189,7 +189,7 @@ export default function useRevierMapBoundaries(options) {
   const { territory, selectedSourceId } = options;
   const local = regionalSource(selectedSourceId || territory.boundarySource?.sourceId ||
     (territory.country === 'AT' && territory.region === 'B' ? BURGENLAND :
-      territory.country === 'CH' && territory.region === 'ZG' ? ZUG : null));
+      territory.country === 'CH' ? swissOrientationSource(territory.region)?.id : null));
   const regionalId = !options.allAvailable && local && local.country === territory.country && local.region === territory.region
     ? local.id : null;
   const legacy = useLegacyRevierMapBoundaries({ ...options, regionalId, enabled: options.enabled === true && !kaernten });

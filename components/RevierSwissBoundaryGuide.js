@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { swissBoundaryRegions, getSwissBoundaryRegion } from '../lib/revier-swiss-regions';
 import { getRevierBoundarySource } from '../lib/revier-boundary-sources';
-import { regionalSource, ZUG } from '../lib/revier-regional-sources';
+import { swissOrientationSource, FREIBURG, ZUG } from '../lib/revier-regional-sources';
 import styles from '../styles/MeinRevier.module.css';
 
 const alwaysCurrent = () => true;
@@ -40,20 +40,21 @@ export default function RevierSwissBoundaryGuide({ territory, accountKey, disabl
   }
   if (territory.country !== 'CH' || !region) return null;
   const source = getRevierBoundarySource('CH', region.code);
-  const zug = region.code === 'ZG' ? regionalSource(ZUG) : null;
+  const orientation = swissOrientationSource(region.code);
   return <div aria-label="Amtliche Karten der Schweizer Kantone">
     <h3>Schweiz · amtliche Karten</h3>
     <label className={styles.field}>Kanton<select aria-label="Kanton für amtliche Karten" value={region.code} disabled={disabled || !accountKey} onChange={event => select(event.target.value)}>
       {swissBoundaryRegions.map(item => <option value={item.code} key={item.code}>{item.name}</option>)}
     </select></label>
     <h4>{region.name} · {systemLabels[region.system]}</h4>
-    {zug?.referenceOnly ? <p>In «Mein Revier» siehst du unter «{zug.area}» alle sechs Jagdbezirke. Tippe auf eine Fläche, um Name und Nummer zu sehen. Die Grenzen wurden am {new Date(`${zug.datasetDate}T12:00:00Z`).toLocaleDateString('de-CH', { dateStyle: 'long', timeZone: 'UTC' })} erfasst. Du kannst sie nicht als eigenes Revier übernehmen.</p>
+    {orientation?.id === FREIBURG ? <p>Wähle «{orientation.area}» und tippe auf eine Fläche für ihre Nummer. {orientation.description}</p>
+      : orientation?.id === ZUG ? <p>In «Mein Revier» siehst du unter «{orientation.area}» alle sechs Jagdbezirke. Tippe auf eine Fläche, um Name und Nummer zu sehen. Die Grenzen wurden am {new Date(`${orientation.datasetDate}T12:00:00Z`).toLocaleDateString('de-CH', { dateStyle: 'long', timeZone: 'UTC' })} erfasst. Du kannst sie nicht als eigenes Revier übernehmen.</p>
       : region.system === 'patent' ? <p>Dieser Kanton nutzt Patentjagd. Jagd-, Schutz- und Verwaltungsgebiete in den amtlichen Karten sind keine verpachteten Jagdreviere.</p> : region.system === 'regie' ? <p>Im Kanton Genf gilt Regiejagd. Die amtliche Naturkarte zeigt keine privaten Pachtreviere.</p> : <p>{source ? `Direkt in der Jagdlatein-Karte: ${source.partial ? 'Teilabdeckung mit einem datierten amtlichen Datensatz' : 'datierter amtlicher Datensatz'}. Nicht unterstützte Originalgeometrien bleiben ohne Form.` : 'Für diesen Kanton ist noch kein freigegebener Revierdatensatz direkt in der Jagdlatein-Karte eingebunden.'}</p>}
     <p>{region.areaLabel}. {region.note}</p>
     <p>Die Auswahl hier ändert dein gespeichertes Revier nicht. Karten allein bestätigen weder aktuelle Jagdgrenzen noch eine Jagdberechtigung.</p>
     <a className={`${styles.button} ${styles.secondary}`} href={region.mapUrl} target="_blank" rel="noopener noreferrer">{region.mapLabel}</a>
     <details><summary>Quellen und Einordnung</summary>
-      {zug?.referenceOnly && <p><a href={zug.url} target="_blank" rel="noopener noreferrer">{zug.attribution}</a> · <a href={zug.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p>}
+      {orientation && <p><a href={orientation.url} target="_blank" rel="noopener noreferrer">{orientation.attribution}</a> · <a href={orientation.termsUrl} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a></p>}
       <p>Amtliche Verweise abgeglichen am {new Date(`${region.gatewayCheckedOn}T12:00:00Z`).toLocaleDateString('de-CH')}. Dies ist kein neues Prüfdatum für Grenzlinien oder örtliche Jagdregeln.</p>
       {region.evidenceUrls.map((url, index) => <p key={url}><a href={url} target="_blank" rel="noopener noreferrer">{index === 0 ? 'Bundesamt für Umwelt · Jagdsysteme' : `Kantonaler Originalnachweis ${index}`}</a></p>)}
     </details>

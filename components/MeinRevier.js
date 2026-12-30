@@ -132,6 +132,8 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
   }
   const pinRef = useRef(pin); pinRef.current = pin;
   const areaRef = useRef(newArea); areaRef.current = newArea;
+  // Input handlers always replace the object, even when users clear a field.
+  const untouchedArea = useRef(newArea);
   const origin = JSON.stringify([router.isReady, router.asPath, router.query, account.accountKey]);
   const originRef = useRef(origin); originRef.current = origin;
   const selection = readRevierSelection(router, settings);
@@ -209,6 +211,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     settingsRef.current = EMPTY_REVIER_SETTINGS; dirtyRef.current = false;
     pinRef.current = freshPin(); areaRef.current = { name: '', country: '', region: '' }; importPreviewRef.current = null;
     setAccount(accountRef.current); setSettings(EMPTY_REVIER_SETTINGS); setDirty(false); setFeed(null); setChecking(false);
+    untouchedArea.current = areaRef.current;
     setPin(pinRef.current); setEditingPin(null); setNewArea(areaRef.current); setImportPreview(null);
     setBusy(false); setNotice(''); setError(message);
   }
@@ -259,12 +262,21 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     if (!job) return;
     if (!live() || job.generation !== renderGeneration || job.accountKey !== account.accountKey || account.phase !== 'ready') { choiceCommit.current = null; return; }
     if (origin === job.origin) return;
-    // The new default belongs to this actual URL commit, never to an optimistic
+    // The new default or setup suggestion belongs to this actual URL commit, never to an optimistic
     // draft append or to a late continuation from another route/account.
     choiceCommit.current = null;
-    if (!selection.ready || selection.invalid || selection.view !== 'karte' || territory?.id !== job.target ||
+    if (!selection.ready || selection.invalid || selection.view !== job.view || (territory?.id ?? null) !== job.target ||
         !navigationOriginCurrent() || boundaryPath?.includes('#') || queryIdentity(router.query) !== job.query ||
         settingsRef.current !== job.settings || navigation.current !== job.navigation && !job.accepted) return;
+    if (job.setup) {
+      // A region suggestion is local to a pristine form. Even an edit made
+      // between the route commit and this effect takes priority.
+      if (areaRef.current !== job.setup.draft || lifetime.current.busy || settingsRef.current.territories.length >= 10) return;
+      areaRef.current = { ...job.setup.draft, country: job.setup.country, region: job.setup.region };
+      untouchedArea.current = areaRef.current;
+      setNewArea(areaRef.current);
+      return;
+    }
     if (settingsRef.current.activeId !== job.target && !change(current => ({ ...current, activeId: job.target }))) return;
     if (job.created) setNotice('Revier zum Entwurf hinzugefügt. Bitte im Konto speichern.');
   }, [origin, renderGeneration, selection.ready, selection.invalid, selection.view, territory?.id]);
@@ -432,11 +444,20 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     const canvas = selectorCanvas();
     return !!canvas && canvas.getAttribute('data-map-tools-open') !== 'true';
   }
-  function openTerritoryChoice(target, created = false) {
+  function openOwnTerritory(profile) {
+    if (!territoryChoiceCurrent() || navigation.current || switchOwnedContext(switchRef.current) || settingsRef.current.territories.length >= 10) return false;
+    const target = territory?.id ?? null;
+    const draft = areaRef.current;
+    const checked = getExamProfileDetails(profile);
+    if (!checked || draft !== untouchedArea.current) return navigate('einrichten', target);
+    return openTerritoryChoice(target, false, { draft, country: checked.country.code, region: checked.region.code });
+  }
+  function openTerritoryChoice(target, created = false, setup = null) {
+    const view = setup ? 'einrichten' : 'karte';
     const job = { token: {}, origin, accountKey: accountRef.current.accountKey, generation: renderGeneration,
-      target, created, settings: settingsRef.current, query: queryIdentity(destination('karte', target).query), accepted: false };
+      target, created, view, setup, settings: settingsRef.current, query: queryIdentity(destination(view, target).query), accepted: false };
     choiceCommit.current = job;
-    return navigate('karte', target, null, job);
+    return navigate(view, target, null, job);
   }
   function chooseMapTerritory(target) {
     if (!mapTerritoryChoiceCurrent() || typeof target !== 'string' || !settingsRef.current.territories.some(item => item.id === target)) return false;
@@ -473,7 +494,8 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     const draft = areaRef.current, key = id();
     const next = { id: key, name: draft.name, country: draft.country, region: draft.region, boundary: null, facilities: [], observations: [] };
     if (change(current => ({ ...current, activeId: key, territories: [...current.territories, next] }))) {
-      areaRef.current = { name: '', country: '', region: '' }; setNewArea(areaRef.current); navigate('karte', key);
+      areaRef.current = { name: '', country: '', region: '' }; untouchedArea.current = areaRef.current;
+      setNewArea(areaRef.current); navigate('karte', key);
     }
   }
   async function importFile(event) {
@@ -869,7 +891,7 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
     {dirty && (mapMode ? <button type="button" className={styles.mapSave} aria-label="Im Konto speichern" title={busy ? 'Wird gespeichert …' : 'Änderungen speichern'} aria-busy={busy} disabled={locked || mapChoicePending} onClick={() => { if (!locked && canUseMapDraft()) void save(); }}><MapActionIcon /><span className={styles.screenReader}>Ungespeicherter Entwurf · {busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</span></button> : <div className={`${styles.status} ${styles.saveBar}`}><div><strong>Ungespeicherter Entwurf</strong><p>Änderungen erst nach bestätigtem Speichern dauerhaft sichern.</p></div><button type="button" className={styles.button} disabled={locked} onClick={save}>{busy ? 'Wird gespeichert …' : 'Im Konto speichern'}</button></div>)}
     </div>
     {account.phase === 'loading' ? <p role="status">Dein Revierbereich wird geladen …</p> : account.phase !== 'ready' ? <section className={styles.card}><h2>Dein Revierbereich</h2><p>Deine Revierdaten wurden noch nicht geladen. Eine leere Ansicht bestätigt keine Löschung und keine Speicherung.</p><div className={styles.actions}><button type="button" className={styles.button} onClick={() => load()}>Erneut laden</button>{account.phase === 'signed-out' && <Link className={`${styles.button} ${styles.secondary}`} href="/login?next=%2Fmein-revier">Anmelden</Link>}</div></section> : !selection.ready ? <p role="status">Die Ansicht wird vorbereitet …</p> : selection.invalid ? <section className={styles.card}><h2>Auswahl prüfen</h2><p>Diese Ansicht oder dieses Revier ist in deinem Konto nicht verfügbar.</p><Link className={styles.button} href="/mein-revier" shallow>Zur Revierkarte</Link></section> : <>
-      {selection.view === 'auswahl' && <aside className={styles.territoryChoice} style={selectionPanelStyle} data-revier-choice-page="" aria-label="Revier wählen"><RevierTerritoryChoice territory={territory} territories={settings.territories} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked} isCurrent={territoryChoiceCurrent} onChoose={chooseOfficialTerritory} onCancel={() => { if (territoryChoiceCurrent() && !navigation.current) return navigate('karte', territory?.id ?? null); return false; }} onCreate={() => { if (territoryChoiceCurrent() && !navigation.current) return navigate('einrichten', territory?.id ?? null); return false; }} onSessionInvalid={message => { if (territoryChoiceCurrent()) invalidateAccount(message); }} /></aside>}
+      {selection.view === 'auswahl' && <aside className={styles.territoryChoice} style={selectionPanelStyle} data-revier-choice-page="" aria-label="Revier wählen"><RevierTerritoryChoice territory={territory} territories={settings.territories} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked || !!choiceCommit.current?.setup && choiceCommit.current.accepted} isCurrent={territoryChoiceCurrent} onChoose={chooseOfficialTerritory} onCancel={() => { if (territoryChoiceCurrent() && !navigation.current) return navigate('karte', territory?.id ?? null); return false; }} onCreate={openOwnTerritory} onSessionInvalid={message => { if (territoryChoiceCurrent()) invalidateAccount(message); }} /></aside>}
       {selection.view !== 'auswahl' && (!territory || selection.view === 'einrichten') && <section className={styles.card}><h2>{territory ? 'Weiteres Revier' : 'Revier einrichten'}</h2><p>Deine Revierregion ist unabhängig von deinem Prüfungsziel. Eigene Gebiete sind in allen Kantonen und Bundesländern auswählbar; geprüfte amtliche Daten stehen bislang nur teilweise bereit.</p><form className={styles.form} onSubmit={addTerritory}>
         <label className={styles.field}>Reviername<input value={newArea.name} maxLength={80} required disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, name: event.target.value }; areaRef.current = next; setNewArea(next); } }} placeholder="Zum Beispiel Waldrevier" /></label>
         <div className={styles.row}><label className={styles.field}>Land<select required value={newArea.country} disabled={locked} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, country: event.target.value, region: '' }; areaRef.current = next; setNewArea(next); } }}><option value="">Land wählen</option>{examCountries.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label><label className={styles.field}>{selectedCountry?.regionLabel || 'Kanton / Bundesland'}<select required value={newArea.region} disabled={locked || !selectedCountry} onChange={event => { if (canEdit()) { const next = { ...areaRef.current, region: event.target.value }; areaRef.current = next; setNewArea(next); } }}><option value="">Region wählen</option>{selectedCountry?.regions.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label></div>

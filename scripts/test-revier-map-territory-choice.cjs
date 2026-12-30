@@ -250,3 +250,150 @@ test('Expiry removes current hours and blocks retained hour and fit actions with
 });
 
 for(const changeScope of ['raw-url','scope'])test(`Retained forecast hour and fit actions cannot cross ${changeScope}`,async t=>{const{h,body}=await manualHours(t),change=propsOf(hourSelect(h)).onChange,fit=propsOf(exact(h.container,'Prognosepunkt auf der Karte zeigen')).onClick,oldView=structuredClone(h.google.view);const invoke=()=>{change({target:{value:body.entries[1].time}});fit()};if(changeScope==='raw-url'){h.path(h.router.asPath+'#retired');await h.act(invoke);assert.deepEqual(h.google.view,oldView)}else{await h.render({scopeKey:{}},invoke);assert.equal(h.container.querySelector('[aria-label="Wind und Temperatur"]'),null);await h.click('Wind & Wetter');await h.act(invoke);assert.ok(h.container.querySelector('[aria-label="Wind und Temperatur"]'));assert.equal(hourSelect(h),null)}assert.equal(weatherCalls(h).length,1);assert.equal(puts(h).length,0)});
+
+// Setup suggestions share the real page, router and isolated account fixture above.
+const setup = h => h.container.querySelector('input[placeholder="Zum Beispiel Waldrevier"]');
+const form = h => {
+  const name = setup(h);
+  assert.ok(name);
+  const [country, region] = name.form.querySelectorAll('select');
+  return { name, country, region };
+};
+function values(h, name, country, region) {
+  const fields = form(h);
+  assert.deepEqual([fields.name.value, fields.country.value, fields.region.value], [name, country, region]);
+  assert.equal(fields.region.disabled, !country);
+  assert.equal(puts(h).length, 0);
+  assert.equal(weatherCalls(h).length, 0);
+}
+function createButton(h, caption = 'Eigenes Revier einrichten') {
+  const buttons = [...h.container.querySelectorAll('button')].filter(button => button.textContent.trim() === caption);
+  assert.equal(buttons.length, 1);
+  return buttons[0];
+}
+const change = (node, value) => propsOf(node).onChange({ target: { value } });
+const choose = (h, country, region) => h.act(() => {
+  const select = h.container.querySelector('select[aria-label="Region wählen"]');
+  const value = sources.getRevierBoundarySource(country, region)?.id || 'region:' + country + ':' + region;
+  assert.ok([...select.options].some(option => option.value === value));
+  change(select, value);
+});
+async function create(h) {
+  const before = h.navigations.length;
+  await h.act(() => createButton(h).click());
+  assert.equal(h.navigations.length, before + 1);
+  const job = h.navigations.at(-1);
+  assert.deepEqual({ ...job.href.query }, { ...h.router.query, ansicht: 'einrichten' });
+  assert.equal(setup(h), null);
+  return job;
+}
+const empty = t => fixture(t, { main: true, google: false, query: { ansicht: 'auswahl', q: 'keep' },
+  value: settings({ activeId: null, territories: [] }) });
+
+test('The only setup action precedes the results, keeps the selected territory and transfers just its region after commit', async t => {
+  const value = settings(), before = structuredClone(value);
+  const h = await fixture(t, { main: true, value, body: stGallenCatalogue() });
+  await chooseRegion(h, 'CH', 'SG');
+  const list = h.container.querySelector('ul[aria-label="Verfügbare Reviere"]');
+  assert.ok(list?.children.length);
+  const panel = list.closest('details');
+  await h.act(() => panel.querySelector('summary').click());
+  assert.ok(panel.open);
+  const button = createButton(h);
+  assert.ok(panel.contains(button));
+  assert.ok(button.compareDocumentPosition(list) & h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const job = await create(h);
+  await h.act(() => job.resolve(true));
+  assert.equal(setup(h), null);
+  assert.ok(h.container.querySelector('select[aria-label="Region wählen"]').disabled);
+  await h.act(() => propsOf(button).onClick());
+  assert.equal(h.navigations.at(-1), job);
+  await h.route(job.href.query);
+  values(h, '', 'CH', 'SG');
+  assert.deepEqual(value, before);
+  await h.act(() => change(form(h).country, 'AT'));
+  values(h, '', 'AT', '');
+});
+
+test('First territory accepts a different region without a catalogue or saved account data, even when the URL commits first', async t => {
+  const h = await empty(t);
+  await choose(h, 'DE', 'BY');
+  const oldClick = propsOf(createButton(h)).onClick;
+  await choose(h, 'AT', 'T');
+  await h.act(oldClick);
+  assert.equal(h.navigations.length, 0);
+  const job = await create(h);
+  await h.route(job.href.query);
+  values(h, '', 'AT', 'T');
+  await h.act(() => job.resolve(true));
+  values(h, '', 'AT', 'T');
+});
+
+test('Back allows an untouched suggestion to follow the new region, but preserves an intentionally cleared field', async t => {
+  const h = await empty(t), origin = h.router.query;
+  await choose(h, 'DE', 'BY');
+  await commit(h, await create(h));
+  values(h, '', 'DE', 'BY');
+  await h.route(origin);
+  await choose(h, 'AT', 'T');
+  await commit(h, await create(h));
+  values(h, '', 'AT', 'T');
+  await h.act(() => change(form(h).country, ''));
+  await h.route(origin);
+  await choose(h, 'CH', 'UR');
+  await commit(h, await create(h));
+  values(h, '', '', '');
+});
+
+test('An empty choice leaves the form blank and text in a local draft survives another region choice', async t => {
+  const h = await empty(t), origin = h.router.query;
+  await commit(h, await create(h));
+  values(h, '', '', '');
+  await h.act(() => change(form(h).name, 'Eigener Entwurf'));
+  await h.route(origin);
+  await choose(h, 'CH', 'UR');
+  await commit(h, await create(h));
+  values(h, 'Eigener Entwurf', '', '');
+});
+
+test('A region-only draft survives a new choice, including user input before the commit effect', async t => {
+  const h = await empty(t), origin = h.router.query;
+  await choose(h, 'DE', 'BY');
+  const job = await create(h);
+  await h.route(job.href.query, () => change(form(h).country, 'AT'));
+  await h.act(() => job.resolve(true));
+  values(h, '', 'AT', '');
+  await h.route(origin);
+  await choose(h, 'CH', 'UR');
+  await commit(h, await create(h));
+  values(h, '', 'AT', '');
+});
+
+for (const mode of ['false', 'reject', 'unrelated commit']) {
+  test('No stale region after ' + mode + ' and later manual navigation', async t => {
+    const h = await empty(t);
+    await choose(h, 'DE', 'BY');
+    const job = await create(h);
+    if (mode === 'unrelated commit') {
+      await h.route({ ...job.href.query, q: 'other' });
+      values(h, '', '', '');
+      await h.act(() => job.resolve(true));
+    } else {
+      await h.act(() => mode === 'false' ? job.resolve(false) : job.reject(Error('cancelled')));
+      assert.ok(h.container.querySelector('[role="alert"]'));
+    }
+    await h.route(job.href.query);
+    values(h, '', '', '');
+  });
+}
+
+test('The ten-territory limit blocks both the button and its retained callback', async t => {
+  const territories = Array.from({ length: 10 }, (_, i) => own({ id: 'r' + i, facilities: [] }));
+  const h = await fixture(t, { main: true, google: false, value: settings({ activeId: 'r0', territories }),
+    query: { ansicht: 'auswahl', revier: 'r0' }, body: stGallenCatalogue() });
+  const button = createButton(h, 'Zehn Reviere vorhanden');
+  assert.ok(button.disabled);
+  await h.act(() => { button.click(); propsOf(button).onClick(); });
+  assert.equal(h.navigations.length, 0);
+  assert.equal(puts(h).length, 0);
+});
