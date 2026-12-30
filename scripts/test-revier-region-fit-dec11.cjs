@@ -37,7 +37,7 @@ for(const svg of [false,true])test(`${svg?'SVG':'Google'} direct Region shows al
  assert.equal(digest(JSON.stringify(body)),bodyHash);assert.equal(digest(fs.readFileSync(path.join(dependencies.root,'data/geodata/sg-jagdreviere-20240819.json'))),digest(snapshotBytes));
 });
 test('The standard preview retains one Region target and has no private Revier target',async t=>{
- const h=await ready(t,{initial:{selectionPreview:true,territory:territory({id:':region:SG',name:'St. Gallen',boundary:null,facilities:[],observations:[]}),territories:[]}});
+ const h=await ready(t,{initial:{selectionPreview:true,territory:territory({id:':region:'+body.source.id,name:'St. Gallen',boundary:null,facilities:[],observations:[]}),territories:[]}});
  assert.equal(h.container.querySelectorAll('button[aria-label="Region anzeigen"]').length,1);assert.equal(h.container.querySelector('button[aria-label="Ganzes Revier anzeigen"]'),null);await h.click('Region anzeigen');assert.equal(visibleGoogle(h).length,188);
 });
 test('Loading, invalid-account and unavailable regional catalogues cannot fit or fall back to a foreign source',async t=>{

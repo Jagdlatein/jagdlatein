@@ -1,0 +1,36 @@
+.control {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 12px;
+  width: min(222px, calc(100% - 98px));
+  max-height: min(46%, 236px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #163e34;
+  background: #fffef9f7;
+  box-shadow: 0 2px 12px #102c2440;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.control button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  background: #205443;
+  padding: 9px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 750;
+  border: 0;
+  cursor: pointer;
+  color: white;
+}
+.control button:focus-visible { outline: 3px solid #fbd570; outline-offset: -5px; }
+.control > span, .control > div { display: block; padding: 8px 11px; }
+.control strong, .control div span { display: block; }
+.control div span + span { margin-top: 5px; }
+.control div span { font-variant-numeric: tabular-nums; }
+.control div strong { font-size: 14px; }

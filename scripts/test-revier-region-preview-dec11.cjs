@@ -150,8 +150,14 @@ test('Ordinary own-territory maps retain their weather, location, adding and bou
  const h=await fixture(t);assert(boundaryCalls(h).length>0);assert.ok(exact(h.container,'Wind & Wetter'));assert.ok(exact(h.container,'Mein Standort anzeigen'));assert.ok(exact(h.container,'Neuen Eintrag auf der Karte anlegen'));await h.click('Kartenwerkzeuge');assert.ok(exact(h.container,'Reviergrenze verwalten'));assert.equal(h.container.querySelector('[data-revier-map]').getAttribute('data-map-selection-preview'),'false');
 });
 
+test('A private territory ID cannot display a public catalogue even with a matching region and account',async t=>{
+ const body=catalogue(),h=await preview(t,{body,initial:{territory:own({country:'CH',region:'ZH'}),territories:[own({id:'private-two'})]}});
+ assert.equal(h.google.boundaries.length,0);assert.equal(h.google.markers.length,0);
+ assert.equal(weatherCalls(h).length,0);assert.equal(boundaryCalls(h).length,0);
+});
+
 test('A preview never exposes a supplied own boundary, markers or edit controls to the map renderer',async t=>{
- const body=catalogue(),h=await preview(t,{body,initial:{territory:own({country:'CH',region:'ZH'}),territories:[own({id:'private-two'})],onCreateAt(){throw Error('No preview editing')},onSketchBoundary(){throw Error('No preview drawing')}}});
+ const body=catalogue(),h=await preview(t,{body,initial:{territory:own({id:previewTerritory(body).id,country:'CH',region:'ZH'}),territories:[own({id:'private-two'})],onCreateAt(){throw Error('No preview editing')},onSketchBoundary(){throw Error('No preview drawing')}}});
  assert.equal(h.google.markers.length,0);assert(h.google.boundaries.every(item=>item.role==='official'));assert.equal(h.google.boundaries.length,2);await h.click('Kartenwerkzeuge');assert.equal(h.container.querySelector('[aria-label="Eigene Grenze zeichnen"]'),null);assert.equal(h.container.querySelector('[aria-label="Reviergrenze verwalten"]'),null);assert.equal(weatherCalls(h).length,0);assert.equal(boundaryCalls(h).length,0);
 });
 

@@ -159,8 +159,11 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     const orientation = options.filter(option => option.value === 'de-nw-muenster-jagdbezirke-20261014');
     assert.equal(orientation.length, 1);
     assert.equal(orientation[0].textContent, 'Stadt Münster · Orientierung · Nordrhein-Westfalen');
-    assert.equal(options.length, 10);
-    const ordinary = options.filter(option => option !== historical[0] && option !== orientation[0]);
+    const herne = options.filter(option => option.value === 'de-nw-herne-jagdbezirke-20261230');
+    assert.equal(herne.length, 1);
+    assert.equal(herne[0].textContent, 'Stadt Herne · Orientierung · Nordrhein-Westfalen');
+    assert.equal(options.length, 11);
+    const ordinary = options.filter(option => option !== historical[0] && option !== orientation[0] && option !== herne[0]);
     assert.equal(ordinary.length, 8);
     assert.deepEqual(ordinary.map(option => option.value).sort(),
       ['de-nw-wesel-jagdbezirke-20261124', ...sources.filter(item => item.region === 'NW').map(item => item.id)].sort());

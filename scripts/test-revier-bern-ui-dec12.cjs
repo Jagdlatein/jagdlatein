@@ -35,7 +35,7 @@ const catalogue = (origin, data = body) => ({ origin, data, datasets: data ? [da
 const referenceFeatures = h => [...h.sdk.layers.at(-1).features.values()].filter(feature => feature.data.properties.role === 'reference');
 async function ready(t, svg = false) {
   const origin = {}, adopted = [];
-  const preview = territory({ id: ':region:CH:BE', name: 'Bern', country: 'CH', region: 'BE', boundary: null, facilities: [], observations: [] });
+  const preview = territory({ id: ':region:' + body.source.id, name: 'Bern', country: 'CH', region: 'BE', boundary: null, facilities: [], observations: [] });
   const h = await direct(t, { ...(svg ? { configuration: { enabled: 'false', apiKey: '' } } : {}), initial: {
     territory: preview, territories: [], selectionPreview: true, boundaryCatalogueOrigin: origin,
     boundaryCatalogue: catalogue(origin), showAllAvailableBoundaries: false,

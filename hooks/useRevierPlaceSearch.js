@@ -80,7 +80,7 @@ export default function useRevierPlaceSearch({ accountKey, scopeKey = null, rout
     if (!fresh() || operation.current) return false;
     const draft = stateRef.current.origin === origin ? stateRef.current.query : '';
     const request = createRevierPlaceRequest(draft, country);
-    if (!request) { invalidate(); write({ ...initial(origin), query: draft, status: 'error', error: 'Gib einen Ort mit 2 bis 120 Zeichen ein. Die Ortssuche ist für Deutschland, Österreich und die Schweiz vorgesehen.' }); return false; }
+    if (!request) { invalidate(); write({ ...initial(origin), query: draft, status: 'error', error: country === 'CZ' ? 'Gib einen Ort in Tschechien mit 2 bis 120 Zeichen ein.' : 'Gib einen Ort mit 2 bis 120 Zeichen ein. Die Ortssuche ist für Deutschland, Österreich und die Schweiz vorgesehen.' }); return false; }
     if (!fresh()) return false;
     let configuration;
     try { configuration = getRevierGoogleMapsConfig(); } catch { /* Configuration errors remain local and generic. */ }
@@ -131,7 +131,7 @@ export default function useRevierPlaceSearch({ accountKey, scopeKey = null, rout
         const response = await geocode.call(geocoder, request);
         if (!owns()) { discard(job); return; }
         if (expired()) { finish([], timedOut); return; }
-        const results = normalizeRevierPlaceResults(response.results);
+        const results = normalizeRevierPlaceResults(response.results, country);
         // Even hostile/reentrant getters cannot publish into a replaced owner.
         if (!owns()) { discard(job); return; }
         if (expired()) { finish([], timedOut); return; }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
+import { attachCzechMap } from '../lib/revier-czech-map';
 import { MUENSTER } from '../lib/revier-regional-sources';
 import { getRevierGoogleMapBackground } from '../lib/revier-map-backgrounds';
 import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
@@ -22,7 +23,7 @@ const normalizedHeading = value => typeof value === 'number' && Number.isFinite(
 // Mounted after a provider choice or opening the configured Revierkarte.
 // No geolocation, persistence,
 // private data URL, Places service, tile endpoint or DrawingManager is used.
-export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, resultKeys = null, markers, markerStyle, weather = null, measurement = null, measureTicket = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
+export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId, view, heading = 0, cameraIntent = null, boundaries, resultKeys = null, czechLayer = null, markers, markerStyle, weather = null, measurement = null, measureTicket = null, placing = false, disabled = false, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace, renderPinHandles, renderPlacementHandle }) {
   const host = useRef(null), job = useRef(null), latest = useRef(null), generation = useRef(null), loggedOut = useRef(false), pointers = useRef(new Set()), suppressPlace = useRef(false);
   const identity = useRef(null);
   if (!identity.current || identity.current.apiKey !== apiKey || identity.current.session !== session) identity.current = { apiKey, session, path: pathNow() };
@@ -36,11 +37,11 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
   // not request a camera move: a native pan can still be waiting for idle.
   if (!cameraIdentity.current || cameraIdentity.current.key !== cameraKey || cameraIdentity.current.intent !== cameraIntent ||
       cameraIdentity.current.disabled !== disabled || cameraIdentity.current.background !== background ||
-      cameraIdentity.current.measureTicket !== measureTicket) {
-    cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket };
+      cameraIdentity.current.measureTicket !== measureTicket || cameraIdentity.current.czechLayer !== czechLayer) {
+    cameraIdentity.current = { key: cameraKey, intent: cameraIntent, disabled, background, measureTicket, czechLayer };
   }
   const camera = cameraIdentity.current;
-  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, resultKeys, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
+  latest.current = { isCurrent, view, positionKey, cameraIntent, heading: actualHeading, camera, cameraKey, boundaries, resultKeys, czechLayer, markers, markerStyle, weather, measurement, measureTicket, placing, disabled, onViewChange, onOrientationChange, onBoundary, onMarker, onPlace };
   const [phase, setPhase] = useState({ origin, status: 'loading' });
   useEffect(() => {
     // A disposed SDK map cannot switch styles in place. Clear the last known
@@ -482,6 +483,7 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
       ticket.cameraBinding = null;
       cancelTouch(ticket); ticket.removeTouch?.(); ticket.removeTouch = null;
       for (const listener of ticket.listeners) listener?.remove?.(); ticket.listeners = [];
+      ticket.removeCzech?.(); ticket.removeCzech = null;
       ticket.unwatch?.(); ticket.unwatch = null;
       if (ticket.layer) { ticket.layer.forEach(feature => ticket.layer.remove(feature)); ticket.layer.setMap(null); }
       ticket.lookup.clear(); ticket.map = null; ticket.layer = null;
@@ -581,6 +583,15 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
     try { restyle(ticket, ticket.map.getZoom()); }
     catch { ticket.dispose(); setPhase({ origin, status: 'error' }); }
   }, [origin, resultKeys, disabled]);
+  useEffect(() => {
+    const ticket = job.current;
+    if (!czechLayer || phase.origin !== origin || phase.status !== 'ready' || disabled || !ticket?.map || !current(ticket)) return;
+    try {
+      ticket.removeCzech = attachCzechMap(ticket.map, ticket.maps, czechLayer,
+        () => current(ticket) && latest.current.czechLayer === czechLayer);
+    } catch { czechLayer.failure(); }
+    return () => { ticket.removeCzech?.(); ticket.removeCzech = null; };
+  }, [origin, phase, czechLayer, disabled]);
   // Only accept a drag when the provider and the local projection agree.
   // During pan, zoom, tilt or provider recovery the SDK still owns the map.
   function alignedCamera() {

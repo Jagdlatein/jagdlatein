@@ -4753,5 +4753,69 @@
         "ready": 34
       }
     ]
+  },
+  "de-nw-herne-jagdbezirke-20261230": {
+    "fetchedAt": "2026-12-30T16:59:39.842Z",
+    "ids": [
+      "jagdbezirk-3",
+      "eigenjagdbezirkrvr-1",
+      "befriedete-bezirke-62",
+      "befriedete-bezirke-59",
+      "befriedete-bezirke-60",
+      "befriedete-bezirke-61",
+      "befriedete-bezirke-63",
+      "befriedete-bezirke-65",
+      "befriedete-bezirke-66",
+      "befriedete-bezirke-57",
+      "befriedete-bezirke-54",
+      "befriedete-bezirke-55",
+      "befriedete-bezirke-58",
+      "befriedete-bezirke-51",
+      "befriedete-bezirke-52",
+      "befriedete-bezirke-53",
+      "befriedete-bezirke-69",
+      "befriedete-bezirke-70",
+      "befriedete-bezirke-71",
+      "befriedete-bezirke-72",
+      "befriedete-bezirke-67",
+      "befriedete-bezirke-49",
+      "befriedete-bezirke-56",
+      "befriedete-bezirke-73"
+    ],
+    "blocked": [
+      "jagdbezirk-3",
+      "eigenjagdbezirkrvr-1",
+      "befriedete-bezirke-62",
+      "befriedete-bezirke-59",
+      "befriedete-bezirke-60",
+      "befriedete-bezirke-61",
+      "befriedete-bezirke-63",
+      "befriedete-bezirke-65",
+      "befriedete-bezirke-66",
+      "befriedete-bezirke-57",
+      "befriedete-bezirke-54",
+      "befriedete-bezirke-55",
+      "befriedete-bezirke-58",
+      "befriedete-bezirke-51",
+      "befriedete-bezirke-52",
+      "befriedete-bezirke-53",
+      "befriedete-bezirke-69",
+      "befriedete-bezirke-70",
+      "befriedete-bezirke-71",
+      "befriedete-bezirke-72",
+      "befriedete-bezirke-67",
+      "befriedete-bezirke-49",
+      "befriedete-bezirke-56",
+      "befriedete-bezirke-73"
+    ],
+    "pages": [
+      {
+        "bytes": 156651,
+        "sha256": "57e6db3248d08bcbbc09f28cfef3f1a826411a1c2e455fdb303eb5093bfdf85b",
+        "count": 24,
+        "positions": 4005,
+        "ready": 24
+      }
+    ]
   }
 }

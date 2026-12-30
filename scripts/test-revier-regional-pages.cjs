@@ -8,7 +8,7 @@ const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
 const { readRegionalMap, recognizeRegionalMap } = load('lib/revier-regional-pages.js');
 const { normalizeRevierMapBoundaries: normalize } = load('lib/revier-map-boundaries.js');
-const { REGIONAL_MAP_SOURCES, MUENSTER, ESSEN, NIENBURG, STEINFURT, MOENCHENGLADBACH_ARCHIVE, DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, HERNE, MUENSTER, ESSEN, NIENBURG, STEINFURT, MOENCHENGLADBACH_ARCHIVE, DIEPHOLZ, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, KREFELD, KLEVE, VIERSEN, ZUG, FREIBURG, OSTERHOLZ, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, regionalSource, regionalIndex, regionalTerritoryId } = load('lib/revier-regional-sources.js');
 const accountKey = '11111111-1111-4111-8111-111111111111';
 const otherKey = '22222222-2222-4222-8222-222222222222';
 const header = 'x-jagdlatein-account-generation';
@@ -73,6 +73,7 @@ for (const [id, expected] of [
   [ODENWALDKREIS, { count: 163, selectable: 161, protected: 0, reference: 0 }],
   [WETTERAUKREIS, { count: 221, selectable: 218, protected: 0, reference: 0 }],
   [ESSEN, { count: 41, selectable: 38, protected: 0, reference: 0 }],
+  [HERNE, { count: 24, selectable: 0, protected: 0, reference: 24 }],
   [MUENSTER, { count: 86, selectable: 0, protected: 0, reference: 86 }],
 ]) test(id + ' verifies the full local sequence and issues an immutable account-bound map', async t => {
   const h = fixture(t, id);
@@ -88,7 +89,7 @@ for (const [id, expected] of [
   const counts = value.completeness;
   if (id === ESSEN) {
     assert.equal(ESSEN, 'de-nw-essen-jagdbezirke-20260402');
-    assert.equal(REGIONAL_MAP_SOURCES.length, 18);
+    assert.equal(REGIONAL_MAP_SOURCES.length, 19);
     assert.equal(REGIONAL_MAP_SOURCES[16].id, ESSEN);
     assert.equal(h.pages.length, 1);
     assert.equal(value.source.area, 'Stadt Essen');
@@ -106,7 +107,8 @@ for (const [id, expected] of [
   }
   if (id === MUENSTER) {
     assert.equal(MUENSTER, 'de-nw-muenster-jagdbezirke-20261014');
-    assert.equal(REGIONAL_MAP_SOURCES.at(-1).id, MUENSTER);
+    assert.equal(REGIONAL_MAP_SOURCES[17].id, MUENSTER);
+    assert.equal(REGIONAL_MAP_SOURCES.at(-1).id, HERNE);
     assert.equal(value.source.referenceOnly, true);
     assert.equal(value.source.area, 'Stadt Münster · Orientierung');
     assert.equal(value.source.title, 'Stadt Münster · Jagdbezirke');
