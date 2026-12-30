@@ -314,6 +314,43 @@ test('Tapping the selected healthy Google preview closes the picker without recr
   assert.equal(h.window.document.activeElement, h.button('Kartenebenen'));
 });
 
+test('A real data-layer tap disambiguates overlapping own and district outlines before a single deliberate action', async t => {
+  const own = { ...territory(), id: 'private-overlap', name: 'Eigene Testfläche', boundary: polygon(8.034), facilities: [], observations: [] };
+  const chosen = [];
+  const h = await fixture(t, { initial: { territories: [own], onChooseTerritory: result => { chosen.push(result); return true; } } });
+  await h.activate();
+  await h.click('Kartenwerkzeuge'); await h.click('Alle Grenzen anzeigen');
+  const tap = async (role, lng) => {
+    const feature = [...h.layer.features.values()].find(f => f.getProperty('role') === role);
+    assert.ok(feature);
+    await h.call(h.layer.handler('click'), { feature, latLng: h.sdk.coordinate({ lng, lat: 47.005 }) });
+  };
+  const strip = () => h.container.querySelector('[data-revier-boundary-hits]');
+  await tap('official', 8.036);
+  assert.ok(strip());
+  assert.match(strip().textContent, /Eigene Testfläche/);
+  assert.match(strip().textContent, /Synthetisches amtliches/);
+  assert.equal(chosen.length + h.selections.length, 0);
+  assert.equal(h.container.querySelector('[role="dialog"]'), null);
+  const retained = propsOf(strip().querySelector(':scope > div:last-child > button')).onClick;
+  await h.click('Flächenauswahl schliessen');
+  assert.equal(strip(), null);
+  await tap('own', 8.036);
+  await h.call(retained);
+  assert.equal(chosen.length + h.selections.length, 0);
+  const list = strip().querySelectorAll(':scope > div:last-child > button');
+  assert.equal(list.length, 2);
+  const pick = propsOf(list[1]).onClick;
+  await h.call(() => { pick(); pick(); });
+  assert.deepEqual(h.selections, [own.id]);
+  assert.equal(strip(), null);
+  await tap('official', 8.031);
+  assert.equal(chosen.length, 1);
+  assert.equal(chosen[0].entry.name, 'Synthetisches amtliches Grenzobjekt');
+  assert.equal(strip(), null);
+  assert.equal(h.created.length, 0);
+});
+
 for (const retry of ['terrain', 'satellite']) test(`A failed switch from a known bearing to terrain recovers when choosing Google ${retry}`, async t => {
   const h = await fixture(t);
   useVectorRenderer(h);

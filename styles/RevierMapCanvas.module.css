@@ -502,3 +502,49 @@
 }
 .workspace[data-field-empty=true] .locationStatus[data-field-gps=true] {max-width:calc(100% - 218px)}
 .workspace[data-field-empty=true] .locationStatus[data-field-gps=true]:has(button) {max-width:calc(100% - 122px)}
+
+/* One shared edge, one compact choice. Keep the map movable and leave the
+   provider attribution and the bottom navigation outside the scroll area. */
+.hitChoices {
+  --hit-gap:12px;
+  position:absolute; z-index:8; left:10px; right:10px; margin-inline:auto;
+  bottom:calc(var(--map-attribution-height,44px) + var(--hit-gap));
+  box-sizing:border-box; max-width:420px;
+  max-height:min(232px,calc(var(--map-canvas-height,600px) - var(--hit-gap) - var(--revier-selection-header-height,0px) - 6px));
+  overflow:auto; overscroll-behavior:contain; padding:0 10px 10px;
+  color:#163d33; background:#fffefb; border:1px solid #cbdcd3; border-radius:16px;
+  box-shadow:0 4px 20px #0b302943; font-size:14px; line-height:1.25;
+}
+.workspace[data-map-google=true] .hitChoices { --hit-gap:68px; }
+.workspace[data-field-dock=true][data-map-short=false] .hitChoices {
+  --hit-gap:calc(var(--field-above,144px) - var(--map-attribution-height,44px) + 48px);
+}
+.hitChoices > div:first-child {
+  display:flex; justify-content:space-between; align-items:center; gap:6px;
+  position:sticky; top:0; background:#fffefb; padding-left:4px;
+}
+.hitChoices > div:last-child { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.hitChoices button {
+  display:grid; gap:3px; min-height:48px; align-content:center; min-width:0;
+  padding:7px 8px; background:#e9f4ee; border:1px solid #bdd8ca; border-radius:10px;
+  color:inherit; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer;
+}
+.hitChoices small { color:#36584c; font-size:12px; }
+.hitChoices > div:first-child button { min-width:44px; min-height:44px; justify-items:center; border:0; background:transparent; }
+.hitChoices button:active { background:#cde5d8; }
+
+.workspace[data-map-short=true] .hitChoices > div:first-child {position:static}
+.workspace[data-field-dock=true][data-map-short=true] .hitChoices {--revier-selection-header-height:0px}
+@media (max-width:300px) { .hitChoices > div:last-child {grid-template-columns:1fr} }
+.sourceDetails {overflow-wrap:anywhere}
+.gpsDirections {
+  position:absolute; width:152px; height:152px; transform:translate(-50%,-50%);
+  pointer-events:none; user-select:none; color:white;
+}
+.gpsDirections svg {display:block; max-width:none}
+.gpsDirections span {
+  position:absolute; left:50%; transform:translateX(-50%); padding:3px 7px;
+  border-radius:9px; background:#15352ff2; white-space:nowrap;
+  font:600 12px/16px system-ui,sans-serif; box-shadow:0 1px 4px #143d4b47;
+}
+@media print { .gpsDirections {display:none} }

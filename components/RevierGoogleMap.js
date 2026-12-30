@@ -427,7 +427,15 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
         }
         return;
       }
-      if (item?.kind === 'boundary' && !ticket.boundaryClickSuppressed) latest.current.onBoundary?.(item.key);
+      if (item?.kind === 'boundary' && !ticket.boundaryClickSuppressed) {
+        // The data layer identifies only the top feature. Pass its actual
+        // position too so coincident districts can be resolved on this device.
+        if (!event.latLng) latest.current.onBoundary?.(item.key);
+        else {
+          const point = [event.latLng.lng(), event.latLng.lat()];
+          if (clickActive() && point.every(Number.isFinite)) latest.current.onBoundary?.(item.key, point);
+        }
+      }
       else if (item?.kind === 'marker') latest.current.onMarker?.(item.key);
     });
   }

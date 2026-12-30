@@ -5,7 +5,7 @@ import AppIcon from './AppIcon';
 import RevierMapCanvas from './RevierMapCanvas';
 import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../lib/revier-boundary-sources';
-import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, HOCHSAUERLAND } from '../lib/revier-regional-sources';
+import { REGIONAL_MAP_SOURCES, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ODENWALDKREIS } from '../lib/revier-regional-sources';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
 import { BERN_BOUNDARY_SOURCE_ID } from '../lib/revier-bern-catalogue';
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
@@ -257,6 +257,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
           <button type="button" disabled={locked || unavailable} aria-label={`Revier ${entry.name} öffnen`} aria-describedby={`revier-result-${entry.id}`} onClick={() => choose(dataset, entry)}>
             <strong>{entry.name}</strong>
             <span id={`revier-result-${entry.id}`}>
+              {source.id === ODENWALDKREIS && entry.id === '140' && <small>Einzelstand 16.02.2014</small>}
               {entry.districtNumber && <span className={styles.identifier}>Bezirk Nr. {entry.districtNumber}</span>}
               {entry.name !== entry.id && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
               <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? 'Mehrere eigene Kopien · bitte oben wählen' : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Auf der Karte öffnen'}</small>

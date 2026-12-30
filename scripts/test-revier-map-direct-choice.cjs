@@ -52,3 +52,126 @@ test('A direct choice from a bare GPS map keeps the selected boundary centred af
 
 
 test('A failed direct callback offers a compact retap retry without reopening an inspection window',async t=>{let attempts=0;const h=await fixture(t,{initial:{onChooseTerritory:()=>{attempts++;if(attempts===1)return false;if(attempts===2)throw Error('Synthetic direct failure');return true}}});await tap(h);noWindow(h);assert.equal(attempts,1);assert(h.container.querySelector('[data-revier-map-selection-status][role="alert"]'));await tap(h);noWindow(h);assert.equal(attempts,2);assert.match(h.container.querySelector('[data-revier-map-selection-status][role="alert"]').textContent,/Synthetic direct failure/);await tap(h);noWindow(h);assert.equal(attempts,3);assert.equal(h.container.querySelector('[data-revier-map-selection-status][role="alert"]'),null);assert.equal(puts(h).length,0)});
+
+const hitList = h => h.container.querySelector('[data-revier-boundary-hits]');
+function sharedEdge() {
+  const body = catalogue();
+  body.entries[1].boundary = polygon(8.01);
+  return body;
+}
+
+test('Shared district edge holds both choices without saving, moving, locating or refreshing the weather', async t => {
+  const body = sharedEdge(), h = await fixture(t, { body });
+  await frame(h);
+  const camera = h.google.view, calls = h.calls.length;
+  await h.act(() => h.google.onBoundary(keyFor(body, '2'), [8.01, 47.005]));
+  assert.ok(hitList(h)); noWindow(h);
+  assert.equal(h.choices.length + h.navigations.length, 0);
+  assert.equal(h.calls.length, calls);
+  assert.deepEqual(h.google.view, camera);
+  const buttons = hitList(h).querySelectorAll(':scope > div:last-child > button');
+  assert.deepEqual([...buttons].map(el => el.querySelector('strong').textContent), ['Synthetic target', 'Synthetic second']);
+  const choose = propsOf(buttons[0]).onClick;
+  await h.act(() => { choose(); choose(); });
+  assert.equal(h.choices.length, 1);
+  assert.equal(h.choices[0].entry.id, '1');
+  assert.deepEqual(h.choices[0].entry.boundary, body.entries[0].boundary);
+  assert.equal(hitList(h), null);
+  assert.equal(puts(h).length + weatherCalls(h).length, 0);
+});
+
+test('Same-name private areas on top of each other have distinct labels and keep their own keys private', async t => {
+  const copies = ['a', 'b'].map(id => own({ id: 'private-key-' + id, name: 'Weide', boundary: polygon(8.1) }));
+  const h = await fixture(t, { initial: { territories: [own(), ...copies] } });
+  await h.act(() => h.google.onViewChange({ center: [8.105, 47.005], zoom: 14 }));
+  await h.act(() => h.google.onBoundary('own:private-key-b', [8.105, 47.005]));
+  const list = hitList(h);
+  assert.ok(list);
+  assert.doesNotMatch(list.textContent, /private-key/);
+  const choices = [...list.querySelectorAll('div:last-child > button')];
+  assert.deepEqual(choices.map(button => button.querySelector('strong').textContent), ['Weide · CH–SG · 1', 'Weide · CH–SG · 2']);
+  await h.act(() => choices[1].click());
+  assert.deepEqual(h.ownChoices, ['private-key-b']);
+  assert.equal(puts(h).length, 0);
+});
+
+test('Pan, parent lock, account replacement and unmount retire old shared-edge actions', async t => {
+  const body = sharedEdge(), h = await fixture(t, { body });
+  const ask = async () => {
+    await frame(h);
+    await h.act(() => h.google.onBoundary(keyFor(body), [8.01, 47.005]));
+    assert.ok(hitList(h));
+    return propsOf(hitList(h).querySelector(':scope > div:last-child > button')).onClick;
+  };
+  const old = await ask();
+  await h.act(() => h.google.onViewChange({ ...h.google.view, center: [8.011, 47.005] }));
+  assert.equal(hitList(h), null);
+  await h.act(old);
+  const lock = await ask();
+  await h.render({ disabled: true }, lock);
+  await h.render({ disabled: false }, lock);
+  assert.equal(hitList(h), null);
+  const gone = await ask();
+  await h.render({ accountKey: B }, gone);
+  assert.equal(hitList(h), null);
+  await h.unmount();
+  old(); lock(); gone();
+  assert.equal(h.choices.length + h.ownChoices.length + puts(h).length, 0);
+});
+
+test('SVG handles a surface-retargeted touch, explicit outline choice and keyboard activation separately', async t => {
+  const body = catalogue();
+  body.entries[1].boundary = polygon(8);
+  const h = await fixture(t, { google: false, body });
+  await h.click('Nur Grenzen anzeigen');
+  const menu = await openLegend(h);
+  await h.act(() => propsOf(menu).onChange({ target: { value: keyFor(body) } }));
+  await h.click('Reviergrenze schliessen');
+  const path = svgLine(h), svg = path.ownerSVGElement;
+  for (const element of [path, svg]) {
+    await h.act(() => element.dispatchEvent(new h.dom.window.MouseEvent('click', { bubbles: true, detail: 1, clientX: 195, clientY: 320 })));
+    assert.ok(hitList(h)); assert.equal(h.choices.length, 0);
+    await h.act(() => hitList(h).dispatchEvent(new h.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })));
+    assert.equal(hitList(h), null);
+  }
+  await h.act(() => path.dispatchEvent(new h.dom.window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
+  assert.equal(hitList(h), null); assert.equal(h.choices.length, 1);
+  assert.equal(h.choices[0].entry.id, '1');
+});
+
+test('A denied GPS notice keeps the shared-edge choice open through footer and map remeasurement', async t => {
+  const body = sharedEdge(), h = await fixture(t, { body, granted: true });
+  const map = h.container.querySelector('[data-revier-map]');
+  const footer = map.querySelector('footer');
+  const canvas = map.querySelector('[aria-label^="Revierkarte verschieben"]');
+  const notice = () => footer.querySelector('[data-revier-gps-notice]');
+  // Fixed available height. The footer occupies normal flow, so the map
+  // resizes one layout pass after a change to its measured footer inset.
+  const rect = height => ({ left: 0, top: 0, width: 390, height, right: 390, bottom: height });
+  map.getBoundingClientRect = () => rect(684);
+  footer.getBoundingClientRect = () => rect(notice() ? 100 : 44);
+  canvas.getBoundingClientRect = () => rect(684 - (parseFloat(map.style.getPropertyValue('--map-attribution-height')) || 44));
+  const resize = () => h.act(() => h.dom.window.dispatchEvent(new h.dom.window.Event('resize')));
+
+  await h.act(() => map.querySelector('[aria-label="Mein Standort anzeigen"]').click());
+  assert.equal(h.gps.length, 1);
+  await h.act(() => h.gps[0].error({ code: 1 }));
+  await resize();
+  await resize();
+  assert.ok(notice());
+  assert.equal(map.style.getPropertyValue('--map-canvas-height'), '584px');
+
+  await frame(h);
+  await h.act(() => h.google.onBoundary(keyFor(body), [8.01, 47.005]));
+  assert.ok(hitList(h));
+  await resize();
+  await resize();
+  assert.ok(hitList(h), 'Opening the choices must not resize the camera and invalidate them');
+  assert.ok(notice());
+  assert.equal(map.style.getPropertyValue('--map-canvas-height'), '584px');
+  assert.equal(h.choices.length + h.ownChoices.length + puts(h).length + weatherCalls(h).length, 0);
+  await h.act(() => hitList(h).lastElementChild.querySelector('button').click());
+  assert.equal(h.choices.length, 1);
+  assert.equal(h.gps.length, 1);
+  assert.equal(puts(h).length + weatherCalls(h).length, 0);
+});
