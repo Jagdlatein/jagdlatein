@@ -156,7 +156,11 @@ for (const source of sources) test(source.label + ' opens a real map shape and s
     const historical = options.filter(option => option.value === 'de-nw-moenchengladbach-jagdbezirke-200403');
     assert.equal(historical.length, 1);
     assert.match(historical[0].textContent, /Mönchengladbach · Archiv 2004/);
-    const ordinary = options.filter(option => option !== historical[0]);
+    const orientation = options.filter(option => option.value === 'de-nw-muenster-jagdbezirke-20261014');
+    assert.equal(orientation.length, 1);
+    assert.equal(orientation[0].textContent, 'Stadt Münster · Orientierung · Nordrhein-Westfalen');
+    assert.equal(options.length, 10);
+    const ordinary = options.filter(option => option !== historical[0] && option !== orientation[0]);
     assert.equal(ordinary.length, 8);
     assert.deepEqual(ordinary.map(option => option.value).sort(),
       ['de-nw-wesel-jagdbezirke-20261124', ...sources.filter(item => item.region === 'NW').map(item => item.id)].sort());

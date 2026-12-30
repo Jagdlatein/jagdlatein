@@ -554,6 +554,7 @@
 }
 @media print { .gpsDirections {display:none} }
 
+.workspace .referenceBoundary[data-revier-search-hit=true]:not(:focus-visible),
 .workspace .officialBoundary[data-revier-search-hit=true]:not(:focus-visible) {
   fill:#ffbd42;fill-opacity:.3;stroke:#ffd45d;stroke-opacity:1;stroke-width:3.5;
   filter:drop-shadow(0 1px 1px #291903);

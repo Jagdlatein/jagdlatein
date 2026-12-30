@@ -9,7 +9,7 @@ const { fixture, propsOf } = require('./helpers/kaernten-normal-map-fixture-dec1
 const React = local('react');
 const load = createLoader();
 const {
-  KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT, ESSEN,
+  KREFELD, KLEVE, VIERSEN, HOCHSAUERLAND, MAERKISCHER_KREIS, STEINFURT, ESSEN, MUENSTER,
   AARGAU_2027, DIEPHOLZ, OSTERHOLZ, NIENBURG, regionalIndex, regionalSource,
 } = load('lib/revier-regional-sources.js');
 const { getRevierBoundarySource } = load('lib/revier-boundary-sources.js');
@@ -138,14 +138,14 @@ test('NRW · one source selector, eight distinct choices, linked district or Wes
   }
   await h.render({ territory: territory() });
   assert.equal(source(h).value, wesel.id);
-  for (const invalid of ['unknown', AARGAU_2027, '', DIEPHOLZ, OSTERHOLZ, NIENBURG]) {
+  for (const invalid of ['unknown', AARGAU_2027, '', DIEPHOLZ, OSTERHOLZ, NIENBURG, MUENSTER]) {
     await h.act(() => propsOf(source(h)).onChange(rawChange(invalid)));
     assert.equal(source(h).value, wesel.id);
   }
   assert.ok(h.button(loading));
   await h.render({ territory: territory({ country: 'CH', region: 'NW' }) });
   assert.equal(source(h), null, 'Nidwalden is not Nordrhein-Westfalen');
-  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen/);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen|Stadt Münster/);
   assert.equal(h.jobs.length + h.previews.length, 0);
 });
 
@@ -177,7 +177,7 @@ test('Niedersachsen · one district picker for Ammerland, Diepholz, Osterholz an
   assert.match(source(h).closest('label').textContent, /^Kreis oder Stadt/);
   assert.equal(source(h).options.length, 4);
   assert.deepEqual(new Map([...source(h).options].map(o => [o.value, o.textContent])), expected);
-  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen/);
+  assert.doesNotMatch(h.container.textContent, /Kleve|Viersen|Krefeld|Wesel|Hochsauerlandkreis|Märkischer Kreis|Stadt Essen|Stadt Münster/);
   assert.equal(source(h).value, ammerland.id);
   assert.ok(h.button(loading));
   await h.act(() => {

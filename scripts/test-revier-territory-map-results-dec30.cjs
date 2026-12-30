@@ -21,7 +21,8 @@ async function map(t, google = false, source = id) {
   const h = await fixture(t, {
     componentName: 'components/RevierTerritoryChoice.js',
     ...(google ? {} : { configuration: { enabled: 'false' } }),
-    initial: { territory: null, territories: [], onChoose(value) { chosen.push(value); return true; } }
+    initial: { territory: null, territories: [], onChoose(value) { chosen.push(value); return true; },
+      ...(source === ms ? { onCreate() { assert.fail('No personal setup from Münster'); } } : {}) }
   });
   const find = selector => h.container.querySelector(selector);
   const hits = () => [...h.container.querySelectorAll('[data-revier-search-hit=true]')];
@@ -39,12 +40,12 @@ async function map(t, google = false, source = id) {
   const selector = find('[aria-label="Region wählen"]');
   await h.act(() => { selector.value = source; selector.dispatchEvent(new h.window.Event('change', { bubbles: true })); });
   const end = performance.now() + 20000;
-  while (!find('ul[aria-label="Verfügbare Reviere"] li')) {
+  while (!find(source === ms ? 'ul[aria-label="Umrisse in Münster"] li' : 'ul[aria-label="Verfügbare Reviere"] li')) {
     assert.ok(performance.now() < end, 'Local archive failed to load');
     await h.act();
   }
   if (google) await h.finish();
-  const input = find('input[aria-label="Revier suchen"]'), panel = input.closest('details');
+  const input = find(source === ms ? 'input[aria-label="Umriss suchen"]' : 'input[aria-label="Revier suchen"]'), panel = input.closest('details');
   const type = async value => {
     if (!panel.open) await h.act(() => panel.querySelector('summary').click());
     assert.ok(panel.open);
@@ -61,6 +62,145 @@ async function map(t, google = false, source = id) {
   };
   return { h, panel, type, hits, button, show, chosen, find, selector };
 }
+
+const ms = 'de-nw-muenster-jagdbezirke-20261014';
+const outlines = readPages(ms).flatMap(buffer => JSON.parse(buffer));
+
+test('Münster matches every retained code, preserves the distinction between Jagd and Jagd-Bogen and never guesses a missing code', () => {
+  const { matchMuensterAreas, muensterMapChoices, muensterRows } = load('lib/revier-muenster.js');
+  const data = { source: { id: ms }, entries: outlines.map(entry => ({
+    ...entry, status: 'ready', boundarySource: { sourceId: ms, featureId: entry.id }
+  })) };
+  const rows = muensterRows(data);
+  assert.equal(rows.length, 86);
+  const ids = query => matchMuensterAreas(rows, query).map(row => row.entry.id);
+  for (const entry of outlines) {
+    for (const query of [entry.name, entry.id, entry.id.toLowerCase().replace('_', ' '), entry.id.replace('_', '')]) {
+      assert.deepEqual(ids(query), [entry.id], query);
+    }
+  }
+  for (const query of ['O_30', 'o 7', 'O7', 'W_25', '7', '25', '30', 'W_02', 'w+2', 'w-2', 'W_2 · Jagd', 'A_1 · Jagd-Bogen', 'Jagdgebiet', 'A_1/W_2']) {
+    assert.deepEqual(ids(query), [], query);
+  }
+  assert.deepEqual(ids('a'), outlines.filter(entry => entry.id.startsWith('A_')).map(entry => entry.id));
+  const groups = muensterMapChoices(rows, '');
+  assert.deepEqual(groups.map(({ town, entries }) => [town, entries.length]), [['Eigenjagd',45], ['Jagd',14], ['Jagd-Bogen',27]]);
+  for (const { town, entries } of groups) {
+    assert.deepEqual(ids(town), entries.map(row => row.id));
+    assert.ok(entries.every(row => row.name.endsWith(' · ' + town)));
+  }
+  assert.deepEqual(ids('Jagdbogen'), ids('Jagd-Bogen'));
+  const item = data.entries[0];
+  for (const patch of [{ kind: 'territory' }, { status: 'unsupported' }, { name: 'A_2 · Jagd' }, { boundarySource: { sourceId: ms, featureId: 'A_2' } }]) {
+    assert.equal(muensterRows({ ...data, entries: [{ ...item, ...patch }] }).length, 0);
+  }
+});
+
+for (const google of [false, true]) test((google ? 'Google' : 'SVG') + ' Münster frames just the requested class or code and never adopts a reference', async t => {
+  const { h, panel, type, hits, button, chosen, find, show, selector } = await map(t, google, ms);
+  const layer = h.sdk.layers.at(-1);
+  const features = () => [...layer.features.values()];
+  const highlighted = () => google ? features().filter(f => layer.style(f).strokeColor === '#ffd45d') : hits();
+  const options = () => [...panel.querySelectorAll('[data-revier-muenster-types] button')];
+  const info = () => find('[aria-label="Umriss in Münster"]');
+  const count = () => find('[data-revier-hit-count]')?.textContent;
+  const credit = find('[aria-label="Pflichtangaben der sichtbaren Kartenebenen"]');
+  assert.match(credit.textContent, /Stadt Münster · Jagdbezirke · Daten geändert durch Jagdlatein · dl-de\/by-2-0/);
+  assert.ok(credit.querySelector('a[href="https://opendata.stadt-muenster.de/dataset/jagdbezirke-der-stadt-m%C3%BCnster"]'));
+  assert.ok(credit.querySelector('a[href="https://www.govdata.de/dl-de/by-2-0"]'));
+  assert.equal(find('[aria-label="Verfügbare Reviere"]'), null);
+  assert.equal(find('[aria-label="Revier suchen"]'), null);
+  assert.match(h.container.textContent, /Umrisse können sich überlappen/);
+  assert.doesNotMatch(h.container.textContent, /Banngebiet|Schutzflächen|Noch keine Reviergrenze|Eigenes Revier einrichten|Als Revier öffnen/);
+  assert.match(find('[data-revier-layer-counts]').textContent, /86 Umrisse · nur zur Orientierung/);
+  if (google) {
+    assert.equal(features().length, 86);
+    for (const feature of features()) assert.deepEqual(feature.data.properties, { role: 'reference' });
+  } else assert.equal(h.container.querySelectorAll('path.referenceBoundary').length, 86);
+  await type('');
+  assert.equal(find('[aria-label="Umriss suchen"]').placeholder, 'Kürzel, z. B. W_2');
+  assert.equal(panel.querySelectorAll('li').length, 86);
+  assert.equal(find('[data-revier-municipalities]'), null);
+  assert.equal(options().length, 3);
+  const stale = propsOf(options()[0]).onClick;
+  for (const bad of ['O_7', 'O_30', 'W_25', 'W_2 · Jagd', '2']) {
+    await type(bad);
+    assert.equal(button(), null);
+    assert.equal(panel.querySelector('li'), null);
+    assert.match(panel.textContent, /Kein passender Umriss/);
+  }
+  await h.act(stale);
+  assert.ok(panel.open);
+  for (const [i, label, n] of [[0, 'Eigenjagd', 45], [1, 'Jagd', 14], [2, 'Jagd-Bogen', 27]]) {
+    await type('');
+    await h.act(() => options()[i].click());
+    assert.equal(panel.open, false);
+    assert.equal(count(), n + ' Treffer');
+    assert.equal(highlighted().length, n);
+    const expected = outlines.filter(entry => entry.name.endsWith(' · ' + label));
+    if (google) assert.deepEqual(highlighted().map(f => f.data.geometry), expected.map(e => e.geometry));
+    else assert.deepEqual(hits().map(node => node.querySelector('title').textContent), expected.map(e => e.name));
+    await h.click('Region anzeigen');
+    assert.equal(count(), undefined);
+    assert.equal(highlighted().length, 0);
+  }
+  await show('w 2');
+  assert.equal(highlighted().length, 1);
+  const item = highlighted()[0];
+  if (google) {
+    const tap = layer.listeners.find(e => e.name === 'click' && !e.removed);
+    assert.equal(item.data.properties.role, 'reference');
+    await h.act(() => tap.handler({ feature: item, stop() {} }));
+  } else {
+    assert.ok(item.classList.contains('referenceBoundary'));
+    assert.equal(item.style.strokeWidth, '');
+    await h.act(() => propsOf(item).onKeyDown({ key: 'Enter', preventDefault() {} }));
+  }
+  assert.match(info().textContent, /W_2 · Jagd-Bogen.*Teilgebiet eines Jagdbezirks/);
+  assert.match(info().textContent, /Keine Revierübernahme/);
+  assert.doesNotMatch(info().textContent, /Revier öffnen|Importvorschau/);
+  await h.click('Umriss schliessen');
+  await h.click('Region anzeigen');
+  if (google) {
+    const tap = layer.listeners.find(e => e.name === 'click' && !e.removed);
+    const feature = features().find(f => JSON.stringify(f.data.geometry) === JSON.stringify(outlines[0].geometry));
+    const latLng = { lng: () => 7.53356309130159, lat: () => 52.01520420602528 };
+    await h.act(() => tap.handler({ feature, latLng, stop() {} }));
+    const choices = [...find('[data-revier-boundary-hits]').querySelectorAll('button strong')];
+    assert.deepEqual(choices.map(el => el.textContent).sort(), ['A_1 · Jagd', 'W_11 · Eigenjagd', 'W_7 · Jagd-Bogen']);
+    assert.equal(info(), null);
+    await h.act(() => choices.find(el => el.textContent.startsWith('W_11')).closest('button').click());
+    assert.match(info().textContent, /W_11 · Eigenjagd/);
+    await h.click('Umriss schliessen');
+    await show('A1');
+    assert.equal(highlighted().length, 1);
+    await h.act(() => tap.handler({ feature: highlighted()[0], latLng, stop() {} }));
+    assert.equal(tap.removed, true);
+    assert.equal(find('[data-revier-boundary-hits]'), null, 'Previous camera listener is retired');
+    const currentTap = layer.listeners.find(e => e.name === 'click' && !e.removed);
+    await h.act(() => currentTap.handler({ feature: highlighted()[0], latLng, stop() {} }));
+    const shared = [...find('[data-revier-boundary-hits]').querySelectorAll('button strong')];
+    assert.deepEqual(shared.map(el => el.textContent).sort(), ['A_1 · Jagd', 'W_11 · Eigenjagd', 'W_7 · Jagd-Bogen']);
+    await h.act(() => shared.find(el => el.textContent.startsWith('W_7 ')).closest('button').click());
+    assert.match(info().textContent, /W_7 · Jagd-Bogen.*Teilgebiet eines Jagdbezirks/);
+    await h.click('Umriss schliessen');
+    await h.click('Region anzeigen');
+  }
+  await type('a1');
+  assert.equal(panel.querySelectorAll('li button').length, 1);
+  const single = panel.querySelector('li button');
+  const previous = propsOf(single).onClick;
+  await h.act(() => single.click());
+  assert.equal(count(), '1 Treffer');
+  assert.equal(panel.open, false);
+  const empty = [...selector.options].find(option => option.value && option.textContent.includes('Hamburg'));
+  await h.act(() => { selector.value = empty.value; selector.dispatchEvent(new h.window.Event('change', { bubbles: true })); });
+  await h.act(previous);
+  assert.equal(count(), undefined);
+  assert.equal(find('[data-revier-muenster-types]'), null);
+  assert.match(h.container.textContent, /Eigenes Revier einrichten/, 'Manual setup remains available outside the orientation map');
+  assert.equal(chosen.length + h.requests.length + h.location.length + h.sdk.geocodes.length, 0);
+});
 
 test('Essen separates municipal numbers and suffixes from object IDs and private aliases', () => {
   const { ESSEN, regionalSource } = load('lib/revier-regional-sources.js');

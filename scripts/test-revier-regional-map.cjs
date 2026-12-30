@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createLoader, root } = require('./helpers/project-module.cjs');
 const load = createLoader();
-const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG, FREIBURG, MOENCHENGLADBACH_ARCHIVE } = load('lib/revier-regional-sources.js');
+const { REGIONAL_MAP_SOURCES, regionalIndex, BURGENLAND, ZUG, FREIBURG, MUENSTER, MOENCHENGLADBACH_ARCHIVE } = load('lib/revier-regional-sources.js');
 const { createRevierGoogleFeatures } = load('lib/revier-google-maps.js');
 const { getRevierMapRequiredCredits } = load('lib/revier-map-credits.js');
 const { normalizeRevierSettings, exportRevierKml, importRevierKml } = load('lib/revier-core.js');
@@ -32,7 +32,7 @@ for (const source of REGIONAL_MAP_SOURCES) {
     const credits = getRevierMapRequiredCredits(ready.map(provenance));
     assert.deepEqual(credits.map(c => [c.sourceId, c.text, c.url, c.licenseUrl]),
       [[source.id, source.attribution, source.url, source.licenseUrl]]);
-    if (source.id === BURGENLAND || source.id === MOENCHENGLADBACH_ARCHIVE) {
+    if (source.id === BURGENLAND || source.id === MOENCHENGLADBACH_ARCHIVE || source.id === MUENSTER) {
       const reference = features.find(f => f.role === 'reference');
       assert.throws(() => createRevierGoogleFeatures([{ ...reference, role: 'official' }]));
     }
@@ -42,6 +42,7 @@ for (const source of REGIONAL_MAP_SOURCES) {
     const reference = new Map([
       [ZUG, ['CH', 'ZG', 6, 6]], [FREIBURG, ['CH', 'FR', 103, 100]],
       [MOENCHENGLADBACH_ARCHIVE, ['DE', 'NW', 30, 30]],
+      [MUENSTER, ['DE', 'NW', 86, 86]],
     ]).get(source.id);
     if (reference) {
       assert.equal(sample, undefined);

@@ -1,9 +1,9 @@
-import { ESSEN, STEINFURT, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, OSTERHOLZ, regionalSource } from '../lib/revier-regional-sources';
+import { MUENSTER, ESSEN, STEINFURT, MAERKISCHER_KREIS, ODENWALDKREIS, WETTERAUKREIS, OSTERHOLZ, regionalSource } from '../lib/revier-regional-sources';
 
 // These notices use the year of the stored snapshot, even when viewed later.
 // All link destinations come from the reviewed catalogue, never from a KML.
 export function hasDistrictCredit(sourceId) {
-  return sourceId === ESSEN || sourceId === STEINFURT || sourceId === OSTERHOLZ || sourceId === MAERKISCHER_KREIS || sourceId === ODENWALDKREIS || sourceId === WETTERAUKREIS;
+  return sourceId === MUENSTER || sourceId === ESSEN || sourceId === STEINFURT || sourceId === OSTERHOLZ || sourceId === MAERKISCHER_KREIS || sourceId === ODENWALDKREIS || sourceId === WETTERAUKREIS;
 }
 
 export default function RevierDistrictCredit({ sourceId }) {
@@ -12,8 +12,8 @@ export default function RevierDistrictCredit({ sourceId }) {
   const licence = <a href={source.licenseUrl} target="_blank" rel="noopener noreferrer">dl-de/by-2-0</a>;
   const dataset = <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title}
     aria-label={source.title + ' · bearbeiteter Datensatz'}>bearbeitet</a>;
-  if (sourceId === ESSEN || sourceId === STEINFURT) {
-    return <><a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={source.title + ' · bearbeiteter Datensatz'}>{sourceId === ESSEN ? source.title : 'Kreis Steinfurt · Jagdbezirke'}</a> · Daten geändert durch Jagdlatein · {licence}</>;
+  if (sourceId === MUENSTER || sourceId === ESSEN || sourceId === STEINFURT) {
+    return <><a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={source.title + ' · bearbeiteter Datensatz'}>{sourceId === STEINFURT ? 'Kreis Steinfurt · Jagdbezirke' : source.title}</a> · Daten geändert durch Jagdlatein · {licence}</>;
   }
   if (sourceId === OSTERHOLZ) {
     return <>© <a href={source.providerUrl} target="_blank" rel="noopener noreferrer">Landkreis Osterholz</a> 2026 ({licence}) · {dataset}</>;

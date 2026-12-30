@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRevierGoogleFeatures, loadRevierGoogleMaps, watchRevierGoogleMapsFailure } from '../lib/revier-google-maps';
+import { MUENSTER } from '../lib/revier-regional-sources';
 import { getRevierGoogleMapBackground } from '../lib/revier-map-backgrounds';
 import { getRevierBoundaryDisplayStyle, getRevierBoundaryDisplayTier } from '../lib/revier-boundary-display';
 import { createRevierTouchBaseline, projectRevierTouchCamera } from '../lib/revier-map-touch-gesture';
@@ -527,7 +528,9 @@ export default function RevierGoogleMap({ apiKey, session, isCurrent, mapTypeId,
             if (custom) return custom;
           }
           if (point) return { clickable: true, zIndex: 8, icon: { path: markerPaths[role], scale: 1, fillColor: colours[role], fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2 } };
-          if (role === 'official' && ticket.styleResults?.has(ticket.lookup.get(feature.getId())?.key)) {
+          const key = ticket.lookup.get(feature.getId())?.key;
+          const canHighlight = role === 'official' || (role === 'reference' && key?.startsWith(`official:${MUENSTER}:`));
+          if (canHighlight && ticket.styleResults?.has(key)) {
             return { clickable: true, fillColor: '#ffbd42', fillOpacity: .30, strokeColor: '#ffd45d', strokeOpacity: 1, strokeWeight: 3.5, zIndex: 3 };
           }
           const boundaryStyle = getRevierBoundaryDisplayStyle(role, ticket.styleZoom);
