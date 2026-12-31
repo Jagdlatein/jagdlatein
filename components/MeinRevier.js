@@ -22,6 +22,8 @@ import useSelectionPageStart from '../hooks/useSelectionPageStart';
 import useRevierPanelViewport from '../hooks/useRevierPanelViewport';
 import useRevierSelectionHeader from '../hooks/useRevierSelectionHeader';
 import { examCountries, getExamProfileDetails, examProfileLawHref } from '../lib/exam-profile';
+import { readShapeZip } from '../lib/revier-shape-zip';
+import { BW_EXPORT } from '../lib/revier-south-maps';
 import { EMPTY_REVIER_SETTINGS, normalizeRevierSettings, importRevierBoundary, importRevierKml, exportRevierKml, boundaryPreview } from '../lib/revier-core';
 import { validateRevierGeometry } from '../lib/revier-geometry';
 import { REVIER_SKETCH_MAX_POINTS } from '../lib/revier-boundary-sketch';
@@ -506,21 +508,41 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       setNewArea(areaRef.current); navigate('karte', key);
     }
   }
+  const shapeEnabled = territory?.country === 'DE' && ['BW', 'BY'].includes(territory.region);
   async function importFile(event) {
     if (!canEdit() || !boundaryPanelActive(boundaryPanel)) return;
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
     const ticket = ++lifetime.current.importTicket, chosen = territory.id;
     importPreviewRef.current = null; setImportPreview(null);
-    if (file.size > 1024 * 1024) { setError('Bitte eine KML- oder GeoJSON-Datei bis 1 MiB wählen.'); return; }
+    const shape = /\.zip$/i.test(file.name);
+    if (shape && !shapeEnabled) { setError('Hier bitte KML oder GeoJSON verwenden.'); return; }
+    if (file.size > 1024 * 1024) { setError('Bitte eine Datei bis 1 MiB wählen.'); return; }
+    const current = () => canEdit() && boundaryPanelActive(boundaryPanel) && ticket === lifetime.current.importTicket &&
+      territoryRef.current?.id === chosen && territoryRef.current.region === territory.region && territoryRef.current.country === territory.country;
     setError('');
     try {
-      const text = await file.text();
-      if (!canEdit() || !boundaryPanelActive(boundaryPanel) || ticket !== lifetime.current.importTicket || territoryRef.current?.id !== chosen) return;
-      const imported = /\.kml$/i.test(file.name) ? importRevierKml(text) : { boundary: importRevierBoundary(text, 'geojson'), facilities: [], observations: [] };
-      const preview = { imported, ticket, panel: boundaryPanel, territoryId: chosen, name: file.name.slice(0, 160) };
+      let imported;
+      if (shape) {
+        const bytes = await file.arrayBuffer();
+        if (!current()) return;
+        const { shp, prj } = await readShapeZip(bytes, current);
+        if (!current()) return;
+        // Keep projection code off the map's initial download path.
+        const { parseRevierShape } = await import('../lib/revier-shape');
+        if (!current()) return;
+        imported = { boundary: parseRevierShape(shp, prj, territory.region), facilities: [], observations: [] };
+      } else {
+        const text = await file.text();
+        if (!current()) return;
+        imported = /\.kml$/i.test(file.name) ? importRevierKml(text) : { boundary: importRevierBoundary(text, 'geojson'), facilities: [], observations: [] };
+      }
+      const preview = { imported, ticket, panel: boundaryPanel, territoryId: chosen, kind: shape ? 'shape' : 'file', name: file.name.slice(0, 160) };
       importPreviewRef.current = preview; setImportPreview(preview);
-    } catch (problem) { if (boundaryPanelActive(boundaryPanel) && ticket === lifetime.current.importTicket) setError(problem.message || 'Die Datei konnte nicht gelesen werden.'); }
+    } catch (problem) {
+      if (current()) setError(problem.name === 'ChunkLoadError' ? 'Das Kartenmodul konnte nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen.'
+        : problem.message || 'Die Datei konnte nicht gelesen werden.');
+    }
   }
   function applyImport(replaceExisting = false) {
     if (!canEdit() || !boundaryPanelActive(boundaryPanel) || !importPreview || importPreview.panel !== boundaryPanel || importPreviewRef.current !== importPreview || importPreview.ticket !== lifetime.current.importTicket || importPreview.territoryId !== territory?.id) return;
@@ -913,9 +935,11 @@ export default function MeinRevier({ observationSpecies = NO_OBSERVATION_SPECIES
       {selection.view === 'gruppe' && <section className={styles.card}><RevierTeam key={origin} accountKey={account.accountKey} personalSettings={settings} routePath={router.asPath} isCurrent={groupOriginCurrent} /></section>}
       {territory && selection.view === 'karte' && <><RevierMapCanvas autoOpenConfiguredMap={true} showAllAvailableBoundaries={false} autoLocateGranted={router.query.revier === undefined} selectionHeaderHeight={selectionHeaderHeight} territory={territory} territories={mapTerritories.current.value} accountKey={account.accountKey} scopeKey={origin} routePath={router.asPath} disabled={locked || mapChoicePending} externalPanelOpen={visibleBoundaryPanel || visibleMapEntryPanel} isCurrent={live} observationSpeciesMatcher={matchObservationSpecies} isObservationSpeciesCurrent={observationSpeciesCurrent} isCoordinateCopyCurrent={coordinateCopyCurrent} onInspectFacility={inspectFacility} onDayView={view => { if (['planung', 'gruppe', 'einrichtungen'].includes(view) && boundaryActive() && !mapEntryPanelRef.current && !boundaryPanelRef.current) return navigate(view, territory.id); }} onCreateAt={prepareMapEntry} onMoveEntry={moveMapEntry} onEditFacility={record => editPin('facility', record)} onRemoveFacility={record => removePin('facility', record)} onEditObservation={record => editPin('observation', record)} onRemoveObservation={record => removePin('observation', record)} onSketchBoundary={previewSketchBoundary} onInfo={() => navigate('uebersicht')} onBoundary={openBoundaryTools} onSelectTerritory={chooseMapTerritory} onChooseTerritory={chooseOfficialTerritory} onSessionInvalid={message => { if (live()) invalidateAccount(message); }} />{visibleMapEntryPanel && <aside className={`${styles.boundaryTools} ${styles.mapEntryPanel}`} data-map-entry-panel="" data-revier-editor="" style={selectionPanelStyle} aria-label="Eintrag auf der Karte" onKeyDown={event => cancelMapEntryByKey(event, mapEntryPanel)}>{sharedPinEditor}</aside>}<details ref={boundaryTools} data-revier-editor="" className={styles.boundaryTools} style={selectionPanelStyle} open={visibleBoundaryPanel} onToggle={event => { if (!boundaryActive() || event.currentTarget !== boundaryTools.current || event.target && event.target !== event.currentTarget) return; if (event.currentTarget.open) { if (!visibleBoundaryPanel) event.currentTarget.open = false; } else closeBoundaryTools(boundaryPanel); }}><summary>Reviergrenze und Import</summary><section className={styles.card}><div className={styles.mapTitle} data-revier-editor-title=""><h2 ref={boundaryHeading} tabIndex={-1}>Reviergrenze verwalten</h2><button type="button" className={`${styles.button} ${styles.secondary}`} aria-label="Grenzverwaltung schliessen" onClick={() => closeBoundaryTools(boundaryPanel)}>×</button></div>
         <RevierBoundaryNotice source={territory.boundarySource} /><p className={styles.muted}>Einzeichnungen begründen keine Jagd- oder Zutrittsberechtigung. Amtliche Grenzen und örtliche Sonderregelungen separat prüfen.</p>{visibleBoundaryPanel && error && <p className={`${styles.status} ${styles.error}`} role="alert">{error}</p>}
-        {importPreview?.panel === boundaryPanel && (() => { const summary = summarizeRevierImport(territory, importPreview.imported); return <section className={styles.status} aria-label="Importvorschau"><h3 ref={importPreviewHeading} tabIndex={-1}>{importPreview.kind === 'sketch' ? 'Grenzskizze prüfen' : 'Importvorschau'}</h3><p>{importPreview.name}</p>{importPreview.kind === 'sketch' && <SketchPreview boundary={importPreview.imported.boundary} />}<RevierBoundaryNotice source={importPreview.imported.boundarySource} /><p>{summary.additions} neue Einträge · {summary.unchanged} unverändert · {summary.conflicts} abweichende vorhandene Einträge.</p><p>{importPreview.imported.boundary ? importPreview.kind === 'sketch' ? 'Deine Skizze wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die Grenze aus der Datei wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die bestehende Reviergrenze bleibt erhalten.'} Nicht in der Datei enthaltene Einträge bleiben erhalten. Beim Ersetzen durch eine andere Einrichtungsart entfällt der zugehörige Kontrollvermerk.</p><div className={styles.actions}><button type="button" className={styles.button} disabled={locked} onClick={() => applyImport(false)}>Import übernehmen · vorhandene Einträge behalten</button>{summary.conflicts > 0 && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked} onClick={() => applyImport(true)}>Import übernehmen · geänderte Einträge ersetzen</button>}<button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEdit() && boundaryPanelActive(boundaryPanel) && importPreviewRef.current === importPreview) { importPreviewRef.current = null; setImportPreview(null); lifetime.current.importTicket++; } }}>Verwerfen</button></div></section>; })()}
+        {importPreview?.panel === boundaryPanel && (() => { const summary = summarizeRevierImport(territory, importPreview.imported); return <section className={styles.status} aria-label="Importvorschau"><h3 ref={importPreviewHeading} tabIndex={-1}>{importPreview.kind === 'sketch' ? 'Grenzskizze prüfen' : 'Importvorschau'}</h3><p>{importPreview.name}</p>{importPreview.kind === 'shape' && <p>Eigene Grenze · Nach der Übernahme die Lage auf der Karte prüfen und erst dann speichern.</p>}{(importPreview.kind === 'sketch' || importPreview.kind === 'shape') && <SketchPreview boundary={importPreview.imported.boundary} />}<RevierBoundaryNotice source={importPreview.imported.boundarySource} /><p>{summary.additions} neue Einträge · {summary.unchanged} unverändert · {summary.conflicts} abweichende vorhandene Einträge.</p><p>{importPreview.imported.boundary ? importPreview.kind === 'sketch' ? 'Deine Skizze wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die Grenze aus der Datei wird mit der Übernahme zum neuen Grenzentwurf.' : 'Die bestehende Reviergrenze bleibt erhalten.'} Nicht in der Datei enthaltene Einträge bleiben erhalten. Beim Ersetzen durch eine andere Einrichtungsart entfällt der zugehörige Kontrollvermerk.</p><div className={styles.actions}><button type="button" className={styles.button} disabled={locked} onClick={() => applyImport(false)}>Import übernehmen · vorhandene Einträge behalten</button>{summary.conflicts > 0 && <button type="button" className={`${styles.button} ${styles.secondary}`} disabled={locked} onClick={() => applyImport(true)}>Import übernehmen · geänderte Einträge ersetzen</button>}<button type="button" className={`${styles.button} ${styles.secondary}`} onClick={() => { if (canEdit() && boundaryPanelActive(boundaryPanel) && importPreviewRef.current === importPreview) { importPreviewRef.current = null; setImportPreview(null); lifetime.current.importTicket++; } }}>Verwerfen</button></div></section>; })()}
         <RevierBoundaryPicker territory={territory} accountKey={account.accountKey} onSelect={previewOfficialBoundary} disabled={locked} isCurrent={() => boundaryPanelActive(boundaryPanel)} />
-        <label className={styles.field}>KML / GeoJSON<input type="file" accept=".kml,.geojson,.json" disabled={locked} onChange={importFile} /></label><p className={styles.muted}>KML bis 1 MiB; reine Grenzdateien bis 256 KiB. Polygone mit Innenlöchern und getrennten Teilflächen; begrenzte Dateigrösse und Komplexität. Eigene Jagdlatein-KML kann auch Einrichtungen und Sichtungen enthalten. KMZ bitte zuvor in Google Earth als KML exportieren.</p>
+        <label className={styles.field}>KML / GeoJSON{shapeEnabled && ' / Shape-ZIP'}<input type="file" accept={shapeEnabled ? '.kml,.geojson,.json,.zip' : '.kml,.geojson,.json'} disabled={locked} onChange={importFile} /></label>
+        {shapeEnabled && <p className={styles.muted}>Shape-ZIP bis 1 MiB mit einem einzelnen Polygon (SHP bis 256 KiB und passende PRJ). Bis 8’192 Punkte. WKT1 mit WGS 84, UTM 32N/33N (ETRS89 oder WGS 84) oder ESRI Web Mercator. Nur der Umriss wird lokal eingelesen. {territory.region === 'BW' && <a href={BW_EXPORT} target="_blank" rel="noopener noreferrer">Eigene Grenze im Wildtierportal exportieren (PDF)</a>}</p>}
+        <p className={styles.muted}>KML bis 1 MiB, GeoJSON bis 256 KiB. Polygone mit Innenlöchern und getrennten Teilflächen. Begrenzte Dateigrösse und Komplexität. Eigene Jagdlatein-KML kann auch Einrichtungen und Sichtungen enthalten. KMZ bitte zuvor in Google Earth als KML exportieren.</p>
 
         <div className={styles.actions}><button type="button" className={styles.button} onClick={exportKml} disabled={!territory.boundary && !territory.facilities.length && !territory.observations.length}><AppIcon name="download" size={18} />Für Google Earth exportieren</button><a className={`${styles.button} ${styles.secondary}`} href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer">Google Earth öffnen</a></div><p>In Google Earth die KML in ein gespeichertes Projekt importieren und die Revierebene eingeschaltet lassen. Die Grenzlinie ist im Export standardmässig sichtbar und kräftig hervorgehoben. Google Earth verwaltet seine eigenen Sichtbarkeitseinstellungen. Änderungen dort werden erst durch erneuten Import in Jagdlatein übernommen. Termine werden separat als Planungs- oder Kalenderdateien gesichert.</p>
       </section><section className={styles.card}><h2>Amtliche Reviergrenzen</h2><p>{coverage?.boundary?.description || 'Für diese Region sind noch keine amtlichen Reviergrenzen in Jagdlatein eingebunden. Eigene Einzeichnungen bleiben als solche gekennzeichnet.'}</p><p>Eine flächendeckende amtliche DACH-Revierkarte ist noch nicht verfügbar.</p></section>{sourceNotes}</details></>}

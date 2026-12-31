@@ -22,6 +22,7 @@ const sources = [
   { id: 'de-ni-nienburg-jagdbezirke-20261230', country: 'DE', region: 'NI', label: 'Landkreis Nienburg/Weser', count: 256, selectable: 247, references: 0, protected: 0 },
   { id: 'de-nw-maerkischer-kreis-jagdbezirke-20261115', country: 'DE', region: 'NW', label: 'Märkischer Kreis', count: 344, selectable: 325, references: 0, protected: 0 },
   { id: 'de-nw-essen-jagdbezirke-20260402', country: 'DE', region: 'NW', label: 'Stadt Essen', count: 41, selectable: 38, references: 0, protected: 0 },
+  { id: 'de-by-cham-jagdreviere-20260908', country: 'DE', region: 'BY', label: 'Landkreis Cham', count: 315, selectable: 294, references: 0, protected: 0 },
 ];
 const region = h => h.container.querySelector('select[aria-label="Region wählen"]');
 const outlines = h => [...h.container.querySelectorAll('svg path[role="button"]')];
@@ -369,4 +370,47 @@ test('A linked Aargau 2027 territory previews an official replacement once and r
   assert.equal(previews.length, 1, 'A callback cannot carry a selection to another territory');
   assert.equal(h.jobs.length, index[source.id].pages.length);
   assert.equal(h.requests.length, 0, 'A preview does not save a territory or request the legacy edition');
+});
+
+test('Baden-Württemberg and Bayern expose only local links, and Cham opens from the state view', async t => {
+  const h = await chooser(t);
+  for (const [regionCode, names] of [
+    ['BW', ['Freiburg im Breisgau','Emmendingen','Waldshut','Rottweil','Schwarzwald-Baar-Kreis','Stadt Bruchsal']],
+    ['BY', ['Starnberg','Neustadt a.d. Waldnaab · 2018']],
+  ]) {
+    await chooseRegion(h, {id:'region:DE:' + regionCode});
+    const links = [...h.container.querySelectorAll('a[aria-label$="· externe Karte"]')];
+    assert.deepEqual(links.map(a => a.textContent.trim()), names.map(n => n + ' ↗'));
+    assert.ok(links.every(a => a.protocol === 'https:' && a.target === '_blank' && a.rel.includes('noreferrer')));
+    assert.equal(h.jobs.length, 0);
+    assert.ok(h.container.querySelector('[value="lines-de-' + (regionCode === 'BW' ? 'bw-rotwild' : 'by-cham') + '"]'));
+  }
+  const source = sources.find(s => s.region === 'BY');
+  await click(h, h.container.querySelector('button[value="' + source.id + '"]'));
+  assert.equal(region(h).value, source.id);
+  await loadPages(h, source);
+  assert.match(h.container.textContent, /Landkreis Cham et al\./);
+  assert.ok(h.container.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]'));
+  assert.equal(h.chosen.length, 0);
+  await click(h, h.container.querySelector('button[value="region:DE:BY"]'));
+  assert.equal(region(h).value, 'region:DE:BY');
+  assert.equal(outlines(h).length, 0);
+});
+
+test('Cham reserves REV_ID and exact names in the real catalogue including blocked boundaries', () => {
+  const {createLoader} = require('./helpers/project-module.cjs');
+  const {territorySearchRows, matchRevierTerritories} = createLoader()('lib/revier-territory-search.js');
+  const source = sources.find(s => s.region === 'BY');
+  const entries = index[source.id].pages.flatMap((_, page) =>
+    JSON.parse(fs.readFileSync(path.join(root, 'data/geodata/regional-v1', source.id, page + '.json'))));
+  const rows = territorySearchRows({source, entries}, []);
+  const search = query => matchRevierTerritories(rows, query).map(r => r.entry.id);
+  for (const entry of entries) {
+    assert.deepEqual(search('Nr. 00' + entry.id), [entry.id]);
+    assert.deepEqual(search(entry.name), [entry.id]);
+  }
+  for (const value of ['0','+11','-11','57','0057','82','8/2','GJR Arrach II','Eggersberg II']) assert.deepEqual(search(value), [], value);
+  assert.deepEqual(search('Berndorf'), ['212']);
+  assert.ok(index[source.id].blocked.includes('212'));
+  assert.deepEqual(search('Oberndorf'), ['90']);
 });

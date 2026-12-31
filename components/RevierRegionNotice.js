@@ -43,7 +43,9 @@ export default function RevierRegionNotice({ country, region, name, className })
   const swiss = country === 'CH' && getSwissBoundaryRegion(region);
   const [label, url] = (swiss ? [swiss.mapLabel, swiss.mapUrl] : portals.get(country + ':' + region)) || [];
   return <p className={className} role="status">
-    Für {name} sind noch keine amtlichen Reviergrenzen {country === 'DE' && region === 'BB' ? 'flächendeckend ' : ''}eingebunden.{' '}
+    Für {name} sind noch keine amtlichen Reviergrenzen {country === 'DE' && (region === 'BB' || region === 'BY') ? 'flächendeckend ' : ''}eingebunden.{' '}
+    {country === 'DE' && region === 'BY' && 'In Cham kannst du 294 Reviere auswählen. ↗ öffnet die externe Kreiskarte. '}
+    {country === 'DE' && region === 'BW' && '↗ öffnet die externe Karte. Für dein eigenes Revier kannst du unter «Grenze» eine Datei einlesen. '}
     {url && <strong><Link href={url}>{label}</Link></strong>}
     <br /><ViewCredit country={country} /> · Auf Kartenausschnitt reduziert und gerundet.
   </p>;

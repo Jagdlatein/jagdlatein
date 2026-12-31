@@ -29,6 +29,8 @@ const pageFile = (s, i) => path.join(dir, s.id, i + '.json');
 
 // Reviewed page count, objects, secondary objects, rings and positions including closure.
 const inventory = {
+  'de-by-cham': [7, 315, 21, 333, 218979],
+  'de-bw-rotwild': [1, 5, 5, 6, 5436],
   'ch-ju': [4, 267, 267, 267, 157234],
   'at-ooe': [4, 5, 5, 42, 148683],
   'at-v-wildregion': [1, 22, 22, 22, 67020],

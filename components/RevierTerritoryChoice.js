@@ -11,7 +11,8 @@ import useRevierMapBoundaries from '../hooks/useRevierMapBoundaries';
 import { REVIER_SELECTABLE_BOUNDARY_SOURCES, getRevierBoundarySource } from '../lib/revier-boundary-sources';
 import { revierChoiceLabel } from '../lib/revier-choice-label';
 import { matchMuensterAreas, muensterMapChoices, muensterRows } from '../lib/revier-muenster';
-import { REGIONAL_MAP_SOURCES, HERNE, MUENSTER, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ESSEN, NIENBURG, ODENWALDKREIS, STEINFURT, WETTERAUKREIS } from '../lib/revier-regional-sources';
+import { southMaps } from '../lib/revier-south-maps';
+import { CHAM, REGIONAL_MAP_SOURCES, HERNE, MUENSTER, MOENCHENGLADBACH_ARCHIVE, BURGENLAND, AARGAU_2027, HOCHSAUERLAND, ESSEN, NIENBURG, ODENWALDKREIS, STEINFURT, WETTERAUKREIS } from '../lib/revier-regional-sources';
 import { AARGAU_2019, hasSwissNumber, aargauPeriod } from '../lib/revier-swiss-numbers';
 import { kaerntenNumberLabel } from '../lib/revier-kaernten-entry';
 import { KAERNTEN_SOURCE } from '../lib/revier-kaernten-catalogue';
@@ -23,7 +24,7 @@ import { AMMERLAND_BOUNDARY_SOURCE_ID, AMMERLAND_TOWNS } from '../lib/revier-amm
 import { examCountries, getExamProfileDetails } from '../lib/exam-profile';
 import { getRevierBoundaryDateLabel, getRevierBoundaryDateNotice } from '../lib/revier-provenance';
 import { VORARLBERG } from '../lib/revier-vorarlberg-label';
-import { vorarlbergMapChoices, swissEmptySearchMessage, earlierAargauNumber, findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, kaerntenMapChoices, zurichMapChoices, essenMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
+import { chamMatches, vorarlbergMapChoices, swissEmptySearchMessage, earlierAargauNumber, findTerritoryCopies, territorySearchRows, matchRevierTerritories, municipalityMapChoices, kaerntenMapChoices, zurichMapChoices, essenMapChoices, nienburgMapChoices, burgenlandDistrictChoices, stGallenMapNumber } from '../lib/revier-territory-search';
 import RevierDistrictCredit, { hasDistrictCredit } from './RevierDistrictCredit';
 import styles from '../styles/RevierTerritoryChoice.module.css';
 
@@ -39,11 +40,14 @@ const regions = mapCountries.flatMap(country => country.regions.flatMap(region =
   const existing = getRevierBoundarySource(country.code, region.code);
   const choices = REGIONAL_MAP_SOURCES.filter(source => source.country === country.code && source.region === region.code);
   if (existing) choices.unshift(existing);
+  // Retain the state view alongside the partial Cham catalogue.
+  if (country.code === 'DE' && region.code === 'BY') choices.unshift(null);
   return (choices.length ? choices : [null]).map(source => {
     // On narrow screens the native selector often shows only the first words.
     const district = country.code === 'DE' && choices.length > 1 && source?.area;
     const hasLines = !source && lineChoices.some(item => item.country === country.code && item.region === region.code);
-    const suffix = country.code === 'CZ' ? '' : hasLines ? ' · Themenkarten unten' : !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
+    const suffix = country.code === 'CZ' ? '' : !source && country.code === 'DE' && southMaps[region.code]
+      ? ' · Kreiskarten' : hasLines ? ' · Themenkarten unten' : !source ? ' · noch keine Grenzdaten' : source.id === BERN_BOUNDARY_SOURCE_ID ? ' · Wildräume'
       : source.id === AARGAU_2027 ? ' · 2027–2034' : source.id === 'ch-ag-jagdreviere-20190101' ? ' · 2019–2026'
       : source.id === BURGENLAND ? ' · 2021' : source.referenceOnly ? ' · ' + source.areaType : '';
     return { country: country.code, region: region.code, label: country.name + ' · ' + region.name,
@@ -54,20 +58,25 @@ const regions = mapCountries.flatMap(country => country.regions.flatMap(region =
 
 function OutlineControl({ source, lines, locked }) {
   const link = (url, label) => <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>;
+  const cham = source.id === 'lines-de-by-cham';
   const kagis = source.id === 'lines-at-k';
   const ooe = source.id === 'lines-at-ooe';
   const [typing, setTyping] = useState(null);
   const filter = typing?.view === lines.view && typing ? typing.text : '';
-  const labelFor = i => lines.labels[i] + (source.secondary < source.count && i >= source.count - source.secondary ? ' · Referenz' : '');
+  const labelFor = i => lines.labels[i] + (!cham && source.secondary < source.count && i >= source.count - source.secondary ? ' · Referenz' : '');
   const candidates = lines.near?.indices || [];
   const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const options = useMemo(() => {
+    if (cham && lines.labels && filter.trim()) {
+      const matched = chamMatches(lines.labels.map((_, i) => i), filter, i => lines.labels[i]);
+      if (matched) return matched;
+    }
     const terms = normalize(filter).split(/\s+/);
     return lines.labels?.flatMap((label, index) => {
       const text = normalize(label);
       return terms.every(term => text.includes(term)) ? [index] : [];
     });
-  }, [lines.labels, filter]);
+  }, [cham, lines.labels, filter]);
   function focusLine(index) {
     lines.select(index);
     setTyping(null);
@@ -105,7 +114,7 @@ function OutlineControl({ source, lines, locked }) {
     <div className={styles.lineNotice}>
       {link(kagis ? source.service : source.url, source.credit)} · {link(source.licenseUrl, source.license)}<br />
       <strong>{source.date}</strong> · {source.notice} Keine Rechtswirkung oder Übernahme.{' '}
-      {source.secondary > 0 && source.secondary < source.count && <>Orange · {source.secondary} Sonderobjekte. </>}
+      {source.secondary > 0 && source.secondary < source.count && <>Orange · {source.secondary} {cham ? 'Reviere nur als Linie' : 'Sonderobjekte'}. </>}
       Daten geändert · Linienansicht Jagdlatein
       {source.service && <> · {link(kagis ? source.url : source.service, kagis ? 'Datensatz' : ooe ? 'Nutzungsbedingungen' : 'Kartendienst')}</>}
       {source.id === 'lines-ch-ju' && <> · LV95 in WGS84 umgerechnet · {link('/geodaten/ju-terms.pdf', 'Bedingungen 2021 (PDF)')} · {link('/geodaten/ju-terms-pack.pdf', 'Datenbeilage 2019 (PDF)')}</>}
@@ -489,7 +498,7 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
                 kaerntenSource ? <span className={styles.identifier} data-revier-kaernten-number={entry.districtNumber}>{numberLabel}</span> :
                 entry.districtNumber && <span className={styles.identifier}>Bezirk Nr. {entry.districtNumber}</span>}
               {!vorarlberg && !numbered && !kaerntenSource && !essen && !zurich && !nienburg && !town && !municipalities && entry.name !== entry.id && source.id !== WETTERAUKREIS && (duplicate || /\d/.test(query) && (!entry.districtNumber || query.trim() === entry.id)) && <span className={styles.identifier}>Kennung {entry.id}</span>}
-              <small>{entry.status !== 'ready' ? 'Geometrie nicht verfügbar' : copies.length > 1 ? (hasOwn ? 'Mehrere eigene Kopien · Suche schliessen und oben bei «Meine Reviere» wählen' : 'Mehrere eigene Kopien · Auswahl schliessen und bei «Revier» wählen') : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Als Revier öffnen'}</small>
+              <small>{entry.status !== 'ready' ? (sourceId === CHAM ? 'Nur unter «Cham · Revierlinien» sichtbar' : 'Geometrie nicht verfügbar') : copies.length > 1 ? (hasOwn ? 'Mehrere eigene Kopien · Suche schliessen und oben bei «Meine Reviere» wählen' : 'Mehrere eigene Kopien · Auswahl schliessen und bei «Revier» wählen') : copies.length ? `Bereits eingerichtet: ${copies[0].name}${copies[0].boundarySource.changed ? ' · eigene Grenze' : ''}` : territories.length >= 10 ? 'Zehn Reviere vorhanden' : 'Als Revier öffnen'}</small>
             </span>
           </button>
           {canPreview && <button type="button" disabled={locked} className={styles.previewOne}
@@ -516,6 +525,10 @@ export default function RevierTerritoryChoice({ territory, territories = [], acc
       {(referenceOnly || !source) && !muenster && source?.id !== HERNE && source?.id !== MOENCHENGLADBACH_ARCHIVE && createButton}
       </div>
       {nearby?.length > 0 && !searchOpen && <div className={styles.lineLinks} aria-label="Weitere Grenzlinien">
+        {sourceId === 'region:DE:BY' && <button type="button" value={CHAM} disabled={locked} onClick={changeSource}>Cham · 294 Reviere</button>}
+        {profile.country === 'DE' && !source && southMaps[profile.region]?.map(([name, url]) =>
+          <a key={name} href={url} rel="noopener noreferrer" target="_blank" aria-label={name + ' · externe Karte'}>{name} ↗</a> )}
+        {sourceId === CHAM && <button type="button" value="region:DE:BY" disabled={locked} onClick={changeSource}>Bayern · Kreiskarten</button>}
         {chosenRegion.country === 'DE' && chosenRegion.region === 'NW' && <>
           <a href="https://geoportal.kreis-warendorf.de/jagdbezirke" target="_blank" rel="noopener noreferrer" aria-label="Jagdbezirke Warendorf · externe Karte">Warendorf ↗</a>
           <a href="https://www.geoportal.gkd-re.de/kreis-re/geoatlas/?lang=de&basemap=kreisa4c2d&blop=1&x=372800&y=5725500&zl=7&hl=0&layers=kreisgrenze654b88c2bbf8ccfajb%7Cjagdbezirkepublic65438eb00474dcgqx3" target="_blank" rel="noopener noreferrer" aria-label="Jagdbezirke Recklinghausen · externe Karte">Recklinghausen ↗</a>

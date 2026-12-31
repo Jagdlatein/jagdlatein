@@ -936,5 +936,87 @@
         "sha256": "3c95a3345994d476ec61293bbbcb66843a03b581ba54ee12bdaa381d0a2b302e"
       }
     ]
+  },
+  "lines-de-by-cham": {
+    "country": "DE",
+    "region": "BY",
+    "id": "lines-de-by-cham",
+    "title": "Cham · Revierlinien",
+    "notice": "315 Umrisse zur Orientierung. 21 davon nur als Linie. Auswahl und Übernahme unter Landkreis Cham. Heutige Grenzen nicht bestätigt.",
+    "url": "https://data-lra-cha.opendata.arcgis.com/datasets/d973d1156a184d1facfedeabeb34b382_90",
+    "credit": "© Landkreis Cham et al. · bearbeitet durch Jagdlatein",
+    "date": "Metadaten 08.09.2026",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "count": 315,
+    "secondary": 21,
+    "positions": 218979,
+    "pages": [
+      {
+        "count": 39,
+        "positions": 32567,
+        "bytes": 1275113,
+        "sha256": "8523473f481f26633f3e3e76b55abbc208b721527fae1aa32a1d841588c5fe41"
+      },
+      {
+        "count": 39,
+        "positions": 31850,
+        "bytes": 1246594,
+        "sha256": "3d46ba3e4651c8ba9d8cf5757b9604fd77b87cb4998904aed9479659d26cdbf8"
+      },
+      {
+        "count": 39,
+        "positions": 25709,
+        "bytes": 1006319,
+        "sha256": "3f178ceb9e7eaccfafd2529c63a015e6410d8876864835bc6b9b81f9bb352030"
+      },
+      {
+        "count": 40,
+        "positions": 27433,
+        "bytes": 1073865,
+        "sha256": "6de96766d707b22fd4e85c7f47dee93f5faffbedbf9748de736b58e799c88c1c"
+      },
+      {
+        "count": 39,
+        "positions": 28955,
+        "bytes": 1133690,
+        "sha256": "22a1fa832e242446b3a5c251d69013950720b5b97ca814ec8c3f54f4c9a2babb"
+      },
+      {
+        "count": 40,
+        "positions": 33040,
+        "bytes": 1293146,
+        "sha256": "d41d99e39be6ac77f6b68b04b13fdd01bdbe466601783624a2f8b2486ca42ae0"
+      },
+      {
+        "count": 79,
+        "positions": 39425,
+        "bytes": 1544614,
+        "sha256": "d73fbc711abca9a308564ea299179fcd7d2bc2382d8a2fc039a16bd3ac902c72"
+      }
+    ]
+  },
+  "lines-de-bw-rotwild": {
+    "country": "DE",
+    "region": "BW",
+    "id": "lines-de-bw-rotwild",
+    "title": "BW · Rotwildgebiete",
+    "notice": "Nur Übersicht. Keine Revier- oder Grundstücksgrenzen. In WGS84 umgerechnet und auf sechs Nachkommastellen gerundet.",
+    "url": "https://www.govdata.de/suche/daten/inspire-bw-schutzgebiete-rotwildgebiete",
+    "credit": "Datengrundlage: FVA, www.fva-bw.de · Datenquelle: FVA, www.fva-bw.de",
+    "date": "Erstellung 24.02.2021",
+    "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+    "count": 5,
+    "secondary": 5,
+    "positions": 5436,
+    "pages": [
+      {
+        "count": 5,
+        "positions": 5436,
+        "bytes": 113559,
+        "sha256": "ef3faa098a4b5bf5af72c3680de25f1a95293dd323d3c0fe3eb47c105dbeb3ae"
+      }
+    ]
   }
 }

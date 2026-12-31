@@ -26,6 +26,7 @@
     "formidable": "^3.5.1",
     "next": "15.5.29",
     "nodemailer": "10.1.4",
+    "proj4": "2.23.1",
     "raw-body": "^2.5.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",

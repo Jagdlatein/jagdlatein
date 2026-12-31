@@ -390,3 +390,29 @@ test('Planning outlines stay separate, carry original credits and do not offer t
   await h.region('region:AT:T');
   assert.equal(h.container.querySelector('a[aria-label*="externe Karte"]'), null);
 });
+
+test('Cham keeps numbers exact on the overview and excludes lookalikes for a blocked place', async t => {
+  const h = await setup(t, {enabled: 'false'});
+  await h.region('lines-de-by-cham');
+  await h.settle(() => h.menu());
+  const input = h.container.querySelector('[aria-label="Grenzlinien filtern"]');
+  const labels = () => [...h.menu().options].map(o => o.text).filter(s => /^\d+ · /.test(s));
+  assert.equal(labels().length, 315);
+  assert.equal(labels().filter(s => s.endsWith('nur Linie')).length, 21);
+  for (const [query, expected] of [
+    ['057', []], ['82', []], ['-11', []], ['01-01', []],
+    ['Nr. 011', ['11 · GJR Grafenkirchen - West · nur Linie']],
+    ['Berndorf', ['212 · GJR Berndorf · nur Linie']], ['90', ['90 · GJR Oberndorf']],
+  ]) {
+    await h.act(() => {
+      Object.getOwnPropertyDescriptor(h.window.HTMLInputElement.prototype, 'value').set.call(input, query);
+      input.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+    });
+    assert.deepEqual(labels(), expected, query);
+  }
+  await h.region('lines-de-bw-rotwild');
+  await h.settle(() => h.menu());
+  assert.match(h.container.textContent, /Keine Revier- oder Grundstücksgrenzen/);
+  assert.match(h.container.textContent, /FVA, www.fva-bw.de/);
+  assert.match(h.menu().textContent, /Schönbuch/);
+});

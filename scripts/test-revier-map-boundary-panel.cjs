@@ -9,7 +9,7 @@ const wrap=fn=>({__esModule:true,default:fn}),propsOf=n=>n?.[Object.keys(n).find
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return{promise,resolve}};
 const rectangle={type:'Polygon',coordinates:[[[8.12,47.12],[8.13,47.12],[8.13,47.13],[8.12,47.13],[8.12,47.12]]]};
 const settings=()=>({version:1,activeId:'one',territories:['one','two'].map(id=>({id,name:'SYNTHETIC-'+id,country:'CH',region:'SG',boundary:null,facilities:[],observations:[]})),channels:{email:false,push:false}});
-async function fixture(t,query={}){
+async function fixture(t,query={},initial=settings()){
  const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://example.invalid/mein-revier',pretendToBeVisual:true}),saved=new Map(),calls=[],maps=[],pickers=[],pushes=[],scrolls=[],errors=[],frames=[],downloads=[];let disposed=false,before;
  const assign=(k,v)=>{saved.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v})};
  for(const k of ['window','document','navigator','HTMLElement'])assign(k,dom.window[k]);assign('IS_REACT_ACT_ENVIRONMENT',true);
@@ -30,7 +30,7 @@ async function fixture(t,query={}){
  const container=dom.window.document.getElementById('root'),root=createRoot(container);
  const act=async fn=>React.act(async()=>{await fn?.();await new Promise(done=>setImmediate(done));await new Promise(done=>setImmediate(done))});
  const render=async early=>{before=early;await act(()=>root.render(React.createElement(React.StrictMode,null,React.createElement(Wrapper))))};
- const ready=async(key=A)=>{account=key;const call=calls.filter(x=>x.url==='/api/account/revier'&&!x.options.method).at(-1);assert.ok(call);await act(()=>call.resolve(Response.json({accountKey:key,revision:2,settings:settings(),deliveryReady:false,delivery:{message:'Synthetic delivery disabled'}})));await act(()=>frames.splice(0).forEach(fn=>fn()));scrolls.length=0};
+ const ready=async(key=A)=>{account=key;const call=calls.filter(x=>x.url==='/api/account/revier'&&!x.options.method).at(-1);assert.ok(call);await act(()=>call.resolve(Response.json({accountKey:key,revision:2,settings:initial,deliveryReady:false,delivery:{message:'Synthetic delivery disabled'}})));await act(()=>frames.splice(0).forEach(fn=>fn()));scrolls.length=0};
  const button=label=>{const found=[...container.querySelectorAll('button')].filter(n=>n.getAttribute('aria-label')===label||n.textContent.trim()===label);assert.equal(found.length,1,label);return found[0]};
  const click=label=>act(()=>button(label).dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true,cancelable:true})));
  const details=()=>container.querySelector('details.boundaryTools');
@@ -211,4 +211,49 @@ test('closing boundary management cancels its preview and retained Apply cannot 
 
 test('only the current open boundary export can download the unchanged KML; closed and unmounted exports are inert',async t=>{
  const h=await fixture(t);await h.click('Test Grenze öffnen');const source=JSON.stringify(rectangle);await h.act(()=>propsOf(h.details().querySelector('input[type=file]')).onChange({target:{value:'synthetic',files:[{name:'boundary.geojson',size:source.length,text:async()=>source}]}}));await h.click('Import übernehmen · vorhandene Einträge behalten');await h.click('Test Grenze öffnen');const oldExport=propsOf(h.button('Für Google Earth exportieren')).onClick;await h.click('Für Google Earth exportieren');assert.equal(h.downloads.length,1);assert.equal(h.downloads[0].name,'jagdlatein-mein-revier.kml');assert.match(h.downloads[0].content,/<Polygon>/);assert.match(h.downloads[0].content,/8\.12,47\.12/);await h.click('Grenzverwaltung schliessen');await h.act(()=>oldExport());assert.equal(h.downloads.length,1);await h.unmount();await h.act(()=>oldExport());assert.equal(h.downloads.length,1);assert.equal(h.calls.filter(c=>c.options.method==='PUT').length,0);
+});
+
+const { file, square, zip, wgs } = require('./helpers/revier-shape-fixture.cjs');
+const shapeSettings = region => {
+  const initial = settings();
+  Object.assign(initial.territories[0], { country: 'DE', region });
+  return initial;
+};
+const shapeUpload = read => ({target: {value: 'local', files: [{ name: 'Grenze.ZIP', size: 800, arrayBuffer: read }]}});
+for (const region of ['BW', 'BY']) test(region + ' previews only the polygon of a local archive and requires explicit adoption', async t => {
+  const h = await fixture(t, {}, shapeSettings(region));
+  await h.click('Test Grenze öffnen');
+  const input = h.details().querySelector('input[type=file]');
+  assert.match(input.accept, /\.zip/);
+  assert.equal(!!h.details().querySelector('a[href*="wildtierportal-bw.de"]'), region === 'BW');
+  const ring = square(region === 'BY' ? 12 : 8.2, 48.1);
+  const packet = zip([{ name: 'test.shp', content: file([ring]) }, { name: 'test.prj', content: wgs },
+    { name: 'test.dbf', content: 'Never-display-personal-fields' }]);
+  const calls = h.calls.length;
+  await h.act(() => propsOf(input).onChange(shapeUpload(async () => packet)));
+  assert.ok(h.details().querySelector('[aria-label="Importvorschau"] svg path'), h.details().textContent.slice(0, 220));
+  assert.doesNotMatch(h.details().textContent, /Never-display/);
+  assert.equal(h.map.territory.boundary, null);
+  assert.equal(h.calls.length, calls);
+  await h.click('Import übernehmen · vorhandene Einträge behalten');
+  assert.deepEqual(h.map.territory.boundary, { type: 'Polygon', coordinates: [ring] });
+  assert.ok(!h.map.territory.boundarySource);
+  assert.match(h.container.textContent, /Ungespeicherter Entwurf/);
+  assert.equal(h.calls.filter(c => c.options.method === 'PUT').length, 0);
+});
+test('A closed shape import cannot report a stale error and Swiss file selection stays unchanged', async t => {
+  const h = await fixture(t, {}, shapeSettings('BW'));
+  await h.click('Test Grenze öffnen');
+  const wait = deferred(), handler = propsOf(h.details().querySelector('input[type=file]')).onChange;
+  let pending;
+  await h.act(() => { pending = handler(shapeUpload(() => wait.promise)); });
+  await h.click('Grenzverwaltung schliessen');
+  await h.click('Test Grenze öffnen');
+  await h.act(async () => { wait.resolve(new Uint8Array(4)); await pending; });
+  assert.equal(h.map.territory.boundary, null);
+  assert.ok(!h.details().querySelector('[aria-label="Importvorschau"]'));
+  assert.doesNotMatch(h.container.textContent, /ZIP ist beschädigt/);
+  await h.route({revier: 'two'});
+  assert.equal(h.map.territory.region, 'SG');
+  assert.equal(h.details().querySelector('input[type=file]').accept, '.kml,.geojson,.json');
 });
